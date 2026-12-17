@@ -1,0 +1,509 @@
+{
+  "schema_version": 1,
+  "table": "mappins.datc64",
+  "description": "POE2 第1~6章永久奖励地图钉规则（按英文ID/英文名动态匹配，零硬编码行号）",
+  "reference_columns": {
+    "id": 0,
+    "name": 40,
+    "flavour": 48
+  },
+  "typo_fixes": [
+    {
+      "old": "全局护盾、闪避和能量护盾",
+      "new": "全局护甲、闪避和能量护盾",
+      "note": "修复巨白鲨防御词缀二选一描述错字"
+    }
+  ],
+  "pins": [
+    {
+      "id": "G1_2_CarrionCrone",
+      "en_name": "Beira of the Rotten Pack",
+      "cn_base_name": "腐败兽群的贝拉",
+      "reward_tag": "[<DF1>{+10% 冰抗}]",
+      "full_cn_name": "腐败兽群的贝拉[<DF1>{+10% 冰抗}]"
+    },
+    {
+      "id": "G1_2_CarrionCroneSlain",
+      "en_name": "Beira of the Rotten Pack",
+      "cn_base_name": "腐败兽群的贝拉",
+      "reward_tag": "[<DF1>{+10% 冰抗}]",
+      "full_cn_name": "腐败兽群的贝拉[<DF1>{+10% 冰抗}]"
+    },
+    {
+      "id": "G1_11_Crowbell",
+      "en_name": "The Crowbell",
+      "cn_base_name": "悬铃巨鸦",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "悬铃巨鸦[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G1_11_CrowbellSlain",
+      "en_name": "The Crowbell",
+      "cn_base_name": "悬铃巨鸦",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "悬铃巨鸦[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G1_12_KingInTheMists",
+      "en_name": "The King in the Mists",
+      "cn_base_name": "迷雾之王",
+      "reward_tag": "[<divination>{+30 精魂}]",
+      "full_cn_name": "迷雾之王[<divination>{+30 精魂}]"
+    },
+    {
+      "id": "G1_12_KingInTheMistsDone",
+      "en_name": "The King in the Mists",
+      "cn_base_name": "迷雾之王",
+      "reward_tag": "[<divination>{+30 精魂}]",
+      "full_cn_name": "迷雾之王[<divination>{+30 精魂}]"
+    },
+    {
+      "id": "G1_13_1_UnaLute",
+      "en_name": "Una's Hut",
+      "cn_base_name": "乌娜的小屋",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "乌娜的小屋[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G1_13_1_UnaLuteDone",
+      "en_name": "Una's Hut",
+      "cn_base_name": "乌娜的小屋",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "乌娜的小屋[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G1_13_2_RenlyForge",
+      "en_name": "Renly's Workshop",
+      "cn_base_name": "蓝礼的工坊",
+      "reward_tag": "[<questitem>{回收台}]",
+      "full_cn_name": "蓝礼的工坊[<questitem>{回收台}]"
+    },
+    {
+      "id": "G1_13_2_RenlyForgeDone",
+      "en_name": "Renly's Workshop",
+      "cn_base_name": "蓝礼的工坊",
+      "reward_tag": "[<questitem>{回收台}]",
+      "full_cn_name": "蓝礼的工坊[<questitem>{回收台}]"
+    },
+    {
+      "id": "G1_15_Candlemass",
+      "en_name": "Candlemass, the Living Rite",
+      "cn_base_name": "烛火雕像，活化者",
+      "reward_tag": "[<DF1>{+20 生命}]",
+      "full_cn_name": "烛火雕像，活化者[<DF1>{+20 生命}]"
+    },
+    {
+      "id": "G1_15_CandlemassSlain",
+      "en_name": "Candlemass, the Living Rite",
+      "cn_base_name": "烛火雕像，活化者",
+      "reward_tag": "[<DF1>{+20 生命}]",
+      "full_cn_name": "烛火雕像，活化者[<DF1>{+20 生命}]"
+    },
+    {
+      "id": "G2_town_marker_keth",
+      "en_name": "Keth",
+      "cn_base_name": "克斯",
+      "reward_tag": "[<questitem>{卡巴拉部落圣物}]",
+      "full_cn_name": "克斯[<questitem>{卡巴拉部落圣物}]"
+    },
+    {
+      "id": "G2_town_marker_titans",
+      "en_name": "Valley of the Titans",
+      "cn_base_name": "巨人之谷",
+      "reward_tag": "[<questitem>{镶嵌圣物}]",
+      "full_cn_name": "巨人之谷[<questitem>{镶嵌圣物}]"
+    },
+    {
+      "id": "G2_4_1",
+      "en_name": "Keth",
+      "cn_base_name": "克斯",
+      "reward_tag": "[<questitem>{卡巴拉部落圣物}]",
+      "full_cn_name": "克斯[<questitem>{卡巴拉部落圣物}]"
+    },
+    {
+      "id": "G2_4_1_Kabala",
+      "en_name": "Kabala, Constrictor Queen",
+      "cn_base_name": "狂蟒女王卡芭菈",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "狂蟒女王卡芭菈[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G2_4_1_KabalaSlain",
+      "en_name": "Kabala, Constrictor Queen",
+      "cn_base_name": "狂蟒女王卡芭菈",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "狂蟒女王卡芭菈[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G2_5_2",
+      "en_name": "The Bone Pits",
+      "cn_base_name": "遗迹深坑",
+      "reward_tag": "[<questitem>{太阳部落圣物}]",
+      "full_cn_name": "遗迹深坑[<questitem>{太阳部落圣物}]"
+    },
+    {
+      "id": "G2_6",
+      "en_name": "Valley of the Titans",
+      "cn_base_name": "巨人之谷",
+      "reward_tag": "[<questitem>{镶嵌圣物}]",
+      "full_cn_name": "巨人之谷[<questitem>{镶嵌圣物}]"
+    },
+    {
+      "id": "G2_6_FragmentAltar",
+      "en_name": "Medallion",
+      "cn_base_name": "浮雕纹饰",
+      "reward_tag": "[<questitem>{咒符词缀二选一}]",
+      "full_cn_name": "浮雕纹饰[<questitem>{咒符词缀二选一}]"
+    },
+    {
+      "id": "G2_6_FragmentAltarBoth",
+      "en_name": "Medallion",
+      "cn_base_name": "浮雕纹饰",
+      "reward_tag": "[<questitem>{咒符词缀二选一}]",
+      "full_cn_name": "浮雕纹饰[<questitem>{咒符词缀二选一}]"
+    },
+    {
+      "id": "G2_6_FragmentAltarLeft",
+      "en_name": "Medallion",
+      "cn_base_name": "浮雕纹饰",
+      "reward_tag": "[<questitem>{咒符词缀二选一}]",
+      "full_cn_name": "浮雕纹饰[<questitem>{咒符词缀二选一}]"
+    },
+    {
+      "id": "G2_6_FragmentAltarRight",
+      "en_name": "Medallion",
+      "cn_base_name": "浮雕纹饰",
+      "reward_tag": "[<questitem>{咒符词缀二选一}]",
+      "full_cn_name": "浮雕纹饰[<questitem>{咒符词缀二选一}]"
+    },
+    {
+      "id": "G2_6_FragmentAltarLeftActive",
+      "en_name": "Medallion",
+      "cn_base_name": "浮雕纹饰",
+      "reward_tag": "[<questitem>{咒符词缀二选一}]",
+      "full_cn_name": "浮雕纹饰[<questitem>{咒符词缀二选一}]"
+    },
+    {
+      "id": "G2_6_FragmentAltarRightActive",
+      "en_name": "Medallion",
+      "cn_base_name": "浮雕纹饰",
+      "reward_tag": "[<questitem>{咒符词缀二选一}]",
+      "full_cn_name": "浮雕纹饰[<questitem>{咒符词缀二选一}]"
+    },
+    {
+      "id": "G2_8_FinalLetter",
+      "en_name": "Final Letter",
+      "cn_base_name": "最后的书信",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "最后的书信[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G2_8_FinalLetterDone",
+      "en_name": "Final Letter",
+      "cn_base_name": "最后的书信",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "最后的书信[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G2_9_2_LightningShrine",
+      "en_name": "Sisters of Garukhan",
+      "cn_base_name": "格鲁坎的姐妹",
+      "reward_tag": "[<DF1>{+10% 电抗}]",
+      "full_cn_name": "格鲁坎的姐妹[<DF1>{+10% 电抗}]"
+    },
+    {
+      "id": "G2_9_2_LightningShrineDone",
+      "en_name": "Sisters of Garukhan",
+      "cn_base_name": "格鲁坎的姐妹",
+      "reward_tag": "[<DF1>{+10% 电抗}]",
+      "full_cn_name": "格鲁坎的姐妹[<DF1>{+10% 电抗}]"
+    },
+    {
+      "id": "G3_3_Silverback",
+      "en_name": "Mighty Silverfist",
+      "cn_base_name": "威猛银拳",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "威猛银拳[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G3_3_SilverbackSlain",
+      "en_name": "Mighty Silverfist",
+      "cn_base_name": "威猛银拳",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "威猛银拳[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G3_4_DenOfSnakesDoneReward1",
+      "en_name": "Venom Draught",
+      "cn_base_name": "剧毒饮剂",
+      "reward_tag": "[<questitem>{药剂词缀三选一}]",
+      "full_cn_name": "剧毒饮剂[<questitem>{药剂词缀三选一}]"
+    },
+    {
+      "id": "G3_4_DenOfSnakesDoneReward2",
+      "en_name": "Venom Draught",
+      "cn_base_name": "剧毒饮剂",
+      "reward_tag": "[<questitem>{药剂词缀三选一}]",
+      "full_cn_name": "剧毒饮剂[<questitem>{药剂词缀三选一}]"
+    },
+    {
+      "id": "G3_4_DenOfSnakesDoneReward3",
+      "en_name": "Venom Draught",
+      "cn_base_name": "剧毒饮剂",
+      "reward_tag": "[<questitem>{药剂词缀三选一}]",
+      "full_cn_name": "剧毒饮剂[<questitem>{药剂词缀三选一}]"
+    },
+    {
+      "id": "G3_6_1_Blackjaw",
+      "en_name": "Blackjaw, the Remnant",
+      "cn_base_name": "遗世的黑颚",
+      "reward_tag": "[<DF1>{+10% 火抗}]",
+      "full_cn_name": "遗世的黑颚[<DF1>{+10% 火抗}]"
+    },
+    {
+      "id": "G3_6_1_BlackjawSlain",
+      "en_name": "Blackjaw, the Remnant",
+      "cn_base_name": "遗世的黑颚",
+      "reward_tag": "[<DF1>{+10% 火抗}]",
+      "full_cn_name": "遗世的黑颚[<DF1>{+10% 火抗}]"
+    },
+    {
+      "id": "G3_7_Ignagduk",
+      "en_name": "Ignagduk, the Bog Witch",
+      "cn_base_name": "伊格纳杜克，沼泽老妪",
+      "reward_tag": "[<divination>{+30 精魂}]",
+      "full_cn_name": "伊格纳杜克，沼泽老妪[<divination>{+30 精魂}]"
+    },
+    {
+      "id": "G3_7_IgnagdukSlain",
+      "en_name": "Ignagduk, the Bog Witch",
+      "cn_base_name": "伊格纳杜克，沼泽老妪",
+      "reward_tag": "[<divination>{+30 精魂}]",
+      "full_cn_name": "伊格纳杜克，沼泽老妪[<divination>{+30 精魂}]"
+    },
+    {
+      "id": "G3_9_Mektul",
+      "en_name": "Mektul, the Forgemaster",
+      "cn_base_name": "梅克图尔，锻造大师",
+      "reward_tag": "[<questitem>{重铸台}]",
+      "full_cn_name": "梅克图尔，锻造大师[<questitem>{重铸台}]"
+    },
+    {
+      "id": "G3_9_MektulSlain",
+      "en_name": "Mektul, the Forgemaster",
+      "cn_base_name": "梅克图尔，锻造大师",
+      "reward_tag": "[<questitem>{重铸台}]",
+      "full_cn_name": "梅克图尔，锻造大师[<questitem>{重铸台}]"
+    },
+    {
+      "id": "G3_16_BloodSacrifice",
+      "en_name": "Blood Sacrifice",
+      "cn_base_name": "生命的奉献",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "生命的奉献[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G3_16_BloodSacrificeDone",
+      "en_name": "Blood Sacrifice",
+      "cn_base_name": "生命的奉献",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "生命的奉献[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G4_2_2_CaptainHartlin",
+      "en_name": "Captain Hartlin",
+      "cn_base_name": "哈特林船长",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "哈特林船长[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G4_2_2_CaptainHartlinSlain",
+      "en_name": "Captain Hartlin",
+      "cn_base_name": "哈特林船长",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "哈特林船长[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G4_3_1_GreatWhiteOne",
+      "en_name": "Great White One",
+      "cn_base_name": "巨白鲨",
+      "reward_tag": "[<DF1>{防御词缀二选一}]",
+      "full_cn_name": "巨白鲨[<DF1>{防御词缀二选一}]"
+    },
+    {
+      "id": "G4_3_1_GreatWhiteOneSlain1",
+      "en_name": "Great White One",
+      "cn_base_name": "巨白鲨",
+      "reward_tag": "[<DF1>{防御词缀二选一}]",
+      "full_cn_name": "巨白鲨[<DF1>{防御词缀二选一}]"
+    },
+    {
+      "id": "G4_3_1_GreatWhiteOneSlain2",
+      "en_name": "Great White One",
+      "cn_base_name": "巨白鲨",
+      "reward_tag": "[<DF1>{防御词缀二选一}]",
+      "full_cn_name": "巨白鲨[<DF1>{防御词缀二选一}]"
+    },
+    {
+      "id": "G4_4_1_NavaliReward",
+      "en_name": "Navali's Rest",
+      "cn_base_name": "娜瓦莉之眠",
+      "reward_tag": "[<DF1>{+5% 魔力}]",
+      "full_cn_name": "娜瓦莉之眠[<DF1>{+5% 魔力}]"
+    },
+    {
+      "id": "G4_4_1_NavaliRewardEarned",
+      "en_name": "Navali's Rest",
+      "cn_base_name": "娜瓦莉之眠",
+      "reward_tag": "[<DF1>{+5% 魔力}]",
+      "full_cn_name": "娜瓦莉之眠[<DF1>{+5% 魔力}]"
+    },
+    {
+      "id": "G4_4_2_YamaBoss",
+      "en_name": "Yama The White",
+      "cn_base_name": "白之雅玛",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "白之雅玛[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G4_4_2_YamaBossSlain",
+      "en_name": "Yama The White",
+      "cn_base_name": "白之雅玛",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "白之雅玛[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G4_4_2_Tattoos",
+      "en_name": "Ancestral Tattoos",
+      "cn_base_name": "先祖文身",
+      "reward_tag": "[<DF1>{+ 属性抗性}]",
+      "full_cn_name": "先祖文身[<DF1>{+ 属性抗性}]"
+    },
+    {
+      "id": "G4_4_2_TattoosApplied",
+      "en_name": "Ancestral Tattoos",
+      "cn_base_name": "先祖文身",
+      "reward_tag": "[<DF1>{+ 属性抗性}]",
+      "full_cn_name": "先祖文身[<DF1>{+ 属性抗性}]"
+    },
+    {
+      "id": "G4_5_1GoddessOfJustice",
+      "en_name": "Goddess of Justice",
+      "cn_base_name": "正义女神",
+      "reward_tag": "[<questitem>{药剂词缀二选一}]",
+      "full_cn_name": "正义女神[<questitem>{药剂词缀二选一}]"
+    },
+    {
+      "id": "G4_5_1GoddessOfJusticeActive1",
+      "en_name": "Goddess of Justice",
+      "cn_base_name": "正义女神",
+      "reward_tag": "[<questitem>{药剂词缀二选一}]",
+      "full_cn_name": "正义女神[<questitem>{药剂词缀二选一}]"
+    },
+    {
+      "id": "G4_5_1GoddessOfJusticeActive2",
+      "en_name": "Goddess of Justice",
+      "cn_base_name": "正义女神",
+      "reward_tag": "[<questitem>{药剂词缀二选一}]",
+      "full_cn_name": "正义女神[<questitem>{药剂词缀二选一}]"
+    },
+    {
+      "id": "P2_1_Boss",
+      "en_name": "Akthi and Anundr",
+      "cn_base_name": "阿克西和阿农德",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "阿克西和阿农德[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "P2_1_BossComplete",
+      "en_name": "Akthi and Anundr",
+      "cn_base_name": "阿克西和阿农德",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "阿克西和阿农德[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "P2_1_Titan",
+      "en_name": "Molten Shrine",
+      "cn_base_name": "熔岩神殿",
+      "reward_tag": "[<DF1>{+5% 生命}]",
+      "full_cn_name": "熔岩神殿[<DF1>{+5% 生命}]"
+    },
+    {
+      "id": "P2_1_TitanComplete",
+      "en_name": "Molten Shrine",
+      "cn_base_name": "熔岩神殿",
+      "reward_tag": "[<DF1>{+5% 生命}]",
+      "full_cn_name": "熔岩神殿[<DF1>{+5% 生命}]"
+    },
+    {
+      "id": "G5_3_1_Waterwheel",
+      "en_name": "Waterwheel",
+      "cn_base_name": "水车",
+      "reward_tag": "[<DF1>{+5% 生命}]",
+      "full_cn_name": "水车[<DF1>{+5% 生命}]"
+    },
+    {
+      "id": "G5_3_1_WaterwheelDone",
+      "en_name": "Waterwheel",
+      "cn_base_name": "水车",
+      "reward_tag": "[<DF1>{+5% 生命}]",
+      "full_cn_name": "水车[<DF1>{+5% 生命}]"
+    },
+    {
+      "id": "G5_4_Boss",
+      "en_name": "Theater of Flesh",
+      "cn_base_name": "血肉剧场",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "血肉剧场[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G5_4_BossDone",
+      "en_name": "Theater of Flesh",
+      "cn_base_name": "血肉剧场",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "血肉剧场[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G5_6_Boss",
+      "en_name": "Thrax, Cyclops of Trarthus",
+      "cn_base_name": "特雷克斯，特拉特斯独眼巨人",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "特雷克斯，特拉特斯独眼巨人[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G5_6_BossDone",
+      "en_name": "Thrax, Cyclops of Trarthus",
+      "cn_base_name": "特雷克斯，特拉特斯独眼巨人",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "特雷克斯，特拉特斯独眼巨人[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G5_8_2_Boss",
+      "en_name": "Source of the Blight",
+      "cn_base_name": "菌潮之源",
+      "reward_tag": "[<divination>{+40 精魂}]",
+      "full_cn_name": "菌潮之源[<divination>{+40 精魂}]"
+    },
+    {
+      "id": "G5_8_2_BossDone",
+      "en_name": "Source of the Blight",
+      "cn_base_name": "菌潮之源",
+      "reward_tag": "[<divination>{+40 精魂}]",
+      "full_cn_name": "菌潮之源[<divination>{+40 精魂}]"
+    },
+    {
+      "id": "G6_5_Boss",
+      "en_name": "Church of the Fractured",
+      "cn_base_name": "破碎之人的教堂",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "破碎之人的教堂[<AT1>{+2 天赋点}]"
+    },
+    {
+      "id": "G6_5_BossDone",
+      "en_name": "Church of the Fractured",
+      "cn_base_name": "破碎之人的教堂",
+      "reward_tag": "[<AT1>{+2 天赋点}]",
+      "full_cn_name": "破碎之人的教堂[<AT1>{+2 天赋点}]"
+    }
+  ]
+}

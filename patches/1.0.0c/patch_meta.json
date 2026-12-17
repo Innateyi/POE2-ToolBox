@@ -1,0 +1,68 @@
+{
+  "patch_id": "1.0.0c_ultimate_safe_sarasa",
+  "game_version": "1.0.0c",
+  "steam_appid": "2694490",
+  "steam_buildid": "27464856",
+  "index_file_count": 4915200,
+  "index_bundle_count": 28333,
+  "baseitemtypes_signature": {
+    "signature_version": 2,
+    "row_count": 5921,
+    "row_size": 365,
+    "metadata_paths_sha256": "c21020499edbd0dab5571cc58d72c7bca30da29f5dfc2e866d51589e6a227aa1",
+    "fixed_rows_sha256": "9a16b47555d2960b5e3ba6f524644a1273bfcda65a18bab79c8e2765fee0603a",
+    "compatibility_sha256": "86f5b80ae34a511c219ab58a643e53fa1622b62cceaae8513e123250a3ed8950"
+  },
+  "files": {
+    "_.index.bin": {
+      "size": 142302617,
+      "sha256": "bf5f7b3c39b1baab29105384d2ef7187b9fded70e78c6fa3eeacf319d8b8b156"
+    },
+    "Tiny.V0.1.bundle.bin": {
+      "size": 60300359,
+      "sha256": "ba60a369de1a0e340daed7bc2a51562c891185c7574c99a23fc355d45cdac89b"
+    }
+  },
+  "verify_entries": {
+    "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf": {
+      "size": 24049996,
+      "sha256": "d353d39e948f6f826a9db6cf86ee93a68c435fc7133c33fbf29ff9d0e2edd2c0"
+    },
+    "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf": {
+      "size": 23978372,
+      "sha256": "7b880eb9a55b4446f3991d5cc82423c1df164cb8cc0a3fb584398400cfdf7bac"
+    },
+    "metadata/ui/uisettings.traditional chinese.xml": {
+      "size": 14060,
+      "sha256": "d86e5b6ba734704a1ad5ece2f5eba6867d31e19b3f84dc72a6f78a5d786b3e93"
+    },
+    "metadata/ui/uisettings.console.xml": {
+      "size": 19384,
+      "sha256": "3c527e9aed900b654b2de3b0e0d2ad1b832b5255312e3640443a905718671b2f"
+    },
+    "data/balance/traditional chinese/mappins.datc64": {
+      "size": 397728,
+      "sha256": "85799c1c85a20765456803910e611fd9f3f5b44fef7df386102993d1a8fbd799"
+    },
+    "data/balance/traditional chinese/sanctumroomtypes.datc64": {
+      "size": 8098,
+      "sha256": "eed3271aef6137d92cb22267ecd4ad2aca22c893b27f655abb0be36e45ceaf91"
+    },
+    "data/balance/traditional chinese/baseitemtypes.datc64": {
+      "size": 3150269,
+      "sha256": "c37f7599afa0713ffb26efcfef032d1ffdc8691a434577f887ef5d22b822ab1f"
+    },
+    "data/balance/traditional chinese/endgamemaps.datc64": {
+      "size": 94180,
+      "sha256": "fb8c275c595288edf2aedc55b7894b2c3764f154ec8489ddc57945659d1862c6"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
+      "size": 7124,
+      "sha256": "c31fa35ad02422d8cd181501f9e36acf10e74b9fe1ec6ed4855020b2d9e0627e"
+    },
+    "data/statdescriptions/stat_descriptions.csd": {
+      "size": 6362098,
+      "sha256": "8bf42214b102f4c452f877e1e192313987a5221f083215a67957751f561b0e99"
+    }
+  }
+}

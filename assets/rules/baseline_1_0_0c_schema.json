@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "game_version": "1.0.0c",
+  "steam_buildid": "27464856",
+  "index_file_count": 4915200,
+  "baseitemtypes_signature": {
+    "signature_version": 2,
+    "row_count": 5921,
+    "row_size": 365,
+    "metadata_paths_sha256": "c21020499edbd0dab5571cc58d72c7bca30da29f5dfc2e866d51589e6a227aa1",
+    "fixed_rows_sha256": "9a16b47555d2960b5e3ba6f524644a1273bfcda65a18bab79c8e2765fee0603a",
+    "compatibility_sha256": "86f5b80ae34a511c219ab58a643e53fa1622b62cceaae8513e123250a3ed8950"
+  },
+  "tables": {
+    "activeskills.datc64": {
+      "row_count": 1430,
+      "row_size": 348,
+      "id_col": 0,
+      "text_cols": [
+        16,
+        290
+      ]
+    },
+    "worldareas.datc64": {
+      "row_count": 558,
+      "row_size": 736,
+      "id_col": 0,
+      "text_cols": [
+        8
+      ]
+    },
+    "baseitemtypes.datc64": {
+      "row_count": 5921,
+      "row_size": 365,
+      "id_col": 0,
+      "text_cols": [
+        32
+      ]
+    },
+    "keywordpopups.datc64": {
+      "row_count": 1174,
+      "row_size": 72,
+      "id_col": 0,
+      "text_cols": [
+        8,
+        16,
+        32
+      ]
+    },
+    "passiveskills.datc64": {
+      "row_count": 10948,
+      "row_size": 500,
+      "id_col": 0,
+      "text_cols": [
+        50
+      ]
+    },
+    "mappins.datc64": {
+      "row_count": 803,
+      "row_size": 258,
+      "id_col": 0,
+      "text_cols": [
+        40,
+        48
+      ]
+    },
+    "sanctumroomtypes.datc64": {
+      "row_count": 26,
+      "row_size": 101,
+      "id_col": 0,
+      "array_cols": [
+        60
+      ]
+    },
+    "endgamemaps.datc64": {
+      "row_count": 238,
+      "row_size": 249,
+      "id_col": null,
+      "rumour_col": 227
+    },
+    "words.datc64": {
+      "row_count": 3340,
+      "row_size": 64,
+      "id_col": 4,
+      "text_cols": [
+        48
+      ]
+    },
+    "gemeffects.datc64": {
+      "row_count": 1494,
+      "row_size": 146,
+      "id_col": 0,
+      "text_cols": [
+        32
+      ]
+    },
+    "clientstrings.datc64": {
+      "row_count": 9945,
+      "row_size": 52,
+      "id_col": 0,
+      "text_cols": [
+        8
+      ]
+    },
+    "clientstrings2.datc64": {
+      "row_count": 1447,
+      "row_size": 52,
+      "id_col": 0,
+      "text_cols": [
+        8,
+        16
+      ]
+    }
+  }
+}

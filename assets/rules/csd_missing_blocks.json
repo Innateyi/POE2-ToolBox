@@ -1,0 +1,536 @@
+{
+  "schema_version": 1,
+  "description": "缺失 .csd 技能汉化块规则库（按文件相对路径 + description stat key 匹配，绝不覆盖新版已有中文）",
+  "fallback_copy_embedded_sc_to_tc": true,
+  "files": {
+    "data/statdescriptions/specific_skill_stat_descriptions/blade_vortex/statset_1.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"剑刃范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"剑刃范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"剑刃范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_secondary_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"剑刃环绕范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"剑刃环绕范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_secondary_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"剑刃环绕范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 blade_vortex_blade_rotation_degrees_per_second": [
+        "\t3",
+        "\t\t# table_only \"剑刃环绕间隔@{0} 秒\" degrees_per_second_to_degrees_2dp_if_required 1",
+        "\t\t360 \"剑刃每秒环绕你一次\"",
+        "\t\t# \"剑刃每 {0} 秒环绕你一次\" degrees_per_second_to_degrees_2dp_if_required 1"
+      ],
+      "1 blade_vortex_number_of_segments": [
+        "\t2",
+        "\t\t2|# table_only \"剑刃数量上限@{0}\"",
+        "\t\t2|# \"非武器剑刃上限为 {0} 把\""
+      ],
+      "1 blade_vortex_maximum_number_of_hits_per_blade": [
+        "\t3",
+        "\t\t# gem_quality \"瓦解前的[Hit|击中]次数 {0:+d}\"",
+        "\t\t1 \"非武器剑刃在 {0} 次[Hit|击中]后瓦解\"",
+        "\t\t2|# \"非武器剑刃在 {0} 次[Hit|击中]后瓦解\""
+      ],
+      "1 blade_vortex_blade_hits_vs_normal_and_magic_monsters_use_+%_durability": [
+        "\t3",
+        "\t\t#|-1 table_only \"对[Rarity|普通]/[Rarity|魔法]怪物的瓦解速度总降@{0}%\" negate 1",
+        "\t\t1|# \"剑刃的瓦解速度对\\n[Rarity|普通]和[Rarity|魔法]怪物提高 {0}%\"",
+        "\t\t#|-1 \"剑刃的瓦解速度对\\n[Rarity|普通]和[Rarity|魔法]怪物降低 {0}%\" negate 1"
+      ],
+      "1 virtual_blade_vortex_maximum_number_of_hits_per_blade": [
+        "\t1",
+        "\t\t# table_only \"每把剑刃的[Hit|击中]上限次数@{0}\""
+      ],
+      "1 skill_specific_stat_description_mode": [
+        "\t1",
+        "\t\t# \"若你在 30 秒内未创造刀刃，则刀刃会消失\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/cloud_of_vipers.csd": {
+      "1 cloud_of_vipers_apply_vipers_every_X_ms": [
+        "\t3",
+        "\t\t# table_only \"蝰蛇附着间隔@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t1000 \"蝰蛇每秒附着\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"蝰蛇每 {0} 秒附着\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 cloud_of_vipers_base_movement_speed_+%_final_per_applied_stack": [
+        "\t1",
+        "\t\t#|-1 \"每有一条附着的蝰蛇，敌人[Slow|减速] {0}%\" negate 1"
+      ],
+      "1 cloud_of_vipers_maximum_number_of_vipers_allowed": [
+        "\t3",
+        "\t\t# table_only \"蝰蛇附着上限@{0}\"",
+        "\t\t1 \"可对每个敌人附着 {0} 条蝰蛇\"",
+        "\t\t# \"可对每个敌人附着最多 {0} 条蝰蛇\""
+      ],
+      "1 cloud_of_vipers_movement_speed_+%_final_per_applied_stack": [
+        "\t1",
+        "\t\t#|-1 table_only \"每条蝰蛇[Slow|减速]@{0}%\" negate 1"
+      ],
+      "1 cloud_of_vipers_vine_duration_ms": [
+        "\t3",
+        "\t\t# table_only \"蝰蛇附着上限时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t1000 \"蝰蛇附着持续时间最长为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"蝰蛇附着持续时间最长为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/concussive_trap/statset_0.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"震波范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"震波范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"震波范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 skill_specific_stat_description_mode": [
+        "\t1",
+        "\t\t# \"[Hit|击中]时[Consume|消耗][Freeze|冻结]并造成冰爆\\n[Hit|击中]时[Consume|消耗][Ignite|点燃]并生成余烬爆发\""
+      ],
+      "1 concussive_trap_gas_cloud_total_%_expansion": [
+        "\t2",
+        "\t\t1|# table_only \"毒云效果区域@{0}%\"",
+        "\t\t1|# \"区域内的毒云效果区域总增 {0}%\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/covenant_of_beidat.csd": {
+      "1 base_secondary_skill_effect_duration": [
+        "\t1",
+        "\t\t# \"施法时献祭你的[Undead|亡灵][Minion|召唤生物]，获得 {0} 秒[BeidatBuff|供奉贝达特]\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 skill_buff_grants_spell_damage_+%_final": [
+        "\t1",
+        "\t\t# \"血誓[Buff|增益]使[Spell|法术]伤害总增 {0}%\""
+      ],
+      "1 skill_buff_grants_recover_%_maximum_mana_on_kill": [
+        "\t2",
+        "\t\t1|# \"血誓[Buff|增益]使你在击败敌人时回复 {0}% 魔力上限\"",
+        "\t\t#|-1 \"血誓[Buff|增益]使你在击败敌人时损失 {0}% 魔力上限\" negate 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"血誓范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"血誓范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 base_skill_effect_duration": [
+        "\t2",
+        "\t\t1000 \"血誓持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"血誓持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 base_number_of_sigil_of_power_allowed": [
+        "\t2",
+        "\t\t1 \"血誓[Limit|上限] {0} 个\"",
+        "\t\t# \"血誓[Limit|上限] {0} 个\""
+      ],
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"血誓范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 skill_effect_duration": [
+        "\t1",
+        "\t\t# table_only \"血誓持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/duplicity.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"黑暗之握范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t1",
+        "\t\t# \"对 {0} 米范围内的敌人[Trigger|触发]黑暗之握\" divide_by_ten_1dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/empowered_medallion.csd": {
+      "1 base_skill_effect_duration": [
+        "\t2",
+        "\t\t1000 \"[Buff|增益]持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"[Buff|增益]持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 empowered_medallion_amulet_effect_of_bonuses_+%": [
+        "\t1",
+        "\t\t# \"每层[Buff|增益]使[Equipped|已装备]项链提供的加成提高 {0}%\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
+      "1 active_skill_requires_X_frenzy_charges": [
+        "\t3",
+        "\t\t# table_only \"需要[Charges|狂怒球]@{0}\"",
+        "\t\t1 \"使用该技能需要 {0} 个[Charges|狂怒球]\"",
+        "\t\t1|# \"使用该技能需要 {0} 个[Charges|狂怒球]\""
+      ],
+      "3 eviscerate_additional_flickers_from_normal_kills eviscerate_additional_flickers_from_magic_kills eviscerate_additional_flickers_from_rare_and_unique_kills": [
+        "\t1",
+        "\t\t# # # \"[KillingBlow|击杀]使你获得[EviscerateAdditionalStrikes|额外打击]\""
+      ],
+      "1 eviscerate_base_zone_radius": [
+        "\t3",
+        "\t\t# table_only \"基础区域范围@{0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t10 \"基础区域范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"基础区域范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "2 eviscerate_number_of_flickers_per_frenzy_charges_consumed eviscerate_attack_speed_+%_final_while_flickering": [
+        "\t5",
+        "\t\t1 # gem_quality \"每消耗一个[Charges|狂怒球]，[Strike|打击] {0:+d} 次\"",
+        "\t\t1 # table_only \"每个[Charges|狂怒球]的[Strike|打击]次数@{0}\"",
+        "\t\t# # table_only \"每个[Charges|狂怒球]的[Strike|打击]次数@{0}\"",
+        "\t\t1 # \"每消耗一个[Charges|狂怒球]，[Strike|打击] {0} 次，攻击速度总增 {1}%\"",
+        "\t\t1|# # \"每消耗一个[Charges|狂怒球]，[Strike|打击] {0} 次，攻击速度总增 {1}%\""
+      ],
+      "2 eviscerate_radius_+%_per_kill eviscerate_radius_+%_per_kill_maximum": [
+        "\t1",
+        "\t\t# # \"使用期间，该技能每造成一次[KillingBlow|致命一击]，区域范围提高 {0}%，最多 {1}%\""
+      ],
+      "1 skill_kill_zone_damage_+%_final_per_flicker": [
+        "\t2",
+        "\t\t# table_only \"之前每[Strike|打击]过一次，伤害总增 {0}%\"",
+        "\t\t# \"技能使用期间，之前每[Strike|打击]过一次，造成的伤害总增 {0}%\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/forge_of_the_redblade.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"红刃锻造范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 redblade_forge_maximum_durability": [
+        "\t2",
+        "\t\t# gem_quality \"熔岩火球可被[Slam|猛击] {0:+d} 次\"",
+        "\t\t2|# \"熔岩火球最多可被[Slam|猛击] {0} 次\""
+      ],
+      "2 redblade_forge_stack_interval_ms active_skill_base_area_of_effect_radius": [
+        "\t4",
+        "\t\t1000 10 \"处于你的熔火法球 {1} 米范围内时，每秒获得红刃锻造\" divide_by_ten_1dp_if_required 2",
+        "\t\t1000 # \"处于你的熔火法球 {1} 米范围内时，每秒获得红刃锻造\" divide_by_ten_1dp_if_required 2",
+        "\t\t# 10 \"处于你的熔火法球 {1} 米范围内时，每 {0} 秒获得红刃锻造\" milliseconds_to_seconds_2dp_if_required 1 divide_by_ten_1dp_if_required 2",
+        "\t\t# # \"处于你的熔火法球 {1} 米范围内时，每 {0} 秒获得红刃锻造\" milliseconds_to_seconds_2dp_if_required 1 divide_by_ten_1dp_if_required 2"
+      ],
+      "1 skill_effect_duration": [
+        "\t1",
+        "\t\t# table_only \"熔火法球持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 skill_specific_stat_description_mode": [
+        "\t1",
+        "\t\t# \"红刃锻造使[Strike|打击][Trigger|触发]一次闪焰\""
+      ],
+      "1 base_skill_effect_duration": [
+        "\t2",
+        "\t\t1000 \"熔火法球的持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"熔火法球的持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/frozen_locus/statset_0.csd": {
+      "1 active_skill_cold_damage_+%_final": [
+        "\t1",
+        "\t\t# gem_quality \"[Cold|冰霜]伤害总增 {0}%\""
+      ],
+      "1 base_number_of_frozen_locus_allowed": [
+        "\t2",
+        "\t\t1 \"[IceCrystals|冰晶][Limit|上限]为 {0} 个\"",
+        "\t\t2|# \"[IceCrystals|冰晶][Limit|上限]为 {0} 个\""
+      ],
+      "1 base_skill_effect_duration": [
+        "\t2",
+        "\t\t1000 \"[IceCrystals|冰晶]持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"[IceCrystals|冰晶]持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "2 frost_wall_maximum_life frozen_locus_crystal_display_stat": [
+        "\t3",
+        "\t\t# # table_only \"[IceCrystals|冰晶]生命上限@{0}\"",
+        "\t\t1|# # \"[IceCrystals|冰晶]的生命上限为 {0}\"",
+        "\t\t1|# # \"[IceCrystals|冰晶]的生命上限为 {0}\""
+      ],
+      "1 number_of_frozen_locus_allowed": [
+        "\t1",
+        "\t\t# table_only \"[IceCrystals|冰晶][Limit|上限]@{0}\""
+      ],
+      "1 skill_ground_effect_duration": [
+        "\t1",
+        "\t\t# table_only \"[IceCrystals|冰晶]持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/kinetic_overload.csd": {
+      "1 active_skill_secondary_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"锥形范围长度@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_secondary_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"锥形范围长度为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"锥形范围长度为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 always_light_stun": [
+        "\t1",
+        "\t\t# \"[Hit|击中]造成[LightStun|轻度晕眩]\""
+      ],
+      "1 damage_+%_final_per_5%_heavy_stun_threshold_buildup": [
+        "\t1",
+        "\t\t# \"你每有 5% [HeavyStunPlayer|重度晕眩]积蓄值，造成的伤害总增 {0}%\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/mana_tempest.csd": {
+      "1 trigger_eternal_mana_tempest_chance_%": [
+        "\t1",
+        "\t\t# \"使用魔力[Flask|药剂]时[Trigger|触发]风暴，持续 8 秒\\n风暴激活时使用魔力[Flask|药剂]会刷新\\n风暴的持续时间，并使其[Buff|增益]效果提高 10%\""
+      ],
+      "1 mana_costing_lightning_spells_number_of_additional_beam_chains": [
+        "\t3",
+        "\t\t# table_only \"使[Lightning|闪电][Spell|法术][Chain|连锁]@{0}\"",
+        "\t\t1 \"增益状态使消耗魔力的[Lightning|闪电][Spell|法术]额外[Chain|连锁]一次\"",
+        "\t\t2|# \"增益状态使消耗魔力的[Lightning|闪电][Spell|法术]额外[Chain|连锁] {0} 次\""
+      ],
+      "1 mana_costing_lightning_spells_number_of_additional_beam_splits": [
+        "\t3",
+        "\t\t# table_only \"额外[Chain|连锁]目标@{0}\"",
+        "\t\t1 \"增益使消耗魔力的[Lightning|闪电][Spell|法术]在[Chain|连锁]时还会[Chain|连锁]到 {0:+d} 个目标，但不会由这些目标继续[Chain|连锁]\"",
+        "\t\t# \"增益使消耗魔力的[Lightning|闪电][Spell|法术]在[Chain|连锁]时还会[Chain|连锁]到 {0:+d} 个目标，但不会由这些目标继续[Chain|连锁]\""
+      ],
+      "1 mana_costing_lightning_spells_projectiles_fork": [
+        "\t2",
+        "\t\t# table_only \"使[Lightning|闪电][Spell|法术]的[Projectile|投射物][Fork|分叉]\"",
+        "\t\t# \"[Empowered|被强化]的[Lightning|闪电][Spell|法术]的[Projectile|投射物][Fork|分叉]\""
+      ],
+      "1 mana_tempest_empowered_spells_split_to_X_additional_targets": [
+        "\t3",
+        "\t\t# table_only \"[Empowered|被强化]法术[Split|分裂]数量@{0}\"",
+        "\t\t1 \"[Empowered|被强化]法术[Split|分裂]到 {0} 个额外目标\"",
+        "\t\t2|# \"[Empowered|被强化]法术[Split|分裂]到 {0} 个额外目标\""
+      ],
+      "1 mana_tempest_mana_cost_%_to_add_to_cost_per_second": [
+        "\t2",
+        "\t\t# table_only \"消耗的魔力和生命加入消耗@{0}%\"",
+        "\t\t# \"在风暴中消耗魔力和生命的 {0}%\\n加入该技能的每秒魔力消耗\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/molten_blast/statset_0.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"爆炸范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_attack_speed_+%_final_while_dual_wielding": [
+        "\t2",
+        "\t\t1|# \"[DualWield|双持]时发射的[Projectile|投射物]数量翻倍，由两把武器分摊，且攻击速度总增 {0}%\"",
+        "\t\t#|-1 \"[DualWield|双持]时发射的[Projectile|投射物]数量翻倍，由两把武器分摊，且攻击速度总降 {0}%\" negate 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"爆炸范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"爆炸范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/thrashing_vines.csd": {
+      "1 plant_skill_damage_+%_final_when_wet": [
+        "\t2",
+        "\t\t1|# table_only \"[Plant|植物蔓生]藤蔓总增伤害@{0}%\"",
+        "\t\t1|# \"[Plant|植物蔓生]藤蔓造成伤害总增 {0}%\""
+      ],
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"藤蔓长度@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t4",
+        "\t\t10 gem_quality \"藤蔓长度为 {0:+d} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# gem_quality \"藤蔓长度为 {0:+d} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t10 \"藤蔓长度为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"藤蔓长度为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_tertiary_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"藤蔓生长范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"藤蔓生长范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_tertiary_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"藤蔓生长范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 awakened_forest_area_of_effect_+%_final_when_wet": [
+        "\t2",
+        "\t\t1|# table_only \"[Plant|植物蔓生]藤蔓总增大小@{0}%\"",
+        "\t\t1|# \"[Plant|植物蔓生]藤蔓大小总增 {0}%\""
+      ],
+      "1 number_of_awakened_forests_allowed": [
+        "\t1",
+        "\t\t# table_only \"藤蔓生长范围限制@{0}\""
+      ],
+      "1 skill_effect_duration": [
+        "\t1",
+        "\t\t# table_only \"藤蔓持续生长时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 virtual_thrashing_vines_retarget_cooldown_ms": [
+        "\t1",
+        "\t\t# table_only \"藤蔓面朝每个目标间隔@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 base_skill_effect_duration": [
+        "\t1",
+        "\t\t# \"藤蔓持续生长 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 awakened_forest_spawn_vines_per_X%_cast_time": [
+        "\t2",
+        "\t\t# table_only \"基于施法时间的藤蔓生成间隔@{0}%\"",
+        "\t\t# \"藤蔓生成间隔为该技能施法时间的 {0}%\""
+      ],
+      "1 thrashing_vines_base_retarget_frequency_ms": [
+        "\t2",
+        "\t\t1000 \"藤蔓会面朝附近的目标生长，每个目标最多\\n每秒触发一次\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"藤蔓会面朝附近的目标生长，每个目标最多\\n每 {0} 秒触发一次\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 skill_specific_stat_description_mode": [
+        "\t1",
+        "\t\t# \"修正施法速度的词缀也可以作用于藤蔓逐个转向目标的间隔时间\""
+      ],
+      "1 base_number_of_awakened_forests_allowed": [
+        "\t2",
+        "\t\t1 \"藤蔓生长范围[Limit|上限]为 {0}\"",
+        "\t\t2|# \"藤蔓生长范围[Limit|上限]为 {0}\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_corrupting_cry.csd": {
+      "1 add_buff_to_target_skill_number_of_corrupted_blood_debuffs_to_inflict": [
+        "\t1",
+        "\t\t2|# \"施加 {0} 层[CorruptedBlood|腐化之血]减益\""
+      ],
+      "1 base_physical_damage_to_deal_per_minute": [
+        "\t1",
+        "\t\t1|# \"[CorruptedBlood|腐化之血]每秒造成 {0} [Physical|物理]伤害\" per_minute_to_per_second 1"
+      ],
+      "2 base_skill_effect_duration quality_display_base_skill_effect_duration_is_gem": [
+        "\t2",
+        "\t\t1000 # \"[CorruptedBlood|腐化之血]的持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t!0 # \"[CorruptedBlood|腐化之血]的持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 skill_effect_duration": [
+        "\t1",
+        "\t\t# table_only \"[CorruptedBlood|腐化之血]持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 support_corrupting_cry_apply_corrupted_blood_+%_final_permyriad_per_10_upfront_life_cost_of_triggering_skill": [
+        "\t1",
+        "\t\t1|# \"[Trigger|触发]技能每有 10 点生命预支花费，施加的[CorruptedBlood|腐化之血]总增 {0}%\" divide_by_one_hundred 1"
+      ],
+      "1 support_corrupting_cry_corrupted_blood_inflicted_on_uniques_+%_final": [
+        "\t2",
+        "\t\t1|# \"对[Rarity|传奇]敌人施加的[CorruptedBlood|腐化之血]总增 {0}%\"",
+        "\t\t#|-1 \"对[Rarity|传奇]敌人施加的[CorruptedBlood|腐化之血]总降 {0}%\" negate 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_pillar_of_flame.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"烈焰之柱范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"烈焰之柱范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"烈焰之柱范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 never_ignite": [
+        "\t1",
+        "\t\t1|# \"无法[Ignite|点燃]\""
+      ],
+      "1 support_flame_pillar_fire_damage_equal_to_%_of_remaining_ignite_damage": [
+        "\t2",
+        "\t\t100 \"烈焰之柱造成不可增幅的[Fire|火焰]伤害，等同于[Consume|已消耗][Ignite|点燃]的最高预期剩余伤害\"",
+        "\t\t# \"烈焰之柱造成不可增幅的[Fire|火焰]伤害，等同于[Consume|已消耗][Ignite|点燃]的最高预期剩余伤害的 {0}%\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_winnowing_flame_pillars.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"烈焰之柱范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"烈焰之柱范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"烈焰之柱范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 unique_flame_pillar_fire_damage_equal_to_%_of_remaining_ignite_damage": [
+        "\t2",
+        "\t\t100 \"恐怖燃炎造成不可增幅的[Fire|火焰]伤害，等同于[Consume|已消耗][Ignite|点燃]的最高预期剩余伤害\"",
+        "\t\t# \"恐怖燃炎造成不可增幅的[Fire|火焰]伤害，等同于[Consume|已消耗][Ignite|点燃]的最高预期剩余伤害的 {0}%\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/whispers_of_the_damned.csd": {
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"战吼范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"战吼范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 base_skill_effect_duration": [
+        "\t2",
+        "\t\t# gem_quality \"命运相连持续时间 {0:+d} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"使敌人的命运相连，持续 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 dark_whispers_cry_share_%_damage": [
+        "\t2",
+        "\t\t1|# table_only \"羁绊目标受到[Chaos|混沌]伤害时的生命损失@{0}%\"",
+        "\t\t1|# \"羁绊目标受到[Chaos|混沌]伤害时，使其他羁绊目标失去等同于受到伤害 {0}% 的生命\""
+      ],
+      "2 dark_whispers_cry_damage_shared_per_affected_target_+%_final dark_whispers_cry_damage_shared_per_affected_target_+%_final_min": [
+        "\t2",
+        "\t\t#|-1 #|-1 table_only \"每个羁绊目标受到的生命损失总降（上限）@{0}%（{1}%）\" negate 1 negate 2",
+        "\t\t#|-1 #|-1 \"每有一个羁绊目标，生命损失总降 {0}%，最多降低 {1}%\" negate 1 negate 2"
+      ],
+      "2 warcry_empowers_per_X_monster_power warcry_empowers_per_X_monster_power_mp_cap": [
+        "\t3",
+        "\t\t# # table_only \"每次[Empowered|被强化][Attack|攻击]需要的敌人[Power|威力值]（上限）@{0}（{1}）\"",
+        "\t\t1 # \"范围内敌人每有一点[Power|威力值]，[Empowered|被强化]一次[Attack|攻击]，\\n最多计算 {1} 点[Power|威力值]\"",
+        "\t\t# # \"范围内敌人每有 {0} 点[Power|威力值]，[Empowered|被强化]一次[Attack|攻击]，\\n最多计算 {1} 点[Power|威力值]\""
+      ],
+      "1 dark_whispers_cry_gain_all_damage_%_as_chaos": [
+        "\t3",
+        "\t\t# gem_quality \"[Empowered|被强化][Attack|攻击][Gain|获得]等同于 {0:+d}% 伤害的额外[Chaos|混沌]伤害\"",
+        "\t\t# table_only \"[Empowered|被强化][Attack|攻击][Gain|获得]额外[Chaos|混沌]伤害@{0}%\"",
+        "\t\t# \"[Empowered|被强化][Attack|攻击][Gain|获得]等同于 {0}% 伤害的额外[Chaos|混沌]伤害\""
+      ],
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"战吼范围@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 skill_effect_duration": [
+        "\t1",
+        "\t\t# table_only \"命运共享持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/stat_descriptions.csd": {
+      "1 skill_repeat_count": [
+        "\t2",
+        "\t\t1 \"技能可重复施放 1 次\"",
+        "\t\t2|# \"技能可重复施放 {0} 次\""
+      ],
+      "1 spell_repeat_count": [
+        "\t2",
+        "\t\t1 \"法术可重复施放 1 次\"",
+        "\t\t2|# \"法术可重复施放 {0} 次\""
+      ],
+      "1 attack_repeat_count": [
+        "\t2",
+        "\t\t1 \"{0} 个额外目标\"",
+        "\t\t2|# \"{0} 个额外目标\""
+      ],
+      "1 hits_ignore_enemy_fire_resistance": [
+        "\t1",
+        "\t\t# \"[Hit|击中]无视敌人的[Fire|火焰]抗性\""
+      ],
+      "1 poison_on_ambushing_hit": [
+        "\t1",
+        "\t\t# \"[Ambushing|伏击][Hit|击中]造成[Poison|中毒]\""
+      ],
+      "1 recover_4_life_per_30_life_regeneration_per_minute_every_4_seconds": [
+        "\t1",
+        "\t\t1|# \"每 4 秒，你每秒每拥有 0.5 点来自再生的生命回复，便回复 4 点生命\""
+      ],
+      "1 strike_skills_used_with_finality_perform_a_final_strike_if_they_have_one": [
+        "\t1",
+        "\t\t# \"[DNT-UNUSED]拥有[Finality|绝杀]时，若可能，使用的[Strike|打击]技能必定发动一次[FinalStrike|终结打击]\""
+      ]
+    }
+  }
+}

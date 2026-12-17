@@ -1,0 +1,1442 @@
+{
+  "schema_version": 1,
+  "description": "常见漏译词条官方简体补译词典（按英文ID+英文原串动态匹配，仅当当前值仍等于英文原串时回填，零硬编码行号）",
+  "tables": {
+    "activeskills.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        16,
+        290
+      ],
+      "entries": [
+        {
+          "id": "tornado_shot",
+          "en": "Fire a skyward shot that whips up a Tornado where it lands, dealing [Physical] damage over time and [Hinder|Hindering] enemies standing in it. Arrows, thrown [Spear|Spears] and [Crossbow] bolts fired at the Tornado are sucked into it, causing the Tornado to spit out a ring of copied [Projectile|Projectiles]. Copied [Projectile|Projectiles] cannot be copied again, even by further Tornados. [Return|Returning] [Projectile|Projectiles] cannot be copied.",
+          "cn": "朝空中射出一支箭矢，在落点扇起一阵龙卷风，持续造成[Physical|物理]伤害，并[Hinder|缓速]其中的敌人。射向龙卷风的箭矢、投掷的[Spear|战矛]和[Crossbow|战弩]的弩箭会被卷入其中，使龙卷风向外射出复制的环形[Projectile|投射物]。复制的[Projectile|投射物]无法再被复制，也无法被其他龙卷风复制。[Return|返回]的[Projectile|投射物]无法被复制。",
+          "ref_col": 16
+        },
+        {
+          "id": "tornado_shot",
+          "en": "Create a Tornado that fires out copies of [Projectile|Projectiles].",
+          "cn": "产生一阵龙卷风，发射[Projectile|投射物]的复制。",
+          "ref_col": 290
+        },
+        {
+          "id": "blazing_vortex",
+          "en": "Fire a skyward shot that whips up a fiery Vortex where it lands, dealing [Fire] damage over time and [Hinder|Hindering] enemies standing in it. Arrows, thrown [Spear|Spears] and [Crossbow] bolts fired at the Vortex are sucked into it, causing the Vortex to spit out a ring of copied [Projectile|Projectiles]. Vortices last for a duration, or until they have copied a number of [Projectile|Projectiles]. Copied [Projectile|Projectiles] can be copied by other Vortices. [Return|Returning] [Projectile|Projectiles] cannot be copied.",
+          "cn": "朝空中射击，在落点卷起炽焰漩涡，持续造成[Fire|火焰]伤害，并[Hinder|缓速]站在其中的敌人。射向漩涡的箭矢、投出的[Spear|战矛]和[Crossbow|战弩]弩箭会被卷入，使漩涡向四周喷出一圈复制的[Projectile|投射物]。漩涡会持续一段时间，或在复制一定数量的[Projectile|投射物]后消失。复制的[Projectile|投射物]也可被其他漩涡复制。[Return|返回]的[Projectile|投射物]无法被复制。",
+          "ref_col": 16
+        },
+        {
+          "id": "blazing_vortex",
+          "en": "Create a burning Vortex that fires out copies of [Projectile|Projectiles].",
+          "cn": "创造一个炽焰漩涡，向外发射复制的[Projectile|投射物]。",
+          "ref_col": 290
+        },
+        {
+          "id": "contagion",
+          "en": "Afflict a single enemy with a [Debuff] that deals [Chaos|Chaos] damage over time. If the enemy dies while affected by Contagion, it spreads itself, [Curse|Curses], and other [Chaos|Chaos] damage over time [Debuff|Debuffs] on the target to nearby enemies. Each [Poison] [AilmentSpread|Spread] this way is spread to one target in range, other spread [Debuff|Debuffs] are spread to all targets. Reanimating or detonating a corpse affected by Contagion will cause the [Minion] or explosion to spread Contagion on hit.",
+          "cn": "对单个敌人施加一个[Debuff|减益]，持续造成[Chaos|混沌]伤害。若敌人在受到瘟疫影响时死亡，瘟疫自身及该敌人身上的[Curse|诅咒]和其他造成持续[Chaos|混沌]伤害的[Debuff|减益]会传播给附近敌人。以此方式[AilmentSpread|传播]的每个[Poison|中毒]只会传给范围内的一个目标，其他传播的[Debuff|减益]则会传给所有目标。复活或引爆受瘟疫影响的灵柩后，产生的[Minion|召唤生物]或爆炸会在击中时传播瘟疫。",
+          "ref_col": 16
+        },
+        {
+          "id": "contagion",
+          "en": "Afflict an enemy with a spreading [Chaos] damage over time [Debuff].",
+          "cn": "对敌人施加扩散的持续[Chaos|混沌]伤害[Debuff|减益状态]。",
+          "ref_col": 290
+        },
+        {
+          "id": "kinetic_overload",
+          "en": "Raise your [Crossbow] to [Block] all incoming [Block|Blockable] hits. While your [Crossbow] is raised [Block|Blocked] [Hit|Hits] build up [HeavyStunPlayer|Heavy Stun] on you. Releasing shortly after you [Block] a [Hit] creates a kinetic blast, dealing [Physical] damage to enemies in front of you. Deals more damage based on your [HeavyStunPlayer|Heavy Stun Buildup].",
+          "cn": "举起你的[Crossbow|战弩]以[Block|格挡]所有来袭的[Block|可格挡]击中。举起[Crossbow|战弩]期间，[Block|格挡]的[Hit|击中]会为你积累[HeavyStunPlayer|重度晕眩]。在[Block|格挡]一次[Hit|击中]后短时间内松开会释放动能爆破，对前方敌人造成[Physical|物理]伤害。根据你的[HeavyStunPlayer|重度晕眩积蓄]获得伤害总增。",
+          "ref_col": 16
+        },
+        {
+          "id": "kinetic_overload",
+          "en": "Raise your [Crossbow] to [Block] incoming [Hit|Hits] from the front. Fires a kinetic blast if lowered after [Block|Blocking] a [Hit].",
+          "cn": "举起你的[Crossbow|战弩]以[Block|格挡]前方来袭的[Hit|击中]，在[Block|格挡]一次[Hit|击中]后放下战弩会释放动能爆破。",
+          "ref_col": 290
+        },
+        {
+          "id": "raging_spirits",
+          "en": "While active, [Fire|Fire] [Spell|Spells] you or your [Meta] [Minion|Minions] use will also summon Raging Spirits, which are short-lived flaming skulls that rush at nearby enemies and rapidly [Attack|Attack] them, ignoring commands. Enemies will not directly engage these [Minion|Minions], and can pass through them.",
+          "cn": "激活时，你或你的[Meta|元技能][Minion|召唤生物]使用的[Fire|火焰][Spell|法术]还会召唤愤怒狂灵，这些只能存在极短时间的炽焰骷髅会无视命令，冲至附近敌人身边并快速[Attack|攻击]。敌人不会直接攻击这些[Minion|召唤生物]，并可以穿越它们。",
+          "ref_col": 16
+        },
+        {
+          "id": "eviscerate",
+          "en": "Consumes your [Charges|Frenzy Charges] to teleport to enemies around you and [Strike] them. Killing blows [Dismember] enemies and prolong the Skill use, causing you to teleport and [Strike] even more times in a larger area.",
+          "cn": "消耗你的[Charges|狂怒球]，传送至周围敌人身边并对其发动[Strike|打击]。击杀敌人时会[Dismember|肢解]敌人并延长此次技能的使用，使你在更大范围内传送并[Strike|打击]更多次。",
+          "ref_col": 16
+        },
+        {
+          "id": "eviscerate",
+          "en": "Consumes your [Charges|Frenzy Charges] to teleport to enemies around you and [Strike] them. Killing blows [Dismember] enemies and prolong the Skill use.",
+          "cn": "消耗你的[Charges|狂怒球]，传送至周围敌人身边并对其发动[Strike|打击]。击杀敌人时会[Dismember|肢解]敌人并延长此次技能的使用。",
+          "ref_col": 290
+        },
+        {
+          "id": "mounted_charge",
+          "en": "Build [Glory] by [Attack|Attacking] enemies. When you have maximum [Glory], you may [Channelling|Channel] to ride into battle on the Liberator's Chariot, causing significant [Stun] buildup and exploding when crashing into obstacles. Provides a [Banner] [Aura] while [Channelling] which is placed when the charge ends. The speed of this Skill is affected by movement speed instead of [Attack] speed.",
+          "cn": "通过[Attack|攻击]敌人积累[Glory|荣耀]。[Glory|荣耀]达到上限时，可[Channelling|持续吟唱]，驾乘解放者战车冲入战场，造成大量[Stun|晕眩]积蓄，并在撞上障碍物时爆炸。[Channelling|持续吟唱]期间提供[Banner|旗帜][Aura|光环]，冲锋结束时放置该旗帜。此技能的速度受移动速度影响，而非[Attack|攻击]速度。",
+          "ref_col": 16
+        },
+        {
+          "id": "mounted_charge",
+          "en": "Build [Glory] to ride into battle on the Liberator's Chariot, exploding when crashing into obstacles to cause significant, damage, [Stun] buildup and leave behind a [Banner].",
+          "cn": "积累[Glory|荣耀]驾乘解放者战车冲入战场，撞上障碍物时发生爆炸，造成高额伤害与[Stun|晕眩]积蓄，并留下一面[Banner|旗帜]。",
+          "ref_col": 290
+        },
+        {
+          "id": "summon_spirit_of_ngamahu",
+          "en": "While active, manifest a Spirit of Ngamahu when you or your [Meta] [Minion|Minions] [Hit] enemies with [AncestralBoost|Ancestrally Boosted] [Fire] [Spell|Spells]. Spirits of Ngamahu seek out enemies and cast your Ancestral Flame spell.",
+          "cn": "激活时，当你或你的[Meta|元技能][Minion|召唤生物]以[AncestralBoost|先祖加持]的[Fire|火焰][Spell|法术][Hit|击中]敌人时，显化出一个努葛玛呼之灵。努葛玛呼之灵会寻找敌人，并施放你的先祖烈焰法术。",
+          "ref_col": 16
+        },
+        {
+          "id": "whispers_of_the_damned",
+          "en": "Whisper a malediction that condemns all who hear it to a shared fate. [Chaos] damage dealt to one linked target causes every other linked targets to [LifeLoss|Lose Life] equal to a portion the [Chaos] damage dealt. Also [Empowered|Empowers] subsequent [Attack|Attacks] you use or [Trigger] to deal extra [Chaos] damage. Does not break [Stealth].",
+          "cn": "低语一道恶咒，使所有闻听者共赴同一命运。对一名被链接目标造成的[Chaos|混沌]伤害，会使其他所有被链接目标遭受[LifeLoss|生命损失]，其数值等同于所造成[Chaos|混沌]伤害的一部分。同时[Empowered|强化]你后续使用或[Trigger|触发]的[Attack|攻击]以造成额外[Chaos|混沌]伤害。不会打破[Stealth|潜行]状态。",
+          "ref_col": 16
+        },
+        {
+          "id": "whispers_of_the_damned",
+          "en": "Bind enemies' fates together causing [Chaos] damage they take to be shared, and [Empowered|Empower] your [Attack|Attacks] to deal extra [Chaos] damage.",
+          "cn": "将敌人的命运绑定在一起，使其受到的[Chaos|混沌]伤害被共享，并[Empowered|强化]你的[Attack|攻击]以造成额外[Chaos|混沌]伤害。",
+          "ref_col": 290
+        },
+        {
+          "id": "duplicity",
+          "en": "Prepare yourself to bait an attack and take advantage. The next time a nearby enemy would [Hit] you, [EngulfedInDarkness|Engulf] them and all nearby enemies in Darkness, and teleport behind them in [Stealth], leaving a [Shade] in your position to take the [Hit] instead and retaliate. Avoiding damage in this way causes you to accumulate [HeavyStunPlayer|Heavy Stun] buildup, and none of this Skill's other effects will occur if the [Hit] [HeavyStunPlayer|Heavy Stuns] you.",
+          "cn": "做好准备，引诱敌人攻击并伺机反制。附近敌人下一次即将[Hit|击中]你时，以黑暗[EngulfedInDarkness|吞噬]该敌人及其周围的所有敌人，并以[Stealth|潜行]状态传送至该敌人身后，在你原先的位置留下 1 个[Shade|幽影]，代你承受此次[Hit|击中]并反击。通过这种方式避免伤害，会使你积累[HeavyStunPlayer|重度晕眩]积蓄。若此次[Hit|击中]使你受到[HeavyStunPlayer|重度晕眩]，此技能的其他效果均不会生效。",
+          "ref_col": 16
+        },
+        {
+          "id": "duplicity",
+          "en": "Bait an enemy to [Hit] you, teleporting behind them and entering [Stealth] while a [Shade] takes the [Hit] instead and retaliates.",
+          "cn": "诱使 1 个敌人[Hit|击中]你，传送至其身后并进入[Stealth|潜行]状态，同时 1 个[Shade|幽影]将替你承受该[Hit|击中]并进行反击。",
+          "ref_col": 290
+        },
+        {
+          "id": "tempest_of_the_mutewind",
+          "en": "Coat your weapon in frost and hurl it at the target location, enveloping it in an icy Tempest. Non-[Return|Returning] [Projectile|Projectiles] that touch the Tempest are copied and [Trigger] a burst of ice at the end of their flight. [Slam|Slamming] the Tempest [Trigger|Triggers] bursts of ice under nearby enemies. Reusing this Skill recalls your weapon.",
+          "cn": "使武器覆上冰霜并掷向目标位置，将其包裹在冰霜风暴中。接触风暴的非[Return|返回][Projectile|投射物]会被复制，并在飞行结束时[Trigger|触发]冰霜爆发。对风暴施展[Slam|猛击]会在附近敌人脚下[Trigger|触发]冰霜爆发。再次使用此技能可召回武器。",
+          "ref_col": 16
+        },
+        {
+          "id": "tempest_of_the_mutewind",
+          "en": "Throw your weapon to create an icy Tempest that enhances your [Projectile|Projectiles] and [Trigger|Triggers] icy bursts under nearby enemies when the Tempest is [Slam|Slammed].",
+          "cn": "掷出手中的武器，创造一场可强化你的[Projectile|投射物]的冰霜风暴。风暴受到[Slam|猛击]时会在附近敌人脚下[Trigger|触发]冰霜爆发。",
+          "ref_col": 290
+        },
+        {
+          "id": "spirits_of_solerai",
+          "en": "While active, [Fire|Fire] [Spell|Spells] you or your [Meta] [Minion|Minions] use will also manifest a Spirit of Solerai for a short time. These invulnerable Spirits seek out enemies and cast your Spiritfire Spell.",
+          "cn": "激活时，你或你的[Meta|元技能][Minion|召唤生物]使用的[Fire|火焰][Spell|法术]还会显化出一个索瑞之灵，持续一小段时间。这些无法受到伤害的灵体会寻找敌人，并施放你的灵焰法术。",
+          "ref_col": 16
+        }
+      ]
+    },
+    "worldareas.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "MapEpitaph",
+          "en": "Epitaph",
+          "cn": "幽殇之园",
+          "ref_col": 8
+        },
+        {
+          "id": "MapGhetto",
+          "en": "Ghetto",
+          "cn": "贫民窟",
+          "ref_col": 8
+        },
+        {
+          "id": "MapSeptic",
+          "en": "Septic",
+          "cn": "污水处理场",
+          "ref_col": 8
+        },
+        {
+          "id": "MapCabaret",
+          "en": "Cabaret",
+          "cn": "歌舞厅",
+          "ref_col": 8
+        },
+        {
+          "id": "MapCloister",
+          "en": "Cloister",
+          "cn": "修道院回廊",
+          "ref_col": 8
+        },
+        {
+          "id": "MapDomicile",
+          "en": "Domicile",
+          "cn": "宅邸",
+          "ref_col": 8
+        },
+        {
+          "id": "MapMausoleum",
+          "en": "Mausoleum",
+          "cn": "王陵",
+          "ref_col": 8
+        },
+        {
+          "id": "MapWharf",
+          "en": "Wharf",
+          "cn": "码头",
+          "ref_col": 8
+        },
+        {
+          "id": "MapPlaza",
+          "en": "Plaza",
+          "cn": "广场",
+          "ref_col": 8
+        },
+        {
+          "id": "MapAcademy",
+          "en": "Epitaph",
+          "cn": "幽殇之园",
+          "ref_col": 8
+        }
+      ]
+    },
+    "baseitemtypes.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        32
+      ],
+      "entries": [
+        {
+          "id": "Metadata/Items/Currency/ConquerorsReforgeWeaponModTier",
+          "en": "Sanguar Resin",
+          "cn": "血壤树脂",
+          "ref_col": 32
+        },
+        {
+          "id": "Metadata/Items/Currency/ConquerorsReforgeArmourModTier",
+          "en": "Sanguar Thread",
+          "cn": "血壤丝线",
+          "ref_col": 32
+        },
+        {
+          "id": "Metadata/Items/Currency/ConquerorsReforgeJewelleryModTier",
+          "en": "Sanguar Oil",
+          "cn": "血壤圣油",
+          "ref_col": 32
+        },
+        {
+          "id": "Metadata/Items/QuestItems/Gallows/Conquerors/CrimsonIron",
+          "en": "Sanguar Resin",
+          "cn": "血壤树脂",
+          "ref_col": 32
+        },
+        {
+          "id": "Metadata/Items/Currency/ConquerorsReforgeWeaponLowQuest",
+          "en": "Sanguar Resin",
+          "cn": "血壤树脂",
+          "ref_col": 32
+        }
+      ]
+    },
+    "passiveskills.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        50
+      ],
+      "entries": [
+        {
+          "id": "duelist30",
+          "en": "Bladekeeper",
+          "cn": "护刃者",
+          "ref_col": 50
+        },
+        {
+          "id": "duelist33",
+          "en": "Throne of Blades",
+          "cn": "刀刃王座",
+          "ref_col": 50
+        },
+        {
+          "id": "duelist36",
+          "en": "Blademaster",
+          "cn": "刀刃大师",
+          "ref_col": 50
+        },
+        {
+          "id": "duelist39",
+          "en": "Perpetual Motion",
+          "cn": "永动机",
+          "ref_col": 50
+        }
+      ]
+    },
+    "keywordpopups.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8,
+        16,
+        32
+      ],
+      "entries": [
+        {
+          "id": "WeaponSets",
+          "en": "Weapon Sets",
+          "cn": "武器组",
+          "ref_col": 8
+        },
+        {
+          "id": "WeaponSets",
+          "en": "Your character has two Weapon Sets that can be used independently by equipping items into both sets.\r\n\r\nBy default your Skills will use the currently active Weapon Set if possible, or automatically swap to your other Weapon Set if required to use the Skill. You can also specify the Weapon Set you want to automatically swap to for each Skill in that Skill's information panel.\r\n\r\nIn addition to changing your active items, Weapon Sets also have [WeaponSetPassiveSkillPoints|dedicated Passive Skill Points] that can be allocated differently in each Weapon Set.\r\n\r\nWeapon Sets can have differing amounts of available [Spirit], due to weapons with Spirit (such as [Sceptre|Sceptres]), [WeaponSetPassiveSkillPoints|Weapon Set Passive Skills], or [Persistent] Skills that are active in specific Weapon Sets.",
+          "cn": "你的角色有两个武器组，可在每个组中独立装备物品。\r\n\r\n默认情况下，技能会尽可能使用当前激活的武器组，或在需要时自动切换。你也可在技能信息面板中为每个技能指定要自动切换的武器组。\r\n\r\n武器组除了改变激活的装备外，还有各自的[WeaponSetPassiveSkillPoints|天赋点配置]，你可分别为两个武器组配置天赋点数。\r\n\r\n武器组可能具有不同数量的[Spirit|精魂]，这取决于具有精魂的武器（如[Sceptre|权杖]）、[WeaponSetPassiveSkillPoints|武器组天赋技能]或在特定武器组中激活的[Persistent|持续]技能。",
+          "ref_col": 16
+        },
+        {
+          "id": "WeaponSets",
+          "en": "Your character has two Weapon Sets that can be used independently by equipping items into both sets.\r\n\r\nBy default your Skills will use the currently active Weapon Set if possible, or automatically swap to your other Weapon Set if required to use the Skill. You can also specify the Weapon Set you want to automatically swap to for each Skill in that Skill's setting menu.\r\n\r\nIn addition to changing your active items, Weapon Sets also have [WeaponSetPassiveSkillPoints|dedicated Passive Skill Points] that can be allocated differently in each Weapon Set.\r\n\r\nWeapon Sets can have differing amounts of available [Spirit], due to weapons with Spirit (such as [Sceptre|Sceptres]), [WeaponSetPassiveSkillPoints|Weapon Set Passive Skills], or [Persistent] Skills that are active in specific Weapon Sets.",
+          "cn": "你的角色有两个武器组，可在每个组中独立装备物品。\r\n\r\n默认情况下，技能会尽可能使用当前激活的武器组，或在需要时自动切换。你也可在技能设置菜单中为每个技能指定要自动切换的武器组。\r\n\r\n武器组除了改变激活的装备外，还有各自的[WeaponSetPassiveSkillPoints|天赋点配置]，你可分别为两个武器组配置天赋点数。\r\n\r\n武器组可能具有不同数量的[Spirit|精魂]，这取决于具有精魂的武器（如[Sceptre|权杖]）、[WeaponSetPassiveSkillPoints|武器组天赋技能]或在特定武器组中激活的[Persistent|持续]技能。",
+          "ref_col": 32
+        },
+        {
+          "id": "ReadyStance",
+          "en": "Ready Stance",
+          "cn": "就绪姿态",
+          "ref_col": 8
+        },
+        {
+          "id": "ReadyStance",
+          "en": "Some [Sword] Skills can be held down to enter a [Channelling|Channelled] Ready Stance after the Skill ends. Many [Sword] Skills have more powerful effects if used while in Ready Stance. Skills may also be able to place you in Blood or Sand Stance, from which specific Skills gain additional benefits. These stances otherwise function identically to, and count as, Ready Stance. \r\n\r\nA Skill which could benefit from Blood or Sand Stance will only benefit from a single stance unless [DualWield|Dual Wielding]. If multiple stances could be chosen when not [DualWield|Dual Wielding], [WeaponSets|Weapon Set] 1 will prioritise Blood, and [WeaponSets|Weapon Set] 2 will prioritise Sand.\r\n\r\nUsing a Skill normally breaks you out of Ready Stance, but [Warcry|Warcries] and [Mark|Marks] maintain Ready Stance when used.\r\n\r\nReady Stance can be [Channelling|Channelled] indefinitely, but you move more slowly while doing so.",
+          "cn": "某些[Sword|剑]技能可以长按，以在技能结束后进入[Channelling|持续吟唱]的就绪姿态。许多[Sword|剑]技能若在就绪姿态下使用，会拥有更强大的效果。技能也可能使你进入血之姿态或沙之姿态，特定技能会从中获得额外增益。这些姿态在其他方面与就绪姿态功能相同，并视为就绪姿态。\r\n\r\n可受益于血之姿态或沙之姿态的技能只会受益于其中一种姿态，除非你处于[DualWield|双持]状态。若未[DualWield|双持]且有多个姿态可选，[WeaponSets|武器组] 1 会优先选择血之姿态，[WeaponSets|武器组] 2 会优先选择沙之姿态。\r\n\r\n使用技能通常会打破你的就绪姿态，但使用[Warcry|战吼]和[Mark|印记]时会维持就绪姿态。\r\n\r\n就绪姿态可以无限[Channelling|持续吟唱]，但这样做时你移动得更慢。",
+          "ref_col": 16
+        },
+        {
+          "id": "FesteringWounds",
+          "en": "Festering Wounds",
+          "cn": "溃烂伤口",
+          "ref_col": 8
+        },
+        {
+          "id": "FesteringWounds",
+          "en": "[Poison] has 2% more [BuffEffect|Effect] on targets per Festering Wound they have. Targets can have up to 20 Festering Wounds, each of which lasts for 8 seconds by default.",
+          "cn": "目标每有一层溃烂伤口，其身上的[Poison|中毒][BuffEffect|效果]便总增 2%。目标最多可拥有 20 层溃烂伤口，默认每层持续 8 秒。",
+          "ref_col": 16
+        },
+        {
+          "id": "ConquerorsSupplyChest",
+          "en": "Supply Chest",
+          "cn": "补给宝箱",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsSupplyChest",
+          "en": "Supply Chests grant you [ConquerorsSupplies|Supplies].",
+          "cn": "补给宝箱会为你提供[ConquerorsSupplies|补给]。",
+          "ref_col": 16
+        },
+        {
+          "id": "ConquerorsSupplies",
+          "en": "Supplies",
+          "cn": "补给",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsSupplies",
+          "en": "Supplies are used to run Missions and upgrade The Last Bastion.",
+          "cn": "补给用于执行任务并升级最后堡垒。",
+          "ref_col": 16
+        },
+        {
+          "id": "EviscerateAdditionalStrikes",
+          "en": "Eviscerate Additional Strikes",
+          "cn": "剔骨额外打击",
+          "ref_col": 8
+        },
+        {
+          "id": "EviscerateAdditionalStrikes",
+          "en": "[KillingBlow|Killing Blows] with Eviscerate grant additional [Strike|Strikes] for that use of the Skill based on their [Rarity].\r\n\r\n[Rarity|Normal] monsters grant 1 additional [Strike].\r\n[Rarity|Magic] monsters grant 2 additional [Strike|Strikes].\r\n[Rarity|Rare and Unique] monsters grant 3 additional [Strike|Strikes].",
+          "cn": "使用剔骨[KillingBlow|击杀]敌人会根据其[Rarity|稀有度]在此次技能使用中赋予额外的[Strike|打击]。\r\n\r\n[Rarity|普通]怪物赋予 1 次额外[Strike|打击]。\r\n[Rarity|魔法]怪物赋予 2 次额外[Strike|打击]。\r\n[Rarity|稀有和传奇]怪物赋予 3 次额外[Strike|打击]。",
+          "ref_col": 16
+        }
+      ]
+    },
+    "gemeffects.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        32
+      ],
+      "entries": [
+        {
+          "id": "OisinsOathSupport",
+          "en": "Supports any Skill that [Hit|Hits], causing it to [ManaLeech|Leech Mana] based on [ElementalDamage|Elemental] damage instead of [Physical] damage.",
+          "cn": "辅助任意能[Hit|击中]的技能，使其[ManaLeech|魔力偷取]效果改为基于[ElementalDamage|元素]伤害而非[Physical|物理]伤害。",
+          "ref_col": 32
+        },
+        {
+          "id": "ElementalFocusSupport",
+          "en": "Supports any Skill that [Hit|Hits], causing it to deal more [ElementalDamage|Elemental damage] but be unable to inflict [ElementalAilments|Elemental Ailments].",
+          "cn": "辅助任意能[Hit|击中]的技能，造成更高的[ElementalDamage|元素伤害]，但无法施加[ElementalAilments|元素异常状态]。",
+          "ref_col": 32
+        }
+      ]
+    },
+    "endgamemapobjectives.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8,
+        16
+      ],
+      "entries": [
+        {
+          "id": "AbyssDepths",
+          "en": "Complete the Abyssal Depths",
+          "cn": "完成绝望深渊",
+          "ref_col": 8
+        },
+        {
+          "id": "AbyssDepths",
+          "en": "Abyssal Depths Complete",
+          "cn": "绝望深渊已完成",
+          "ref_col": 16
+        },
+        {
+          "id": "Conquerors",
+          "en": "Open all [ConquerorsSupplyChest|Supply Chests]",
+          "cn": "开启所有[ConquerorsSupplyChest|补给宝箱]",
+          "ref_col": 8
+        },
+        {
+          "id": "Conquerors",
+          "en": "All [ConquerorsSupplyChest|Supply Chests] Opened",
+          "cn": "已开启所有[ConquerorsSupplyChest|补给宝箱]",
+          "ref_col": 16
+        }
+      ]
+    },
+    "queststates.datc64": {
+      "ref_id_col": null,
+      "ref_val_cols": [
+        52,
+        89
+      ],
+      "entries": [
+        {
+          "id": "",
+          "en": "Investigate the Blighted Crypt.\nInvestigate the Den of Pleasure.\nLocate the Forbidden Treasure in the Cisterns.",
+          "cn": "调查【菌潮地穴】。\n调查【极乐之巢】。\n在【储水区】中寻找禁忌宝藏。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Investigate the Blighted Crypt\nInvestigate the Den of Pleasure\nLocate the Forbidden Treasure in the Cisterns",
+          "cn": "调查【菌潮地穴】\n调查【极乐之巢】\n在【储水区】中寻找禁忌宝藏",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Investigate the Den of Pleasure.\nLocate the Forbidden Treasure in the Cisterns.",
+          "cn": "调查【极乐之巢】。\n在【储水区】中寻找禁忌宝藏。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Investigate the Den of Pleasure\nLocate the Forbidden Treasure in the Cisterns",
+          "cn": "调查【极乐之巢】\n在【储水区】中寻找禁忌宝藏",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Investigate the Blighted Crypt.\nLocate the Forbidden Treasure in the Cisterns.",
+          "cn": "调查【菌潮地穴】。\n在【储水区】中寻找禁忌宝藏。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Investigate the Blighted Crypt\nLocate the Forbidden Treasure in the Cisterns",
+          "cn": "调查【菌潮地穴】\n在【储水区】中寻找禁忌宝藏",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Investigate the Blighted Crypt.\nInvestigate the Den of Pleasure.",
+          "cn": "调查【菌潮地穴】。\n调查【极乐之巢】。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Investigate the Blighted Crypt\nInvestigate the Den of Pleasure",
+          "cn": "调查【菌潮地穴】\n调查【极乐之巢】",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about the Den of Pleasure.\nSpeak to Rafe to learn what he might know about Forbidden Treasure.",
+          "cn": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。\n与【雷夫】交谈，了解他可能知道的关于禁忌宝藏的消息。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about the Den of Pleasure\nSpeak to Rafe about Forbidden Treasure",
+          "cn": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论极乐之巢\n与【雷夫】谈论禁忌宝藏",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe to learn what he might know about the Den of Pleasure.\nSpeak to Rafe to learn what he might know about Forbidden Treasure.",
+          "cn": "与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。\n与【雷夫】交谈，了解他可能知道的关于禁忌宝藏的消息。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe about the Den of Pleasure\nSpeak to Rafe about Forbidden Treasure",
+          "cn": "与【雷夫】谈论极乐之巢\n与【雷夫】谈论禁忌宝藏",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about Forbidden Treasure.",
+          "cn": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于禁忌宝藏的消息。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about Forbidden Treasure",
+          "cn": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论禁忌宝藏",
+          "ref_col": 89
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about the Den of Pleasure.",
+          "cn": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。",
+          "ref_col": 52
+        },
+        {
+          "id": "",
+          "en": "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about the Den of Pleasure",
+          "cn": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论极乐之巢",
+          "ref_col": 89
+        }
+      ]
+    },
+    "clientstrings.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "WhisperEchoDNDSuffix",
+          "en": "{0} (replies suppressed in DND mode)",
+          "cn": "{0}（勿扰模式下已屏蔽回复）",
+          "ref_col": 8
+        },
+        {
+          "id": "AutoReplyPrefix",
+          "en": "Autoreply: {0}",
+          "cn": "自动回复：{0}",
+          "ref_col": 8
+        },
+        {
+          "id": "ChatSenderStaff",
+          "en": "{0} (Staff)",
+          "cn": "{0} (官方人员)",
+          "ref_col": 8
+        },
+        {
+          "id": "ChatBoxFrom",
+          "en": "From",
+          "cn": "来自",
+          "ref_col": 8
+        },
+        {
+          "id": "RitualStoneFromArea",
+          "en": "From",
+          "cn": "来自",
+          "ref_col": 8
+        },
+        {
+          "id": "MobileSocialLevelAndClass",
+          "en": "{1} (Lvl {0})",
+          "cn": "{1}（等级 {0}）",
+          "ref_col": 8
+        },
+        {
+          "id": "GamepadPlayerContextMenuCharacterInfo",
+          "en": "{0} LVL {1}",
+          "cn": "{0} 等级 {1}",
+          "ref_col": 8
+        },
+        {
+          "id": "UIOptionsSectionTitleHud",
+          "en": "HUD",
+          "cn": "界面",
+          "ref_col": 8
+        },
+        {
+          "id": "MtxLeaderboardMapDeviceAreaNameAndLevel",
+          "en": "{0} (Lvl {1})",
+          "cn": "{0}（等级 {1}）",
+          "ref_col": 8
+        },
+        {
+          "id": "GemRecyclingWindowConfirmationDescriptionSockets",
+          "en": "This Gem has added Support Gem Sockets. Reshaping it will reduce its Socket count to 2.",
+          "cn": "这颗宝石带有额外的辅助宝石插槽。重塑会将其插槽数量降至 2 个。",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateIdle",
+          "en": "Idle",
+          "cn": "空闲",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateTravellingToMap",
+          "en": "Travelling to Map",
+          "cn": "正在前往地图",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateTravellingToCastle",
+          "en": "Travelling to Castle",
+          "cn": "正在返回堡垒",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateProtectingCastle",
+          "en": "Protecting Castle",
+          "cn": "正在守卫堡垒",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateRunningMap",
+          "en": "Running Map",
+          "cn": "正在攻略地图",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateInsufficientPower",
+          "en": "<red>{Paused: Insufficient troops to run map}",
+          "cn": "<red>{已暂停：兵力不足，无法攻略地图}",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateNodeInvalid",
+          "en": "<red>{Paused: Invalid map}",
+          "cn": "<red>{已暂停：无效地图}",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateNodeUnavailable",
+          "en": "<red>{Paused: Map unavailable}",
+          "cn": "<red>{已暂停：地图不可用}",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateNodePause",
+          "en": "Paused",
+          "cn": "已暂停",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsCommanderStateInsufficientPowerAlert",
+          "en": "I am out of Soldiers, my Lord!",
+          "cn": "大人，我的士兵已经耗尽了！",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsMissionErrorNoCatapult",
+          "en": "You must capture the siege weapon in the Bandit Caravan to start this battle",
+          "cn": "你必须先夺取强盗车队中的攻城器械才能开始这场战斗",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsSeigeWeaponRequirement",
+          "en": "Siege Weapon",
+          "cn": "攻城器械",
+          "ref_col": 8
+        }
+      ]
+    },
+    "clientstrings2.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8,
+        16
+      ],
+      "entries": [
+        {
+          "id": "CosmeticsPanelHelpInfo",
+          "en": "Press and hold <<xbox_button_x>> to link MTX items whilst chat panel is open.",
+          "cn": "在聊天栏开启时，按住 <<xbox_button_x>> 可链接商城物品。",
+          "ref_col": 16
+        },
+        {
+          "id": "SkillCraftingEquippedGemsFilter",
+          "en": "Upgradeable",
+          "cn": "可升级",
+          "ref_col": 16
+        },
+        {
+          "id": "StashTabEditorAffinityDesc",
+          "en": "Assign stash affinities to force item types to be stashed here.\r\nMultiple Stash tabs cannot share the same stash affinity.\nYou can bypass Tab Affinities by using <bigger>{<<xbox_button_rt>>+<<xbox_button_y>>}",
+          "cn": "指定仓库页亲和性以强制将对应物品类型存放在此。\r\n多个仓库页无法共用相同的亲和性。\r\n你可使用 <bigger>{<<xbox_button_rt>>+<<xbox_button_y>>} 跳过仓库页亲和性。",
+          "ref_col": 16
+        },
+        {
+          "id": "AsyncTradeStashPanelHelpPopup",
+          "en": "<valuedefault>{In order to sell items using this system you need to have a Merchant's Tab}\r\n\r\n<cxinfocolour>{How to get a Merchant's Tab:}\r\n<valuedefault>{Premium Stash Tabs bought before 30th August 2025 can be converted to Merchant's Tabs for free.\r\nStash Tab conversion can only be done through the Website.\r\nNOTE: After conversion your chosen Premium Tabs will be gone from your personal Stash as it will now be a Merchant's Tab.  \r\nYou can buy a Merchant's Tab in the Microtransaction Shop.}\r\n\r\n<cxinfocolour>{As a Seller:}\r\n<valuedefault>{To list an item for sale, place the item in one of the Shop tabs and set a price.\r\nYou can't reprice an item for a duration once it has been \"Secured\" by someone coming to get it.\r\nAn item's gold fee is assigned by the system.\r\nBuyers will be teleported to your hideout to buy the item from your Merchant's Tab.\r\nYou'll receive a notification when a trade has been completed.\r\nThe currency from your sales can be collected from the Earnings tab.\r\nYou can view the last 100 sales by clicking the Sales History button.}\r\n<default>{Your Merchant Tabs can be renamed and recoloured.}\r\n\r\n<cxinfocolour>{As a Buyer:}\r\n<valuedefault>{Find \"Securable\" Listings on the Market Panel or the Trade Website.\r\nSecuring the item will teleport your character to the Seller's hideout.\r\nBuy the item from the Seller's Merchant's Tab.}\r\n<default>{Seller's tab can be reported for inappropriate naming.}",
+          "cn": "<valuedefault>{要使用此系统出售物品，你需要拥有商人仓库页。}\r\n\r\n<cxinfocolour>{如何获取商人仓库页：}\r\n<valuedefault>{2025 年 8 月 30 日之前购买的高级仓库页可免费转换为商人仓库页。\r\n仓库页转换仅能通过官网进行。\r\n注意：转换后，所选高级仓库页将从个人仓库中移除，因为它已变为商人仓库页。\r\n你也可在商城购买商人仓库页。}\r\n\r\n<cxinfocolour>{作为卖家：}\r\n<valuedefault>{要上架物品出售，请将物品放入任意商人仓库页并标价。\r\n一旦有买家“锁定”该物品前来购买，你在一段时间内将无法修改价格。\r\n物品的金币手续费由系统自动设定。\r\n买家将被传送至你的藏身处，从你的商人仓库页中购买该物品。\r\n交易完成后你会收到通知。\r\n出售所得的通货可在收益页签中领取。\r\n点击销售记录按钮可查看最近 100 笔交易。}\r\n<default>{你的商人仓库页可重命名并更改颜色。}\r\n\r\n<cxinfocolour>{作为买家：}\r\n<valuedefault>{在市集面板或交易网站中寻找“可锁定”的商品列表。\r\n锁定物品会将你的角色传送至卖家藏身处。\r\n从卖家的商人仓库页购买该物品。}\r\n<default>{若卖家仓库页名称不当，可进行举报。}",
+          "ref_col": 16
+        },
+        {
+          "id": "Incursion2AtziriAccessButton",
+          "en": "Select to face Atziri",
+          "cn": "选择以直面阿兹里",
+          "ref_col": 16
+        },
+        {
+          "id": "TutorialRetunToInventory",
+          "en": "Press {0} to return to your Inventory.",
+          "cn": "按下 {0} 返回你的背包。",
+          "ref_col": 16
+        },
+        {
+          "id": "EndgameClickToTravelTo",
+          "en": "Select to pan to",
+          "cn": "选择以平移至",
+          "ref_col": 16
+        },
+        {
+          "id": "EndgameClickToPanToMap",
+          "en": "Select to Pan to Map",
+          "cn": "选择以平移至地图",
+          "ref_col": 16
+        },
+        {
+          "id": "TowerEndgameQuickUseItemButtonHoverTitle",
+          "en": "Activate Tower Relay<default>{<i>{\nCompletes nearby maps to grant their Atlas skill points}}",
+          "cn": "激活高塔中继器<default>{<i>{\n完成附近地图以获得其异界天赋点}}",
+          "ref_col": 16
+        },
+        {
+          "id": "BrequelWombNodeInteractionPopup",
+          "en": "Select to place a {0} in this Womb",
+          "cn": "选择以在此母胎放入一枚 {0}",
+          "ref_col": 16
+        },
+        {
+          "id": "EShopChatShareCode",
+          "en": "Select to get the look",
+          "cn": "选择以获取此造型",
+          "ref_col": 16
+        },
+        {
+          "id": "ConquerorBattleWindowInfoPopup",
+          "en": "<white>{Battlefield}\r\n\r\n<default>{The Battlefield is where you prepare your Troops before a Mission begins.\r\nYour available Troops are shown on your side of the Battlefield.\r\n\r\nTo place Troops, drag them from your reserves onto an empty position.\r\nEach Troop has a Power value. Compare your Army's total Power against the enemy's before you start the battle.\r\n\r\nOnce you're ready, Press <<xbox_button_rb>> to start the battle.\r\nYour Troops will then fight alongside you against the enemy Army.\r\n\r\nTo complete the Mission, you must defeat the enemy Army and their Commander.}",
+          "cn": "<white>{战场}\r\n\r\n<default>{战场是你在任务开始前部署部队的地方。\r\n你可用的部队会显示在战场己方一侧。\r\n\r\n要部署部队，请将其从后备区拖拽至空位上。\r\n每支部队都有战力值。开始战斗前，请将你军队的总体战力与敌军进行比较。\r\n\r\n准备就绪后，按下 <<xbox_button_rb>> 开始战斗。\r\n你的部队将与你并肩作战，对抗敌方军队。\r\n\r\n要完成任务，你必须击败敌方军队及其指挥官。}",
+          "ref_col": 16
+        },
+        {
+          "id": "EShopGetTheLookHint",
+          "en": "Select to view the look",
+          "cn": "选择以查看造型",
+          "ref_col": 16
+        },
+        {
+          "id": "ConquerorsPvpCastleVampireQueenNotDefeatedError",
+          "en": "Complete the Sanguar Sanctuary to proceed",
+          "cn": "完成血兽圣所以继续",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsBattleWindowWaitingForMapOwnerToStart",
+          "en": "Only the map owner can start the battle",
+          "cn": "仅地图拥有者可开启战斗",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsVampireQueenTeleportToEntrance",
+          "en": "Return to Entrance",
+          "cn": "返回入口",
+          "ref_col": 8
+        },
+        {
+          "id": "ConquerorsGoldChestName",
+          "en": "Coffers",
+          "cn": "宝匣",
+          "ref_col": 8
+        }
+      ]
+    },
+    "backenderrors.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "PlayerDisconnected",
+          "en": "{0} has left the area.",
+          "cn": "{0} 离开了该区域。",
+          "ref_col": 8
+        },
+        {
+          "id": "PlayerJoined",
+          "en": "{0} has joined the area.",
+          "cn": "{0} 进入了该区域。",
+          "ref_col": 8
+        },
+        {
+          "id": "EnteredArea",
+          "en": "You have entered {0}.",
+          "cn": "你已进入 {0}。",
+          "ref_col": 8
+        },
+        {
+          "id": "TradeAccepted",
+          "en": "Trade accepted.",
+          "cn": "交易已完成。",
+          "ref_col": 8
+        }
+      ]
+    },
+    "essencetargetitemcategories.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        24
+      ],
+      "entries": [
+        {
+          "id": "TwoHandMartialCrossBow",
+          "en": "Two Handed [Melee] [MartialWeapon|Weapon], [Trap] or [Crossbow]",
+          "cn": "双手[Melee|近战][MartialWeapon|武器]、[Trap|陷阱]或[Crossbow|战弩]",
+          "ref_col": 24
+        },
+        {
+          "id": "RangedMartialWeapon",
+          "en": "Ranged [MartialWeapon|Weapon]",
+          "cn": "远程[MartialWeapon|武器]",
+          "ref_col": 24
+        }
+      ]
+    },
+    "mods.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        98
+      ],
+      "entries": [
+        {
+          "id": "MapMonsterSpeedIncrease1",
+          "en": "Fleeting",
+          "cn": "短暂的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterSpeedIncrease2",
+          "en": "Fleeting",
+          "cn": "短暂的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterSpeedIncrease3",
+          "en": "Fleeting",
+          "cn": "短暂的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterSpeedIncrease4",
+          "en": "Fleeting",
+          "cn": "短暂的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterStunBuildup1",
+          "en": "Impacting",
+          "cn": "冲击的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterStunBuildup2",
+          "en": "Impacting",
+          "cn": "冲击的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterStunBuildup3",
+          "en": "Impacting",
+          "cn": "冲击的",
+          "ref_col": 98
+        },
+        {
+          "id": "MapMonsterStunBuildup4",
+          "en": "Impacting",
+          "cn": "冲击的",
+          "ref_col": 98
+        },
+        {
+          "id": "MonsterNemesisSummonSkeletons",
+          "en": "Bringer of Bones",
+          "cn": "枯骨呼唤者",
+          "ref_col": 98
+        },
+        {
+          "id": "MonsterImplicitNemesisSummonSkeletonsDescent2",
+          "en": "Bringer of Bones",
+          "cn": "枯骨呼唤者",
+          "ref_col": 98
+        },
+        {
+          "id": "ChestSummonSkeletons",
+          "en": "Ossified",
+          "cn": "骨化的",
+          "ref_col": 98
+        },
+        {
+          "id": "SpellCooldownRecovery2",
+          "en": "Inventive",
+          "cn": "巧思的",
+          "ref_col": 98
+        }
+      ]
+    },
+    "buffdefinitions.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8,
+        18
+      ],
+      "entries": [
+        {
+          "id": "rampage_stack",
+          "en": "Killstreak",
+          "cn": "暴走",
+          "ref_col": 18
+        },
+        {
+          "id": "the_beast_boss_beam",
+          "en": "You are taking [Fire] damage over time while standing in the Beam.",
+          "cn": "当你站在光束中时，持续受到[Fire|火焰]伤害。",
+          "ref_col": 8
+        },
+        {
+          "id": "the_beast_boss_beam",
+          "en": "Coursing Flesh",
+          "cn": "血肉涌动",
+          "ref_col": 18
+        }
+      ]
+    },
+    "achievements.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        74
+      ],
+      "entries": [
+        {
+          "id": "FRAct1Complete",
+          "en": "Act 1 Completed",
+          "cn": "已完成第 1 章",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAct2Complete",
+          "en": "Act 2 Completed",
+          "cn": "已完成第 2 章",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAct3Complete",
+          "en": "Act 3 Completed",
+          "cn": "已完成第 3 章",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAct4Complete",
+          "en": "Act 4 Completed",
+          "cn": "已完成第 4 章",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAct5Complete",
+          "en": "Act 5 Completed",
+          "cn": "已完成第 5 章",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAct6Complete",
+          "en": "Act 6 Completed",
+          "cn": "已完成第 6 章",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAscend1",
+          "en": "First Ascendancy Trial Completed",
+          "cn": "已完成首次升华试炼",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAscend2",
+          "en": "2nd Ascendancy Skill Points Earned",
+          "cn": "已获得第 2 组升华天赋点数",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAscend3",
+          "en": "3rd Ascendancy Skill Points Earned",
+          "cn": "已获得第 3 组升华天赋点数",
+          "ref_col": 74
+        },
+        {
+          "id": "FRTrialmasterBoss",
+          "en": "Defeated the Trialmaster",
+          "cn": "已击败试炼大师",
+          "ref_col": 74
+        },
+        {
+          "id": "FRZarokhBoss",
+          "en": "Defeated Zarokh, the Temporal",
+          "cn": "已击败时空之灵，泽洛克",
+          "ref_col": 74
+        },
+        {
+          "id": "FRGemSkull1",
+          "en": "Used the Gembloom Skull",
+          "cn": "已使用宝石花颅骨",
+          "ref_col": 74
+        },
+        {
+          "id": "FRGemSkull2",
+          "en": "Used the Gemrot Skull",
+          "cn": "已使用宝石腐颅骨",
+          "ref_col": 74
+        },
+        {
+          "id": "FRGemSkull3",
+          "en": "Used the Gemcrust Skull",
+          "cn": "已使用宝石壳颅骨",
+          "ref_col": 74
+        },
+        {
+          "id": "FRAbyssHubEntered",
+          "en": "Well of Souls Discovered",
+          "cn": "已发现灵魂之井",
+          "ref_col": 74
+        },
+        {
+          "id": "FRIncursionTempleEntered",
+          "en": "Lost Temple Discovered",
+          "cn": "已发现失落神庙",
+          "ref_col": 74
+        },
+        {
+          "id": "FRKalguuranTombAct4Entered",
+          "en": "Deserted Kalguuran Post Discovered",
+          "cn": "已发现废弃卡古兰哨站",
+          "ref_col": 74
+        },
+        {
+          "id": "FRTier5Map",
+          "en": "Tier 5 Map Completed",
+          "cn": "已完成 5 阶异界地图",
+          "ref_col": 74
+        },
+        {
+          "id": "FRTier10Map",
+          "en": "Tier 10 Map Completed",
+          "cn": "已完成 10 阶异界地图",
+          "ref_col": 74
+        },
+        {
+          "id": "FRTier15Map",
+          "en": "Tier 15 Map Completed",
+          "cn": "已完成 15 阶异界地图",
+          "ref_col": 74
+        },
+        {
+          "id": "FREndgamePinnacleBoss",
+          "en": "Final Endgame Boss Defeated",
+          "cn": "已击败最终终局首领",
+          "ref_col": 74
+        },
+        {
+          "id": "FRHundredDifferentBosses",
+          "en": "100 Bosses Defeated",
+          "cn": "已击败 100 个首领",
+          "ref_col": 74
+        },
+        {
+          "id": "FRTenUniquesIdentified",
+          "en": "10 Unique Items Identified",
+          "cn": "已鉴定 10 件传奇物品",
+          "ref_col": 74
+        },
+        {
+          "id": "FRMillionGold",
+          "en": "1,000,000 Gold Acquired",
+          "cn": "已获得 1,000,000 金币",
+          "ref_col": 74
+        },
+        {
+          "id": "FRFiftyRareChests",
+          "en": "50 Rare Chests Opened",
+          "cn": "已开启 50 个稀有宝箱",
+          "ref_col": 74
+        }
+      ]
+    },
+    "acts.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        53,
+        69,
+        85,
+        117
+      ],
+      "entries": [
+        {
+          "id": "Act1",
+          "en": "Something dark awaits you in the forests of Ogham...",
+          "cn": "某种黑暗的存在正在欧甘的森林中等待着你……",
+          "ref_col": 69
+        },
+        {
+          "id": "Act2",
+          "en": "Once verdant plains now course with sands red and black.",
+          "cn": "曾经郁郁葱葱的平原，如今奔流着红黑交织的沙海。",
+          "ref_col": 69
+        },
+        {
+          "id": "Act4",
+          "en": "The sea holds many secrets. Those who seek must take care what they find.",
+          "cn": "大海蕴藏着诸多秘密。探寻之人务必谨防所见之物。",
+          "ref_col": 69
+        },
+        {
+          "id": "Act5",
+          "en": "The thrice-damned isle of Oriath has not been fully abandoned after all...",
+          "cn": "看来曾三遭厄运的奥瑞亚之岛终究未被彻底遗弃……",
+          "ref_col": 69
+        },
+        {
+          "id": "Act6",
+          "en": "The Cataclysm befouls the air, land and sea.",
+          "cn": "大灾变玷污了天空、大地与海洋。",
+          "ref_col": 69
+        },
+        {
+          "id": "Endgame",
+          "en": "A shattered world awaits redemption.",
+          "cn": "支离破碎的世界正等待救赎。",
+          "ref_col": 69
+        },
+        {
+          "id": "ConquerorsEzomytes",
+          "en": "EzomyteTown",
+          "cn": "艾兹麦",
+          "ref_col": 53
+        },
+        {
+          "id": "ConquerorsMaraketh",
+          "en": "MarakethTown",
+          "cn": "马拉克斯",
+          "ref_col": 53
+        },
+        {
+          "id": "ConquerorsKarui",
+          "en": "KaruiTown",
+          "cn": "卡鲁",
+          "ref_col": 53
+        }
+      ]
+    },
+    "ritualrunetypes.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        92,
+        176
+      ],
+      "entries": [
+        {
+          "id": "Blood1",
+          "en": "Contaminated",
+          "cn": "污秽的",
+          "ref_col": 176
+        },
+        {
+          "id": "Blood2",
+          "en": "Prowling",
+          "cn": "潜伏的",
+          "ref_col": 92
+        },
+        {
+          "id": "Blood3",
+          "en": "Fractured",
+          "cn": "破裂的",
+          "ref_col": 92
+        },
+        {
+          "id": "Locust1",
+          "en": "Plagued",
+          "cn": "受瘟疫侵蚀的",
+          "ref_col": 92
+        },
+        {
+          "id": "Rats1",
+          "en": "Infested",
+          "cn": "受感染的",
+          "ref_col": 92
+        },
+        {
+          "id": "Infection1",
+          "en": "Tainted",
+          "cn": "受污染的",
+          "ref_col": 92
+        },
+        {
+          "id": "Miasma1",
+          "en": "Smothered",
+          "cn": "窒息的",
+          "ref_col": 92
+        },
+        {
+          "id": "Miasma2",
+          "en": "Sapping",
+          "cn": "削弱的",
+          "ref_col": 92
+        },
+        {
+          "id": "Frog1",
+          "en": "Croaking",
+          "cn": "蛙鸣的",
+          "ref_col": 92
+        },
+        {
+          "id": "Queen1",
+          "en": "Queen's",
+          "cn": "女王的",
+          "ref_col": 92
+        }
+      ]
+    },
+    "blightcraftingitems.datc64": {
+      "ref_id_col": null,
+      "ref_val_cols": [
+        28
+      ],
+      "entries": [
+        {
+          "id": "",
+          "en": "Ire",
+          "cn": "愤怒",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Guilt",
+          "cn": "内疚",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Greed",
+          "cn": "贪婪",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Paranoia",
+          "cn": "偏执",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Envy",
+          "cn": "嫉妒",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Disgust",
+          "cn": "憎恶",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Despair",
+          "cn": "绝望",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Fear",
+          "cn": "恐惧",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Suffering",
+          "cn": "痛苦",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Isolation",
+          "cn": "孤独",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Melancholy",
+          "cn": "忧郁",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Ferocity",
+          "cn": "凶猛",
+          "ref_col": 28
+        },
+        {
+          "id": "",
+          "en": "Contempt",
+          "cn": "蔑视",
+          "ref_col": 28
+        }
+      ]
+    },
+    "musiccategories.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "Act5",
+          "en": "Act V",
+          "cn": "第 5 章",
+          "ref_col": 8
+        },
+        {
+          "id": "Act6",
+          "en": "Act VI",
+          "cn": "第 6 章",
+          "ref_col": 8
+        }
+      ]
+    },
+    "cosmeticspaneltab.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        16
+      ],
+      "entries": [
+        {
+          "id": "consumable",
+          "en": "Consumables",
+          "cn": "消耗品",
+          "ref_col": 16
+        }
+      ]
+    },
+    "memorylinetype.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        34
+      ],
+      "entries": [
+        {
+          "id": "MemoryLineAnarchy2",
+          "en": "of Ransacked Relics",
+          "cn": "洗劫遗物之",
+          "ref_col": 34
+        },
+        {
+          "id": "MemoryLineEssence1",
+          "en": "of Collective Stasis",
+          "cn": "集体静止之",
+          "ref_col": 34
+        }
+      ]
+    },
+    "mtxtypes.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        12,
+        44
+      ],
+      "entries": [
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceDuelist",
+          "en": "<<xbox_button_a>> to dance! Requires class: Duelist",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：决斗者",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceMarauder",
+          "en": "<<xbox_button_a>> to dance! Requires class: Marauder",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：野蛮人",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceRanger",
+          "en": "<<xbox_button_a>> to dance! Requires class: Ranger",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：游侠",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceShadow",
+          "en": "<<xbox_button_a>> to dance! Requires class: Shadow",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：暗影刺客",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceTemplar",
+          "en": "<<xbox_button_a>> to dance! Requires class: Templar",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：圣堂武僧",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceWitch",
+          "en": "<<xbox_button_a>> to dance! Requires class: Witch",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：女巫",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionAnimations/MicrotransactionDanceScion",
+          "en": "<<xbox_button_a>> to dance! Requires class: Scion",
+          "cn": "按下 <<xbox_button_a>> 跳舞！需要职业：贵族",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/ItemEffects/SekhemasBanner",
+          "en": "<<xbox_button_a>> to select, then <<xbox_button_a>> on a body armour slot item to apply it.",
+          "cn": "按下 <<xbox_button_a>> 选中，再对一件胸甲栏物品按下 <<xbox_button_a>> 套用。",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/Hideout/HideoutCauldronMapDevice",
+          "en": "Use <b>{Contextual Action Button} to toggle the Counter.\r\n\r\n<<xbox_button_x>> Reset Counter Values",
+          "cn": "使用 <b>{情境操作键} 开关计数器。\r\n\r\n<<xbox_button_x>> 重置计数器数值",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/Hideout/HideoutGardenColonnadeStright",
+          "en": "Garden Colonnade Straight",
+          "cn": "花园直柱廊",
+          "ref_col": 12
+        },
+        {
+          "id": "Metadata/Items/Hideout/HideoutGardenHedgeStright",
+          "en": "Garden Hedge Straight",
+          "cn": "花园直篱",
+          "ref_col": 12
+        }
+      ]
+    }
+  }
+}
