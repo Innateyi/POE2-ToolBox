@@ -46,7 +46,7 @@ from poe2_price_labels import PRICE_TEXT_RE, UNIQUE_SUFFIX_PRICE_RE, strip_exist
 from poe2_name_price_patch import (
     DEFAULT_PALETTE, PriceColorThresholds, append_utf16le_string, compute_price_color_thresholds,
     format_colored_price, parse_price_palette,
-    is_display_name, read_utf16le_z,
+    is_display_name, is_price_excluded_metadata_path, read_utf16le_z,
 )
 from price_sources.league import resolve_current_leagues, resolve_scout_league_value
 from price_sources.health import (
@@ -3347,6 +3347,8 @@ def match_prices_to_base_items(
         price = obs.display_price
         if pairs and price:
             for pair in pairs:
+                if is_price_excluded_metadata_path(pair.metadata_path):
+                    continue
                 matched.append(
                     {
                         "metadata_path": pair.metadata_path,
@@ -3386,6 +3388,8 @@ def match_prices_to_base_items(
                 pairs = by_tc.get(tc_name or "", [])
                 if pairs and price:
                     for pair in pairs:
+                        if is_price_excluded_metadata_path(pair.metadata_path):
+                            continue
                         matched.append(
                             {
                                 "metadata_path": pair.metadata_path,
@@ -3515,6 +3519,8 @@ def match_cn_prices_to_base_items(
             continue
         if pairs:
             for pair in pairs:
+                if is_price_excluded_metadata_path(pair.metadata_path):
+                    continue
                 matched.append(
                     (
                         {

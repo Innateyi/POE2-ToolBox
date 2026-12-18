@@ -1,13 +1,14 @@
 """
 GitHub 实时自更新引擎（零外部依赖，纯内置 Python 标准库）：
-1. 源码与跨版本规则库热更新（~100KB，直接从 GitHub main 分支或最新 Release 拉取）：
-   - 严格白名单：仅允许更新 core/**/*.py、assets/rules/*.json、patches/*/patch_meta.json、
+1. 源码、规则库与过滤器/音效资产热更新（直接从 GitHub main 分支或最新 Release 拉取）：
+   - 严格白名单：仅允许更新 core/**/*.py、assets/rules/*.json、assets/filter/*.json、
+     assets/filter/docs/*.md、assets/filter/mix_sfx/*.mp3、patches/*/patch_meta.json、
      POE2补丁工具箱.bat、version.json、README.md、README_使用说明.txt
    - 绝对保护：永不触碰 config.json、backups/、cache/、reports/、runtime/、assets/fonts/
    - 强校验：ZIP 完整性 (testzip)、路径穿越拦截、全部 .json 解析校验、全部 .py 语法编译校验、
      核心安全白名单模块 (core/safety.py) 完整性守卫
-   - 事务与回滚：写入前完整快照到 backups/_toolbox_self_update_prev/，任何失败自动回滚，
-     也支持随时手动回滚到上次更新前版本
+   - 事务与回滚：写入前仅备份有变化的文件到 backups/_toolbox_self_update_prev/（未变 MP3 零写入零重复备份），
+     任何失败自动回滚，也支持随时手动回滚到上次更新前版本
 2. 大体积底板二进制按需同步（可选，从 GitHub Release 附件下载 _.index.bin / Tiny.V0.1.bundle.bin）：
    - 仅当本地 patches/<ver>/*.bin 缺失或 SHA256 与最新 patch_meta.json 不一致时才下载
    - 流式下载并实时校验完整 SHA256，校验 100% 通过后才原子替换
@@ -116,6 +117,9 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
     允许：
       - core/**/*.py（排除 __pycache__）
       - assets/rules/*.json
+      - assets/filter/*.json
+      - assets/filter/docs/*.md
+      - assets/filter/mix_sfx/*.mp3
       - patches/<single_ver>/patch_meta.json
       - POE2补丁工具箱.bat / version.json / README.md / README_使用说明.txt
     返回规范化相对路径；不在白名单返回 None（将被忽略，绝不覆盖用户数据/运行时/字体）。
@@ -138,6 +142,15 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
 
     if len(parts) == 3 and parts[0].lower() == "assets" and parts[1].lower() == "rules":
         if low.endswith(".json"):
+            return clean
+        return None
+
+    if parts[0].lower() == "assets" and len(parts) >= 3 and parts[1].lower() == "filter":
+        if len(parts) == 3 and low.endswith(".json"):
+            return clean
+        if len(parts) == 4 and parts[2].lower() == "docs" and low.endswith(".md"):
+            return clean
+        if len(parts) == 4 and parts[2].lower() == "mix_sfx" and low.endswith(".mp3"):
             return clean
         return None
 
@@ -672,12 +685,12 @@ def check_for_updates(
             raise UpdateError(
                 f"GitHub 返回 404：仓库 {repo}（分支 {branch}）不存在或当前仍为私有仓库 (Private)。\n"
                 "提示：如需让其他玩家直接免登录实时更新，请将该 GitHub 仓库设为 Public 并推送最新提交；\n"
-                "或在菜单 [8] -> [4] 中修改为正确的公开仓库名（owner/repo）。"
+                "或在菜单 [4] -> [4] 中修改为正确的公开仓库名（owner/repo）。"
             )
         raise UpdateError(
             f"无法连接到 GitHub 仓库 {repo}（直连与备用镜像均超时或不可达）。\n"
             f"详情：{warn_joined}\n"
-            "提示：可在菜单 [8] -> [4] 中配置代理或自定义加速镜像前缀后重试。"
+            "提示：可在菜单 [4] -> [4] 中配置代理或自定义加速镜像前缀后重试。"
         )
 
     # 4. 判定是否有可用的源码/规则库更新
@@ -722,6 +735,20 @@ def check_for_updates(
                 code_update_reason = f"远程新增兼容游戏热修 buildid：{', '.join(new_buildids)}"
         except Exception:
             pass
+
+    # 若从更早版本刚升级上来尚未拉齐内置过滤器与音效资产，主动标记为需补全同步
+    if not code_update_available:
+        filter_dir_local = toolbox_root / "assets" / "filter"
+        sfx_dir_local = filter_dir_local / "mix_sfx"
+        filter_assets_ready = (
+            (filter_dir_local / "filter_config.json").is_file()
+            and (filter_dir_local / "sound_manifest.json").is_file()
+            and sfx_dir_local.is_dir()
+            and any(sfx_dir_local.glob("*.mp3"))
+        )
+        if not filter_assets_ready and (toolbox_root / "core" / "filter_engine.py").is_file():
+            code_update_available = True
+            code_update_reason = "本地缺少内置过滤器配置或语音音效资产，需补全同步"
 
     # 5. 检查大体积底板 .bin 是否需要从 Release 同步
     local_bins_status = _inspect_local_patch_bins(toolbox_root, remote_patch_meta)
@@ -993,7 +1020,7 @@ def apply_code_and_rules_update(
             archive_url,
             zip_path,
             settings=settings,
-            timeout=60,
+            timeout=120,
             require_zip_magic=True,
             progress_callback=progress_callback,
         )

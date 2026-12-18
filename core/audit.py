@@ -1,5 +1,5 @@
 """
-选项 [4]：大更新差异与漏译审计检测引擎（严格只读，绝不修改任何游戏文件）。
+大更新差异与漏译审计检测引擎（严格只读，绝不修改任何游戏文件）。
 输出清晰的中文结论，并保存 reports\\audit_YYYY-MM-DD_HHMMSS.txt 与 .json。
 """
 from __future__ import annotations
@@ -240,23 +240,23 @@ def run_audit(
     if needs_new_fusion:
         recommendation = (
             "【建议重新做新版融合/补译优化】检测到游戏已更新且存在表结构变化或较多未汉化词条。"
-            "现阶段可先运行菜单 [3] 跨版本动态修复增强（安全注入更纱黑体、补齐兼容修复与实时物价），"
+            "现阶段可直接运行主菜单 [2] 一键安装/修复（将自动切换为跨版本动态增量修复，安全注入更纱黑体、补齐兼容修复与实时物价），"
             "待新版 A 大汉化发布后再结合本审计清单制作新版终极融合包。"
         )
     elif not ver.is_1_0_0c_exact:
         recommendation = (
-            "【无需整包重做，直接用 [3] + [1] 即可】虽然游戏版本号已更新，但核心表结构与汉化完整度良好，"
-            "请勿使用 [2] 覆盖旧 1.0.0c 整包，直接使用 [3] 跨版本增强与 [1] 每日物价即可。"
+            "【无需整包重做，直接用 [2] + [1] 即可】虽然游戏版本号已更新，但核心表结构与汉化完整度良好，"
+            "主菜单 [2] 会自动以跨版本增量模式修复增强，日常回车运行 [1] 同步物价与过滤器即可。"
         )
     elif reasons:
         recommendation = (
             "【当前为 1.0.0c，建议补齐优化】检出部分缺失项（见下方清单）。"
-            "可直接运行 [2] 一键覆盖 1.0.0c 终极融合完全版（或运行 [3] 增量修复）。"
+            "可直接运行主菜单 [2] 一键覆盖 1.0.0c 终极融合完全版（或在 [3] -> [6] 中执行增量修复）。"
         )
     else:
         recommendation = (
             "【状态完美，无需重新制作融合补丁】1.0.0c 核心表完整、圣所 4 元组正常、更纱黑体已生效，"
-            "日常只需直接回车运行 [1] 更新实时物价与岛屿传言即可。"
+            "日常只需直接回车运行 [1] 同步实时物价、岛屿传言与过滤器即可。"
         )
 
     now_iso = datetime.now().isoformat(timespec="seconds")
@@ -317,7 +317,7 @@ def format_audit_report_text(rep: dict[str, Any]) -> str:
         f"客户端平台    ：{ver['client_platform']}",
         f"Steam BuildID ：{ver['buildid'] or '(未检测到 Steam 清单)'}",
         f"索引文件总数  ：{ver['index_file_count']}（卷数：{ver['index_bundle_count']}）",
-        f"1.0.0c 精确锁 ：{'匹配 (1.0.0c)' if ver['is_1_0_0c_exact'] else '不匹配（禁止使用 [2] 覆盖旧整包）'}",
+        f"1.0.0c 精确锁 ：{'匹配 (1.0.0c)' if ver['is_1_0_0c_exact'] else '不匹配（将自动跳过旧整包覆写，改走跨版本增量修复）'}",
     ]
     if ver.get("lock_reasons"):
         for r in ver["lock_reasons"]:
@@ -372,7 +372,7 @@ def format_audit_report_text(rep: dict[str, Any]) -> str:
         "【4. 字体、实时物价与岛屿传言状态】",
         f"  游戏 UI 更纱黑体 (TC XML)     ：{'已启用' if fs['uisettings_tc'].get('is_sarasa_active') else '未启用'}",
         f"  游戏 UI 更纱黑体 (Console XML)：{'已启用' if fs['uisettings_console'].get('is_sarasa_active') else '未启用'}",
-        f"  当前用户系统更纱黑体          ：{'已安装' if fs['system_sarasa'].get('installed') else '缺失（可运行 [7] 静默补装）'}",
+        f"  当前用户系统更纱黑体          ：{'已安装' if fs['system_sarasa'].get('installed') else '缺失（可在 [3] -> [8] 静默补装）'}",
         f"  通货物价层                    ：{'已标价' if ps.get('patched') else '未标价'} "
         f"(新[价格]={ps.get('bracket_format_count', 0)}, 旧=价格={ps.get('legacy_equals_count', 0)})",
         f"  岛屿传言层                    ：{'兼容' if rm.get('compatible') else '结构不兼容'} / "

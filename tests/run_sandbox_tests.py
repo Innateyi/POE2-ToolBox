@@ -32,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from core import audit, backup, bundles, config, csd, datc64, fonts, installer, price_engine, safety  # noqa: E402
+from core import audit, backup, bundles, config, csd, datc64, filter_engine, fonts, installer, price_engine, safety, updater  # noqa: E402
 
 def _env_path(key: str, default: Path | None = None) -> Path | None:
     raw = os.environ.get(key, "").strip()
@@ -395,15 +395,24 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     chaos_path = "Metadata/Items/Currency/CurrencyRerollRare"
     exalted_path = "Metadata/Items/Currency/CurrencyAddModToRare"
     regal_path = "Metadata/Items/Currency/CurrencyUpgradeMagicToRare"
-    for p in (divine_path, mirror_path, chaos_path, exalted_path, regal_path):
+    breachstone_path = "Metadata/Items/MapFragments/CurrencyBreachFragment"
+    audience_path = "Metadata/Items/MapFragments/CurrencyRitualBossFragment"
+    logbook_path = "Metadata/Items/Expedition/Expedition2Logbook"
+    quest_breachstone_path = "Metadata/Items/QuestItems/Gallows/Endgame/Breachstone"
+    for p in (
+        divine_path, mirror_path, chaos_path, exalted_path, regal_path,
+        breachstone_path, audience_path, logbook_path, quest_breachstone_path,
+    ):
         assert p in by_path, f"缺少通货路径：{p}"
 
-    # 步骤 4.1：先构造包含旧 `=1D` / `=20C` / `=5E` 标记（含带 [L1]~[L4] 精华被旧标为 `=8C`）的旧版 BaseItemTypes，写入沙箱
+    # 步骤 4.1：先构造包含旧 `=1D` / `=20C` / `=5E` 标记（含带 [L1]~[L4] 精华与曾被误标的彩色裂隙石/任务裂隙石）的旧版 BaseItemTypes，写入沙箱
     legacy_rows = [
         {"metadata_path": divine_path, "new_name": f"{by_path[divine_path].name}=1D"},
         {"metadata_path": mirror_path, "new_name": f"{by_path[mirror_path].name}=<fire>{{<gradient:rare>{{500D}}}}"},
         {"metadata_path": chaos_path, "new_name": f"{by_path[chaos_path].name}=<cold>{{1C}}"},
         {"metadata_path": sample_essence.metadata_path, "new_name": f"{sample_essence.name}=<cold>{{8C}}"},
+        {"metadata_path": breachstone_path, "new_name": f"{by_path[breachstone_path].name} [<prophecy>{{9.78C}}]"},
+        {"metadata_path": quest_breachstone_path, "new_name": f"{by_path[quest_breachstone_path].name} [<prophecy>{{9.78C}}]"},
     ]
     leg_reps, leg_warns = price_engine.price_patch_mod.build_replacements(
         orig_entries, legacy_rows, "=", False, "append", False
@@ -431,6 +440,10 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
             (divine_path, "1D"),
             (mirror_path, "500D"),
             (sample_essence.metadata_path, "12C"),
+            (breachstone_path, "12C"),
+            (audience_path, "1.2D"),
+            (logbook_path, "4C"),
+            (quest_breachstone_path, "12C"),
         ],
     )
     res1 = price_engine.update_daily_prices(
@@ -453,6 +466,10 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
             (divine_path, "1.5D"),
             (mirror_path, "520D"),
             (sample_essence.metadata_path, "20C"),
+            (breachstone_path, "15C"),
+            (audience_path, "1.8D"),
+            (logbook_path, "5C"),
+            (quest_breachstone_path, "15C"),
         ],
     )
     res2 = price_engine.update_daily_prices(
@@ -484,8 +501,17 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     assert "[<prophecy>{18C}]" in post_entries[chaos_path], post_entries[chaos_path]
     assert "[<rare>{1.5D}]" in post_entries[divine_path], post_entries[divine_path]
     assert "[<fire>{<gradient:rare>{520D}}]" in post_entries[mirror_path], post_entries[mirror_path]
+    # 异界图鉴快捷揭示物品必须使用无色纯文本 `[价格]`，绝不输出 `<color>{...}` 标签源码
+    assert post_entries[breachstone_path] == f"{by_path[breachstone_path].name} [15C]", post_entries[breachstone_path]
+    assert post_entries[audience_path] == f"{by_path[audience_path].name} [1.8D]", post_entries[audience_path]
+    assert post_entries[logbook_path] == f"{by_path[logbook_path].name} [5C]", post_entries[logbook_path]
+    # 不可交易任务物品必须彻底跳过标价并清除历史残留标签
+    assert post_entries[quest_breachstone_path] == by_path[quest_breachstone_path].name, post_entries[quest_breachstone_path]
     # 严禁任何旧 =价格 或 叠字 `] [`
-    for p in (exalted_path, regal_path, chaos_path, divine_path, mirror_path, sample_essence.metadata_path):
+    for p in (
+        exalted_path, regal_path, chaos_path, divine_path, mirror_path,
+        sample_essence.metadata_path, breachstone_path, audience_path, logbook_path,
+    ):
         nm = post_entries[p]
         assert "=" not in nm, f"旧 =价格 残留：{nm}"
         assert "] [" not in nm or re.search(r"\[L[1-4]\] \[", nm), f"疑似叠字：{nm}"
@@ -568,7 +594,7 @@ def test_5_major_update_version_lock(sandbox_root: Path) -> str:
         raise AssertionError("buildid=99999999 未触发硬版本锁拦截！")
     except installer.VersionLockError as exc:
         msg = str(exc)
-        assert "99999999" in msg and "[3]" in msg and "[4]" in msg, f"错误提示不清晰：{msg}"
+        assert "99999999" in msg and "[2]" in msg and "[3]" in msg, f"错误提示不清晰：{msg}"
 
     assert bundles.sha256_file(sb_game / "Bundles2" / "_.index.bin") == idx_sha_before
     assert bundles.sha256_file(sb_game / "Bundles2" / "Tiny.V0.1.bundle.bin") == tiny_sha_before
@@ -873,6 +899,134 @@ def test_8_backup_rolling_retention(sandbox_root: Path) -> str:
     return f"连续多轮覆盖后 backups\\ 同版本严格仅存 2 个目录：{[d.name for d in sorted(dirs_on_disk)]}，首次基线完好、旧覆盖快照已自动清理"
 
 
+# =============================================================================
+# 门禁 9：内置 5 档混合过滤器生成、107 项模拟校验、增量音效部署与安全卸载测试
+# =============================================================================
+def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
+    sb_docs = sandbox_root / "t9_poe2_docs"
+    sb_cache = sandbox_root / "t9_cache"
+    sb_cfg = sandbox_root / "t9_config.json"
+    sb_docs.mkdir(parents=True, exist_ok=True)
+
+    # 预先放入用户自建过滤器与自建音效，验证绝不被覆盖或误删
+    user_filter = sb_docs / "MyCustom_Filter.filter"
+    user_filter.write_text("# user custom filter\nShow\n", encoding="utf-8")
+    user_sfx_dir = sb_docs / "mix_sfx"
+    user_sfx_dir.mkdir(parents=True, exist_ok=True)
+    user_custom_mp3 = user_sfx_dir / "my_user_custom_sound.mp3"
+    user_custom_mp3.write_bytes(b"USER_CUSTOM_MP3_DATA")
+
+    # 9A. 校验内置资产完整性 + 首轮生成、107 项校验与全量部署（离线快照兜底）
+    assets_st = filter_engine.inspect_filter_assets()
+    assert assets_st["ok"] is True and assets_st["sfx_count"] >= 148, f"内置过滤资产异常: {assets_st}"
+
+    res1 = filter_engine.install_filters_and_audio(
+        filter_dir=sb_docs,
+        cache_root=sb_cache,
+        config_path=sb_cfg,
+        snapshot_only=True,
+        quiet=True,
+    )
+    assert res1["status"] == "ok"
+    assert res1["filters_total"] == 5 and len(res1["filters_updated"]) == 5
+    assert res1["sfx_total"] >= 148 and res1["sfx_copied"] == res1["sfx_total"] and res1["sfx_skipped"] == 0
+    assert res1["sim_passed"] == res1["sim_total"] and res1["sim_total"] >= 100
+    assert user_filter.read_text(encoding="utf-8") == "# user custom filter\nShow\n"
+    assert user_custom_mp3.read_bytes() == b"USER_CUSTOM_MP3_DATA"
+
+    # 9B. 二次部署验证增量跳过（全部 5 档过滤器与 148 项 MP3 均零重复写入）
+    res2 = filter_engine.install_filters_and_audio(
+        filter_dir=sb_docs,
+        cache_root=sb_cache,
+        config_path=sb_cfg,
+        snapshot_only=True,
+        quiet=True,
+    )
+    assert len(res2["filters_updated"]) == 0 and len(res2["filters_unchanged"]) == 5
+    assert res2["sfx_copied"] == 0 and res2["sfx_skipped"] == res1["sfx_total"]
+
+    # 9C. 开关自动同步配置写入 config.json
+    assert filter_engine.is_auto_sync_enabled(sb_cfg) is True
+    filter_engine.set_auto_sync_enabled(False, sb_cfg)
+    assert filter_engine.is_auto_sync_enabled(sb_cfg) is False
+    filter_engine.set_auto_sync_enabled(True, sb_cfg)
+    assert filter_engine.is_auto_sync_enabled(sb_cfg) is True
+
+    # 9D. 安全卸载：仅删本工具箱 5 档与 148 项 MP3，完整保留用户自建过滤与自建音效
+    ures = filter_engine.uninstall_managed_filters_and_audio(
+        filter_dir=sb_docs,
+        config_path=sb_cfg,
+    )
+    assert ures["status"] == "uninstalled"
+    assert len(ures["removed_filters"]) == 5
+    assert ures["removed_sfx_count"] == res1["sfx_total"]
+    assert user_filter.is_file() and user_custom_mp3.is_file(), "卸载误删了用户自建文件！"
+
+    # 9E. 验证非交互 CLI 参数 `--sync-filters --filter-dir <sb_docs> --snapshot-only --json`
+    proc = subprocess.run(
+        [
+            str(config.PYTHON_EXE),
+            str(TOOLBOX_ROOT / "core" / "cli.py"),
+            "--sync-filters",
+            "--filter-dir",
+            str(sb_docs),
+            "--snapshot-only",
+            "--json",
+        ],
+        cwd=str(TOOLBOX_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    assert proc.returncode == 0, f"CLI --sync-filters 失败: {proc.stdout}\n{proc.stderr}"
+    cli_out = json.loads(proc.stdout)
+    assert cli_out["status"] == "ok" and cli_out["filters_total"] == 5
+
+    return (
+        f"5档过滤生成+107项校验({res1['sim_passed']}/{res1['sim_total']})、首轮部署{res1['sfx_total']}项音效、"
+        "二次增量零重复写盘、安全卸载保用户自建过滤、CLI --sync-filters 全部通过"
+    )
+
+
+# =============================================================================
+# 门禁 10：GitHub 自更新白名单扩展（支持过滤器与 148 项 MP3，拒绝非法文件）
+# =============================================================================
+def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
+    allowed_cases = [
+        "core/filter_engine.py",
+        "core/filter_vendor/build_filters.py",
+        "assets/filter/filter_config.json",
+        "assets/filter/docs/音效对照表.md",
+        "assets/filter/mix_sfx/divine.mp3",
+        "assets/rules/missing_translations.json",
+        "patches/1.0.0c/patch_meta.json",
+    ]
+    for rel in allowed_cases:
+        assert updater.normalize_allowed_update_path(rel) is not None, f"合法白名单路径被误拒：{rel}"
+
+    blocked_cases = [
+        "assets/filter/mix_sfx/evil.exe",
+        "assets/filter/mix_sfx/sub/divine.mp3",
+        "assets/filter/evil.py",
+        "assets/fonts/SarasaUiSC-Regular.ttf",
+        "config.json",
+        "runtime/python/python.exe",
+    ]
+    for rel in blocked_cases:
+        assert updater.normalize_allowed_update_path(rel) is None, f"非法路径未被白名单拦截：{rel}"
+
+    # 路径穿越必须抛 UpdateValidationError
+    for bad in ("assets/filter/../../evil.py", "../config.json"):
+        try:
+            updater.normalize_allowed_update_path(bad)
+            raise AssertionError(f"路径穿越未被拦截：{bad}")
+        except updater.UpdateValidationError:
+            pass
+
+    return f"自更新白名单放行 {len(allowed_cases)} 类合法过滤/音效/代码路径，严格拦截 {len(blocked_cases)} 类非法路径与路径穿越"
+
+
 def main() -> int:
     t_start = time.time()
     real_before = _stat_real_game_dir()
@@ -889,6 +1043,8 @@ def main() -> int:
         ("6. 跨版本动态修复 [3] + 大更新只读审计 [4]", test_6_cross_version_repair_and_audit),
         ("7. 一键备份恢复（首次基线）& 仅清物价层", test_7_restore_baseline_and_clear_price_layer),
         ("8. 备份极简滚动保留（永久基线+单份最近覆盖前）", test_8_backup_rolling_retention),
+        ("9. 5档混合过滤器生成/校验/增量音效部署/安全卸载", test_9_filter_and_audio_integration),
+        ("10. GitHub自更新白名单（过滤器与148项MP3安全隔离）", test_10_updater_filter_whitelist),
     ]
 
     passed = 0

@@ -326,6 +326,48 @@ _MIN_DYNAMIC_SAMPLE_SIZE = 8
 DEFAULT_PALETTE = ("auto",) * 5
 _NATIVE_STYLES = ((), ("cold",), ("prophecy",), ("rare",), ("fire", "gradient:rare"))
 
+# Untradeable quest items must never receive market price suffixes; they often
+# share names with tradeable fragments (e.g. Breachstone / Audience with the
+# King) and appear in Atlas quest prompts where inline color markup leaks.
+PRICE_EXCLUDED_METADATA_PREFIXES: tuple[str, ...] = (
+    "metadata/items/questitems/",
+    "metadata/items/quest/",
+)
+PRICE_EXCLUDED_METADATA_PATHS: frozenset[str] = frozenset({
+    "metadata/items/currency/conquerorsreforgeweaponlowquest",
+    "metadata/items/gems/skillgemuncutquest1",
+})
+
+# Tradeable items referenced directly inside Atlas quick-use requirement links
+# (EndgameQuickActionCurrencyItems / <ErrorTextColour>) where POE2 does not
+# parse nested <color>{...} markup. Keep plain `[price]` so loot/stash still
+# show live prices while Atlas prompts stay clean without raw markup tags.
+PLAIN_PRICE_METADATA_PATHS: frozenset[str] = frozenset({
+    "metadata/items/mapfragments/currencybreachfragment",
+    "metadata/items/mapfragments/currencyritualbossfragment",
+    "metadata/items/expedition/expeditionlogbook",
+    "metadata/items/expedition/expedition2logbook",
+    "metadata/items/expedition/expedition2logbookspecial",
+    "metadata/items/expedition/expedition2logbookmedved",
+    "metadata/items/expedition/expedition2logbookvorana",
+    "metadata/items/expedition/expedition2logbookuhtred",
+    "metadata/items/expedition/expedition2logbookolroth",
+})
+
+
+def is_price_excluded_metadata_path(metadata_path: str) -> bool:
+    norm = (metadata_path or "").strip().replace("\\", "/").lower()
+    if not norm:
+        return False
+    return norm in PRICE_EXCLUDED_METADATA_PATHS or norm.startswith(
+        PRICE_EXCLUDED_METADATA_PREFIXES
+    )
+
+
+def is_plain_price_metadata_path(metadata_path: str) -> bool:
+    norm = (metadata_path or "").strip().replace("\\", "/").lower()
+    return norm in PLAIN_PRICE_METADATA_PATHS
+
 
 def parse_price_palette(value: str) -> tuple[str, ...]:
     fields = value.split(",")
@@ -436,6 +478,8 @@ def compute_price_color_thresholds(
     d_values: list[float] = []
     c_values: list[float] = []
     for row in price_rows:
+        if is_price_excluded_metadata_path(row.get("metadata_path", "")):
+            continue
         price = (row.get("price") or "").strip()
         match = _COLOR_PRICE_RE.fullmatch(price)
         if not match:
@@ -756,6 +800,10 @@ def build_replacements(
         for target_entry in target_entries:
             if target_entry.row_index in seen_rows:
                 continue
+            if not new_name and is_price_excluded_metadata_path(
+                target_entry.metadata_path
+            ):
+                continue
             if (
                 keep_existing_price
                 and mode == "fixed"
@@ -774,11 +822,16 @@ def build_replacements(
                 target_old_name = strip_existing_price_suffix(
                     target_old_name, separator
                 )
+            use_color = (
+                colorize_price
+                and mode == "append"
+                and not is_plain_price_metadata_path(target_entry.metadata_path)
+            )
             target_requested_name = new_name or append_price_suffix(
                 target_old_name,
                 separator,
                 price,
-                colorize=colorize_price and mode == "append",
+                colorize=use_color,
                 color_thresholds=active_thresholds,
             )
             slot_chars = (target_entry.name_end - target_entry.name_start) // 2
@@ -830,6 +883,7 @@ def build_replacements(
             # the previous palette after the user changes or resets colors.
             if (preserve_unmatched_existing_price
                     and (not clear_price_paths or entry.metadata_path not in clear_price_paths)
+                    and not is_price_excluded_metadata_path(entry.metadata_path)
                     and entry.metadata_path != "Metadata/Items/Currency/CurrencyRerollRare"):
                 if not active_thresholds or separator != "=":
                     continue
@@ -838,7 +892,10 @@ def build_replacements(
                 if not quote:
                     continue
                 retained = quote.group()
-                stripped_name = append_price_suffix(stripped_name, separator, retained, True, active_thresholds)
+                use_color = not is_plain_price_metadata_path(entry.metadata_path)
+                stripped_name = append_price_suffix(
+                    stripped_name, separator, retained, use_color, active_thresholds
+                )
                 if stripped_name == entry.name:
                     continue
             seen_rows.add(entry.row_index)

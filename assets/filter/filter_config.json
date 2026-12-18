@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0c-mix-v1.0",
+  "league_default": "Conquerors of Wraeclast",
+  "sfx_folder": "mix_sfx",
+  "toolbox_price_cache_dir": "",
+  "price_thresholds": {
+    "t0_mega_divine": 3.0,
+    "t0_divine": 1.0,
+    "t1_chaos": 5.0,
+    "t2_chaos": 1.0
+  },
+  "tiers": [
+    {
+      "id": 1,
+      "slug": "1_剧情开荒",
+      "filename": "POE2_Mix_1_剧情开荒.filter",
+      "title": "[1] 剧情开荒 (1–65 级)",
+      "desc": "过剧情开荒专用：保留过渡白蓝黄装、品质装、全通货/卷轴/药水/符文/任务物与全部未切割宝石"
+    },
+    {
+      "id": 2,
+      "slug": "2_异界起步",
+      "filename": "POE2_Mix_2_异界起步.filter",
+      "title": "[2] 异界起步 (T1–T14 拓图)",
+      "desc": "刚进异界拓荒：隐藏常规白蓝装与卷轴，保留全部黄装、T1–16 引路石(T11+高亮)、全部试炼币与实用通货"
+    },
+    {
+      "id": 3,
+      "slug": "3_异界进阶",
+      "filename": "POE2_Mix_3_异界进阶.filter",
+      "title": "[3] 异界进阶 (T15 攒 100D 主力)",
+      "desc": "5–10D 刷 T15 速攒 100D（默认已过升华 4）：大幅砍掉无用垃圾装与 T1–10 图，稳留 Lv19/20 宝石、T11+ 与特殊引路石、80+ 试炼币、高价值 82+ 做装白底与方案 2 全量小通货/精华/裂片"
+    },
+    {
+      "id": 4,
+      "slug": "4_高效速刷",
+      "filename": "POE2_Mix_4_高效速刷.filter",
+      "title": "[4] 高效速刷 (100D 冲猎首)",
+      "desc": "100D 成型冲猎首：极简装备屏显（仅留 82+ 顶级白底、卓越/破溃/双瓦、高价值底材 T4 黄/T3 蓝），绝不漏 1–2C 小货（稳留 Lv19/20 宝石、机会石底材、点金/瓦尔/崇高/品质通货/全精华与裂片、T15–16 与特殊图）"
+    },
+    {
+      "id": 5,
+      "slug": "5_终局打宝",
+      "filename": "POE2_Mix_5_终局打宝.filter",
+      "title": "[5] 终局打宝 (猎首/高亢奋大后期)",
+      "desc": "猎首/高亢奋/高稀有度大后期：防刷屏极致收紧，仅留高阶通货(堆叠≥3崇高/混沌+/神圣/完美系)、Lv20 宝石、T15 特殊图–T16、83+ 试炼币、82+ 顶级白底与 T0/T1 大货"
+    }
+  ],
+  "high_value_bases": {
+    "weapons": [
+      "Gemini Bow",
+      "Warmonger Bow",
+      "Obliterator Bow",
+      "Siege Crossbow",
+      "Desolate Crossbow",
+      "Dueling Wand",
+      "Chiming Staff",
+      "Shrine Sceptre",
+      "Rattling Sceptre",
+      "Omen Sceptre",
+      "Sinister Quarterstaff",
+      "Bolting Quarterstaff",
+      "Akoyan Spear",
+      "Soaring Spear",
+      "Spiny Talisman",
+      "Storm Dagger",
+      "Spectral Kris",
+      "Ritual Dagger",
+      "Midnight Dirk",
+      "Imperial Sword",
+      "Kalguuran Shortsword",
+      "Ancestral Sword",
+      "Tyrant Blade"
+    ],
+    "armour_offhand": [
+      "Visceral Quiver",
+      "Primed Quiver",
+      "Sacred Focus",
+      "Tasalian Focus",
+      "Ancient Buckler",
+      "Tawhoan Tower Shield",
+      "Vile Robe",
+      "Sleek Jacket",
+      "Slipstrike Vest",
+      "Falconer's Jacket",
+      "Sacrificial Regalia",
+      "Warlord Cuirass",
+      "Assassin Garb",
+      "Umbral Garb",
+      "Ancestral Tiara",
+      "Kamasan Tiara",
+      "Paragon Greathelm",
+      "Freebooter Cap",
+      "Sirenscale Gloves",
+      "Vaal Mitts",
+      "Vaal Gloves",
+      "Secured Wraps",
+      "Sekhema Sandals",
+      "Drakeskin Boots",
+      "Daggerfoot Shoes",
+      "Vaal Greaves"
+    ],
+    "jewellery_82_craft": [
+      "Solar Amulet",
+      "Stellar Amulet",
+      "Gold Amulet",
+      "Gold Ring",
+      "Prismatic Ring",
+      "Amethyst Ring",
+      "Ruby Ring",
+      "Sapphire Ring",
+      "Topaz Ring",
+      "Utility Belt",
+      "Heavy Belt",
+      "Golden Obi"
+    ],
+    "jewellery_high_id": [
+      "Solar Amulet",
+      "Stellar Amulet",
+      "Gold Amulet",
+      "Gold Ring"
+    ],
+    "chance_bases": [
+      "Heavy Belt",
+      "Utility Belt",
+      "Tribal Mask",
+      "Stellar Amulet"
+    ],
+    "special_breach_conqueror_jewellery": [
+      "Refined Breach Ring",
+      "Breach Ring",
+      "Absent Amulet",
+      "Lament Amulet",
+      "Portent Amulet",
+      "Corona Amulet",
+      "Biostatic Ring",
+      "Vitalic Ring",
+      "Mnemonic Ring",
+      "Kinetic Ring",
+      "Oneiric Ring",
+      "Grasping Ring",
+      "Stalking Belt",
+      "Invoking Belt",
+      "Sinew Belt",
+      "Forking Belt"
+    ],
+    "special_kalandra_jewellery": [
+      "Penumbra Amulet",
+      "Tenebrous Amulet",
+      "Dusk Amulet",
+      "Gloam Amulet",
+      "Penumbra Ring",
+      "Tenebrous Ring",
+      "Dusk Ring",
+      "Gloam Ring"
+    ],
+    "special_mist_amulets": [
+      "Twisted Amulet",
+      "Distorted Amulet"
+    ]
+  },
+  "palette_toolbox_safe": {
+    "t0_mega": {
+      "text": "255 240 80",
+      "border": "255 45 45",
+      "bg": "46 4 10 250",
+      "size": 45,
+      "icon": "0 Red Star",
+      "beam": "Red"
+    },
+    "t0_divine": {
+      "text": "255 255 255",
+      "border": "255 42 138",
+      "bg": "52 5 34 248",
+      "size": 44,
+      "icon": "0 Pink Star",
+      "beam": "Pink"
+    },
+    "t1_high": {
+      "text": "246 232 255",
+      "border": "186 78 255",
+      "bg": "24 7 48 246",
+      "size": 42,
+      "icon": "0 Purple Star",
+      "beam": "Purple"
+    },
+    "t2_profit": {
+      "text": "255 208 72",
+      "border": "255 168 38",
+      "bg": "12 10 16 242",
+      "size": 40,
+      "icon": "1 Yellow Circle",
+      "beam": "Yellow"
+    },
+    "t2_gem19": {
+      "text": "40 255 245",
+      "border": "40 255 245",
+      "bg": "6 28 36 246",
+      "size": 42,
+      "icon": "0 Cyan Diamond",
+      "beam": "Cyan"
+    },
+    "t2_base82": {
+      "text": "120 255 170",
+      "border": "60 235 130",
+      "bg": "8 26 16 244",
+      "size": 40,
+      "icon": "1 Green Triangle",
+      "beam": "Green"
+    },
+    "t2_waystone_special": {
+      "text": "255 220 120",
+      "border": "255 135 28",
+      "bg": "44 16 6 248",
+      "size": 44,
+      "icon": "0 Orange Hexagon",
+      "beam": "Orange"
+    },
+    "t2_waystone_top": {
+      "text": "190 250 255",
+      "border": "110 225 255",
+      "bg": "10 18 28 242",
+      "size": 40,
+      "icon": "1 White Diamond",
+      "beam": "White"
+    },
+    "t3_waystone_mid": {
+      "text": "175 215 235",
+      "border": "95 145 175",
+      "bg": "8 10 14 215",
+      "size": 34,
+      "icon": "2 White Diamond",
+      "beam": null
+    },
+    "t3_currency": {
+      "text": "238 208 148",
+      "border": "185 145 75",
+      "bg": "8 10 14 235",
+      "size": 38,
+      "icon": "2 Yellow Circle",
+      "beam": null
+    },
+    "t3_currency_dim": {
+      "text": "205 185 140",
+      "border": "125 105 68",
+      "bg": "6 8 12 215",
+      "size": 34,
+      "icon": null,
+      "beam": null
+    },
+    "t3_gem": {
+      "text": "40 228 218",
+      "border": "35 185 180",
+      "bg": "8 12 16 235",
+      "size": 37,
+      "icon": "2 Cyan Diamond",
+      "beam": null
+    },
+    "t3_unique": {
+      "text": "225 140 60",
+      "border": "195 110 38",
+      "bg": "20 10 4 235",
+      "size": 38,
+      "icon": "2 Brown Star",
+      "beam": null
+    },
+    "t3_rare_id": {
+      "text": "255 240 90",
+      "border": "225 190 50",
+      "bg": "16 14 6 228",
+      "size": 38,
+      "icon": null,
+      "beam": null
+    },
+    "t3_magic_id": {
+      "text": "115 185 255",
+      "border": "75 145 235",
+      "bg": "8 12 22 220",
+      "size": 35,
+      "icon": null,
+      "beam": null
+    },
+    "t4_gold": {
+      "text": "235 205 115",
+      "border": "140 115 55",
+      "bg": "6 8 10 205",
+      "size": 32,
+      "icon": null,
+      "beam": null
+    },
+    "t4_quest": {
+      "text": "95 245 130",
+      "border": "55 205 90",
+      "bg": "8 24 12 242",
+      "size": 40,
+      "icon": "1 Green Circle",
+      "beam": "Green"
+    },
+    "t4_gear_campaign": {
+      "text": "225 225 225",
+      "border": "120 120 120",
+      "bg": "8 10 12 200",
+      "size": 32,
+      "icon": null,
+      "beam": null
+    }
+  }
+}
