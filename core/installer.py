@@ -1,21 +1,19 @@
 """
 补丁安装与跨版本增强核心引擎：
-- 选项 [2]：一键覆盖安装 1.0.0c 终极融合完全版（硬版本锁 + 事务备份 + 完整冷读回校验 + 失败自动回滚 + 可选实时物价）
-- 选项 [3]：大更新后 / 已打新版 A 大补丁专用：跨版本动态修复增强（全量通过 PatchBundle3 增量叠加，绝不覆盖新版索引）
+- 主菜单 [2]（1.0.0c 精确匹配）：一键覆盖安装 1.0.0c 终极融合完全版（硬版本锁 + 事务备份 + 完整冷读回校验 + 失败自动回滚 + 可选实时物价）
+- 主菜单 [2]（大更新自动分流） / [3]->[6]：跨版本动态修复增强（全量通过 PatchBundle3 增量叠加，绝不覆盖新版索引）
     1. 更纱黑体双字重内置注入 + 动态改写 uisettings XML
     2. 第 1~6 章永久奖励地图钉动态补齐（按英文 ID / 英文原名匹配，零硬编码行号）
     3. sanctumroomtypes 4 元组数组自动检测与修复
     4. 缺失 .csd 技能汉化块按 stat key 动态补齐（绝不覆盖已有中文）
     5. 常见漏译词条动态补译（仅当当前值仍等于英文原串时回填）
-    6. 实时通货物价 + 岛屿传言（不兼容则安全跳过）
+    6. 实时通货物价 + 岛屿传言（不兼容则安全跳过，保留步骤 5 补译）
     7. 自动附带运行大更新审计摘要
 """
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -27,19 +25,11 @@ class VersionLockError(RuntimeError):
 
 
 def _copy_atomic(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
-    os.close(fd)
-    tmp_path = Path(tmp_name)
-    try:
-        shutil.copy2(src, tmp_path)
-        os.replace(tmp_path, dst)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    config.atomic_copy_file(src, dst)
 
 
 # =============================================================================
-# 选项 [2]：1.0.0c 终极融合完全版覆盖安装（硬版本锁 + 完整冷读回校验 + 自动回滚）
+# 1.0.0c 终极融合完全版覆盖安装（硬版本锁 + 完整冷读回校验 + 自动回滚）
 # =============================================================================
 def install_1_0_0c_ultimate(
     game_dir: Path,
@@ -52,12 +42,13 @@ def install_1_0_0c_ultimate(
     confirm_cache_callback: Callable[[dict[str, Any]], bool] | None = None,
     install_system_font: bool = True,
     process_names_override: Iterable[str] | None = None,
+    version_info: config.GameVersionInfo | None = None,
     force_verify_failure_for_test: bool = False,
 ) -> dict[str, Any]:
     """
     一键覆盖安装 1.0.0c 终极融合安全版（更纱黑体），可选随后直接叠加最新通货物价与岛屿传言。
     无论游戏当前是 1.0.0c 官方原版还是已打 A 大 1.0.0c 补丁，均可直接备份并覆盖。
-    非 1.0.0c 版本硬锁定拒绝覆盖！
+    非 1.0.0c 版本硬锁定拒绝覆盖（采用 fail-closed 原则）！
     """
     game_dir = Path(game_dir).resolve()
     bundles2_dir = game_dir / "Bundles2"
@@ -71,27 +62,38 @@ def install_1_0_0c_ultimate(
     for label, fp in (("_.index.bin", src_index), ("Tiny.V0.1.bundle.bin", src_tiny)):
         if not fp.is_file():
             raise FileNotFoundError(f"工具箱缺少 1.0.0c 底板文件：{fp}")
-        exp_sha = meta["files"][label]["sha256"]
-        if bundles.sha256_file(fp) != exp_sha:
+        exp_sha = str(meta["files"][label]["sha256"]).lower()
+        if bundles.sha256_file(fp).lower() != exp_sha:
             raise RuntimeError(f"工具箱内置 1.0.0c 底板 SHA256 异常，已中止：{fp}")
 
-    # 2. 尝试提取当前 BaseItemTypes 签名（若游戏完整安装存在 Folders 或 Tiny 中已有该表）
-    bi_sig = None
-    try:
-        extracted_bi = bundles.extract_files_batch(
-            index_bin,
-            [price_engine.BUNDLE_TC_BASEITEMS],
-            allow_missing=True,
-        )
-        if price_engine.BUNDLE_TC_BASEITEMS in extracted_bi:
-            bi_sig = price_engine.price_patch_mod.build_structure_signature(
-                extracted_bi[price_engine.BUNDLE_TC_BASEITEMS]
-            )
-    except Exception:
+    # 2 & 3. 强制版本锁判定（复用上游已检测的 version_info 避免二次冷解压；解析失败一律 fail-closed！）
+    if version_info is not None:
+        ver = version_info
+    else:
         bi_sig = None
+        bi_err: str | None = None
+        try:
+            extracted_bi = bundles.extract_files_batch(
+                index_bin,
+                [price_engine.BUNDLE_TC_BASEITEMS],
+                allow_missing=True,
+            )
+            if price_engine.BUNDLE_TC_BASEITEMS in extracted_bi:
+                bi_sig = price_engine.price_patch_mod.build_structure_signature(
+                    extracted_bi[price_engine.BUNDLE_TC_BASEITEMS]
+                )
+        except Exception as exc:
+            bi_err = str(exc)
 
-    # 3. 强制版本锁判定（非 1.0.0c 立即硬拒绝，零字节写入！）
-    ver = config.detect_game_version(game_dir, baseitems_sig=bi_sig)
+        acf = config.parse_steam_appmanifest(game_dir)
+        # 无 Steam buildid（如 Epic / 独立目录）时强制要求 BaseItemTypes 结构指纹存在，严防 fail-open
+        require_bi = (acf is None)
+        ver = config.detect_game_version(
+            game_dir,
+            baseitems_sig=bi_sig,
+            baseitems_check_error=bi_err,
+            require_baseitems_sig=require_bi,
+        )
     if not ver.is_1_0_0c_exact:
         reason_lines = "\n".join(f"  - {r}" for r in ver.lock_reasons)
         raise VersionLockError(
@@ -150,6 +152,7 @@ def install_1_0_0c_ultimate(
             Path(bkp_info["backup_dir"]),
             game_dir,
             process_names_override=process_names_override,
+            allow_version_mismatch=True,
         )
         raise RuntimeError(f"1.0.0c 终极融合版写入或冷读回校验失败（已自动回滚到覆盖前备份）：{exc}") from exc
 
@@ -162,7 +165,7 @@ def install_1_0_0c_ultimate(
             keep_dir=Path(bkp_info["backup_dir"]),
         )
 
-    # 10. 缓存 1.0.0c 洁净 BaseItemTypes / EndgameMaps 基线（方便后续 [6]-B 仅清除物价层 100% 无损还原）
+    # 10. 缓存 1.0.0c 洁净 BaseItemTypes / EndgameMaps 基线（方便后续 [3]->[5]->[B] 仅清除物价层 100% 无损还原）
     buildid_key = bkp_info["buildid_key"]
     try:
         clean_extracted = bundles.extract_files_batch(
@@ -212,7 +215,7 @@ def install_1_0_0c_ultimate(
 
 
 # =============================================================================
-# 选项 [3]：大更新后 / 已打新版 A 大补丁专用：跨版本动态修复增强
+# 跨版本动态修复增强（大更新自动分流 / 维护菜单 [3] -> [6]）
 # =============================================================================
 def apply_cross_version_enhancements(
     game_dir: Path,
@@ -235,7 +238,7 @@ def apply_cross_version_enhancements(
       3. sanctumroomtypes 单元素逗号折叠 Bug 检测与 4 元组数组修复
       4. 缺失 .csd 技能汉化块动态补齐（绝不覆盖新版已有中文）
       5. 常见漏译词条动态补译（仅当当前值等于英文原串时回填）
-      6. 实时通货物价 + 岛屿传言（不兼容时安全跳过）
+      6. 实时通货物价 + 岛屿传言（不兼容时安全跳过，且在步骤 5 补译结果之上叠加）
       7. 自动附带执行一次只读大更新审计摘要
     """
     game_dir = Path(game_dir).resolve()
@@ -243,7 +246,7 @@ def apply_cross_version_enhancements(
 
     index_bin = game_dir / "Bundles2" / "_.index.bin"
     ver = config.detect_game_version(game_dir)
-    buildid_key = f"b{ver.buildid}" if ver.buildid else f"f{ver.index_file_count}"
+    buildid_key = ver.buildid_key
 
     mappins_rules = json.loads((config.ASSETS_RULES_DIR / "mappins_rewards.json").read_text(encoding="utf-8"))
     csd_rules = json.loads((config.ASSETS_RULES_DIR / "csd_missing_blocks.json").read_text(encoding="utf-8"))
@@ -373,19 +376,27 @@ def apply_cross_version_enhancements(
             }
 
     # --- 6. 实时通货物价 + 岛屿传言（叠加到同一事务中；若离线失败不阻塞前面增强） ---
+    clean_bi_to_cache: bytes | None = None
+    clean_em_to_cache: bytes | None = None
     if apply_prices:
         try:
-            # 若步骤 5 已修改了 BaseItemTypes（如补译了血壤通货），直接在其结果字节上叠加物价，防止覆盖补译！
+            # 同时透传步骤 5 修改后的 BaseItemTypes 与 EndgameMaps，防止步骤 6 覆写丢失 21 条异界地图补译！
+            tc_bi_base = patch_entries.get(price_engine.BUNDLE_TC_BASEITEMS)
+            tc_em_base = patch_entries.get(price_engine.BUNDLE_TC_ENDGAMEMAPS)
             price_entries, price_meta = price_engine.build_price_and_rumour_entries(
                 index_bin,
                 buildid_key=buildid_key,
-                tc_baseitems_override=patch_entries.get(price_engine.BUNDLE_TC_BASEITEMS),
+                tc_baseitems_override=tc_bi_base,
+                tc_endgamemaps_override=tc_em_base,
                 offline_prices_csv=offline_prices_csv,
                 confirm_cache_callback=confirm_cache_callback,
                 cache_root=cache_root,
                 config_path=config_path,
                 include_island_rumours=True,
+                save_clean_baseline=False,  # 延迟到事务提交成功后落盘
             )
+            clean_bi_to_cache = price_meta.pop("_clean_tc_bi", None)
+            clean_em_to_cache = price_meta.pop("_clean_tc_em", None)
             step_report["prices"] = price_meta
             if price_meta.get("status") == "ready":
                 if price_engine.BUNDLE_TC_BASEITEMS in price_entries:
@@ -405,6 +416,18 @@ def apply_cross_version_enhancements(
         backup_root=backup_root,
         process_names_override=process_names_override,
     )
+
+    # 事务成功后再保存洁净无物价基线，避免失败事务污染缓存
+    if clean_bi_to_cache is not None or clean_em_to_cache is not None:
+        try:
+            price_engine.maybe_save_clean_price_baseline(
+                buildid_key,
+                clean_bi_to_cache,
+                clean_em_to_cache,
+                cache_root=cache_root,
+            )
+        except Exception:
+            pass
 
     # --- 7. 自动附带运行一次大更新只读审计摘要 ---
     audit_report = audit.run_audit(game_dir, reports_dir=reports_dir, save_files=True)

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
 import json
 import os
 import re
@@ -66,20 +67,21 @@ def parse_ttf_name_table(data: bytes) -> dict[int, list[str]]:
         if tag == b"name":
             name_off, name_len = off, length
             break
-    if name_off is None or name_off + 6 > len(data):
+    if name_off is None or name_len is None or name_off + 6 > len(data):
         raise ValueError("TTF 缺少 name 表")
+    name_end = min(len(data), name_off + name_len)
 
     _fmt, count, str_off = struct.unpack_from(">HHH", data, name_off)
     storage_base = name_off + str_off
     names: dict[int, list[str]] = {}
     for i in range(count):
         rec_off = name_off + 6 + i * 12
-        if rec_off + 12 > len(data):
+        if rec_off + 12 > name_end:
             break
         plat_id, _enc_id, _lang_id, name_id, length, offset = struct.unpack_from(">HHHHHH", data, rec_off)
         s_start = storage_base + offset
         s_end = s_start + length
-        if s_end > len(data):
+        if s_start < name_off or s_end > name_end:
             continue
         raw = data[s_start:s_end]
         text = None
@@ -112,10 +114,14 @@ def validate_sarasa_ttf(ttf_path: Path, *, expect_semibold: bool = False) -> dic
     has_sarasa = any("sarasa" in s.lower() and "sc" in s.lower() for s in family_names)
     if not has_sarasa:
         raise ValueError(f"字体 name 表未包含 Sarasa UI SC 家族名：{ttf_path.name} -> {family_names[:6]}")
+    subfamily_names = names.get(2, []) + names.get(17, []) + names.get(4, [])
+    has_sb = any("semibold" in s.lower() for s in all_names)
     if expect_semibold:
-        has_sb = any("semibold" in s.lower() for s in all_names)
         if not has_sb:
             raise ValueError(f"字体 name 表未包含 SemiBold 字重：{ttf_path.name}")
+    else:
+        if any(any(w in s.lower() for w in ("semibold", "bold", "italic", "light")) for s in subfamily_names):
+            raise ValueError(f"常规字重槽位检测到非 Regular 字体（疑似误放 SemiBold/Bold）：{ttf_path.name} -> {subfamily_names[:4]}")
     return {
         "path": str(ttf_path),
         "size": len(data),
@@ -140,8 +146,8 @@ def check_system_sarasa_status(
     fonts_dir = Path(user_fonts_dir) if user_fonts_dir is not None else get_user_fonts_dir()
     reg_file = fonts_dir / FONT_REG_FILENAME
     sb_file = fonts_dir / FONT_SB_FILENAME
-    reg_ok = reg_file.is_file()
-    sb_ok = sb_file.is_file()
+    reg_ok = reg_file.is_file() and reg_file.stat().st_size > 1024
+    sb_ok = sb_file.is_file() and sb_file.stat().st_size > 1024
 
     reg_key_ok = True
     missing_reg_entries: list[str] = []
@@ -211,7 +217,7 @@ def install_system_sarasa_silent(
     installed_files: list[str] = []
     for src, dst in ((src_reg, dst_reg), (src_sb, dst_sb)):
         if not dst.is_file() or bundles.sha256_file(dst) != bundles.sha256_file(src):
-            shutil.copy2(src, dst)
+            config.atomic_copy_file(src, dst)
             installed_files.append(dst.name)
 
     if register_hkcu and winreg is not None:
@@ -224,13 +230,21 @@ def install_system_sarasa_silent(
 
     if notify_windows:
         try:
-            gdi32 = ctypes.WinDLL("gdi32")
+            gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+            gdi32.AddFontResourceW.argtypes = [wintypes.LPCWSTR]
+            gdi32.AddFontResourceW.restype = ctypes.c_int
             gdi32.AddFontResourceW(str(dst_reg))
             gdi32.AddFontResourceW(str(dst_sb))
-            user32 = ctypes.WinDLL("user32")
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.SendMessageTimeoutW.argtypes = [
+                wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+                wintypes.UINT, wintypes.UINT, ctypes.POINTER(wintypes.DWORD),
+            ]
+            user32.SendMessageTimeoutW.restype = wintypes.LPARAM
             HWND_BROADCAST = 0xFFFF
             WM_FONTCHANGE = 0x001D
-            user32.SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, 0x0002, 1000, None)
+            out_dw = wintypes.DWORD(0)
+            user32.SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, 0x0002, 1000, ctypes.byref(out_dw))
         except Exception:
             pass
 
@@ -269,18 +283,19 @@ def download_sarasa_from_github(
 
     assets = release.get("assets", [])
     chosen = None
-    # 优先选择 SarasaUiSC-TTF-*.zip，其次 SarasaUiSC-TTF-*.7z
+    # 优先选择 Hinted 版 SarasaUiSC-TTF-*.zip / .7z（明确排除 Unhinted 模糊版）
     for ext in (".zip", ".7z"):
         for a in assets:
             name = str(a.get("name", ""))
-            if "SarasaUiSC-TTF" in name and name.lower().endswith(ext):
+            low = name.lower()
+            if "sarasauisc-ttf" in low and "unhinted" not in low and low.endswith(ext):
                 chosen = a
                 break
         if chosen:
             break
     if not chosen:
         raise RuntimeError(
-            "未在 GitHub be5invis/Sarasa-Gothic 最新 Release 中找到 SarasaUiSC-TTF 资源包。"
+            "未在 GitHub be5invis/Sarasa-Gothic 最新 Release 中找到 Hinted 版 SarasaUiSC-TTF 资源包。"
         )
 
     dl_url = str(chosen["browser_download_url"])
@@ -297,8 +312,20 @@ def download_sarasa_from_github(
             shutil.copyfileobj(resp, out_f)
 
         if asset_name.lower().endswith(".zip"):
+            extract_root = extract_dir.resolve()
             with zipfile.ZipFile(archive_path, "r") as zf:
-                zf.extractall(extract_dir)
+                for info in zf.infolist():
+                    if info.is_dir():
+                        continue
+                    rel_norm = info.filename.replace("\\", "/")
+                    if rel_norm.startswith("/") or ":" in rel_norm or ".." in rel_norm.split("/"):
+                        raise RuntimeError(f"字体压缩包包含非法路径，已安全拦截：{info.filename}")
+                    dest = (extract_root / rel_norm).resolve()
+                    if not dest.is_relative_to(extract_root):
+                        raise RuntimeError(f"字体压缩包存在路径穿越，已安全拦截：{info.filename}")
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info, "r") as src_f, dest.open("wb") as dst_f:
+                        shutil.copyfileobj(src_f, dst_f)
         else:
             tar_exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
             if not tar_exe.is_file():
@@ -312,6 +339,7 @@ def download_sarasa_from_github(
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                timeout=120,
             )
             if proc.returncode != 0:
                 raise RuntimeError(
@@ -324,12 +352,12 @@ def download_sarasa_from_github(
         if not found_reg or not found_sb:
             raise RuntimeError(f"解压后的压缩包中未找到 {FONT_REG_FILENAME} 或 {FONT_SB_FILENAME}")
 
-        # 严格校验 TrueType 文件头与 name 表后再落盘
+        # 严格校验 TrueType 文件头与 name 表后再原子落盘
         validate_sarasa_ttf(found_reg, expect_semibold=False)
         validate_sarasa_ttf(found_sb, expect_semibold=True)
 
-        shutil.copy2(found_reg, assets_fonts_dir / FONT_REG_FILENAME)
-        shutil.copy2(found_sb, assets_fonts_dir / FONT_SB_FILENAME)
+        config.atomic_copy_file(found_reg, assets_fonts_dir / FONT_REG_FILENAME)
+        config.atomic_copy_file(found_sb, assets_fonts_dir / FONT_SB_FILENAME)
 
     return {
         "status": "downloaded",
@@ -375,7 +403,7 @@ def _decode_xml_utf16(raw: bytes) -> str:
     return raw.decode("utf-16-le")
 
 
-def inspect_uisettings_font_state(raw: bytes) -> dict[str, Any]:
+def inspect_uisettings_font_state(raw: bytes, *, is_console: bool = False) -> dict[str, Any]:
     text = _decode_xml_utf16(raw)
     has_sarasa_reg = f'typeface="{SARASA_REG_TYPEFACE}"' in text
     has_sarasa_sb = f'typeface="{SARASA_SB_TYPEFACE}"' in text
@@ -383,6 +411,7 @@ def inspect_uisettings_font_state(raw: bytes) -> dict[str, Any]:
     has_slot_d = "FZFWZhuZiAOldMincho-D.ttf" in text
     has_slot_e = "FZFWZhuZiAOldMincho-E.ttf" in text
     has_fzfw_old = "FZFWZhuZiAOldMinchoD_POE2" in text or "FZFWZhuZiAOldMinchoE_POE2" in text
+    slots_ok = True if is_console else (has_slot_d and has_slot_e)
     return {
         "has_sarasa_regular": has_sarasa_reg,
         "has_sarasa_semibold": has_sarasa_sb,
@@ -390,25 +419,53 @@ def inspect_uisettings_font_state(raw: bytes) -> dict[str, Any]:
         "has_font_slot_d": has_slot_d,
         "has_font_slot_e": has_slot_e,
         "has_legacy_fzfw_typeface": has_fzfw_old,
-        "is_sarasa_active": has_sarasa_reg and has_sarasa_sb and not has_fzfw_old,
+        "is_sarasa_active": has_sarasa_reg and has_sarasa_sb and not has_fzfw_old and slots_ok,
     }
+
+
+def _find_installed_font_typeface_by_slot(xml_text: str, slot_filename: str) -> str | None:
+    """属性顺序无关地提取指向指定 TTF 槽位的 <InstalledFont> typeface 属性。"""
+    for m in re.finditer(r"<InstalledFont\b[^>]*>", xml_text, flags=re.IGNORECASE):
+        tag = m.group(0)
+        if slot_filename.lower() not in tag.lower():
+            continue
+        mt = re.search(r'typeface="([^"]+)"', tag, flags=re.IGNORECASE)
+        if mt:
+            return mt.group(1)
+    return None
+
+
+def _replace_typeface_in_xml_attrs(xml_text: str, old_name: str, new_name: str) -> str:
+    """仅替换 XML 中 typeface="..." 与 fonts="..." 列表内的精确字体名，绝不破坏标签结构。"""
+    def _repl_typeface(m: re.Match[str]) -> str:
+        return f'typeface="{new_name}"' if m.group(1) == old_name else m.group(0)
+
+    def _repl_fonts(m: re.Match[str]) -> str:
+        parts = [p.strip() for p in m.group(1).split(",")]
+        replaced = [new_name if p == old_name else p for p in parts]
+        return f'fonts="{",".join(replaced)}"'
+
+    out = re.sub(r'typeface="([^"]+)"', _repl_typeface, xml_text)
+    out = re.sub(r'fonts="([^"]+)"', _repl_fonts, out)
+    return out
 
 
 def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -> bytes:
     """
     动态安全改写 uisettings.traditional chinese.xml 或 uisettings.console.xml：
     - 保留 ClearTypeNatural 与原有的 value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-D/E.ttf" 路径
+    - 兼容真实 POE2 `<Props id="PathOfExile" ...>` 与 `<UISettings>` 根节点
     - 兼容三种输入形态：
-      1) 已是更纱黑体 -> 幂等返回原字节
-      2) A大 / FZFW XML -> 替换 FZFW typeface 与 FallbackFont 为 Sarasa UI SC / SemiBold
-      3) 官方原版 Noto Sans CJK TC XML -> 注入 InstalledFont (复用既有 FZFW-D/E 槽位) + 更新 FallbackFont 与 typeface
+      1) 已是更纱黑体且槽位完整 -> 幂等返回原字节
+      2) A大 / FZFW 或第三方 InstalledFont XML -> 按长优先替换属性中的 typeface/fonts（防前缀碰撞）
+      3) 官方原版 Noto Sans CJK TC / Console XML -> 注入 InstalledFont (复用既有 FZFW-D/E 槽位) + 更新 FallbackFont 与 typeface
     """
     text = _decode_xml_utf16(raw)
     ET.fromstring(text)  # 先验证原 XML 合法
 
-    state = inspect_uisettings_font_state(raw)
     is_console = "console" in label.lower()
-    if state["is_sarasa_active"] and (is_console or (state["has_font_slot_d"] and state["has_font_slot_e"])):
+    state = inspect_uisettings_font_state(raw, is_console=is_console)
+    if state["is_sarasa_active"]:
         return b"\xff\xfe" + text.encode("utf-16-le")
 
     new_text = text
@@ -421,24 +478,23 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
             .replace("FZFWZhuZiAOldMinchoE_POE2 E", SARASA_SB_TYPEFACE)
         )
     else:
-        # Case B: 其他第三方改过 InstalledFont id="FZFWD"/"FZFWE" 的 typeface，动态按槽位路径识别原名并替换
-        m_d = re.search(
-            r'<InstalledFont\b[^>]*typeface="([^"]+)"[^>]*value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-D\.ttf"',
-            new_text,
-            flags=re.IGNORECASE,
-        )
-        m_e = re.search(
-            r'<InstalledFont\b[^>]*typeface="([^"]+)"[^>]*value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-E\.ttf"',
-            new_text,
-            flags=re.IGNORECASE,
-        )
-        if m_d and m_d.group(1) != SARASA_REG_TYPEFACE:
-            new_text = new_text.replace(m_d.group(1), SARASA_REG_TYPEFACE)
-        if m_e and m_e.group(1) != SARASA_SB_TYPEFACE:
-            new_text = new_text.replace(m_e.group(1), SARASA_SB_TYPEFACE)
+        # Case B: 其他第三方改过 InstalledFont 的 typeface，属性顺序无关提取并按长度降序仅替换属性值（防前缀碰撞）
+        tf_d = _find_installed_font_typeface_by_slot(new_text, "FZFWZhuZiAOldMincho-D.ttf")
+        tf_e = _find_installed_font_typeface_by_slot(new_text, "FZFWZhuZiAOldMincho-E.ttf")
+        repl_pairs: list[tuple[str, str]] = []
+        if tf_d and tf_d != SARASA_REG_TYPEFACE:
+            repl_pairs.append((tf_d, SARASA_REG_TYPEFACE))
+        if tf_e and tf_e != SARASA_SB_TYPEFACE:
+            repl_pairs.append((tf_e, SARASA_SB_TYPEFACE))
+        for old_tf, new_tf in sorted(repl_pairs, key=lambda x: len(x[0]), reverse=True):
+            new_text = _replace_typeface_in_xml_attrs(new_text, old_tf, new_tf)
 
-        # Case C: 官方原版 XML（使用 Noto Sans CJK TC，或 console 原版使用 Fontin/Fontin Smallcaps）
+        # Case C: 官方原版 XML（使用 Noto Sans CJK TC / Bold，或 console 原版使用 Fontin/Fontin Smallcaps）
         if "Noto Sans CJK TC" in new_text:
+            for bold_noto in ("Noto Sans CJK TC Bold", "Noto Sans CJK TC SemiBold", "Noto Sans CJK TC Medium"):
+                if bold_noto in new_text:
+                    new_text = _replace_typeface_in_xml_attrs(new_text, bold_noto, SARASA_SB_TYPEFACE)
+
             def _repl_noto_font(match: re.Match[str]) -> str:
                 tag = match.group(0)
                 is_bold = (
@@ -454,26 +510,40 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
                 _repl_noto_font,
                 new_text,
             )
-            new_text = new_text.replace("Noto Sans CJK TC", SARASA_REG_TYPEFACE)
+            new_text = _replace_typeface_in_xml_attrs(new_text, "Noto Sans CJK TC", SARASA_REG_TYPEFACE)
         elif is_console and ('typeface="Fontin"' in new_text or 'typeface="Fontin Smallcaps"' in new_text):
             new_text = new_text.replace('typeface="Fontin Smallcaps"', f'typeface="{SARASA_SB_TYPEFACE}"')
             new_text = new_text.replace('typeface="Fontin"', f'typeface="{SARASA_REG_TYPEFACE}"')
 
-    # 非 console XML 确保存在 FZFWD/FZFWE InstalledFont 槽位与 ClearTypeNatural 及 CJK FallbackFont
+    # 非 console XML 确保存在 FZFWD/FZFWE InstalledFont 槽位（兼容 <Props> 与 <UISettings> 根节点）与 CJK FallbackFont
     if not is_console:
-        if "FZFWZhuZiAOldMincho-D.ttf" not in new_text:
-            inject_lines = (
-                '\t<InstalledFont id="FZFWD" typeface="Sarasa UI SC" quality="ClearTypeNatural" '
-                'value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-D.ttf"/>\r\n'
-                '\t<InstalledFont id="FZFWE" typeface="Sarasa UI SC SemiBold" quality="ClearTypeNatural" '
-                'value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-E.ttf"/>\r\n'
-            )
-            new_text = re.sub(
-                r"(<UISettings\b[^>]*>\r?\n)",
+        if "FZFWZhuZiAOldMincho-D.ttf" not in new_text or "FZFWZhuZiAOldMincho-E.ttf" not in new_text:
+            inject_parts: list[str] = []
+            if "FZFWZhuZiAOldMincho-D.ttf" not in new_text:
+                inject_parts.append(
+                    '\t<InstalledFont id="FZFWD" typeface="Sarasa UI SC" quality="ClearTypeNatural" '
+                    'value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-D.ttf"/>\r\n'
+                )
+            if "FZFWZhuZiAOldMincho-E.ttf" not in new_text:
+                inject_parts.append(
+                    '\t<InstalledFont id="FZFWE" typeface="Sarasa UI SC SemiBold" quality="ClearTypeNatural" '
+                    'value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-E.ttf"/>\r\n'
+                )
+            inject_lines = "".join(inject_parts)
+            new_text, n_sub = re.subn(
+                r"(<(?:Props|UISettings)\b[^>]*>\r?\n)",
                 r"\1" + inject_lines,
                 new_text,
                 count=1,
             )
+            if n_sub == 0:
+                new_text = re.sub(
+                    r"(<(?:Props|UISettings)\b[^>]*>)",
+                    r"\1\r\n" + inject_lines,
+                    new_text,
+                    count=1,
+                )
+
         # 确保 InstalledFont FZFWD/FZFWE 保留 ClearTypeNatural
         for slot_pat, tf in (
             (r'<InstalledFont\b[^>]*FZFWZhuZiAOldMincho-D\.ttf"[^>]*/?>', SARASA_REG_TYPEFACE),
@@ -486,42 +556,47 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
                 return tag
             new_text = re.sub(slot_pat, _ensure_ct, new_text, flags=re.IGNORECASE)
 
-        if '<FallbackFont id="CJK"' in new_text:
-            new_text = re.sub(
-                r'(<FallbackFont\s+id="CJK"\s+ranges="CJK"\s+fonts=")([^"]*)(")',
-                lambda m: (
-                    m.group(1)
-                    + (
-                        m.group(2)
-                        if SARASA_REG_TYPEFACE in m.group(2)
-                        else f"{SARASA_REG_TYPEFACE},{SARASA_SB_TYPEFACE},{m.group(2)}"
-                    )
-                    + m.group(3)
-                ),
-                new_text,
-                count=1,
-            )
+        # 属性顺序无关更新或插入 <FallbackFont id="CJK" .../>
+        fb_m = re.search(r'<FallbackFont\b[^>]*\bid="CJK"[^>]*/?>', new_text, flags=re.IGNORECASE)
+        if fb_m:
+            fb_tag = fb_m.group(0)
+            fm = re.search(r'fonts="([^"]*)"', fb_tag)
+            if fm and SARASA_REG_TYPEFACE not in fm.group(1):
+                new_fb_tag = fb_tag.replace(
+                    fm.group(0),
+                    f'fonts="{SARASA_REG_TYPEFACE},{SARASA_SB_TYPEFACE},{fm.group(1)}"',
+                )
+                new_text = new_text[: fb_m.start()] + new_fb_tag + new_text[fb_m.end() :]
         else:
             fb_line = (
                 '\t<FallbackFont id="CJK" ranges="CJK" '
                 'fonts="Sarasa UI SC,Sarasa UI SC SemiBold,Fontin Smallcaps,Microsoft YaHei,Simsun,PMinglu,Gulim,MS UI Gothic"/>\r\n'
             )
-            new_text = re.sub(
+            new_text, n_fb = re.subn(
                 r'(FZFWZhuZiAOldMincho-E\.ttf"[^>]*/?>\r?\n)',
                 r"\1" + fb_line,
                 new_text,
                 count=1,
             )
+            if n_fb == 0:
+                new_text = re.sub(
+                    r"(<(?:Props|UISettings)\b[^>]*>\r?\n)",
+                    r"\1" + fb_line,
+                    new_text,
+                    count=1,
+                )
 
-    # 校验最终 XML 合法性
+    # 校验最终 XML 合法性与槽位完整
     ET.fromstring(new_text)
     if f'typeface="{SARASA_REG_TYPEFACE}"' not in new_text:
         raise RuntimeError(f"{label} 改写后未包含 {SARASA_REG_TYPEFACE}")
+    if not is_console and ("FZFWZhuZiAOldMincho-D.ttf" not in new_text or "FZFWZhuZiAOldMincho-E.ttf" not in new_text):
+        raise RuntimeError(f"{label} 改写后缺少 FZFW 字体槽位定义")
     return b"\xff\xfe" + new_text.encode("utf-16-le")
 
 
 # =============================================================================
-# 5. 跨版本单独注入更纱黑体（选项 [5] 与选项 [3] 共用底层）
+# 5. 跨版本单独注入更纱黑体（维护菜单 [3] -> [6] 与跨版本增量修复共用底层）
 # =============================================================================
 def build_sarasa_font_patch_entries(
     index_bin: Path,
@@ -531,7 +606,7 @@ def build_sarasa_font_patch_entries(
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """
     提取当前游戏 uisettings XML，动态改写为更纱黑体，并装载双字重 TTF 到既有 FZFW 槽位。
-    仅返回待写入字典，不直接写盘（便于与选项 [3] 合并一次性事务写入）。
+    仅返回待写入字典，不直接写盘（便于与跨版本增量修复合并一次性事务写入）。
     """
     reg_path, sb_path = ensure_assets_fonts(
         assets_fonts_dir=assets_fonts_dir,
@@ -575,7 +650,7 @@ def inject_sarasa_fonts(
     install_system_font: bool = True,
     process_names_override: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """选项 [5]：跨版本单独注入/修复更纱黑体（含系统字体自检静默补装 + 事务性冷读回校验）。"""
+    """维护菜单 [3] -> [6]：跨版本单独注入/修复更纱黑体（含系统字体自检静默补装 + 事务性冷读回校验）。"""
     game_dir = Path(game_dir).resolve()
     index_bin = game_dir / "Bundles2" / "_.index.bin"
 

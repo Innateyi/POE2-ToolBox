@@ -5,13 +5,16 @@
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
 from dataclasses import dataclass, asdict
 import json
 import os
 import re
+import shutil
 import string
 import struct
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -52,28 +55,109 @@ VERSION_PATH: Path = TOOLBOX_ROOT / "version.json"
 
 DEFAULT_GITHUB_REPO = "Innateyi/POE2-ToolBox"
 STEAM_POE2_APPID = "2694490"
-EXPECTED_1_0_0C_BUILDID = "27464856"
-EXPECTED_1_0_0C_COMPAT_BUILDIDS = ("27464856", "27491293")
-EXPECTED_1_0_0C_FILE_COUNT = 4915200
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
+_OODLE_CACHE: dict[str, Any] = {}
+_MAX_OODLE_CHUNK_SIZE = 64 * 1024 * 1024
 
 
-# =============================================================================
-# 配置文件读写（原子写入）
-# =============================================================================
-def atomic_write_json(path: Path, payload: Any) -> None:
+def has_cjk(text: str) -> bool:
+    """判断字符串是否包含任意中日韩统一表意文字（共享工具函数）。"""
+    return bool(_CJK_RE.search(text or ""))
+
+
+def is_epic_game_dir(game_dir: Path | str | None) -> bool:
+    """判断目录是否为 Epic Games 客户端安装目录（不仅依赖路径文字，同时检测 .egstore 与 Epic 可执行文件）。"""
+    if not game_dir:
+        return False
+    try:
+        p = Path(game_dir)
+        if (p / ".egstore").is_dir():
+            return True
+        for exe_name in ("PathOfExileEpic.exe", "PathOfExile_x64Epic.exe", "PathOfExileEGS.exe", "PathOfExile_x64EGS.exe"):
+            if (p / exe_name).is_file():
+                return True
+        return "epic" in str(p).lower()
+    except OSError:
+        return False
+
+
+def _replace_with_retry(src: Path, dst: Path, *, retries: int = 5, base_delay: float = 0.08) -> None:
+    """带短退避重试的原子替换，缓解 Windows Defender / OneDrive 瞬时句柄占用。"""
+    last_exc: OSError | None = None
+    for attempt in range(max(1, retries)):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as exc:
+            last_exc = exc
+            if attempt + 1 < retries:
+                time.sleep(base_delay * (2 ** attempt))
+    if last_exc is not None:
+        raise last_exc
+
+
+def atomic_copy_file(src: Path, dst: Path, *, retries: int = 5) -> None:
+    """跨模块统一的原子文件复制（先复制到同目录临时文件再原子 os.replace）。"""
+    src = Path(src)
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        shutil.copy2(src, tmp_path)
+        _replace_with_retry(tmp_path, dst, retries=retries)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def atomic_write_bytes(path: Path, data: bytes, *, retries: int = 5) -> None:
+    """原子写入二进制文件。"""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     os.close(fd)
     tmp_path = Path(tmp_name)
     try:
-        tmp_path.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-        os.replace(tmp_path, path)
+        tmp_path.write_bytes(data)
+        _replace_with_retry(tmp_path, path, retries=retries)
     finally:
         tmp_path.unlink(missing_ok=True)
+
+
+def atomic_write_text(
+    path: Path,
+    text: str,
+    *,
+    encoding: str = "utf-8",
+    newline: str = "\n",
+    retries: int = 5,
+) -> None:
+    """原子写入文本文件（默认统一 UTF-8 无 BOM + LF）。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with tmp_path.open("w", encoding=encoding, newline=newline) as f:
+            f.write(text)
+        _replace_with_retry(tmp_path, path, retries=retries)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+# =============================================================================
+# 配置文件读写（原子写入）
+# =============================================================================
+def atomic_write_json(path: Path, payload: Any) -> None:
+    atomic_write_text(
+        Path(path),
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
 
 
 def load_config(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
@@ -181,9 +265,19 @@ def detect_game_directories(saved_path: str | None = None) -> list[dict[str, str
             steam_roots.append(Path(pf) / "Steam")
 
     steam_libs: list[Path] = []
+    seen_roots: set[str] = set()
     seen_libs: set[str] = set()
     for sroot in steam_roots:
-        for lib in [sroot] + _parse_vdf_library_paths(sroot / "steamapps" / "libraryfolders.vdf"):
+        try:
+            rk = str(sroot.resolve()).casefold() if sroot.exists() else str(sroot).casefold()
+        except OSError:
+            continue
+        if rk in seen_roots:
+            continue
+        seen_roots.add(rk)
+        vdf_paths = _parse_vdf_library_paths(sroot / "steamapps" / "libraryfolders.vdf")
+        vdf_paths.extend(_parse_vdf_library_paths(sroot / "config" / "libraryfolders.vdf"))
+        for lib in [sroot] + vdf_paths:
             try:
                 lk = str(lib.resolve()).casefold() if lib.exists() else str(lib).casefold()
             except OSError:
@@ -218,8 +312,24 @@ def detect_game_directories(saved_path: str | None = None) -> list[dict[str, str
             except Exception:
                 continue
 
-    # 3. 常见盘符快速扫查
-    for letter in string.ascii_uppercase:
+    # 3. 常见本地磁盘快速扫查（仅扫本地/可移动盘，避免在断连网络映射盘上卡顿）
+    local_drives: list[str] = []
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetLogicalDrives.restype = wintypes.DWORD
+        kernel32.GetDriveTypeW.argtypes = [wintypes.LPCWSTR]
+        kernel32.GetDriveTypeW.restype = wintypes.UINT
+        mask = int(kernel32.GetLogicalDrives())
+        for idx, letter in enumerate(string.ascii_uppercase):
+            if mask & (1 << idx):
+                dtype = int(kernel32.GetDriveTypeW(f"{letter}:\\"))
+                # DRIVE_REMOVABLE=2, DRIVE_FIXED=3
+                if dtype in (2, 3):
+                    local_drives.append(letter)
+    except Exception:
+        local_drives = ["C", "D", "E", "F", "G"]
+
+    for letter in local_drives:
         drive = Path(f"{letter}:\\")
         if not drive.exists():
             continue
@@ -255,34 +365,39 @@ def resolve_or_detect_game_dir(config_path: Path = CONFIG_PATH) -> Path | None:
 # Steam 清单与 _.index.bin 快速版本指纹探测
 # =============================================================================
 def parse_steam_appmanifest(game_dir: Path) -> dict[str, str] | None:
-    """读取 Steam appmanifest_2694490.acf（严格只读），解析 buildid 等元数据。"""
+    """读取 Steam appmanifest_2694490.acf（严格只读），解析 buildid 等元数据并核对 installdir。"""
     game_dir = Path(game_dir).resolve()
     # 标准 Steam 结构：<steamapps>/common/<installdir> -> <steamapps>/appmanifest_2694490.acf
     candidates = [
-        game_dir.parent.parent / f"appmanifest_{STEAM_POE2_APPID}.acf",
-        game_dir.parent / f"appmanifest_{STEAM_POE2_APPID}.acf",
-        game_dir / f"appmanifest_{STEAM_POE2_APPID}.acf",
+        (game_dir.parent.parent / f"appmanifest_{STEAM_POE2_APPID}.acf", True),
+        (game_dir.parent / f"appmanifest_{STEAM_POE2_APPID}.acf", False),
+        (game_dir / f"appmanifest_{STEAM_POE2_APPID}.acf", False),
     ]
-    for acf in candidates:
+    for acf, require_installdir_match in candidates:
         if acf.is_file():
             try:
                 text = acf.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
             info: dict[str, str] = {"manifest_path": str(acf)}
-            for key in ("appid", "name", "buildid", "TargetBuildID", "LastUpdated", "installdir"):
+            for key in ("appid", "name", "buildid", "TargetBuildID", "LastUpdated", "installdir", "StateFlags"):
                 m = re.search(rf'(?im)^\s*"{re.escape(key)}"\s+"([^"]*)"', text)
                 if m:
                     info[key.lower()] = m.group(1).strip()
+            inst = info.get("installdir", "")
+            if require_installdir_match and inst and inst.casefold() != game_dir.name.casefold():
+                # 防止 steamapps/common/Path of Exile 2_old 误继承正式版 buildid
+                continue
             return info
     return None
 
 
-def read_index_header_counts(index_bin_path: Path, oodle_dll_path: Path = OODLE_DLL) -> tuple[int, int]:
-    """
-    快速解析 _.index.bin 头部，仅解压开头数个 chunk 即可读取 (bundle_count, file_count)，
-    无需解压完整 ~200MB 索引（耗时约 10~30ms）。
-    """
+def get_oodle_dll(oodle_dll_path: Path = OODLE_DLL) -> Any:
+    """缓存并返回 oo2core.dll 句柄（避免反复加载 DLL）。"""
+    key = str(Path(oodle_dll_path).resolve()).casefold()
+    cached = _OODLE_CACHE.get(key)
+    if cached is not None:
+        return cached
     oodle = ctypes.WinDLL(str(oodle_dll_path))
     oodle.OodleLZ_Decompress.argtypes = [
         ctypes.c_void_p, ctypes.c_ssize_t,
@@ -293,6 +408,62 @@ def read_index_header_counts(index_bin_path: Path, oodle_dll_path: Path = OODLE_
         ctypes.c_void_p, ctypes.c_ssize_t, ctypes.c_int,
     ]
     oodle.OodleLZ_Decompress.restype = ctypes.c_ssize_t
+    _OODLE_CACHE[key] = oodle
+    return oodle
+
+
+def decompress_oodle_bundle(data: bytes, *, oodle_dll_path: Path = OODLE_DLL) -> bytes:
+    """
+    统一且带完整边界校验的 POE2 Bundles2 Oodle 解压器（供 bundles.py 等复用）。
+    严格防范截断包导致原生 C 层越界读。
+    """
+    if len(data) < 60:
+        raise ValueError(f"Bundle 文件头损坏（不足 60 字节，实际 {len(data)} 字节）")
+    uncomp_size, _total_payload, head_payload = struct.unpack_from("<III", data, 0)
+    _enc, _unk10, _uncomp2, _pay2, nchunks, chunk_size = struct.unpack_from("<IIQQII", data, 12)
+    if chunk_size <= 0 or chunk_size > _MAX_OODLE_CHUNK_SIZE:
+        raise ValueError(f"Bundle chunk_size 非法：{chunk_size}")
+    if uncomp_size > 1024 * 1024 * 1024:
+        raise ValueError(f"Bundle uncomp_size 超出安全上限：{uncomp_size}")
+    table_end = 60 + 4 * nchunks
+    if table_end > len(data):
+        raise ValueError(f"Bundle chunk 表截断：{table_end} > {len(data)}")
+    if table_end != 12 + head_payload:
+        raise ValueError(f"Bundle 头部偏移不一致：{table_end} != {12 + head_payload}")
+    chunk_sizes = struct.unpack_from(f"<{nchunks}I", data, 60)
+
+    oodle = get_oodle_dll(oodle_dll_path)
+    out = bytearray(uncomp_size)
+    out_buf = (ctypes.c_char * chunk_size)()
+    pos = table_end
+    out_pos = 0
+    for idx, csz in enumerate(chunk_sizes):
+        if pos + csz > len(data):
+            raise ValueError(f"Bundle chunk {idx} 数据截断：{pos + csz} > {len(data)}")
+        if out_pos >= uncomp_size:
+            raise ValueError(f"Bundle chunk {idx} 超出声明解压长度：{uncomp_size}")
+        comp = data[pos : pos + csz]
+        pos += csz
+        expected = min(chunk_size, uncomp_size - out_pos)
+        res = oodle.OodleLZ_Decompress(
+            comp, csz, out_buf, expected,
+            1, 0, 0, None, 0, None, None, None, 0, 3,
+        )
+        if res != expected:
+            raise RuntimeError(f"Oodle 解压 chunk {idx} 失败：{res} != {expected}")
+        out[out_pos : out_pos + expected] = out_buf[:expected]
+        out_pos += expected
+    if out_pos != uncomp_size:
+        raise RuntimeError(f"Bundle 解压总长度不完整：{out_pos} != {uncomp_size}")
+    return bytes(out)
+
+
+def read_index_header_counts(index_bin_path: Path, oodle_dll_path: Path = OODLE_DLL) -> tuple[int, int]:
+    """
+    快速解析 _.index.bin 头部，仅解压开头数个 chunk 即可读取 (bundle_count, file_count)，
+    无需解压完整 ~200MB 索引（耗时约 10~30ms）。
+    """
+    oodle = get_oodle_dll(oodle_dll_path)
 
     with Path(index_bin_path).open("rb") as f:
         head = f.read(60)
@@ -300,6 +471,10 @@ def read_index_header_counts(index_bin_path: Path, oodle_dll_path: Path = OODLE_
             raise ValueError(f"_.index.bin 文件头损坏（不足 60 字节）：{index_bin_path}")
         uncomp_size, _total_payload, head_payload = struct.unpack_from("<III", head, 0)
         _enc, _unk10, _uncomp2, _pay2, nchunks, chunk_size = struct.unpack_from("<IIQQII", head, 12)
+        if chunk_size <= 0 or chunk_size > _MAX_OODLE_CHUNK_SIZE:
+            raise ValueError(f"_.index.bin chunk_size 非法：{chunk_size}")
+        if nchunks > 100000:
+            raise ValueError(f"_.index.bin chunk 数量异常：{nchunks}")
         chunk_table_bytes = f.read(4 * nchunks)
         if len(chunk_table_bytes) < 4 * nchunks:
             raise ValueError("_.index.bin chunk 表截断")
@@ -316,13 +491,15 @@ def read_index_header_counts(index_bin_path: Path, oodle_dll_path: Path = OODLE_
         def ensure_bytes(needed: int) -> None:
             nonlocal out_pos, chunk_idx
             while len(raw) < needed:
-                if chunk_idx >= nchunks:
+                if chunk_idx >= nchunks or out_pos >= uncomp_size:
                     raise ValueError("_.index.bin 数据不足，无法读取完整头部")
                 csz = chunk_sizes[chunk_idx]
                 comp = f.read(csz)
                 if len(comp) != csz:
                     raise ValueError(f"_.index.bin chunk {chunk_idx} 读取截断")
                 expected = min(chunk_size, uncomp_size - out_pos)
+                if expected <= 0:
+                    raise ValueError("_.index.bin 剩余解压长度异常")
                 res = oodle.OodleLZ_Decompress(
                     comp, csz, out_buf, expected,
                     1, 0, 0, None, 0, None, None, None, 0, 3
@@ -361,37 +538,43 @@ class GameVersionInfo:
     lock_reasons: list[str]
     version_tag: str
     manifest_path: str | None = None
+    target_buildid: str | None = None
+
+    @property
+    def buildid_key(self) -> str:
+        return f"b{self.buildid}" if self.buildid else f"f{self.index_file_count}"
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        d["buildid_key"] = self.buildid_key
+        return d
 
 
 def detect_game_version(
     game_dir: Path,
     *,
     baseitems_sig: dict[str, Any] | None = None,
+    baseitems_check_error: str | None = None,
+    require_baseitems_sig: bool = False,
 ) -> GameVersionInfo:
     """
-    综合判定当前游戏客户端版本指纹：
-      1. Steam appmanifest_2694490.acf 的 buildid（不依赖为空的 PathOfExileSteam.exe FileVersion！）
-      2. Bundles2\\_.index.bin 的精确 file_count
-      3. 可选 BaseItemTypes.datc64 的 row_count / row_size / metadata_paths_sha256 结构签名
+    综合判定当前游戏客户端版本指纹（对 1.0.0c 覆写锁采用 fail-closed 策略）：
+      1. Steam appmanifest_2694490.acf 的 buildid 与 TargetBuildID
+      2. Bundles2\\_.index.bin 的精确 file_count 与 bundle_count
+      3. BaseItemTypes.datc64 的 row_count / row_size / metadata_paths_sha256 结构签名
+    注：即使 patches/1.0.0c/patch_meta.json 缺失，本函数仍正常返回基础指纹（仅锁定 is_1_0_0c_exact=False），
+    绝不阻塞日常物价同步、备份与跨版本增量修复。
     """
     game_dir = Path(game_dir).resolve()
     index_bin = game_dir / "Bundles2" / "_.index.bin"
     if not index_bin.is_file():
         raise FileNotFoundError(f"找不到 Bundles2\\_.index.bin：{index_bin}")
 
-    meta = load_patch_1_0_0c_meta()
-    exp_buildid = str(meta["steam_buildid"])
-    compat_buildids = {exp_buildid} | {str(x) for x in meta.get("compatible_steam_buildids", []) if str(x).strip()}
-    exp_file_count = int(meta["index_file_count"])
-    exp_bi = meta["baseitemtypes_signature"]
-
     acf = parse_steam_appmanifest(game_dir)
     buildid = acf.get("buildid") if acf else None
+    target_buildid = acf.get("targetbuildid") if acf else None
     manifest_path = acf.get("manifest_path") if acf else None
-    platform = "Steam" if acf else ("Epic" if "epic" in str(game_dir).lower() else "Bundles2")
+    platform = "Steam" if acf else ("Epic" if is_epic_game_dir(game_dir) else "Bundles2")
 
     bundle_count, file_count = read_index_header_counts(index_bin)
 
@@ -400,17 +583,55 @@ def detect_game_version(
     bi_msha = str(baseitems_sig["metadata_paths_sha256"]) if baseitems_sig and "metadata_paths_sha256" in baseitems_sig else None
 
     reasons: list[str] = []
-    if buildid is not None and buildid not in compat_buildids:
-        compat_label = "/".join(sorted(compat_buildids))
-        reasons.append(f"Steam buildid 不匹配：当前 {buildid}，1.0.0c 兼容版本 {compat_label}")
-    if file_count != exp_file_count:
-        reasons.append(f"_.index.bin 文件总数不匹配：当前 {file_count}，1.0.0c 预期 {exp_file_count}")
-    if bi_rc is not None and bi_rc != int(exp_bi["row_count"]):
-        reasons.append(f"BaseItemTypes 行数不匹配：当前 {bi_rc}，1.0.0c 预期 {exp_bi['row_count']}")
-    if bi_rs is not None and bi_rs != int(exp_bi["row_size"]):
-        reasons.append(f"BaseItemTypes 行宽不匹配：当前 {bi_rs}，1.0.0c 预期 {exp_bi['row_size']}")
-    if bi_msha is not None and bi_msha != str(exp_bi["metadata_paths_sha256"]):
-        reasons.append("BaseItemTypes 元数据路径指纹不匹配 1.0.0c")
+    meta: dict[str, Any] | None = None
+    try:
+        meta = load_patch_1_0_0c_meta()
+    except Exception as exc:
+        reasons.append(f"缺少或无法解析 1.0.0c patch_meta.json（已锁定禁止整包覆写）：{exc}")
+
+    if meta is not None:
+        exp_buildid = str(meta["steam_buildid"])
+        compat_buildids = {exp_buildid} | {str(x) for x in meta.get("compatible_steam_buildids", []) if str(x).strip()}
+        exp_file_count = int(meta["index_file_count"])
+        exp_bundle_count = int(meta["index_bundle_count"]) if meta.get("index_bundle_count") is not None else None
+        exp_bi = meta["baseitemtypes_signature"]
+
+        if buildid is not None and buildid not in compat_buildids:
+            compat_label = "/".join(sorted(compat_buildids))
+            reasons.append(f"Steam buildid 不匹配：当前 {buildid}，1.0.0c 兼容版本 {compat_label}")
+        if (
+            target_buildid
+            and target_buildid != "0"
+            and buildid
+            and target_buildid != buildid
+            and target_buildid not in compat_buildids
+        ):
+            reasons.append(f"检测到 Steam 存在待完成的客户端更新（TargetBuildID={target_buildid} != {buildid}）")
+        if file_count != exp_file_count:
+            reasons.append(f"_.index.bin 文件总数不匹配：当前 {file_count}，1.0.0c 预期 {exp_file_count}")
+        if exp_bundle_count is not None and bundle_count != exp_bundle_count:
+            # PatchBundle3 增量写入会在 Bundles2\LibGGPK3\ 下追加外置卷（如 0.bundle.bin），使卷数严格增加对应个，
+            # 属于合法 1.0.0c 已打补丁/物价状态；仅当扣除实际存在的 LibGGPK3 卷数后仍不匹配时才判为版本变更。
+            libggpk3_dir = game_dir / "Bundles2" / "LibGGPK3"
+            libggpk3_bundles = (
+                sum(1 for p in libggpk3_dir.rglob("*.bundle.bin") if p.is_file())
+                if libggpk3_dir.is_dir()
+                else 0
+            )
+            if not (libggpk3_bundles > 0 and bundle_count == exp_bundle_count + libggpk3_bundles):
+                reasons.append(f"_.index.bin 卷数不匹配：当前 {bundle_count}，1.0.0c 预期 {exp_bundle_count}")
+
+        if baseitems_check_error:
+            reasons.append(f"BaseItemTypes 结构指纹校验失败（已安全锁定）：{baseitems_check_error}")
+        elif require_baseitems_sig and (bi_rc is None or bi_rs is None or bi_msha is None):
+            reasons.append("缺少 BaseItemTypes 结构指纹，无法确认是否为 1.0.0c（已安全锁定）")
+        else:
+            if bi_rc is not None and bi_rc != int(exp_bi["row_count"]):
+                reasons.append(f"BaseItemTypes 行数不匹配：当前 {bi_rc}，1.0.0c 预期 {exp_bi['row_count']}")
+            if bi_rs is not None and bi_rs != int(exp_bi["row_size"]):
+                reasons.append(f"BaseItemTypes 行宽不匹配：当前 {bi_rs}，1.0.0c 预期 {exp_bi['row_size']}")
+            if bi_msha is not None and bi_msha != str(exp_bi["metadata_paths_sha256"]):
+                reasons.append("BaseItemTypes 元数据路径指纹不匹配 1.0.0c")
 
     is_exact = len(reasons) == 0
     ver_name = "v1.0.0c" if is_exact else "vUpdated"
@@ -430,4 +651,5 @@ def detect_game_version(
         lock_reasons=reasons,
         version_tag=version_tag,
         manifest_path=manifest_path,
+        target_buildid=target_buildid,
     )

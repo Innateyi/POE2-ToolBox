@@ -4,7 +4,7 @@ runtime/
 # 游戏大体积 Bundles2 底板二进制（>100MB，保留 patches/1.0.0c/patch_meta.json）
 patches/**/*.bin
 
-# 内置大体积字体文件（可手动放置或运行 [7] 从官方 GitHub Release 自动下载）
+# 内置大体积字体文件（可手动放置或运行 [3]->[8] 从官方 GitHub Release 自动下载）
 assets/fonts/*.ttf
 assets/fonts/*.ttc
 assets/fonts/*.otf

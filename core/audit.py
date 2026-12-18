@@ -14,31 +14,38 @@ from typing import Any
 from . import bundles, config, csd, datc64, fonts, price_engine
 
 _ENGLISH_WORD_RE = re.compile(r"[A-Za-z]{3,}")
-_INTERNAL_TOKEN_RE = re.compile(
-    r"^(?:Metadata/|Art/|Audio/|\[DNT\]|DNT_|UNUSED|TODO|placeholder|<<[^>]+>>|\{\d+\}|\s|\W|\d)+$",
+_MARKUP_TAG_RE = re.compile(r"<[^>]+>")
+_ROMAN_NUMERAL_RE = re.compile(r"^[IVXLCDM]+$")
+# 线性 O(n) 内部占位符剥离（杜绝嵌套量词导致的指数级 ReDoS）
+_INTERNAL_STRIP_RE = re.compile(
+    r"(?:Metadata/\S*|Art/\S*|Audio/\S*|Shaders/\S*|Data/\S*|<<[^>]+>>|\{\d+\}|\[(?:DNT|UNUSED)[^\]]*\]|\b(?:DNT_|UNUSED|TODO|placeholder)\w*)",
     flags=re.IGNORECASE,
 )
 
 
 def _is_likely_untranslated_english(text: str) -> bool:
-    """判断一条文本是否为真实未汉化的英文展示文案（排除内部路径、纯符号与 DNT 占位符）。"""
+    """判断一条文本是否为真实未汉化的英文展示文案（O(n) 线性耗时，排除标签/罗马数字/内部路径/DNT）。"""
     s = (text or "").strip()
     if not s or len(s) < 3 or len(s) > 4000:
         return False
-    if datc64.has_cjk(s):
-        return False
-    if _INTERNAL_TOKEN_RE.match(s):
+    if config.has_cjk(s):
         return False
     if s.startswith(("Metadata/", "Art/", "Audio/", "Shaders/", "Data/", "WIP ")):
         return False
     upper = s.upper()
-    if upper == "DNT" or re.search(r"\[(?:DNT\b|UNUSED\b)", s, flags=re.IGNORECASE):
+    if upper == "DNT" or upper.startswith(("DNT ", "DNT-", "DNT:")) or re.search(r"\[(?:DNT\b|UNUSED\b)", s, flags=re.IGNORECASE):
         return False
     # 排除像 FooBar_Baz_123 这种纯内部代码标识符（无空格且含下划线）
     if " " not in s and "_" in s:
         return False
-    # 至少包含一个 3+ 字母英文单词
-    return bool(_ENGLISH_WORD_RE.search(s))
+    # 先线性剥离 POE 富文本标签（如 <white>{100%}）与内部占位符
+    cleaned = _INTERNAL_STRIP_RE.sub(" ", _MARKUP_TAG_RE.sub(" ", s)).strip()
+    if not cleaned:
+        return False
+    words = _ENGLISH_WORD_RE.findall(cleaned)
+    # 排除纯罗马数字（如 III / VII / VIII）
+    real_words = [w for w in words if not _ROMAN_NUMERAL_RE.fullmatch(w)]
+    return bool(real_words)
 
 
 def _scan_table_untranslated(
@@ -47,13 +54,31 @@ def _scan_table_untranslated(
     en_bytes: bytes | None,
     schema_meta: dict[str, Any],
 ) -> dict[str, Any]:
-    rc, rl, sep = datc64.parse_datc64(tc_bytes)
-    id_col = schema_meta.get("id_col")
-    text_cols = list(schema_meta.get("text_cols") or [])
     base_rc = schema_meta.get("row_count")
     base_rl = schema_meta.get("row_size")
+    try:
+        rc, rl, sep = datc64.parse_datc64(tc_bytes)
+    except Exception as exc:
+        return {
+            "table": tname,
+            "parse_error": str(exc),
+            "row_count": None,
+            "row_size": None,
+            "baseline_row_count": base_rc,
+            "baseline_row_size": base_rl,
+            "row_count_delta": None,
+            "row_size_changed": True,
+            "schema_changed": True,
+            "untranslated_scan_skipped": True,
+            "untranslated_count": None,
+            "untranslated_samples": [],
+        }
+
+    id_col = schema_meta.get("id_col")
+    text_cols = list(schema_meta.get("text_cols") or [])
 
     en_match = False
+    sep_e = 0
     if en_bytes is not None:
         try:
             rc_e, rl_e, sep_e = datc64.parse_datc64(en_bytes)
@@ -67,9 +92,14 @@ def _scan_table_untranslated(
         if 0 <= c <= rl - 8 and not datc64.looks_like_empty_array_cursor(tc_bytes, rc, rl, sep, c)
     ]
 
+    row_size_changed = (base_rl is not None and rl != base_rl)
     untranslated_items: list[dict[str, Any]] = []
-    untranslated_count = 0
-    if valid_text_cols and (base_rl is None or rl == base_rl):
+    untranslated_count: int | None = 0
+    untranslated_scan_skipped = False
+    if row_size_changed or not valid_text_cols:
+        untranslated_scan_skipped = True
+        untranslated_count = None
+    else:
         for r in range(rc):
             rid = ""
             if id_col is not None and 0 <= id_col <= rl - 8:
@@ -100,8 +130,9 @@ def _scan_table_untranslated(
         "baseline_row_count": base_rc,
         "baseline_row_size": base_rl,
         "row_count_delta": (rc - base_rc) if base_rc is not None else None,
-        "row_size_changed": (rl != base_rl) if base_rl is not None else False,
-        "schema_changed": (base_rc is not None and rc != base_rc) or (base_rl is not None and rl != base_rl),
+        "row_size_changed": row_size_changed,
+        "schema_changed": (base_rc is not None and rc != base_rc) or row_size_changed,
+        "untranslated_scan_skipped": untranslated_scan_skipped,
         "untranslated_count": untranslated_count,
         "untranslated_samples": untranslated_items,
     }
@@ -138,11 +169,18 @@ def run_audit(
 
     extracted = bundles.extract_files_batch(index_bin, req_paths, allow_missing=True)
 
-    # 1. 版本与 BaseItemTypes 结构指纹
+    # 1. 版本与 BaseItemTypes 结构指纹（容错解析，避免新版结构变动导致整份审计崩溃）
     tc_bi = extracted.get(price_engine.BUNDLE_TC_BASEITEMS)
-    bi_price_state = price_engine.inspect_baseitems_price_state(tc_bi) if tc_bi else None
-    bi_sig = bi_price_state["signature"] if bi_price_state else None
-    ver = config.detect_game_version(game_dir, baseitems_sig=bi_sig)
+    bi_price_state: dict[str, Any] | None = None
+    bi_err: str | None = None
+    if tc_bi:
+        try:
+            bi_price_state = price_engine.inspect_baseitems_price_state(tc_bi)
+        except Exception as exc:
+            bi_err = str(exc)
+            bi_price_state = {"patched": False, "parse_error": bi_err}
+    bi_sig = bi_price_state.get("signature") if bi_price_state else None
+    ver = config.detect_game_version(game_dir, baseitems_sig=bi_sig, baseitems_check_error=bi_err)
 
     # 2. 核心表结构变化 & 6 张重点表英文漏译扫描
     focus_untranslated_tables = {
@@ -165,10 +203,10 @@ def run_audit(
             continue
         rep = _scan_table_untranslated(tname, tc_b, en_b, meta)
         table_reports[tname] = rep
-        if rep["schema_changed"]:
+        if rep.get("schema_changed"):
             schema_changed_tables.append(tname)
-        if tname in focus_untranslated_tables:
-            total_focus_untranslated += rep["untranslated_count"]
+        if tname in focus_untranslated_tables and isinstance(rep.get("untranslated_count"), int):
+            total_focus_untranslated += int(rep["untranslated_count"])
 
     # 3. 缺失 Traditional Chinese 块的 .csd 统计
     csd_reports: list[dict[str, Any]] = []
@@ -178,46 +216,87 @@ def run_audit(
         raw_csd = extracted.get(cpath)
         if raw_csd is None:
             continue
-        crep = csd.audit_csd_missing_tc(raw_csd)
-        total_csd_missing_tc += crep["missing_tc_count"]
-        total_csd_missing_but_has_sc += crep["missing_tc_has_sc_count"]
-        if crep["missing_tc_count"] > 0:
-            csd_reports.append({"path": cpath, **crep})
+        try:
+            crep = csd.audit_csd_missing_tc(raw_csd)
+            total_csd_missing_tc += crep["missing_tc_count"]
+            total_csd_missing_but_has_sc += crep["missing_tc_has_sc_count"]
+            if crep["missing_tc_count"] > 0:
+                csd_reports.append({"path": cpath, **crep})
+        except Exception as exc:
+            csd_reports.append({"path": cpath, "parse_error": str(exc), "missing_tc_count": 0, "missing_tc_has_sc_count": 0})
 
     # 4. sanctumroomtypes 4 元组数组完整性
     tc_sanctum = extracted.get("data/balance/traditional chinese/sanctumroomtypes.datc64")
     en_sanctum = extracted.get("data/balance/sanctumroomtypes.datc64")
-    sanctum_status = (
-        datc64.inspect_sanctum_room_types(tc_sanctum, en_sanctum)
-        if tc_sanctum is not None
-        else {"compatible": False, "needs_fix": False, "missing": True}
-    )
+    if tc_sanctum is not None:
+        try:
+            sanctum_status = datc64.inspect_sanctum_room_types(tc_sanctum, en_sanctum)
+        except Exception as exc:
+            sanctum_status = {"compatible": False, "needs_fix": False, "parse_error": str(exc)}
+    else:
+        sanctum_status = {"compatible": False, "needs_fix": False, "missing": True}
 
-    # 5. 地图钉永久奖励标签覆盖度
+    # 5. 地图钉永久奖励标签覆盖度（动态定位名称列，避免行宽变动错读偏移）
     tc_mappins = extracted.get("data/balance/traditional chinese/mappins.datc64")
     mappins_tagged_count = 0
     if tc_mappins is not None:
-        rc_m, rl_m, sep_m = datc64.parse_datc64(tc_mappins)
-        if 40 <= rl_m - 8:
-            for r in range(rc_m):
-                nm = datc64.read_u16_str(tc_mappins, sep_m, struct.unpack_from("<Q", tc_mappins, 4 + r * rl_m + 40)[0]) or ""
-                if "[<" in nm:
-                    mappins_tagged_count += 1
+        try:
+            rc_m, rl_m, sep_m = datc64.parse_datc64(tc_mappins)
+            mappins_meta = core_tables.get("mappins.datc64") or {}
+            preferred_m_col = int((mappins_meta.get("text_cols") or [40])[0])
+            scan_col: int | None = None
+            if (
+                mappins_meta.get("row_size") == rl_m
+                and 0 <= preferred_m_col <= rl_m - 8
+                and not datc64.looks_like_empty_array_cursor(tc_mappins, rc_m, rl_m, sep_m, preferred_m_col)
+            ):
+                scan_col = preferred_m_col
+            else:
+                # 若行宽变动，在安全字符串列中定位含 "[<" 标签最多的列
+                best_hits = 0
+                for c in range(0, rl_m - 7):
+                    if datc64.looks_like_empty_array_cursor(tc_mappins, rc_m, rl_m, sep_m, c):
+                        continue
+                    hits = 0
+                    for r in range(rc_m):
+                        nm = datc64.read_u16_str(tc_mappins, sep_m, struct.unpack_from("<Q", tc_mappins, 4 + r * rl_m + c)[0]) or ""
+                        if "[<" in nm:
+                            hits += 1
+                    if hits > best_hits:
+                        best_hits = hits
+                        scan_col = c
+            if scan_col is not None:
+                for r in range(rc_m):
+                    nm = datc64.read_u16_str(tc_mappins, sep_m, struct.unpack_from("<Q", tc_mappins, 4 + r * rl_m + scan_col)[0]) or ""
+                    if "[<" in nm:
+                        mappins_tagged_count += 1
+        except Exception:
+            mappins_tagged_count = 0
 
     # 6. 字体与物价 / 岛屿传言状态
     ui_tc_raw = extracted.get(fonts.BUNDLE_UI_TC)
     ui_con_raw = extracted.get(fonts.BUNDLE_UI_CONSOLE)
+    try:
+        ui_tc_state = fonts.inspect_uisettings_font_state(ui_tc_raw) if ui_tc_raw else {"missing": True}
+    except Exception as exc:
+        ui_tc_state = {"is_sarasa_active": False, "parse_error": str(exc)}
+    try:
+        ui_con_state = fonts.inspect_uisettings_font_state(ui_con_raw, is_console=True) if ui_con_raw else {"missing": True}
+    except Exception as exc:
+        ui_con_state = {"is_sarasa_active": False, "parse_error": str(exc)}
     font_state = {
-        "uisettings_tc": fonts.inspect_uisettings_font_state(ui_tc_raw) if ui_tc_raw else {"missing": True},
-        "uisettings_console": fonts.inspect_uisettings_font_state(ui_con_raw) if ui_con_raw else {"missing": True},
+        "uisettings_tc": ui_tc_state,
+        "uisettings_console": ui_con_state,
         "system_sarasa": fonts.check_system_sarasa_status(),
     }
     tc_em = extracted.get(price_engine.BUNDLE_TC_ENDGAMEMAPS)
-    rumour_state = (
-        price_engine.inspect_endgamemaps_rumour_state(tc_em)
-        if tc_em is not None
-        else {"compatible": False, "patched": False, "missing": True}
-    )
+    if tc_em is not None:
+        try:
+            rumour_state = price_engine.inspect_endgamemaps_rumour_state(tc_em)
+        except Exception as exc:
+            rumour_state = {"compatible": False, "patched": False, "parse_error": str(exc)}
+    else:
+        rumour_state = {"compatible": False, "patched": False, "missing": True}
 
     # 7. 给出明确结论：是否需要重新做新版融合 / 补译优化
     reasons: list[str] = []
@@ -232,7 +311,9 @@ def run_audit(
     if sanctum_status.get("needs_fix"):
         reasons.append(f"sanctumroomtypes 存在 {sanctum_status['collapsed_one_tuple_rows']} 行单元素逗号折叠 Bug")
     if not font_state["uisettings_tc"].get("is_sarasa_active"):
-        reasons.append("游戏 UI 配置尚未启用更纱黑体（Sarasa UI SC）")
+        reasons.append("游戏 UI 配置（TC XML）尚未启用更纱黑体（Sarasa UI SC）")
+    if not font_state["uisettings_console"].get("missing") and not font_state["uisettings_console"].get("is_sarasa_active"):
+        reasons.append("游戏手柄/控制台 UI 配置（Console XML）尚未启用更纱黑体")
 
     needs_new_fusion = (not ver.is_1_0_0c_exact) and (
         bool(schema_changed_tables) or total_focus_untranslated > 30 or total_csd_missing_tc > 10
@@ -297,7 +378,7 @@ def run_audit(
             txt_path = reports_dir / f"audit_{stamp}_{seq:02d}.txt"
             json_path = reports_dir / f"audit_{stamp}_{seq:02d}.json"
             seq += 1
-        txt_path.write_text(txt_content, encoding="utf-8")
+        config.atomic_write_text(txt_path, txt_content, encoding="utf-8", newline="\n")
         config.atomic_write_json(json_path, report_data)
         report_files = {"txt": str(txt_path), "json": str(json_path)}
 
@@ -335,12 +416,20 @@ def format_audit_report_text(rep: dict[str, Any]) -> str:
         if trep.get("missing_in_bundles"):
             lines.append(f"  - {tname}: 未能提取")
             continue
+        if trep.get("parse_error"):
+            lines.append(f"  - {tname:<28} [解析失败: {trep['parse_error']}]")
+            continue
         delta = trep.get("row_count_delta")
         delta_s = f" (Δ行={delta:+d})" if delta else ""
         rs_s = f" [行宽变化 {trep['baseline_row_size']}->{trep['row_size']}]" if trep.get("row_size_changed") else ""
+        untrans_s = (
+            "已跳过(行宽变化/无安全文本列)"
+            if trep.get("untranslated_scan_skipped") or trep.get("untranslated_count") is None
+            else str(trep["untranslated_count"])
+        )
         lines.append(
             f"  - {tname:<28} 行数={trep['row_count']}{delta_s}, 行宽={trep['row_size']}{rs_s}, "
-            f"疑似纯英文={trep['untranslated_count']}"
+            f"疑似纯英文={untrans_s}"
         )
         for sample in trep.get("untranslated_samples", [])[:5]:
             lines.append(f"      · [r={sample['row']} id={sample['id']}] {sample['text']}")

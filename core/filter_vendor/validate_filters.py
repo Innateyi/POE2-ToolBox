@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
 r"""
-Comprehensive Automated Validator & Simulated Drop Tester for POE2 1.0 Optimized Mixed Filters.
+POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v2.1)
 
-Checks:
-  1. UTF-8 without BOM, pathofexile.com size limit (<400 KB), LF endings.
-  2. Strict PoE2 syntax: balanced quotes, no unquoted tokens, operator spacing, SetFontSize 18..45,
-     valid RGB(A) values, valid MinimapIcon & PlayEffect colors/shapes.
-  3. Website subscription safety: zero strict `CustomAlertSound`, every `CustomAlertSoundOptional`
-     uses pure ASCII no-space relative path, paired with `PlayAlertSound` fallback, and target .mp3 exists.
-  4. Official 1.0.0c BaseItemTypes verification: every `BaseType ==` token exists in game DB.
-  5. Toolbox price-patch visual contrast audit: no bright red/purple/white background clashes.
-  6. Real PoE2 drop-evaluation simulation across 30+ scenarios on all 5 tiers.
+校验项:
+  1. 编码与格式：UTF-8 无 BOM、LF 换行、单文件 < 400 KB。
+  2. PoE2 语法规范：引号闭合、运算符空格、无未加引号词元、SetFontSize 18..45、
+     合法 RGB(A)、合法 MinimapIcon / PlayEffect 配色与图形。
+  3. 本地简体中文语音规范：禁止严格 `CustomAlertSound`、禁止 `PlayAlertSound` 与
+     `CustomAlertSoundOptional` 叠加双响、全块强制 `DisableDropSound`、
+     校验 `AA音效/<中文>.mp3` 存在且非空、音量在 1..240 校准区间，并统计 5 档总音频覆盖率。
+  4. 1.0.0c 官方词条校验：所有 `BaseType ==` 词条均存在于 `item_metadata_map.json`，
+     且杜绝合金 (`Alloy`) 误归入 `Augment`、瓦尔虹吸者误归入 `Stackable Currency`。
+  5. 混合精分底色 WCAG 对比度审计：
+     - 所有 Show 块 Alpha 255、字号 38..45、正文与背景对比度 >= 4.2；
+     - 所有带工具箱 5 档彩色 `[价格]` 标签的可定价类 Show 块，背景对全 5 色标签
+       （原色 / `<cold>` / `<prophecy>` / `<rare>` / `<fire>`）均满足 WCAG >= 4.5:1。
+  6. 规则卫生与性能：零死 `Hide + HasExplicitMod`、轻量干净 `Hide` 块（实黑底 34..40pt）、
+     零隐藏块重复遮蔽（检测后续合并 Hide 中的死条目）。
+  7. 确定性模拟掉落回归测试（与实时行情波动解耦）：覆盖 5 档关键规则、特殊首饰/卓越暗金不被误隐藏、
+     `Liquid Verisium` 不被误遮蔽、神庙专属语音、中型遗物、传奇石板、堆叠抢救规则等。
 """
 from __future__ import annotations
 
 import argparse
 import json
 import re
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -25,11 +32,52 @@ from typing import Any
 TOOLBOX_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_ASSETS_DIR = TOOLBOX_ROOT / "assets" / "filter"
 DEFAULT_FILTER_DIR = TOOLBOX_ROOT / "cache" / "generated_filters"
-DEFAULT_SFX_ROOT = DEFAULT_ASSETS_DIR
 
 VALID_COLORS = {"Red", "Green", "Blue", "Brown", "White", "Yellow", "Cyan", "Grey", "Orange", "Pink", "Purple"}
-VALID_SHAPES = {"Circle", "Diamond", "Hexagon", "Square", "Star", "Triangle", "Cross", "Moon", "Raindrop", "Kite", "Pentagon", "UpsideDownHouse"}
+VALID_SHAPES = {
+    "Circle", "Diamond", "Hexagon", "Square", "Star", "Triangle",
+    "Cross", "Moon", "Raindrop", "Kite", "Pentagon", "UpsideDownHouse",
+}
 RARITY_ORDER = {"Normal": 0, "Magic": 1, "Rare": 2, "Unique": 3}
+
+# Native POE2 5-tier `[价格]` tag RGBs used by core/price_vendor/poe2_name_price_patch.py
+PRICE_TAG_RGBS: dict[str, tuple[int, int, int]] = {
+    "cold": (136, 200, 255),
+    "prophecy": (181, 75, 255),
+    "rare": (255, 255, 119),
+    "fire": (185, 113, 35),
+}
+
+# Item classes that receive `[价格]` suffixes in prices.csv
+PRICED_CLASS_SUBSTRINGS: tuple[str, ...] = (
+    "Stackable Currency",
+    "Omen",
+    "Augment",
+    "Vault Key",
+    "Pinnacle Key",
+    "Map Fragment",
+    "Breachstone",
+    "Expedition Logbook",
+    "Support Gem",
+    "Uncut Skill Gem",
+    "Uncut Spirit Gem",
+    "Uncut Support Gem",
+)
+
+# Stackable Currency BaseTypes that NEVER receive `[价格]` suffixes (safe to use non-velvet styles)
+UNPRICED_STACKABLE_EXEMPT: frozenset[str] = frozenset({
+    "Gold",
+    "Bronze Key",
+    "Silver Key",
+    "Gold Key",
+    "Scroll of Wisdom",
+})
+
+# Sentinel for simulated drop expectations:
+# - None  -> do not check sound
+# - ""    -> explicitly expect NO sound (silence)
+# - str   -> explicitly expect exact sound path
+SILENT = ""
 
 
 @dataclass
@@ -39,6 +87,31 @@ class Block:
     title: str
     conds: list[str] = field(default_factory=list)
     actions: list[str] = field(default_factory=list)
+
+
+def _rel_lum(r: int, g: int, b: int) -> float:
+    def _chan(c: int) -> float:
+        x = c / 255.0
+        return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+    return 0.2126 * _chan(r) + 0.7152 * _chan(g) + 0.0722 * _chan(b)
+
+
+def wcag_contrast(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> float:
+    l1, l2 = _rel_lum(*c1), _rel_lum(*c2)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def _strip_inline_comment(line: str) -> str:
+    """Strip inline `# ...` comments outside of double quotes."""
+    in_quote = False
+    for i, ch in enumerate(line):
+        if ch == '"':
+            in_quote = not in_quote
+        elif ch == "#" and not in_quote:
+            return line[:i].strip()
+    return line.strip()
 
 
 def parse_filter(path: Path) -> tuple[bytes, str, list[Block]]:
@@ -58,14 +131,17 @@ def parse_filter(path: Path) -> tuple[bytes, str, list[Block]]:
             title = parts[1].strip() if len(parts) > 1 else ""
             cur = Block(line_no=idx, action=act, title=title)
         elif cur is not None:
-            if s.startswith((
+            clean = _strip_inline_comment(s)
+            if not clean:
+                continue
+            if clean.startswith((
                 "SetTextColor", "SetBorderColor", "SetBackgroundColor", "SetFontSize",
                 "MinimapIcon", "PlayEffect", "PlayAlertSound", "CustomAlertSound",
                 "DisableDropSound", "EnableDropSound",
             )):
-                cur.actions.append(s)
+                cur.actions.append(clean)
             else:
-                cur.conds.append(s)
+                cur.conds.append(clean)
     if cur:
         blocks.append(cur)
     return raw, text, blocks
@@ -89,7 +165,7 @@ def match_block(blk: Block, item: dict[str, Any]) -> bool:
     for c in blk.conds:
         if c.startswith("Class "):
             vals = re.findall(r'"([^"]+)"', c)
-            icls = item.get("Class", "")
+            icls = str(item.get("Class", ""))
             if "==" in c.split('"')[0]:
                 if icls not in vals:
                     return False
@@ -98,7 +174,7 @@ def match_block(blk: Block, item: dict[str, Any]) -> bool:
                     return False
         elif c.startswith("BaseType "):
             vals = re.findall(r'"([^"]+)"', c)
-            ibt = item.get("BaseType", "")
+            ibt = str(item.get("BaseType", ""))
             if "==" in c.split('"')[0]:
                 if ibt not in vals:
                     return False
@@ -143,9 +219,9 @@ def match_block(blk: Block, item: dict[str, Any]) -> bool:
                 raise ValueError(f"Bad HasExplicitMod: {c}")
             op = m.group(1) or ">="
             cnt_req = int(m.group(2))
-            pool = set(re.findall(r'"([^"]+)"', m.group(3)))
+            pool = re.findall(r'"([^"]+)"', m.group(3))
             mods = item.get("ExplicitMods", [])
-            hits = sum(1 for x in mods if x in pool)
+            hits = sum(1 for x in mods if any(p in x for p in pool))
             if not eval_cmp(hits, op, cnt_req):
                 return False
         else:
@@ -165,6 +241,37 @@ def simulate_drop(blocks: list[Block], item: dict[str, Any]) -> tuple[str, str, 
     return "Show", "(default)", None
 
 
+def _block_targets_priced_item(b: Block) -> bool:
+    """Return True if this Show block matches an item class that receives toolbox `[价格]` tags."""
+    class_tokens: list[str] = []
+    basetype_exact_tokens: list[str] = []
+    for c in b.conds:
+        if c.startswith("Class "):
+            class_tokens.extend(re.findall(r'"([^"]+)"', c))
+        elif c.startswith("BaseType =="):
+            basetype_exact_tokens.extend(re.findall(r'"([^"]+)"', c))
+
+    if not class_tokens:
+        return False
+    # Exclude explicit unpriced Stackable Currency items (Gold, Lab Keys, Wisdom Scrolls)
+    if basetype_exact_tokens and all(bt in UNPRICED_STACKABLE_EXEMPT for bt in basetype_exact_tokens):
+        return False
+    # Cut Skill Gems are not priced; only Support Gems (Lineage) & Uncut Gems are priced
+    if class_tokens == ["Skill Gem"]:
+        return False
+    return any(
+        any(ps in ct or ct in ps for ps in PRICED_CLASS_SUBSTRINGS)
+        for ct in class_tokens
+    )
+
+
+def _safe_parse_ints(tokens: list[str]) -> list[int] | None:
+    try:
+        return [int(x) for x in tokens]
+    except ValueError:
+        return None
+
+
 def validate_all_filters(
     *,
     filter_dir: Path = DEFAULT_FILTER_DIR,
@@ -174,15 +281,25 @@ def validate_all_filters(
 ) -> dict[str, Any]:
     filter_dir = Path(filter_dir)
     assets_dir = Path(assets_dir)
+    # Fix default regression: fall back to `assets_dir`, NOT hardcoded DEFAULT_ASSETS_DIR!
     sfx_base = Path(sfx_root) if sfx_root is not None else assets_dir
 
     cfg = json.loads((assets_dir / "filter_config.json").read_text(encoding="utf-8"))
     meta_map = json.loads((assets_dir / "item_metadata_map.json").read_text(encoding="utf-8"))["en_by_metadata"]
     valid_en = set(meta_map.values())
+    sfx_folder = str(cfg.get("sfx_folder") or "AA音效")
+
+    manifest_sfx: set[str] = set()
+    manifest_path = assets_dir / "sound_manifest.json"
+    if manifest_path.is_file():
+        manifest_obj = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(manifest_obj, dict) and isinstance(manifest_obj.get("entries"), dict):
+            manifest_sfx = set(manifest_obj["entries"].keys())
 
     errors: list[str] = []
     warnings: list[str] = []
     parsed_tiers: dict[int, list[Block]] = {}
+    used_sfx: set[str] = set()
 
     for tcfg in cfg["tiers"]:
         tid = int(tcfg["id"])
@@ -195,7 +312,7 @@ def validate_all_filters(
 
         # 1. Encoding & size checks
         if raw.startswith(b"\xef\xbb\xbf"):
-            errors.append(f"{fpath.name}: Contains UTF-8 BOM (strip BOM for pathofexile.com)")
+            errors.append(f"{fpath.name}: Contains UTF-8 BOM")
         if b"\r\n" in raw:
             warnings.append(f"{fpath.name}: Contains CRLF (LF preferred)")
         if len(text) > 400_000:
@@ -206,7 +323,7 @@ def validate_all_filters(
             s = line.strip()
             if not s or s.startswith("#"):
                 continue
-            code_part = s.split("#", 1)[0].strip()
+            code_part = _strip_inline_comment(s)
             if not code_part:
                 continue
             if code_part.count('"') % 2 != 0:
@@ -218,160 +335,336 @@ def validate_all_filters(
                 rem = re.sub(r"^(BaseType|Class|HasExplicitMod)\s*(==|=|>=|<=|>|<)?\s*\d*\s*", "", rem).strip()
                 if rem:
                     errors.append(f"{fpath.name}:{ln_no} Unquoted token '{rem}': {code_part[:100]}")
-            if s.startswith("CustomAlertSound "):
+            if code_part.startswith("CustomAlertSound "):
                 errors.append(f"{fpath.name}:{ln_no} Uses strict CustomAlertSound instead of Optional!")
-            if s.startswith("SetFontSize "):
-                sz = int(s.split()[1])
-                if not (18 <= sz <= 45):
-                    errors.append(f"{fpath.name}:{ln_no} SetFontSize out of 18..45: {sz}")
-            if s.startswith(("SetTextColor ", "SetBorderColor ", "SetBackgroundColor ")):
-                nums = [int(x) for x in s.split()[1:]]
-                if len(nums) not in (3, 4) or any(not (0 <= n <= 255) for n in nums):
-                    errors.append(f"{fpath.name}:{ln_no} Invalid color values: {s}")
-            if s.startswith("MinimapIcon "):
-                parts = s.split()
+            if code_part.startswith("SetFontSize "):
+                parts = code_part.split()
+                nums = _safe_parse_ints(parts[1:]) if len(parts) == 2 else None
+                if not nums or not (18 <= nums[0] <= 45):
+                    errors.append(f"{fpath.name}:{ln_no} Invalid SetFontSize (expected 18..45): {code_part}")
+            if code_part.startswith(("SetTextColor ", "SetBorderColor ", "SetBackgroundColor ")):
+                nums = _safe_parse_ints(code_part.split()[1:])
+                if not nums or len(nums) not in (3, 4) or any(not (0 <= n <= 255) for n in nums):
+                    errors.append(f"{fpath.name}:{ln_no} Invalid color values: {code_part}")
+            if code_part.startswith("MinimapIcon "):
+                parts = code_part.split()
                 if len(parts) != 4 or parts[1] not in ("0", "1", "2") or parts[2] not in VALID_COLORS or parts[3] not in VALID_SHAPES:
-                    errors.append(f"{fpath.name}:{ln_no} Invalid MinimapIcon: {s}")
-            if s.startswith("PlayEffect "):
-                parts = s.split()
+                    errors.append(f"{fpath.name}:{ln_no} Invalid MinimapIcon: {code_part}")
+            if code_part.startswith("PlayEffect "):
+                parts = code_part.split()
                 if len(parts) not in (2, 3) or parts[1] not in VALID_COLORS:
-                    errors.append(f"{fpath.name}:{ln_no} Invalid PlayEffect: {s}")
+                    errors.append(f"{fpath.name}:{ln_no} Invalid PlayEffect: {code_part}")
 
-        # 3. Block-level checks: sound pairing, ASCII sound paths, audio existence, BaseType DB, Toolbox visual contrast
+        # 3. Block-level checks: audio hygiene, WCAG readability + 5-color `[价格]` audit, Hide slimming, BaseType DB
+        prior_stackable_hide_substrings: list[str] = []
         for b in blocks:
             has_opt_snd = False
             has_builtin_snd = False
+            has_dds = False
+            txt_rgb: tuple[int, int, int] | None = None
+            bg_rgba: tuple[int, int, int, int] | None = None
+            fsize: int | None = None
+
             for a in b.actions:
-                if a.startswith("PlayAlertSound "):
+                if a.startswith("DisableDropSound"):
+                    has_dds = True
+                elif a.startswith("PlayAlertSound "):
                     has_builtin_snd = True
-                if a.startswith("CustomAlertSoundOptional "):
+                elif a.startswith("CustomAlertSoundOptional "):
                     has_opt_snd = True
                     m = re.match(r'^CustomAlertSoundOptional\s+"([^"]+)"\s+(\d+)$', a)
                     if not m:
                         errors.append(f"{fpath.name}:{b.line_no} Malformed CustomAlertSoundOptional: {a}")
                     else:
                         sp, vol = m.group(1), int(m.group(2))
-                        if not sp.isascii() or " " in sp or "\\" in sp:
-                            errors.append(f"{fpath.name}:{b.line_no} Non-ASCII/space/backslash sound path: {sp}")
-                        if not (0 <= vol <= 300):
-                            errors.append(f"{fpath.name}:{b.line_no} Sound volume out of 0..300: {vol}")
+                        if (
+                            not sp
+                            or "\\" in sp
+                            or ".." in sp
+                            or sp.startswith("/")
+                            or any(ch.isspace() for ch in sp)
+                            or not sp.startswith(f"{sfx_folder}/")
+                            or not sp.lower().endswith(".mp3")
+                        ):
+                            errors.append(f"{fpath.name}:{b.line_no} Invalid sound path (expected '{sfx_folder}/<name>.mp3'): {sp}")
+                        if not (1 <= vol <= 240):
+                            errors.append(f"{fpath.name}:{b.line_no} Uncalibrated sound volume (expected 1..240): {vol} ({sp})")
                         disk_path = sfx_base / sp
-                        if not disk_path.exists() or disk_path.stat().st_size == 0:
+                        if not disk_path.is_file() or disk_path.stat().st_size == 0:
                             errors.append(f"{fpath.name}:{b.line_no} Missing/empty audio file on disk: {disk_path}")
-                if b.action == "Show" and a.startswith("SetBackgroundColor "):
-                    r, g, bl = [int(x) for x in a.split()[1:4]]
-                    # Toolbox contrast check: no bright red/purple/white background that swallows 5-tier [price] tags
-                    if (r > 140 and g < 60 and bl < 80) or (r > 100 and g < 60 and bl > 150) or (r > 200 and g > 200 and bl > 200):
-                        errors.append(f"{fpath.name}:{b.line_no} Background RGB({r},{g},{bl}) clashes with toolbox 5-tier [price] colors!")
+                        else:
+                            used_sfx.add(Path(sp).name)
+                elif a.startswith("SetTextColor "):
+                    nums = _safe_parse_ints(a.split()[1:])
+                    if nums and len(nums) >= 3:
+                        txt_rgb = (nums[0], nums[1], nums[2])
+                elif a.startswith("SetBackgroundColor "):
+                    nums = _safe_parse_ints(a.split()[1:])
+                    if nums and len(nums) in (3, 4):
+                        bg_rgba = (nums[0], nums[1], nums[2], nums[3] if len(nums) == 4 else 255)
+                elif a.startswith("SetFontSize "):
+                    nums = _safe_parse_ints(a.split()[1:])
+                    if nums and len(nums) == 1:
+                        fsize = nums[0]
 
-            if has_opt_snd and not has_builtin_snd:
-                errors.append(f"{fpath.name}:{b.line_no} CustomAlertSoundOptional without PlayAlertSound fallback!")
+            if not has_dds:
+                errors.append(f"{fpath.name}:{b.line_no} Missing DisableDropSound on block '{b.title}'")
 
-            # Official 1.0.0c BaseItemTypes check for BaseType == lines
+            if has_opt_snd and has_builtin_snd:
+                errors.append(f"{fpath.name}:{b.line_no} Dual sound commands (PlayAlertSound + CustomAlertSoundOptional) in '{b.title}'")
+
+            if b.action == "Show":
+                if bg_rgba is not None and bg_rgba[3] != 255:
+                    errors.append(f"{fpath.name}:{b.line_no} Show block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
+                if fsize is not None and not (38 <= fsize <= 45):
+                    errors.append(f"{fpath.name}:{b.line_no} Show block SetFontSize={fsize} outside 38..45 in '{b.title}'")
+                if txt_rgb is not None and bg_rgba is not None:
+                    cr = wcag_contrast(txt_rgb, bg_rgba[:3])
+                    if cr < 4.2:
+                        errors.append(
+                            f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
+                            f"txt={txt_rgb}, bg={bg_rgba[:3]}"
+                        )
+                # Priced-class WCAG >= 4.50 audit against ALL 5 native `[价格]` tag colors
+                if bg_rgba is not None and _block_targets_priced_item(b):
+                    for tag_name, tag_rgb in PRICE_TAG_RGBS.items():
+                        pcr = wcag_contrast(tag_rgb, bg_rgba[:3])
+                        if pcr < 4.5:
+                            errors.append(
+                                f"{fpath.name}:{b.line_no} Priced block '{b.title}' fails WCAG>=4.5 vs <{tag_name}> "
+                                f"price tag: {pcr:.2f} (bg={bg_rgba[:3]})"
+                            )
+            elif b.action == "Hide":
+                if bg_rgba is not None and bg_rgba[3] != 255:
+                    errors.append(f"{fpath.name}:{b.line_no} Hide block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
+                if fsize is not None and not (34 <= fsize <= 40):
+                    errors.append(f"{fpath.name}:{b.line_no} Hide block SetFontSize={fsize} outside 34..40 in '{b.title}'")
+                if has_opt_snd or has_builtin_snd:
+                    errors.append(f"{fpath.name}:{b.line_no} Hide block should not emit sound in '{b.title}'")
+                if any(a.startswith(("MinimapIcon ", "PlayEffect ")) for a in b.actions):
+                    errors.append(f"{fpath.name}:{b.line_no} Hide block has bloated icon/beam in '{b.title}'")
+                if any(c.startswith("HasExplicitMod ") for c in b.conds):
+                    errors.append(f"{fpath.name}:{b.line_no} Dead Hide block with HasExplicitMod in '{b.title}'")
+
+                # Check for dead shadowed exact BaseType entries in consolidated Stackable Currency Hide
+                is_stack_hide = any('Stackable Currency' in c for c in b.conds if c.startswith("Class "))
+                if is_stack_hide:
+                    for c in b.conds:
+                        if c.startswith("BaseType ") and not c.startswith("BaseType =="):
+                            prior_stackable_hide_substrings.extend(re.findall(r'"([^"]+)"', c))
+                        elif c.startswith("BaseType ==") and prior_stackable_hide_substrings:
+                            for tok in re.findall(r'"([^"]+)"', c):
+                                if any(sub in tok for sub in prior_stackable_hide_substrings):
+                                    errors.append(
+                                        f"{fpath.name}:{b.line_no} Dead shadowed entry '{tok}' in Hide block '{b.title}'"
+                                    )
+
+            # BaseType == 1.0.0c DB verification & cross-class guards
+            is_augment_block = any(c.startswith("Class ") and '"Augment"' in c for c in b.conds)
+            is_stackable_block = any(c.startswith("Class ") and '"Stackable Currency"' in c for c in b.conds)
             for c in b.conds:
                 if c.startswith("BaseType =="):
                     for tok in re.findall(r'"([^"]+)"', c):
                         if tok not in valid_en:
                             errors.append(f"{fpath.name}:{b.line_no} Exact BaseType NOT in 1.0.0c DB: '{tok}'")
+                        if is_augment_block and "Alloy" in tok:
+                            errors.append(f"{fpath.name}:{b.line_no} Stackable Currency Alloy misclassified into Augment: '{tok}'")
+                        if is_stackable_block and tok == "Vaal Siphoner":
+                            errors.append(f"{fpath.name}:{b.line_no} Incubator 'Vaal Siphoner' misclassified into Stackable Currency")
 
-    # 4. Simulated Drop Test Suite across all 5 tiers!
+    # Audio pack coverage audit across all 5 tiers
+    unused_sfx = sorted(manifest_sfx - used_sfx) if manifest_sfx else []
+    if unused_sfx:
+        warnings.append(f"Unused sound_manifest.json audio files across 5 tiers ({len(unused_sfx)}): {', '.join(unused_sfx[:10])}")
+
+    # 4. Deterministic Invariant Simulated Drop Test Suite across all 5 tiers!
+    #    (Volatile live-market tier transitions are verified separately in unit tests with a fixed synthetic price fixture.)
+    p = f"{sfx_folder}/"
     test_cases: list[tuple[str, dict[str, Any], dict[int, tuple[str, str | None]]]] = [
-        ("神圣石(好运来)", {"Class": "Stackable Currency", "BaseType": "Divine Orb"}, {
-            1: ("Show", "mix_sfx/divine.mp3"), 2: ("Show", "mix_sfx/divine.mp3"),
-            3: ("Show", "mix_sfx/divine.mp3"), 4: ("Show", "mix_sfx/divine.mp3"), 5: ("Show", "mix_sfx/divine.mp3"),
+        ("卡兰德的魔镜(T0全档)", {"Class": "Stackable Currency", "BaseType": "Mirror of Kalandra"}, {
+            1: ("Show", p + "卡兰德的魔镜.mp3"), 3: ("Show", p + "卡兰德的魔镜.mp3"), 5: ("Show", p + "卡兰德的魔镜.mp3"),
         }),
-        ("希拉斯的印记(130D实时T0)", {"Class": "Stackable Currency", "BaseType": "Mark of Silas"}, {
-            1: ("Show", "mix_sfx/season_t0.mp3"), 3: ("Show", "mix_sfx/season_t0.mp3"), 5: ("Show", "mix_sfx/season_t0.mp3"),
+        ("神圣石(好运来·全档)", {"Class": "Stackable Currency", "BaseType": "Divine Orb"}, {
+            1: ("Show", p + "神圣石.mp3"), 2: ("Show", p + "神圣石.mp3"),
+            3: ("Show", p + "神圣石.mp3"), 4: ("Show", p + "神圣石.mp3"), 5: ("Show", p + "神圣石.mp3"),
         }),
-        ("未切割19级技能宝石(2.56C速刷必留!)", {"Class": "Uncut Skill Gems", "BaseType": "Uncut Skill Gem (Level 19)"}, {
-            1: ("Show", "mix_sfx/gem_skill.mp3"), 2: ("Show", "mix_sfx/gem_skill.mp3"),
-            3: ("Show", "mix_sfx/gem_skill.mp3"), 4: ("Show", "mix_sfx/gem_skill.mp3"), 5: ("Hide", None),
+        ("完美崇高石(全档)", {"Class": "Stackable Currency", "BaseType": "Perfect Exalted Orb"}, {
+            1: ("Show", p + "完美崇高石.mp3"), 5: ("Show", p + "完美崇高石.mp3"),
         }),
-        ("未切割18级技能宝石(进阶起隐藏)", {"Class": "Uncut Skill Gems", "BaseType": "Uncut Skill Gem (Level 18)"}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("高级崇高石(全档)", {"Class": "Stackable Currency", "BaseType": "Greater Exalted Orb"}, {
+            3: ("Show", p + "高级崇高石.mp3"), 5: ("Show", p + "高级崇高石.mp3"),
         }),
-        ("未切割19级精魂宝石(2.69C速刷必留!)", {"Class": "Uncut Spirit Gems", "BaseType": "Uncut Spirit Gem (Level 19)"}, {
-            3: ("Show", "mix_sfx/gem_spirit.mp3"), 4: ("Show", "mix_sfx/gem_spirit.mp3"), 5: ("Hide", None),
+        ("单颗崇高石(1-4档保留，5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1}, {
+            3: ("Show", p + "崇高石.mp3"), 4: ("Show", p + "崇高石.mp3"), 5: ("Hide", SILENT),
         }),
-        ("未切割8级精魂宝石(13.38C意外宝藏!)", {"Class": "Uncut Spirit Gems", "BaseType": "Uncut Spirit Gem (Level 8)"}, {
-            3: ("Show", "mix_sfx/gem_spirit.mp3"), 4: ("Show", "mix_sfx/gem_spirit.mp3"),
+        ("3堆叠崇高石(5档堆叠抢救保留)", {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 3}, {
+            5: ("Show", p + "崇高石.mp3"),
         }),
-        ("完美身躯符文(1D，根治剑心子串误隐藏BUG)", {"Class": "Augment", "BaseType": "Perfect Body Rune"}, {
-            1: ("Show", "mix_sfx/rune_super.mp3"), 3: ("Show", "mix_sfx/rune_super.mp3"),
-            4: ("Show", "mix_sfx/rune_super.mp3"), 5: ("Show", "mix_sfx/rune_super.mp3"),
+        ("3堆叠机会石(5档堆叠抢救保留)", {"Class": "Stackable Currency", "BaseType": "Orb of Chance", "StackSize": 3}, {
+            5: ("Show", p + "机会石.mp3"),
         }),
-        ("低级身躯符文(进阶起隐藏)", {"Class": "Augment", "BaseType": "Body Rune"}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("单颗机会石(4档保留，5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Orb of Chance", "StackSize": 1}, {
+            4: ("Show", p + "机会石.mp3"), 5: ("Hide", SILENT),
         }),
-        ("佳华尼辐照灵核(9.16D实时T0)", {"Class": "Augment", "BaseType": "Jiquani's Soul Core of Radiance"}, {
-            3: ("Show", "mix_sfx/soulcore_super.mp3"), 5: ("Show", "mix_sfx/soulcore_super.mp3"),
+        ("3堆叠瓦尔宝珠(5档堆叠抢救保留)", {"Class": "Stackable Currency", "BaseType": "Vaal Orb", "StackSize": 3}, {
+            5: ("Show", p + "瓦尔宝珠.mp3"),
         }),
-        ("阿兹莫里圣物厅钥匙(100.5D实时T0)", {"Class": "Vault Keys", "BaseType": "Azmeri Reliquary Key"}, {
-            3: ("Show", "mix_sfx/vault_key_t0.mp3"), 5: ("Show", "mix_sfx/vault_key_t0.mp3"),
+        ("3堆叠宝石匠的棱镜(5档堆叠抢救保留)", {"Class": "Stackable Currency", "BaseType": "Gemcutter's Prism", "StackSize": 3}, {
+            5: ("Show", p + "宝石匠的棱镜.mp3"),
         }),
-        ("T15迷雾亢奋特殊引路石(妹子语音)", {"Class": "Waystones", "BaseType": "Waystone (Tier 15)", "AnyEnchantment": True}, {
-            3: ("Show", "mix_sfx/waystone_special.mp3"), 4: ("Show", "mix_sfx/waystone_special.mp3"), 5: ("Show", "mix_sfx/waystone_special.mp3"),
+        ("点金石(1-4档保留，5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Orb of Alchemy"}, {
+            3: ("Show", p + "点金石.mp3"), 4: ("Show", p + "点金石.mp3"), 5: ("Hide", SILENT),
         }),
-        ("T15常规引路石(剑心清晰报幕)", {"Class": "Waystones", "BaseType": "Waystone (Tier 15)", "Rarity": "Rare"}, {
-            3: ("Show", "mix_sfx/waystone.mp3"), 4: ("Show", "mix_sfx/waystone.mp3"), 5: ("Show", "mix_sfx/waystone.mp3"),
+        ("富豪石(1-3档保留，4-5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Regal Orb"}, {
+            3: ("Show", p + "富豪石.mp3"), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
         }),
-        ("T12引路石(进阶低调留，速刷隐藏)", {"Class": "Waystones", "BaseType": "Waystone (Tier 12)"}, {
-            2: ("Show", None), 3: ("Show", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("瓦尔神庙·建筑师宝珠(专属语音)", {"Class": "Stackable Currency", "BaseType": "Architect's Orb"}, {
+            1: ("Show", p + "建筑师宝珠.mp3"), 4: ("Show", p + "建筑师宝珠.mp3"),
         }),
-        ("T5低阶引路石(进阶起隐藏)", {"Class": "Waystones", "BaseType": "Waystone (Tier 5)"}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("瓦尔神庙·瓦尔培育宝珠(专属语音)", {"Class": "Stackable Currency", "BaseType": "Vaal Cultivation Orb"}, {
+            1: ("Show", p + "瓦尔培育宝珠.mp3"), 4: ("Show", p + "瓦尔培育宝珠.mp3"),
         }),
-        ("75物等巨灵币(已过升华4，进阶起隐藏)", {"Class": "Trial Coins", "BaseType": "Djinn Barya", "ItemLevel": 75}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("瓦尔神庙·结晶腐化(专属语音)", {"Class": "Stackable Currency", "BaseType": "Crystallised Corruption"}, {
+            1: ("Show", p + "结晶腐化.mp3"), 4: ("Show", p + "结晶腐化.mp3"),
         }),
-        ("80物等巨灵币(4层卖钱档，进阶/速刷留)", {"Class": "Trial Coins", "BaseType": "Djinn Barya", "ItemLevel": 80}, {
-            3: ("Show", None), 4: ("Show", None), 5: ("Hide", None),
+        ("瓦尔神庙·核心失稳装置(专属语音)", {"Class": "Stackable Currency", "BaseType": "Core Destabiliser"}, {
+            1: ("Show", p + "核心失稳装置.mp3"), 4: ("Show", p + "核心失稳装置.mp3"),
         }),
-        ("83物等巨灵币(顶级全留)", {"Class": "Trial Coins", "BaseType": "Djinn Barya", "ItemLevel": 83}, {
-            3: ("Show", "mix_sfx/trial_coin.mp3"), 5: ("Show", "mix_sfx/trial_coin.mp3"),
+        ("瓦尔神庙·远古注能装置(专属语音)", {"Class": "Stackable Currency", "BaseType": "Ancient Infuser"}, {
+            1: ("Show", p + "远古注能装置.mp3"), 4: ("Show", p + "远古注能装置.mp3"),
         }),
-        ("重革腰带机会石底材(嘤嘤嘤，速刷稳留)", {"Class": "Belts", "BaseType": "Heavy Belt", "Rarity": "Normal"}, {
-            3: ("Show", "mix_sfx/chance_base.mp3"), 4: ("Show", "mix_sfx/chance_base.mp3"), 5: ("Hide", None),
+        ("瓦尔虹吸者(Incubators独立分类)", {"Class": "Incubators", "BaseType": "Vaal Siphoner"}, {
+            1: ("Show", p + "瓦尔虹吸者.mp3"), 3: ("Show", p + "瓦尔虹吸者.mp3"),
         }),
-        ("82物等双子弓顶级白底(妹子语音全留)", {"Class": "Bows", "BaseType": "Gemini Bow", "Rarity": "Normal", "ItemLevel": 82}, {
-            3: ("Show", "mix_sfx/top_base_82.mp3"), 4: ("Show", "mix_sfx/top_base_82.mp3"), 5: ("Show", "mix_sfx/top_base_82.mp3"),
+        ("液态维金(彻底修复不被Emotion Liquid子串误遮蔽)", {"Class": "Stackable Currency", "BaseType": "Liquid Verisium"}, {
+            1: ("Show", None), 3: ("Show", None), 4: ("Show", None),
         }),
-        ("垃圾黄装短弓ilvl80 T2(进阶/速刷彻底隐藏)", {"Class": "Bows", "BaseType": "Shortbow", "Rarity": "Rare", "ItemLevel": 80, "UnidentifiedItemTier": 2}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("重铸三耀之火(修复专属语音重铸三耀之火.mp3)", {"Class": "Map Fragments", "BaseType": "The Triskelion Reforged"}, {
+            1: ("Show", p + "重铸三耀之火.mp3"), 5: ("Show", p + "重铸三耀之火.mp3"),
         }),
-        ("15品质白装拆解垃圾(进阶起彻底隐藏)", {"Class": "Bows", "BaseType": "Shortbow", "Rarity": "Normal", "Quality": 15, "ItemLevel": 80}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("神圣之花(专属语音神圣之花.mp3)", {"Class": "Map Fragments", "BaseType": "Sacred Bloom"}, {
+            3: ("Show", p + "神圣之花.mp3"), 5: ("Show", p + "神圣之花.mp3"),
         }),
-        ("75物等普通抗性戒(进阶起彻底隐藏)", {"Class": "Rings", "BaseType": "Ruby Ring", "Rarity": "Rare", "ItemLevel": 75, "UnidentifiedItemTier": 1}, {
-            1: ("Show", None), 2: ("Show", None), 3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("裂隙石(子串Class Breachstones)", {"Class": "Breachstones", "BaseType": "Breachstone"}, {
+            3: ("Show", p + "裂隙石.mp3"), 5: ("Show", p + "裂隙石.mp3"),
         }),
-        ("普通垃圾暗金鞋(进阶起彻底隐藏)", {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Unique", "Sockets": 0}, {
-            1: ("Show", "mix_sfx/unique_normal.mp3"), 2: ("Show", "mix_sfx/unique_normal.mp3"),
-            3: ("Hide", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("普罗斯佩罗灵魂硬币(Class Coin)", {"Class": "Coin", "BaseType": "Prospero's Coin"}, {
+            3: ("Show", p + "灵魂硬币.mp3"), 5: ("Show", p + "灵魂硬币.mp3"),
         }),
-        ("猎首超级传奇(哇哦牛的一匹!)", {"Class": "Belts", "BaseType": "Heavy Belt", "Rarity": "Unique"}, {
-            1: ("Show", "mix_sfx/unique_super.mp3"), 3: ("Show", "mix_sfx/unique_super.mp3"), 5: ("Show", "mix_sfx/unique_super.mp3"),
+        ("维金单颗(1-3档留，4-5档按堆叠隐藏)", {"Class": "Stackable Currency", "BaseType": "Verisium", "StackSize": 1}, {
+            1: ("Show", SILENT), 2: ("Show", SILENT), 3: ("Show", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
         }),
-        ("普通单颗崇高石(剑心报幕，速刷保留，打宝隐藏)", {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1}, {
-            3: ("Show", "mix_sfx/exalt_orb.mp3"), 4: ("Show", "mix_sfx/exalt_orb.mp3"), 5: ("Hide", None),
+        ("维金50堆叠(4档留，5档需>=150)", {"Class": "Stackable Currency", "BaseType": "Verisium", "StackSize": 50}, {
+            4: ("Show", SILENT), 5: ("Hide", SILENT),
         }),
-        ("高级崇高石(妹子语音，全留)", {"Class": "Stackable Currency", "BaseType": "Greater Exalted Orb"}, {
-            3: ("Show", "mix_sfx/exalt_greater.mp3"), 5: ("Show", "mix_sfx/exalt_greater.mp3"),
+        ("维金150堆叠(5档保留)", {"Class": "Stackable Currency", "BaseType": "Verisium", "StackSize": 150}, {
+            5: ("Show", SILENT),
         }),
-        ("3堆叠崇高石(打宝也留)", {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 3}, {
-            5: ("Show", "mix_sfx/exalt_orb.mp3"),
+        ("未切割20级技能宝石(全档T0)", {"Class": "Uncut Skill Gems", "BaseType": "Uncut Skill Gem (Level 20)"}, {
+            1: ("Show", p + "超级技能宝石.mp3"), 5: ("Show", p + "超级技能宝石.mp3"),
         }),
-        ("点金石/瓦尔/精华(方案2速刷稳留，打宝隐藏)", {"Class": "Stackable Currency", "BaseType": "Orb of Alchemy"}, {
-            3: ("Show", None), 4: ("Show", None), 5: ("Hide", None),
+        ("未切割19级技能宝石(1-4档必留，5档隐藏)", {"Class": "Uncut Skill Gems", "BaseType": "Uncut Skill Gem (Level 19)"}, {
+            1: ("Show", p + "技能宝石.mp3"), 4: ("Show", p + "技能宝石.mp3"), 5: ("Hide", SILENT),
         }),
-        ("富豪石(方案2进阶稳留，速刷隐藏)", {"Class": "Stackable Currency", "BaseType": "Regal Orb"}, {
-            3: ("Show", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("未切割18级技能宝石(3-5档隐藏)", {"Class": "Uncut Skill Gems", "BaseType": "Uncut Skill Gem (Level 18)"}, {
+            1: ("Show", p + "技能宝石.mp3"), 2: ("Show", p + "技能宝石.mp3"), 3: ("Hide", SILENT), 5: ("Hide", SILENT),
         }),
-        ("金币600堆叠(进阶留，速刷隐藏)", {"Class": "Stackable Currency", "BaseType": "Gold", "StackSize": 600}, {
-            3: ("Show", None), 4: ("Hide", None), 5: ("Hide", None),
+        ("未切割20级精魂宝石(全档T0)", {"Class": "Uncut Spirit Gems", "BaseType": "Uncut Spirit Gem (Level 20)"}, {
+            1: ("Show", p + "超级精魂宝石.mp3"), 5: ("Show", p + "超级精魂宝石.mp3"),
         }),
-        ("金币1200堆叠(速刷留，打宝隐藏)", {"Class": "Stackable Currency", "BaseType": "Gold", "StackSize": 1200}, {
-            4: ("Show", None), 5: ("Hide", None),
+        ("未切割19级精魂宝石(1-4档保底保留)", {"Class": "Uncut Spirit Gems", "BaseType": "Uncut Spirit Gem (Level 19)"}, {
+            3: ("Show", p + "精魂宝石.mp3"), 4: ("Show", p + "精魂宝石.mp3"),
+        }),
+        ("传奇先驱石板·裂隙石板(全档含5档均保留传奇高光与语音!)", {"Class": "Tablet", "BaseType": "Breach Tablet", "Rarity": "Unique"}, {
+            1: ("Show", p + "传奇先驱石板.mp3"), 4: ("Show", p + "传奇先驱石板.mp3"), 5: ("Show", p + "传奇先驱石板.mp3"),
+        }),
+        ("T15迷雾亢奋特殊引路石(全档特殊语音)", {"Class": "Waystones", "BaseType": "Waystone (Tier 15)", "AnyEnchantment": True}, {
+            3: ("Show", p + "特殊引路石.mp3"), 4: ("Show", p + "特殊引路石.mp3"), 5: ("Show", p + "特殊引路石.mp3"),
+        }),
+        ("T15常规稀有引路石(全档保留)", {"Class": "Waystones", "BaseType": "Waystone (Tier 15)", "Rarity": "Rare"}, {
+            3: ("Show", p + "引路石.mp3"), 4: ("Show", p + "引路石.mp3"), 5: ("Show", p + "引路石.mp3"),
+        }),
+        ("T12引路石(1-3档留，4-5档隐藏)", {"Class": "Waystones", "BaseType": "Waystone (Tier 12)"}, {
+            2: ("Show", p + "引路石.mp3"), 3: ("Show", p + "引路石.mp3"), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("T5低阶引路石(3-5档隐藏)", {"Class": "Waystones", "BaseType": "Waystone (Tier 5)"}, {
+            1: ("Show", p + "引路石.mp3"), 2: ("Show", p + "引路石.mp3"), 3: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("75物等巨灵币(3-5档隐藏)", {"Class": "Trial Coins", "BaseType": "Djinn Barya", "ItemLevel": 75}, {
+            1: ("Show", p + "巨灵币.mp3"), 2: ("Show", p + "巨灵币.mp3"), 3: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("80物等巨灵币(3-4档留，5档隐藏)", {"Class": "Trial Coins", "BaseType": "Djinn Barya", "ItemLevel": 80}, {
+            3: ("Show", p + "巨灵币.mp3"), 4: ("Show", p + "巨灵币.mp3"), 5: ("Hide", SILENT),
+        }),
+        ("83物等巨灵币(全档保留)", {"Class": "Trial Coins", "BaseType": "Djinn Barya", "ItemLevel": 83}, {
+            3: ("Show", p + "巨灵币.mp3"), 5: ("Show", p + "巨灵币.mp3"),
+        }),
+        ("83物等贪婪战书(全档保留)", {"Class": "Inscribed Ultimatum", "BaseType": "Inscribed Ultimatum", "ItemLevel": 83}, {
+            3: ("Show", p + "贪婪战书.mp3"), 5: ("Show", p + "贪婪战书.mp3"),
+        }),
+        ("中型遗物1x3(修复3-4档保留，5档隐藏)", {"Class": "Medium Relics", "BaseType": "Coffer Relic", "Width": 1, "Height": 3}, {
+            3: ("Show", p + "遗物.mp3"), 4: ("Show", p + "遗物.mp3"), 5: ("Hide", SILENT),
+        }),
+        ("中型遗物3x1(修复3-4档保留，5档隐藏)", {"Class": "Medium Relics", "BaseType": "Tapestry Relic", "Width": 3, "Height": 1}, {
+            3: ("Show", p + "遗物.mp3"), 4: ("Show", p + "遗物.mp3"), 5: ("Hide", SILENT),
+        }),
+        ("任意传奇珠宝(含Diamond/Timeless/Against the Darkness全捕获)", {"Class": "Jewels", "BaseType": "Diamond", "Rarity": "Unique"}, {
+            1: ("Show", p + "传奇珠宝.mp3"), 3: ("Show", p + "传奇珠宝.mp3"), 5: ("Show", p + "传奇珠宝.mp3"),
+        }),
+        ("卓越4孔传奇胸甲(修复不被普通暗金Hide误吞!)", {"Class": "Body Armours", "BaseType": "Iron Cuirass", "Rarity": "Unique", "Sockets": 4}, {
+            3: ("Show", p + "卓越四孔装备.mp3"), 5: ("Show", p + "卓越四孔装备.mp3"),
+        }),
+        ("25品质未腐化传奇装备(修复不被普通暗金Hide误吞!)", {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Unique", "Quality": 25, "Corrupted": False}, {
+            3: ("Show", p + "卓越品质装备.mp3"), 5: ("Show", p + "卓越品质装备.mp3"),
+        }),
+        ("传奇裂隙戒指(修复不被普通暗金Hide误吞!)", {"Class": "Rings", "BaseType": "Breach Ring", "Rarity": "Unique"}, {
+            3: ("Show", p + "裂隙首饰.mp3"), 5: ("Show", p + "裂隙首饰.mp3"),
+        }),
+        ("普通垃圾暗金鞋(3-5档隐藏)", {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Unique", "Sockets": 0}, {
+            1: ("Show", p + "传奇装备.mp3"), 2: ("Show", p + "传奇装备.mp3"),
+            3: ("Hide", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("猎首超级传奇(全档)", {"Class": "Belts", "BaseType": "Heavy Belt", "Rarity": "Unique"}, {
+            1: ("Show", p + "超级传奇.mp3"), 3: ("Show", p + "超级传奇.mp3"), 5: ("Show", p + "超级传奇.mp3"),
+        }),
+        ("终极生命药剂22品(3-4档高亮)", {"Class": "Life Flasks", "BaseType": "Ultimate Life Flask", "Quality": 22}, {
+            3: ("Show", p + "卓越药剂.mp3"), 4: ("Show", p + "卓越药剂.mp3"),
+        }),
+        ("普通生命药剂(3-5档隐藏)", {"Class": "Life Flasks", "BaseType": "Ultimate Life Flask", "ItemLevel": 75}, {
+            1: ("Show", SILENT), 3: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("重革腰带机会石底材(3-4档保留，5档隐藏)", {"Class": "Belts", "BaseType": "Heavy Belt", "Rarity": "Normal"}, {
+            3: ("Show", p + "机会石底材.mp3"), 4: ("Show", p + "机会石底材.mp3"), 5: ("Hide", SILENT),
+        }),
+        ("82物等双子弓翡翠白底(全档保留)", {"Class": "Bows", "BaseType": "Gemini Bow", "Rarity": "Normal", "ItemLevel": 82}, {
+            3: ("Show", p + "高物等底材.mp3"), 4: ("Show", p + "高物等底材.mp3"), 5: ("Show", p + "高物等底材.mp3"),
+        }),
+        ("垃圾黄装短弓ilvl80 T2(3-5档隐藏)", {"Class": "Bows", "BaseType": "Shortbow", "Rarity": "Rare", "ItemLevel": 80, "UnidentifiedItemTier": 2}, {
+            1: ("Show", SILENT), 2: ("Show", SILENT), 3: ("Hide", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("垃圾白装爪/单手斧/纹章盾(3-5档隐藏)", {"Class": "Claws", "BaseType": "Nailed Fist", "Rarity": "Normal", "ItemLevel": 80}, {
+            3: ("Hide", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("垃圾黄装单手斧(3-5档隐藏)", {"Class": "One Hand Axes", "BaseType": "Rusted Hatchet", "Rarity": "Rare", "ItemLevel": 80, "UnidentifiedItemTier": 1}, {
+            3: ("Hide", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("垃圾白装纹章盾(3-5档隐藏)", {"Class": "Crest Shields", "BaseType": "Intricate Crest Shield", "Rarity": "Normal", "ItemLevel": 75}, {
+            3: ("Hide", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("15品质白装拆解垃圾(3-5档隐藏)", {"Class": "Bows", "BaseType": "Shortbow", "Rarity": "Normal", "Quality": 15, "ItemLevel": 80}, {
+            1: ("Show", SILENT), 2: ("Show", SILENT), 3: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("75物等普通抗性戒(3-5档隐藏)", {"Class": "Rings", "BaseType": "Ruby Ring", "Rarity": "Rare", "ItemLevel": 75, "UnidentifiedItemTier": 1}, {
+            1: ("Show", SILENT), 2: ("Show", SILENT), 3: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("任务物品(全档强提示)", {"Class": "Quest Items", "BaseType": "Quest Item"}, {
+            1: ("Show", p + "任务道具.mp3"), 5: ("Show", p + "任务道具.mp3"),
+        }),
+        ("金币600堆叠(3档留，4-5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Gold", "StackSize": 600}, {
+            3: ("Show", SILENT), 4: ("Hide", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("金币1200堆叠(4档留，5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Gold", "StackSize": 1200}, {
+            4: ("Show", SILENT), 5: ("Hide", SILENT),
         }),
     ]
 
@@ -380,18 +673,27 @@ def validate_all_filters(
     for label, item, expectations in test_cases:
         for tid, (exp_act, exp_snd) in expectations.items():
             sim_total += 1
+            if tid not in parsed_tiers:
+                errors.append(f"[SIM FAIL] Tier {tid} '{label}': filter file missing/unparsed")
+                continue
             act, matched_title, snd = simulate_drop(parsed_tiers[tid], item)
             if act != exp_act:
                 errors.append(f"[SIM FAIL] Tier {tid} '{label}': expected {exp_act}, got {act} (matched: {matched_title})")
+            elif exp_snd == SILENT:
+                if snd is not None:
+                    errors.append(f"[SIM FAIL] Tier {tid} '{label}': expected silence, got {snd} (matched: {matched_title})")
+                else:
+                    sim_passed += 1
             elif exp_snd is not None and snd != exp_snd:
                 errors.append(f"[SIM FAIL] Tier {tid} '{label}': expected sound {exp_snd}, got {snd} (matched: {matched_title})")
             else:
                 sim_passed += 1
 
     if not quiet:
-        print(f"=== Validation Summary ===")
-        print(f"  Filters validated : {len(parsed_tiers)}/5")
+        print("=== Validation Summary ===")
+        print(f"  Filters validated : {len(parsed_tiers)}/{len(cfg['tiers'])}")
         print(f"  Simulated checks  : {sim_passed}/{sim_total} passed")
+        print(f"  Audio coverage    : {len(used_sfx)}/{len(manifest_sfx)} active across 5 tiers")
         print(f"  Warnings          : {len(warnings)}")
         print(f"  Errors            : {len(errors)}")
         for w in warnings[:20]:
@@ -404,13 +706,16 @@ def validate_all_filters(
         "filters_expected": len(cfg["tiers"]),
         "sim_passed": sim_passed,
         "sim_total": sim_total,
+        "used_sfx_count": len(used_sfx),
+        "total_sfx_count": len(manifest_sfx),
+        "unused_sfx": unused_sfx,
         "warnings": warnings,
         "errors": errors,
     }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate generated POE2 1.0 Optimized Mixed Item Filters")
+    parser = argparse.ArgumentParser(description="Validate generated POE2 1.0 AA Mixed Item Filters")
     parser.add_argument("--filter-dir", type=Path, default=DEFAULT_FILTER_DIR)
     parser.add_argument("--assets-dir", type=Path, default=DEFAULT_ASSETS_DIR)
     parser.add_argument("--sfx-root", type=Path, default=None)

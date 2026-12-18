@@ -11,26 +11,40 @@ import re
 import struct
 from typing import Any
 
+from . import config
+
 
 def has_cjk(text: str) -> bool:
-    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+    return config.has_cjk(text)
 
 
 def parse_datc64(data: bytes) -> tuple[int, int, int]:
-    """返回 (row_count, row_size, separator_offset)。"""
+    """返回 (row_count, row_size, separator_offset)，兼容固定行体中偶现 0xBB*8 的情况。"""
     if len(data) < 12:
         raise ValueError("datc64 数据过短")
     rc, = struct.unpack_from("<I", data, 0)
-    sep = data.find(b"\xbb" * 8, 4)
-    if sep == -1:
+    search_pos = 4
+    first_sep = -1
+    zero_len_sep = -1
+    while True:
+        sep = data.find(b"\xbb" * 8, search_pos)
+        if sep == -1:
+            break
+        if first_sep == -1:
+            first_sep = sep
+        table_bytes = sep - 4
+        if rc == 0:
+            return 0, 0, sep
+        if table_bytes == 0:
+            zero_len_sep = sep
+        elif table_bytes % rc == 0:
+            return rc, table_bytes // rc, sep
+        search_pos = sep + 1
+    if zero_len_sep != -1:
+        return rc, 0, zero_len_sep
+    if first_sep == -1:
         raise ValueError("datc64 缺少 0xBB*8 分隔符")
-    table_bytes = sep - 4
-    if rc == 0:
-        return 0, 0, sep
-    if table_bytes % rc != 0:
-        raise ValueError(f"datc64 表体字节数 {table_bytes} 不能被行数 {rc} 整除")
-    rl = table_bytes // rc
-    return rc, rl, sep
+    raise ValueError(f"datc64 表体字节数 {first_sep - 4} 不能被行数 {rc} 整除")
 
 
 def read_u16_str(data: bytes, sep: int, heap_offset: int, *, max_chars: int = 16384) -> str | None:
@@ -58,28 +72,63 @@ def read_u16_str(data: bytes, sep: int, heap_offset: int, *, max_chars: int = 16
     return None
 
 
+def _is_printable_text(s: str) -> bool:
+    return bool(s) and all((ord(ch) >= 0x20 and ord(ch) != 0x7F) or ch in ("\r", "\n", "\t") for ch in s)
+
+
 def looks_like_empty_array_cursor(data: bytes, rc: int, rl: int, sep: int, col: int) -> bool:
     """
-    检测列 col 是否其实是前一个 16 字节数组字段 (count=u64 at col-8, ptr=u64 at col) 的高半部，
-    严防将 (count=0, heap_cursor) 误判为独立字符串指针列！
+    精确检测列 col 是否其实是前一个 16 字节数组字段 (count=u64 at col-8, ptr=u64 at col) 的高半部：
+    - 若存在任意行 (1 <= cnt <= 1024, ptr 指向堆内数组) 且该行 ptr 处并非 >=2 字符的可读文本
+      （例如 64 位整数/行键数组的前 8 字节呈 `xx xx 00 00 00 00 00 00`，解成单字或 None），判定为数组列；
+    - 若全列均为 (cnt == 0, ptr 指向堆) 且不存在任何 >=2 字符的可读文本，判定为空数组游标列；
+    - 若前 8 字节恒为 0 但本列指向真实 >=2 字符的可读字符串（如 gemeffects/queststates/kiosk 等），放行不误杀！
     """
     if col < 8 or col + 8 > rl or rc == 0:
         return False
     heap_len = len(data) - sep
     zero_count_with_cursor = 0
-    small_count_with_valid_ptr = 0
+    aliased_zero_cursor = 0
+    zero_cursor_non_text = 0
+    nonzero_array_like = 0
+    readable_multichar_strings = 0
     sample_rows = min(rc, 200)
+
     for r in range(sample_rows):
-        base = 4 + r * rl + (col - 8)
+        row_start = 4 + r * rl
+        base = row_start + (col - 8)
         cnt, ptr = struct.unpack_from("<QQ", data, base)
+        s = read_u16_str(data, sep, ptr, max_chars=4096) if (8 <= ptr < heap_len) else None
+        is_real_text = (s is not None and len(s) >= 2 and _is_printable_text(s))
+        if is_real_text:
+            readable_multichar_strings += 1
+
         if cnt == 0 and 8 <= ptr <= heap_len:
             zero_count_with_cursor += 1
-        elif 1 <= cnt <= 256 and 8 <= ptr and ptr + cnt * 8 <= heap_len:
-            small_count_with_valid_ptr += 1
-    # 如果大量行呈现出 (count=0, ptr=有效堆偏移) 或 (小整数count, 有效数组偏移)，则 col 是数组指针而非字符串列
-    if zero_count_with_cursor >= max(3, sample_rows // 10) and small_count_with_valid_ptr >= 1:
+            if ptr > 8 and s != "":
+                if not is_real_text:
+                    zero_cursor_non_text += 1
+                ptr_bytes = data[row_start + col : row_start + col + 8]
+                row_slice = data[row_start : row_start + rl]
+                first_hit = row_slice.find(ptr_bytes)
+                if first_hit != -1 and (first_hit != col or row_slice.find(ptr_bytes, col + 1) != -1):
+                    aliased_zero_cursor += 1
+        elif 1 <= cnt <= 1024 and 8 <= ptr and ptr + cnt * 8 <= heap_len:
+            # 排除两个相邻空字符串列同时指向堆内空串偏移（如 cnt==ptr==166 且 s==""）
+            if s == "" and (cnt == ptr or (cnt >= 8 and cnt % 2 == 0 and read_u16_str(data, sep, cnt, max_chars=4) == "")):
+                continue
+            if not is_real_text:
+                nonzero_array_like += 1
+
+    # 1. 存在明确的 (小整数 count >= 1, 指向非文本数组数据)，且该列其他行主要是空数组或数组行 -> 确认为数组列
+    if nonzero_array_like >= 1 and (nonzero_array_like + zero_count_with_cursor) >= max(2, sample_rows // 3):
         return True
-    if zero_count_with_cursor >= max(5, sample_rows // 3):
+    # 2. 空数组游标与同行其他列指针高频重叠且至少出现非文本/数组二进制目标（如全空数组列 acts col 69/85）
+    #    正常字符串列即便发生同文本指针共享（如 queststates/ritualrunetypes），每行均指向合法文本，绝不会指向二进制数组
+    if aliased_zero_cursor >= max(3, sample_rows // 3) and zero_cursor_non_text >= 1:
+        return True
+    # 3. 全列大量 (count=0, ptr=有效堆偏移) 且完全没有正常多字符文本 -> 纯空数组游标列
+    if zero_count_with_cursor >= max(5, sample_rows // 3) and readable_multichar_strings == 0:
         return True
     return False
 
@@ -202,9 +251,26 @@ def find_string_col_by_anchors(
         if count_hits(preferred_col) >= min_hits:
             return preferred_col
 
+    # 大表提速：先抽样前 64 行预筛包含合法 UTF-16LE 指针的候选列，避免全行宽 × 万行暴力扫描
+    sample_n = min(rc, 64)
+    heap_len = len(data) - sep
+    candidate_cols: list[int] = []
+    for col in range(0, rl - 7):
+        if col == preferred_col:
+            continue
+        valid_ptr_seen = False
+        for r in range(sample_n):
+            off, = struct.unpack_from("<Q", data, 4 + r * rl + col)
+            if 8 <= off < heap_len and off % 2 == 0:
+                if read_u16_str(data, sep, off, max_chars=256) is not None:
+                    valid_ptr_seen = True
+                    break
+        if valid_ptr_seen:
+            candidate_cols.append(col)
+
     best_col: int | None = None
     best_hits = 0
-    for col in range(0, rl - 7):
+    for col in candidate_cols:
         h = count_hits(col)
         if h > best_hits:
             best_hits = h
@@ -221,7 +287,6 @@ def inspect_sanctum_room_types(
     candidate_cols: list[int] = []
     if 60 + 16 <= rl:
         candidate_cols.append(60)
-    # 若列偏移漂移，扫描全行宽寻找 4元组/1元组逗号数组列
     for col in range(0, rl - 15):
         if col not in candidate_cols:
             candidate_cols.append(col)
@@ -229,9 +294,9 @@ def inspect_sanctum_room_types(
     detected_col: int | None = None
     collapsed_rows: list[int] = []
     healthy_four_rows: list[int] = []
+    ed = DatC64Editor(tc_bytes, "sanctumroomtypes.datc64")
 
     for col in candidate_cols:
-        ed = DatC64Editor(tc_bytes, "sanctumroomtypes.datc64")
         c_rows: list[int] = []
         h_rows: list[int] = []
         valid_rows = 0
@@ -288,6 +353,8 @@ def fix_sanctum_room_types(
     info = inspect_sanctum_room_types(tc_bytes, en_bytes)
     if not info["compatible"] or not info["needs_fix"]:
         return tc_bytes, {**info, "fixed_rows": 0}
+    if en_bytes is not None and not info.get("en_confirmed"):
+        return tc_bytes, {**info, "fixed_rows": 0, "skipped_reason": "英文原表未确认该列为 4 元组数组，已安全跳过"}
 
     col = int(info["array_col"])
     ed = DatC64Editor(tc_bytes, "sanctumroomtypes.datc64")
@@ -406,18 +473,36 @@ def apply_mappins_rewards(
         if ed.set_str(r, name_col, new_name):
             tagged_added += 1
 
-    # 描述错字修复（动态定位包含旧错字的列，不写死行号）
-    flavour_col = ref_cols.get("flavour", 48)
+    # 描述错字修复（动态定位包含旧错字的列，若行宽变动自动扫描重定位）
+    preferred_flavour = int(ref_cols.get("flavour", 48))
     for fix in rules.get("typo_fixes", []):
         old_s = fix.get("old", "")
         new_s = fix.get("new", "")
         if not old_s or not new_s:
             continue
-        if flavour_col + 8 <= rl_tc and not looks_like_empty_array_cursor(tc_bytes, rc_tc, rl_tc, sep_tc, flavour_col):
+        candidate_fcols: list[int] = []
+        if 0 <= preferred_flavour <= rl_tc - 8 and not looks_like_empty_array_cursor(tc_bytes, rc_tc, rl_tc, sep_tc, preferred_flavour):
+            candidate_fcols.append(preferred_flavour)
+        # 检查首选列是否命中 old_s；若未命中再扫描其他安全文本列
+        target_fcol: int | None = None
+        for c in candidate_fcols:
+            if any(old_s in ed.get_str(r, c) for r in range(rc_tc)):
+                target_fcol = c
+                break
+        if target_fcol is None:
+            for c in range(0, rl_tc - 7):
+                if c in (id_col, name_col, preferred_flavour):
+                    continue
+                if looks_like_empty_array_cursor(tc_bytes, rc_tc, rl_tc, sep_tc, c):
+                    continue
+                if any(old_s in ed.get_str(r, c) for r in range(rc_tc)):
+                    target_fcol = c
+                    break
+        if target_fcol is not None:
             for r in range(rc_tc):
-                cur = ed.get_str(r, flavour_col)
+                cur = ed.get_str(r, target_fcol)
                 if old_s in cur:
-                    if ed.set_str(r, flavour_col, cur.replace(old_s, new_s)):
+                    if ed.set_str(r, target_fcol, cur.replace(old_s, new_s)):
                         typo_fixed += 1
 
     out = ed.to_bytes() if ed.edits_applied > 0 else tc_bytes
@@ -476,12 +561,20 @@ def apply_missing_translations(
         scan_for_id = en_bytes if use_en else tc_bytes
         id_col = find_string_col_by_anchors(scan_for_id, id_anchors, preferred_col=ref_id_col, min_hits=1)
 
-    # 定位值列（优先使用 ref_val_cols，在英文表或 TC 表上验证至少命中 1 个英文锚点）
+    # 定位值列：按各条目记录的 ref_col 独立分组锚点进行定位，防止多列表列偏移后全部坍缩到同一列！
     ref_val_cols = table_rule.get("ref_val_cols", [])
+    anchors_by_ref_col: dict[int, set[str]] = {}
+    for item in entries:
+        en_s = item.get("en", "")
+        rc_hint = item.get("ref_col")
+        if en_s and rc_hint is not None:
+            anchors_by_ref_col.setdefault(int(rc_hint), set()).add(en_s)
+
     scan_for_val = en_bytes if use_en else tc_bytes
     active_val_cols: list[int] = []
     for ref_c in ref_val_cols:
-        found_c = find_string_col_by_anchors(scan_for_val, all_en_strings, preferred_col=ref_c, min_hits=1)
+        col_anchors = anchors_by_ref_col.get(int(ref_c)) or all_en_strings
+        found_c = find_string_col_by_anchors(scan_for_val, col_anchors, preferred_col=ref_c, min_hits=1)
         if found_c is not None and found_c not in active_val_cols:
             active_val_cols.append(found_c)
 

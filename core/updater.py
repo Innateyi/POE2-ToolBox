@@ -2,7 +2,7 @@
 GitHub 实时自更新引擎（零外部依赖，纯内置 Python 标准库）：
 1. 源码、规则库与过滤器/音效资产热更新（直接从 GitHub main 分支或最新 Release 拉取）：
    - 严格白名单：仅允许更新 core/**/*.py、assets/rules/*.json、assets/filter/*.json、
-     assets/filter/docs/*.md、assets/filter/mix_sfx/*.mp3、patches/*/patch_meta.json、
+     assets/filter/docs/*.md、assets/filter/AA音效/*.mp3、patches/*/patch_meta.json、
      POE2补丁工具箱.bat、version.json、README.md、README_使用说明.txt
    - 绝对保护：永不触碰 config.json、backups/、cache/、reports/、runtime/、assets/fonts/
    - 强校验：ZIP 完整性 (testzip)、路径穿越拦截、全部 .json 解析校验、全部 .py 语法编译校验、
@@ -55,6 +55,10 @@ UPDATER_STATE_FILENAME = "updater_state.json"
 
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _BRANCH_RE = re.compile(r"^[A-Za-z0-9_./-]+$")
+_SAFE_GAME_VER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_MAX_ZIP_ENTRIES = 2000
+_MAX_ZIP_SINGLE_FILE_BYTES = 16 * 1024 * 1024
+_MAX_ZIP_TOTAL_BYTES = 80 * 1024 * 1024
 _ALLOWED_TOP_FILES = {
     "poe2补丁工具箱.bat": "POE2补丁工具箱.bat",
     "version.json": "version.json",
@@ -77,6 +81,25 @@ class UpdateValidationError(UpdateError):
     """下载内容未通过完整性/安全白名单/语法/SHA256 校验。"""
 
 
+class MirrorConfirmationRequired(UpdateError):
+    """直连 GitHub 失败、需要用户显式确认是否允许通过第三方镜像下载可执行源码。"""
+
+
+def _is_safe_game_version(ver: str) -> bool:
+    s = (ver or "").strip()
+    return bool(s) and ".." not in s and bool(_SAFE_GAME_VER_RE.fullmatch(s))
+
+
+def _safe_patch_subdir(toolbox_root: Path, game_ver: str) -> Path:
+    if not _is_safe_game_version(game_ver):
+        raise UpdateValidationError(f"无效的 game_version（含非法字符或路径穿越）：{game_ver!r}")
+    patches_root = (Path(toolbox_root).resolve() / "patches").resolve()
+    target = (patches_root / game_ver).resolve()
+    if target.parent != patches_root:
+        raise UpdateValidationError(f"game_version 目录越界：{game_ver!r}")
+    return target
+
+
 # =============================================================================
 # 1. 白名单路径校验 & 版本配置读取
 # =============================================================================
@@ -88,6 +111,9 @@ def validate_repo_slug(repo: str) -> str:
         cleaned = m.group(1)
     if not _REPO_RE.fullmatch(cleaned):
         raise ValueError(f"无效的 GitHub 仓库名：{repo!r}（格式应为 owner/repo，例如 {DEFAULT_GITHUB_REPO}）")
+    owner, name = cleaned.split("/", 1)
+    if owner in (".", "..") or name in (".", "..") or ".." in cleaned:
+        raise ValueError(f"无效的 GitHub 仓库名（含非法段）：{repo!r}")
     return cleaned
 
 
@@ -99,16 +125,16 @@ def validate_branch_name(branch: str) -> str:
 
 
 def _validate_archive_member_safe(raw_name: str) -> str:
-    """严格拦截路径穿越、绝对路径、盘符前缀与反斜杠伪造。"""
+    """严格拦截路径穿越 (../.)、绝对路径、盘符前缀、NTFS ADS (':') 与空字节。"""
     if not raw_name or "\x00" in raw_name:
         raise UpdateValidationError(f"压缩包包含非法空路径或空字符：{raw_name!r}")
     norm = raw_name.replace("\\", "/")
-    if norm.startswith("/") or re.match(r"^[A-Za-z]:", norm):
-        raise UpdateValidationError(f"压缩包包含绝对路径，已拦截：{raw_name!r}")
-    parts = [p for p in norm.split("/") if p]
-    if any(p == ".." for p in parts):
-        raise UpdateValidationError(f"压缩包包含路径穿越 (..)，已拦截：{raw_name!r}")
-    return "/".join(parts)
+    if norm.startswith("/") or ":" in norm:
+        raise UpdateValidationError(f"压缩包包含绝对路径、盘符或 NTFS 数据流，已拦截：{raw_name!r}")
+    raw_parts = [p for p in norm.split("/") if p]
+    if any(p in (".", "..") for p in raw_parts):
+        raise UpdateValidationError(f"压缩包包含路径穿越 (. 或 ..)，已拦截：{raw_name!r}")
+    return "/".join(raw_parts)
 
 
 def normalize_allowed_update_path(rel_posix: str) -> str | None:
@@ -119,7 +145,7 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
       - assets/rules/*.json
       - assets/filter/*.json
       - assets/filter/docs/*.md
-      - assets/filter/mix_sfx/*.mp3
+      - assets/filter/AA音效/*.mp3
       - patches/<single_ver>/patch_meta.json
       - POE2补丁工具箱.bat / version.json / README.md / README_使用说明.txt
     返回规范化相对路径；不在白名单返回 None（将被忽略，绝不覆盖用户数据/运行时/字体）。
@@ -150,7 +176,7 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
             return clean
         if len(parts) == 4 and parts[2].lower() == "docs" and low.endswith(".md"):
             return clean
-        if len(parts) == 4 and parts[2].lower() == "mix_sfx" and low.endswith(".mp3"):
+        if len(parts) == 4 and parts[2] == "AA音效" and low.endswith(".mp3"):
             return clean
         return None
 
@@ -158,7 +184,7 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
         len(parts) == 3
         and parts[0].lower() == "patches"
         and parts[2].lower() == "patch_meta.json"
-        and re.fullmatch(r"[A-Za-z0-9._-]+", parts[1])
+        and _is_safe_game_version(parts[1])
     ):
         return clean
 
@@ -276,11 +302,20 @@ def save_update_settings(
         ucfg["mirror_mode"] = mode
     if "custom_mirror" in updates and updates["custom_mirror"] is not None:
         cm = str(updates["custom_mirror"]).strip()
-        if cm and not cm.endswith("/"):
-            cm += "/"
+        if cm:
+            parsed_m = urllib.parse.urlparse(cm)
+            if parsed_m.scheme.lower() not in ("http", "https") or not parsed_m.netloc:
+                raise ValueError(f"无效的镜像前缀 URL（必须以 http:// 或 https:// 开头）：{cm!r}")
+            if not cm.endswith("/"):
+                cm += "/"
         ucfg["custom_mirror"] = cm
     if "proxy" in updates and updates["proxy"] is not None:
-        ucfg["proxy"] = str(updates["proxy"]).strip()
+        px = str(updates["proxy"]).strip()
+        if px:
+            parsed_p = urllib.parse.urlparse(px)
+            if parsed_p.scheme.lower() not in ("http", "https", "socks5", "socks5h") or not parsed_p.netloc:
+                raise ValueError(f"无效的代理地址（示例 http://127.0.0.1:7890）：{px!r}")
+        ucfg["proxy"] = px
     cfg["updater"] = ucfg
     config.save_config(cfg, config_path)
     return ucfg
@@ -360,12 +395,30 @@ def _http_get_json(
                     raise UpdateValidationError(f"{label} 返回的 JSON 根节点非对象")
                 return parsed
         except urllib.error.HTTPError as exc:
-            if exc.code == 404:
+            if exc.code == 404 and label.startswith("直连"):
                 raise
             last_err = UpdateError(f"{label} HTTP {exc.code}: {exc.reason}")
         except Exception as exc:
             last_err = exc
     raise UpdateError(f"请求失败 ({url})：{last_err}")
+
+
+def _probe_url_exists(url: str, settings: dict[str, Any], timeout: int = 8) -> bool:
+    """通过 HEAD 探测 Release 附件是否真实存在（避免 API 限流降级时伪造不存在的 .bin 附件）。"""
+    opener = _build_opener(settings.get("proxy", ""))
+    for _label, target_url in _candidate_urls_for_download(url, settings):
+        req = urllib.request.Request(target_url, method="HEAD", headers={"User-Agent": USER_AGENT})
+        try:
+            with opener.open(req, timeout=timeout) as resp:
+                if 200 <= getattr(resp, "status", 200) < 400:
+                    return True
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404 and _label.startswith("直连"):
+                return False
+            continue
+        except Exception:
+            continue
+    return False
 
 
 def _resolve_latest_release_tag_via_redirect(settings: dict[str, Any], timeout: int = 12) -> str | None:
@@ -394,16 +447,33 @@ def _download_file(
     expected_sha256: str | None = None,
     expected_size: int | None = None,
     require_zip_magic: bool = False,
+    require_mirror_confirm: bool = False,
+    confirm_mirror_callback: Callable[[str, str], bool] | None = None,
     progress_callback: Callable[[int, int | None, str], None] | None = None,
 ) -> dict[str, Any]:
-    """流式下载文件（支持直连+镜像自动回退、HTML 错误页拦截、实时 SHA256 校验）。"""
+    """流式下载文件（支持直连+镜像回退、第三方镜像可执行码分级确认、HTML 拦截、SHA256 校验）。"""
     dst_path = Path(dst_path)
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     opener = _build_opener(settings.get("proxy", ""))
     cands = _candidate_urls_for_download(url, settings)
+    if require_mirror_confirm:
+        direct_cands = [c for c in cands if c[0].startswith("直连")]
+        mirror_cands = [c for c in cands if not c[0].startswith("直连")]
+        cands = direct_cands + mirror_cands
     errors: list[str] = []
 
     for label, target_url in cands:
+        is_mirror = not label.startswith("直连")
+        if is_mirror and require_mirror_confirm:
+            if confirm_mirror_callback is None:
+                raise MirrorConfirmationRequired(
+                    f"直连 GitHub 失败，已阻止自动从第三方镜像 ({label}) 下载可执行源码。"
+                    f"如确认信任该镜像并放行，请使用 --allow-mirror-code 或在交互菜单 [4] 确认。"
+                    + (f"\n直连错误：{'; '.join(errors)}" if errors else "")
+                )
+            if not confirm_mirror_callback(label, target_url):
+                raise MirrorConfirmationRequired(f"用户已取消通过第三方镜像 ({label}) 下载可执行源码。")
+
         fd, tmp_name = tempfile.mkstemp(prefix=".dl_", suffix=".part", dir=str(dst_path.parent))
         os.close(fd)
         tmp_path = Path(tmp_name)
@@ -414,19 +484,23 @@ def _download_file(
                 total_bytes = int(cl) if cl and cl.isdigit() else expected_size
                 hasher = hashlib.sha256()
                 downloaded = 0
-                first_chunk = b""
+                head_buf = bytearray()
+                head_checked = False
 
                 with tmp_path.open("wb") as out_f:
                     while True:
                         chunk = resp.read(262144)
                         if not chunk:
                             break
-                        if not first_chunk:
-                            first_chunk = chunk
-                            if _looks_like_html(first_chunk):
-                                raise UpdateValidationError(f"{label} 返回了 HTML 错误页而非目标文件")
-                            if require_zip_magic and not first_chunk.startswith((b"PK\x03\x04", b"PK\x05\x06")):
-                                raise UpdateValidationError(f"{label} 返回的内容不是有效 ZIP 文件")
+                        if not head_checked:
+                            head_buf.extend(chunk[: max(0, 256 - len(head_buf))])
+                            if len(head_buf) >= 16:
+                                head_checked = True
+                                hb = bytes(head_buf)
+                                if _looks_like_html(hb):
+                                    raise UpdateValidationError(f"{label} 返回了 HTML 错误页而非目标文件")
+                                if require_zip_magic and not hb.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+                                    raise UpdateValidationError(f"{label} 返回的内容不是有效 ZIP 文件")
                         out_f.write(chunk)
                         hasher.update(chunk)
                         downloaded += len(chunk)
@@ -435,6 +509,12 @@ def _download_file(
 
                 if downloaded == 0:
                     raise UpdateValidationError(f"{label} 下载内容为空 (0 字节)")
+                if not head_checked:
+                    hb = bytes(head_buf)
+                    if _looks_like_html(hb):
+                        raise UpdateValidationError(f"{label} 返回了 HTML 错误页而非目标文件")
+                    if require_zip_magic and not hb.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+                        raise UpdateValidationError(f"{label} 返回的内容不是有效 ZIP 文件")
                 actual_sha = hasher.hexdigest().lower()
                 if expected_size is not None and downloaded != expected_size:
                     raise UpdateValidationError(
@@ -444,13 +524,17 @@ def _download_file(
                     raise UpdateValidationError(
                         f"{label} SHA256 校验失败：实际 {actual_sha[:12]}，预期 {expected_sha256[:12]}"
                     )
-                os.replace(tmp_path, dst_path)
+                config._replace_with_retry(tmp_path, dst_path)
                 return {
                     "source_label": label,
                     "url": target_url,
                     "size": downloaded,
                     "sha256": actual_sha,
+                    "used_mirror": is_mirror,
                 }
+        except MirrorConfirmationRequired:
+            tmp_path.unlink(missing_ok=True)
+            raise
         except Exception as exc:
             tmp_path.unlink(missing_ok=True)
             errors.append(f"{label}: {exc}")
@@ -462,13 +546,14 @@ def _download_file(
 # 3. 远程版本与 Release 检测
 # =============================================================================
 def _version_tuple(ver_str: str) -> tuple[Any, ...]:
+    """版本比较键：数字段优先于同位置字母预发布段（保证 1.0.0.1 > 1.0.0-alpha）。"""
     tokens = re.findall(r"\d+|[A-Za-z]+", ver_str or "")
     out: list[tuple[int, Any]] = []
     for tok in tokens:
         if tok.isdigit():
-            out.append((0, int(tok)))
+            out.append((1, int(tok)))
         else:
-            out.append((1, tok.lower()))
+            out.append((0, tok.lower()))
     return tuple(out)
 
 
@@ -481,14 +566,14 @@ def _inspect_local_patch_bins(
         return {"available": False, "needs_download": False, "reason": "远程未提供 patch_meta.json"}
 
     game_ver = str(remote_patch_meta.get("game_version") or "1.0.0c").strip()
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", game_ver):
-        return {"available": False, "needs_download": False, "reason": f"无效的 game_version: {game_ver!r}"}
+    try:
+        target_dir = _safe_patch_subdir(toolbox_root, game_ver)
+    except UpdateValidationError as exc:
+        return {"available": False, "needs_download": False, "reason": str(exc)}
 
     files_spec = remote_patch_meta.get("files") or {}
     if not isinstance(files_spec, dict) or not files_spec:
         return {"available": False, "needs_download": False, "reason": "patch_meta.json 未包含 files 校验项"}
-
-    target_dir = Path(toolbox_root) / "patches" / game_ver
     missing: list[str] = []
     mismatched: list[str] = []
     matched: list[str] = []
@@ -586,7 +671,6 @@ def check_for_updates(
             "published_at": str(rel_doc.get("published_at") or ""),
             "html_url": str(rel_doc.get("html_url") or ""),
             "body": str(rel_doc.get("body") or ""),
-            "zipball_url": f"{settings['web_base']}/{repo}/archive/refs/tags/{urllib.parse.quote(str(rel_doc.get('tag_name') or ''))}.zip",
             "assets": assets_map,
         }
     except urllib.error.HTTPError as exc:
@@ -597,18 +681,18 @@ def check_for_updates(
         fallback_tag = _resolve_latest_release_tag_via_redirect(settings, timeout=timeout)
         if fallback_tag:
             dl_base = f"{settings['web_base']}/{repo}/releases/download/{urllib.parse.quote(fallback_tag)}"
+            inferred_assets: dict[str, dict[str, Any]] = {}
+            for cand_name in ("patch_meta.json", "_.index.bin", "Tiny.V0.1.bundle.bin"):
+                cand_url = f"{dl_base}/{cand_name}"
+                if _probe_url_exists(cand_url, settings, timeout=min(timeout, 8)):
+                    inferred_assets[cand_name] = {"name": cand_name, "size": None, "download_url": cand_url}
             release_info = {
                 "tag_name": fallback_tag,
                 "name": fallback_tag,
                 "published_at": "",
                 "html_url": f"{settings['web_base']}/{repo}/releases/tag/{urllib.parse.quote(fallback_tag)}",
                 "body": "",
-                "zipball_url": f"{settings['web_base']}/{repo}/archive/refs/tags/{urllib.parse.quote(fallback_tag)}.zip",
-                "assets": {
-                    "_.index.bin": {"name": "_.index.bin", "size": None, "download_url": f"{dl_base}/_.index.bin"},
-                    "Tiny.V0.1.bundle.bin": {"name": "Tiny.V0.1.bundle.bin", "size": None, "download_url": f"{dl_base}/Tiny.V0.1.bundle.bin"},
-                    "patch_meta.json": {"name": "patch_meta.json", "size": None, "download_url": f"{dl_base}/patch_meta.json"},
-                },
+                "assets": inferred_assets,
                 "assets_inferred_without_api": True,
             }
 
@@ -649,7 +733,7 @@ def check_for_updates(
         api_warnings.append(f"读取远程 version.json 失败：{exc}")
 
     target_game_ver = str((remote_version or {}).get("game_version") or local_ver.get("game_version") or "1.0.0c").strip()
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", target_game_ver):
+    if not _is_safe_game_version(target_game_ver):
         target_game_ver = "1.0.0c"
 
     remote_patch_meta: dict[str, Any] | None = None
@@ -702,18 +786,22 @@ def check_for_updates(
     code_update_available = False
     code_update_reason = "已是最新"
 
-    if remote_ver_str and _version_tuple(remote_ver_str) > _version_tuple(local_ver_str):
+    local_ver_tup = _version_tuple(local_ver_str)
+    remote_ver_tup = _version_tuple(remote_ver_str) if remote_ver_str else None
+
+    if remote_ver_tup is not None and remote_ver_tup > local_ver_tup:
         code_update_available = True
         code_update_reason = f"发现新版本：{local_ver_str} -> {remote_ver_str}"
+    elif remote_ver_tup is not None and remote_ver_tup < local_ver_tup:
+        code_update_available = False
+        code_update_reason = f"本地版本 ({local_ver_str}) 高于远程版本 ({remote_ver_str})，跳过降级"
     elif remote_sha and applied_sha and remote_sha != applied_sha:
         code_update_available = True
         code_update_reason = f"检测到新提交：{applied_sha[:7]} -> {remote_sha[:7]}"
     elif remote_ver_str and remote_ver_str == local_ver_str:
-        # 同版本号下，如果本地已记录过 commit_sha 且相同，则明确已最新；若未记录过且远程提交信息不同，仍提示已同步当前版本
         code_update_available = False
         code_update_reason = f"当前版本 ({local_ver_str}) 与 GitHub 一致"
     elif remote_sha and not remote_ver_str:
-        # 远程仓库尚未推送 version.json（例如仅初版提交）
         if applied_sha == remote_sha:
             code_update_available = False
             code_update_reason = f"已同步提交 {remote_sha[:7]}"
@@ -721,34 +809,37 @@ def check_for_updates(
             code_update_available = False
             code_update_reason = f"远程分支提交 {remote_sha[:7]}（尚未包含新版 version.json，本地版本 {local_ver_str}）"
 
-    # 核对本地 patch_meta.json 与远程 patch_meta.json 是否存在关键差异（例如新增兼容热修 buildid）
     meta_ver = str((remote_patch_meta or {}).get("game_version") or target_game_ver)
-    local_meta_path = toolbox_root / "patches" / meta_ver / "patch_meta.json"
-    if remote_patch_meta and local_meta_path.is_file():
-        try:
-            local_meta = json.loads(local_meta_path.read_text(encoding="utf-8"))
-            local_compat = set(str(x) for x in local_meta.get("compatible_steam_buildids", [local_meta.get("steam_buildid")]))
-            remote_compat = set(str(x) for x in remote_patch_meta.get("compatible_steam_buildids", [remote_patch_meta.get("steam_buildid")]))
-            new_buildids = sorted(remote_compat - local_compat)
-            if new_buildids:
-                code_update_available = True
-                code_update_reason = f"远程新增兼容游戏热修 buildid：{', '.join(new_buildids)}"
-        except Exception:
-            pass
+    if remote_patch_meta and _is_safe_game_version(meta_ver):
+        local_meta_path = _safe_patch_subdir(toolbox_root, meta_ver) / "patch_meta.json"
+        if local_meta_path.is_file():
+            try:
+                local_meta = json.loads(local_meta_path.read_text(encoding="utf-8"))
+                local_compat = set(str(x) for x in local_meta.get("compatible_steam_buildids", [local_meta.get("steam_buildid")]))
+                remote_compat = set(str(x) for x in remote_patch_meta.get("compatible_steam_buildids", [remote_patch_meta.get("steam_buildid")]))
+                new_buildids = sorted(remote_compat - local_compat)
+                if new_buildids:
+                    code_update_available = True
+                    code_update_reason = f"远程新增兼容游戏热修 buildid：{', '.join(new_buildids)}"
+            except Exception:
+                pass
 
-    # 若从更早版本刚升级上来尚未拉齐内置过滤器与音效资产，主动标记为需补全同步
-    if not code_update_available:
+    if not code_update_available and (toolbox_root / "core" / "filter_engine.py").is_file():
         filter_dir_local = toolbox_root / "assets" / "filter"
-        sfx_dir_local = filter_dir_local / "mix_sfx"
-        filter_assets_ready = (
-            (filter_dir_local / "filter_config.json").is_file()
-            and (filter_dir_local / "sound_manifest.json").is_file()
-            and sfx_dir_local.is_dir()
-            and any(sfx_dir_local.glob("*.mp3"))
-        )
-        if not filter_assets_ready and (toolbox_root / "core" / "filter_engine.py").is_file():
+        try:
+            from . import filter_engine as _fe
+            f_status = _fe.inspect_filter_assets(filter_dir_local)
+            filter_assets_ready = bool(f_status.get("ok"))
+        except Exception:
+            sfx_dir_local = filter_dir_local / "AA音效"
+            filter_assets_ready = (
+                all((filter_dir_local / fn).is_file() for fn in ("filter_config.json", "sound_manifest.json", "item_metadata_map.json", "price_snapshot.json"))
+                and sfx_dir_local.is_dir()
+                and any(sfx_dir_local.glob("*.mp3"))
+            )
+        if not filter_assets_ready:
             code_update_available = True
-            code_update_reason = "本地缺少内置过滤器配置或语音音效资产，需补全同步"
+            code_update_reason = "本地内置过滤器资产（JSON 或 AA音效 MP3）不完整，需补全同步"
 
     # 5. 检查大体积底板 .bin 是否需要从 Release 同步
     local_bins_status = _inspect_local_patch_bins(toolbox_root, remote_patch_meta)
@@ -786,15 +877,7 @@ def check_for_updates(
 # 4. 事务性源码与规则库自更新 + 快照回滚
 # =============================================================================
 def _atomic_copy_file(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
-    os.close(fd)
-    tmp_path = Path(tmp_name)
-    try:
-        shutil.copy2(src, tmp_path)
-        os.replace(tmp_path, dst)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    config.atomic_copy_file(src, dst)
 
 
 def _strip_single_root_prefix(member_paths: list[str]) -> str:
@@ -833,6 +916,8 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
         infos = zf.infolist()
         if not infos:
             raise UpdateValidationError("更新包为空")
+        if len(infos) > _MAX_ZIP_ENTRIES:
+            raise UpdateValidationError(f"更新包条目数过多（{len(infos)} > {_MAX_ZIP_ENTRIES}），已拒绝解压")
 
         validated_names: list[tuple[zipfile.ZipInfo, str]] = []
         for info in infos:
@@ -846,13 +931,28 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
 
         prefix = _strip_single_root_prefix([n for _, n in validated_names])
         staged: dict[str, Path] = {}
+        total_uncompressed = 0
 
         for info, safe_name in validated_names:
             rel = safe_name[len(prefix):] if prefix and safe_name.startswith(prefix) else safe_name
             allowed_rel = normalize_allowed_update_path(rel)
             if not allowed_rel:
                 continue
-            data = zf.read(info)
+            if info.file_size > _MAX_ZIP_SINGLE_FILE_BYTES:
+                raise UpdateValidationError(
+                    f"更新包单文件体积超过安全上限（{allowed_rel}: {info.file_size} 字节）"
+                )
+            with zf.open(info, "r") as zmember:
+                data = zmember.read(_MAX_ZIP_SINGLE_FILE_BYTES + 1)
+            if len(data) > _MAX_ZIP_SINGLE_FILE_BYTES:
+                raise UpdateValidationError(
+                    f"更新包单文件实际解压体积超过安全上限（{allowed_rel}）"
+                )
+            total_uncompressed += len(data)
+            if total_uncompressed > _MAX_ZIP_TOTAL_BYTES:
+                raise UpdateValidationError(
+                    f"更新包解压总体积超过安全上限（>{_MAX_ZIP_TOTAL_BYTES // (1024 * 1024)} MB），已拒绝安装"
+                )
             out_path = staging_dir / allowed_rel.replace("/", os.sep)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_bytes(data)
@@ -909,8 +1009,9 @@ def rollback_last_self_update(
     *,
     toolbox_root: Path = config.TOOLBOX_ROOT,
     backup_root: Path = config.BACKUPS_DIR,
+    cache_root: Path = config.CACHE_DIR,
 ) -> dict[str, Any]:
-    """将工具箱源码与规则库一键回滚到上一次自更新前的完整快照。"""
+    """将工具箱源码与规则库一键回滚到上一次自更新前的完整快照，并同步重置 updater_state。"""
     toolbox_root = Path(toolbox_root).resolve()
     rb_dir = Path(backup_root).resolve() / SELF_UPDATE_BACKUP_DIRNAME
     meta_path = rb_dir / SELF_UPDATE_ROLLBACK_META
@@ -921,22 +1022,23 @@ def rollback_last_self_update(
     overwritten: dict[str, dict[str, Any]] = meta.get("overwritten_files") or {}
     added: list[str] = list(meta.get("added_files") or [])
 
-    # 先校验全部备份源 SHA256
     for rel, finfo in overwritten.items():
-        if not normalize_allowed_update_path(rel):
+        clean_rel = _validate_archive_member_safe(rel)
+        if not (normalize_allowed_update_path(clean_rel) or clean_rel.lower().startswith("assets/filter/mix_sfx/")):
             raise UpdateValidationError(f"回滚清单包含非白名单路径：{rel}")
-        src = rb_dir / "files" / rel.replace("/", os.sep)
+        src = rb_dir / "files" / clean_rel.replace("/", os.sep)
         if not src.is_file():
             raise FileNotFoundError(f"回滚备份文件缺失：{src}")
-        if bundles.sha256_file(src) != finfo["sha256"]:
+        if bundles.sha256_file(src).lower() != str(finfo["sha256"]).lower():
             raise UpdateValidationError(f"回滚备份文件 SHA256 异常：{rel}")
 
     restored_files: list[str] = []
     for rel in sorted(overwritten.keys()):
-        src = rb_dir / "files" / rel.replace("/", os.sep)
-        dst = toolbox_root / rel.replace("/", os.sep)
+        clean_rel = _validate_archive_member_safe(rel)
+        src = rb_dir / "files" / clean_rel.replace("/", os.sep)
+        dst = toolbox_root / clean_rel.replace("/", os.sep)
         _atomic_copy_file(src, dst)
-        restored_files.append(rel)
+        restored_files.append(clean_rel)
 
     removed_files: list[str] = []
     for rel in added:
@@ -947,12 +1049,23 @@ def rollback_last_self_update(
             fp.unlink()
             removed_files.append(rel)
 
+    try:
+        state = load_updater_state(cache_root)
+        state["applied_commit_sha"] = ""
+        state["applied_version"] = meta.get("from_version")
+        state["rolled_back_at"] = datetime.now().isoformat(timespec="seconds")
+        save_updater_state(state, cache_root)
+    except Exception:
+        pass
+
+    bat_changed = any(r.lower() == "poe2补丁工具箱.bat" for r in restored_files + removed_files)
     return {
         "status": "rolled_back",
         "from_version": meta.get("to_version"),
         "restored_version": meta.get("from_version"),
         "restored_files": restored_files,
         "removed_files": removed_files,
+        "bat_changed": bat_changed,
     }
 
 
@@ -970,14 +1083,16 @@ def apply_code_and_rules_update(
     api_base: str | None = None,
     raw_base: str | None = None,
     web_base: str | None = None,
+    allow_mirror_code: bool = False,
+    confirm_mirror_callback: Callable[[str, str], bool] | None = None,
     progress_callback: Callable[[int, int | None, str], None] | None = None,
     force_write_failure_for_test: bool = False,
 ) -> dict[str, Any]:
     """
     从 GitHub 下载并事务性应用源码与规则库热更新：
-    - 仅更新内容确实发生变化的白名单文件
-    - 写前自动备份到 backups/_toolbox_self_update_prev/
-    - 写入中途发生任何错误自动回滚
+    - 仅更新内容确实发生变化的白名单文件，并安全清理上游已删除的托管旧文件
+    - 第三方镜像下载可执行源码受分级确认保护（allow_mirror_code / confirm_mirror_callback）
+    - 写前原子生成回滚快照到 backups/_toolbox_self_update_prev/，任何故障立即自动回滚
     """
     toolbox_root = Path(toolbox_root).resolve()
     backup_root = Path(backup_root).resolve()
@@ -1008,8 +1123,12 @@ def apply_code_and_rules_update(
         raw_base=raw_base,
         web_base=web_base,
     )
-    archive_url = str(check_result["code_archive_url"])
+    if repo_override or branch_override or web_base:
+        archive_url = f"{settings['web_base']}/{settings['repo']}/archive/refs/heads/{urllib.parse.quote(settings['branch'])}.zip"
+    else:
+        archive_url = str(check_result["code_archive_url"])
     local_ver_before = load_local_version(toolbox_root)
+    prev_state = load_updater_state(cache_root)
 
     with tempfile.TemporaryDirectory(prefix="poe2_self_update_") as td:
         tmp_dir = Path(td)
@@ -1022,16 +1141,16 @@ def apply_code_and_rules_update(
             settings=settings,
             timeout=120,
             require_zip_magic=True,
+            require_mirror_confirm=(not allow_mirror_code),
+            confirm_mirror_callback=confirm_mirror_callback,
             progress_callback=progress_callback,
         )
         staged = _stage_and_validate_code_zip(zip_path, staging_dir)
 
-        # 计算精确文件差异（仅覆盖内容变化的文件，绝不无谓改写）
-        # 安全守卫：若远程 patch_meta.json 对应的新底板 .bin SHA256 与本地已有 .bin 不一致，
-        # 暂缓覆盖 patch_meta.json，直到用户同步对应 Release 的 .bin 文件，防止破坏现有 [2] 完整性校验！
         deferred_patch_metas: list[str] = []
         to_update: list[str] = []
         to_add: list[str] = []
+        to_delete: list[str] = []
         unchanged: list[str] = []
         for rel, src_path in sorted(staged.items()):
             dst_path = toolbox_root / rel.replace("/", os.sep)
@@ -1042,7 +1161,8 @@ def apply_code_and_rules_update(
                     old_files = old_meta.get("files") or {}
                     new_files = new_meta.get("files") or {}
                     bins_changed = any(
-                        (old_files.get(fn) or {}).get("sha256") != (new_files.get(fn) or {}).get("sha256")
+                        str((old_files.get(fn) or {}).get("sha256") or "").lower()
+                        != str((new_files.get(fn) or {}).get("sha256") or "").lower()
                         for fn in ("_.index.bin", "Tiny.V0.1.bundle.bin")
                     )
                     if bins_changed:
@@ -1060,13 +1180,34 @@ def apply_code_and_rules_update(
                     pass
             if not dst_path.is_file():
                 to_add.append(rel)
-            elif bundles.sha256_file(dst_path) != bundles.sha256_file(src_path):
+            elif bundles.sha256_file(dst_path).lower() != bundles.sha256_file(src_path).lower():
                 to_update.append(rel)
             else:
                 unchanged.append(rel)
 
-        if not to_update and not to_add:
-            # 仍然记录最新 commit_sha，避免重复提示
+        staged_low = {k.lower() for k in staged}
+        prev_managed = list(prev_state.get("managed_files") or [])
+        for old_rel in sorted(set(prev_managed)):
+            try:
+                clean_old = _validate_archive_member_safe(old_rel)
+            except UpdateValidationError:
+                continue
+            if clean_old.lower() in staged_low:
+                continue
+            if not (normalize_allowed_update_path(clean_old) or clean_old.lower().startswith("assets/filter/mix_sfx/")):
+                continue
+            old_fp = toolbox_root / clean_old.replace("/", os.sep)
+            if old_fp.is_file():
+                to_delete.append(clean_old)
+        if any(k.startswith("assets/filter/AA音效/") for k in staged):
+            legacy_sfx = toolbox_root / "assets" / "filter" / "mix_sfx"
+            if legacy_sfx.is_dir():
+                for fp in sorted(legacy_sfx.glob("*.mp3")):
+                    rel_old = f"assets/filter/mix_sfx/{fp.name}"
+                    if rel_old not in to_delete:
+                        to_delete.append(rel_old)
+
+        if not to_update and not to_add and not to_delete:
             state = load_updater_state(cache_root)
             state.update({
                 "last_checked_at": datetime.now().isoformat(timespec="seconds"),
@@ -1074,6 +1215,7 @@ def apply_code_and_rules_update(
                 "applied_version": local_ver_before.get("toolbox_version"),
                 "repo": settings["repo"],
                 "branch": settings["branch"],
+                "managed_files": sorted(staged.keys()),
             })
             save_updater_state(state, cache_root)
             return {
@@ -1081,23 +1223,25 @@ def apply_code_and_rules_update(
                 "download": dl_info,
                 "updated_files": [],
                 "added_files": [],
+                "removed_files": [],
                 "deferred_patch_metas": deferred_patch_metas,
                 "unchanged_count": len(unchanged),
                 "bat_changed": False,
                 "restart_recommended": False,
             }
 
-        # 构造写前回滚快照（原子替换旧的 _toolbox_self_update_prev）
         backup_root.mkdir(parents=True, exist_ok=True)
         rb_dir = backup_root / SELF_UPDATE_BACKUP_DIRNAME
         rb_staging = backup_root / f".staging_{SELF_UPDATE_BACKUP_DIRNAME}_{os.getpid()}"
-        if rb_staging.exists():
-            shutil.rmtree(rb_staging, ignore_errors=True)
+        rb_old = backup_root / f".prev_{SELF_UPDATE_BACKUP_DIRNAME}_{os.getpid()}"
+        for p_clean in (rb_staging, rb_old):
+            if p_clean.exists():
+                shutil.rmtree(p_clean, ignore_errors=True)
         rb_staging.mkdir(parents=True, exist_ok=True)
 
         overwritten_meta: dict[str, dict[str, Any]] = {}
         try:
-            for rel in to_update:
+            for rel in to_update + to_delete:
                 orig_fp = toolbox_root / rel.replace("/", os.sep)
                 bkp_fp = rb_staging / "files" / rel.replace("/", os.sep)
                 bkp_fp.parent.mkdir(parents=True, exist_ok=True)
@@ -1118,22 +1262,42 @@ def apply_code_and_rules_update(
                 "added_files": to_add,
             }
             config.atomic_write_json(rb_staging / SELF_UPDATE_ROLLBACK_META, rb_meta)
+            moved_old = False
             if rb_dir.exists():
-                shutil.rmtree(rb_dir)
-            rb_staging.rename(rb_dir)
+                rb_dir.rename(rb_old)
+                moved_old = True
+            try:
+                rb_staging.rename(rb_dir)
+            except Exception:
+                if moved_old and rb_old.exists() and not rb_dir.exists():
+                    rb_old.rename(rb_dir)
+                raise
+            if rb_old.exists():
+                shutil.rmtree(rb_old, ignore_errors=True)
         except Exception:
             shutil.rmtree(rb_staging, ignore_errors=True)
             raise
 
-        # 事务应用更新：任何异常立即自动回滚！
         try:
             for rel in to_update + to_add:
                 _atomic_copy_file(staged[rel], toolbox_root / rel.replace("/", os.sep))
+            for rel in to_delete:
+                fp = toolbox_root / rel.replace("/", os.sep)
+                if fp.is_file():
+                    fp.unlink()
             if force_write_failure_for_test:
                 raise RuntimeError("模拟自更新中途写入故障（验证自动回滚）")
         except Exception as exc:
-            rollback_last_self_update(toolbox_root=toolbox_root, backup_root=backup_root)
+            rollback_last_self_update(toolbox_root=toolbox_root, backup_root=backup_root, cache_root=cache_root)
             raise UpdateError(f"工具箱自更新应用失败（已自动回滚到更新前快照）：{exc}") from exc
+
+        legacy_sfx_dir = toolbox_root / "assets" / "filter" / "mix_sfx"
+        if legacy_sfx_dir.is_dir():
+            try:
+                if not any(legacy_sfx_dir.iterdir()):
+                    legacy_sfx_dir.rmdir()
+            except OSError:
+                pass
 
         local_ver_after = load_local_version(toolbox_root)
         state = load_updater_state(cache_root)
@@ -1147,11 +1311,13 @@ def apply_code_and_rules_update(
             "branch": settings["branch"],
             "updated_files": to_update,
             "added_files": to_add,
+            "removed_files": to_delete,
+            "managed_files": sorted(staged.keys()),
         })
         save_updater_state(state, cache_root)
 
         bat_changed = any(r.lower() == "poe2补丁工具箱.bat" for r in to_update + to_add)
-        py_changed = any(r.lower().endswith(".py") for r in to_update + to_add)
+        py_changed = any(r.lower().endswith(".py") for r in to_update + to_add + to_delete)
 
         return {
             "status": "updated",
@@ -1160,6 +1326,7 @@ def apply_code_and_rules_update(
             "to_version": local_ver_after.get("toolbox_version"),
             "updated_files": to_update,
             "added_files": to_add,
+            "removed_files": to_delete,
             "deferred_patch_metas": deferred_patch_metas,
             "unchanged_count": len(unchanged),
             "rollback_dir": str(rb_dir),
@@ -1193,11 +1360,9 @@ def apply_release_patch_bins_update(
 
     assets = release.get("assets") or {}
     game_ver = str(remote_meta.get("game_version") or "1.0.0c").strip()
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", game_ver):
-        raise UpdateValidationError(f"无效的 game_version：{game_ver!r}")
+    target_dir = _safe_patch_subdir(toolbox_root, game_ver)
 
     files_spec = remote_meta.get("files") or {}
-    target_dir = toolbox_root / "patches" / game_ver
     target_dir.mkdir(parents=True, exist_ok=True)
 
     bins_status = _inspect_local_patch_bins(toolbox_root, remote_meta)
@@ -1273,7 +1438,7 @@ def export_release_assets(
     及 SHA256SUMS.txt，导出前强制核验全部 SHA256。
     """
     toolbox_root = Path(toolbox_root).resolve()
-    patch_dir = toolbox_root / "patches" / game_version
+    patch_dir = _safe_patch_subdir(toolbox_root, game_version)
     meta_path = patch_dir / "patch_meta.json"
     if not meta_path.is_file():
         raise FileNotFoundError(f"找不到 {meta_path}")

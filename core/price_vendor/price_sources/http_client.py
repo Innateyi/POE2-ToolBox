@@ -852,6 +852,8 @@ class RetryingRequests:
 
     def get_json(self, url: str, **kwargs: Any) -> Any:
         response = self.get(url, **kwargs)
+        if response.status_code >= 400:
+            raise RuntimeError(f"HTTP {response.status_code} {response.reason}: {url}")
         return response.json()
 
     def get_json_once(self, url: str, *, deadline: float | None = None) -> Any:

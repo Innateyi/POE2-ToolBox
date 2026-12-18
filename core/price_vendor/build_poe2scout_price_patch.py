@@ -64,12 +64,16 @@ from price_sources.http_client import (
     compact_text,
 )
 from price_sources.models import BaseItemPair, PriceObservation, PriceSourceResult
-from price_sources.poecurrency_pricing import (
-    has_error as cn_has_error,
-    positive as cn_positive,
-    ratio as cn_ratio,
-    select_price as select_cn_price,
-)
+
+
+def _cn_pricing_disabled(*_args: Any, **_kwargs: Any) -> Any:
+    raise RuntimeError("本工具箱仅面向国际服（poe.ninja + poe2scout），国服 OCR 定价模块已精简移除。")
+
+
+cn_has_error = _cn_pricing_disabled
+cn_positive = _cn_pricing_disabled
+cn_ratio = _cn_pricing_disabled
+select_cn_price = _cn_pricing_disabled
 
 _PROGRESS_LOCK = threading.Lock()
 
@@ -3199,18 +3203,42 @@ def format_price(price_exalted: Decimal, divine_exalted: Decimal, chaos_exalted:
                         'chaos': chaos_exalted, 'divine': divine_exalted})
 
 
-from poe2_tablet_prices import (
-    _tablet_text_key, _tablet_price_from_row, fetch_tablet_affix_prices,
-    fetch_poe_ninja_precursor_tablets, _append_tablet_price_to_csd,
-    _redirect_tablet_base_items,
-    resolve_latest_tablet_league, fetch_tablet_display_rates,
-    fetch_poe_ninja_unique_tablets, price_tablet_names,
-)
-from poe2_tablet_worker import build_tablet_affix_resources_isolated
 from poe2_tablet_refs import clean_tablet_layer, ENGLISH_BASEITEMS
-from poe2_whole_tablets import fetch_cn_whole_tablets, apply_whole_tablet_display, UNIQUE_TABLET_NAMES
 from poe2_tablet_display import format_value
 from fractions import Fraction
+
+UNIQUE_TABLET_NAMES = frozenset({
+    "Clear Skies", "Cruel Hegemony", "Freedom of Faith", "Mastered Domain",
+    "Season of the Hunt", "The Grand Project", "Unforeseen Consequences",
+    "Visions of Paradise", "Wraeclast Besieged",
+})
+
+
+def _tablet_pricing_disabled(*_args: Any, **_kwargs: Any) -> Any:
+    raise RuntimeError("本工具箱为兼容查价器保持碑牌标价关闭，碑牌定价子模块已精简移除。")
+
+
+_tablet_text_key = _tablet_pricing_disabled
+_tablet_price_from_row = _tablet_pricing_disabled
+fetch_tablet_affix_prices = _tablet_pricing_disabled
+fetch_poe_ninja_precursor_tablets = _tablet_pricing_disabled
+_append_tablet_price_to_csd = _tablet_pricing_disabled
+_redirect_tablet_base_items = _tablet_pricing_disabled
+resolve_latest_tablet_league = _tablet_pricing_disabled
+fetch_tablet_display_rates = _tablet_pricing_disabled
+fetch_poe_ninja_unique_tablets = _tablet_pricing_disabled
+price_tablet_names = _tablet_pricing_disabled
+build_tablet_affix_resources_isolated = _tablet_pricing_disabled
+fetch_cn_whole_tablets = _tablet_pricing_disabled
+apply_whole_tablet_display = _tablet_pricing_disabled
+
+
+def _format_rate_decimal(value: Any) -> str:
+    """将 Fraction / Decimal 汇率统一序列化为十进制字符串，避免 summary.json 输出 'a/b' 导致 Decimal() 失败。"""
+    if isinstance(value, Fraction):
+        dec = Decimal(value.numerator) / Decimal(value.denominator)
+        return f"{dec:.6f}".rstrip("0").rstrip(".")
+    return str(value)
 
 
 def apply_cn_whole_tablet_names(patched_dat, output_zip, game_path, report, color_thresholds=None):
@@ -3278,7 +3306,7 @@ def price_display_rates(prices, divine_exalted):
 
 
 def price_display_audit(prices, rates, source):
-    return {'source': source, 'rates_exalted': {key: str(value) for key, value in rates.items()},
+    return {'source': source, 'rates_exalted': {key: _format_rate_decimal(value) for key, value in rates.items()},
             'observations': [dict(api_id=obs.api_id, name=obs.en_name, category=obs.category,
                 price_exalted=str(obs.price_exalted), display_price=obs.display_price,
                 source_divine_exalted=obs.source_metadata.get('display_source_divine_exalted', str(rates['divine'])),
@@ -4944,8 +4972,8 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
             args.cn_high_value_fallback_max_ratio
         ),
         "missing_items": len(missing),
-        "divine_price_exalted": str(divine_exalted),
-        "display_rates_exalted": {key: str(value) for key, value in display_rates.items()},
+        "divine_price_exalted": _format_rate_decimal(divine_exalted),
+        "display_rates_exalted": {key: _format_rate_decimal(value) for key, value in display_rates.items()},
         "price_display_policy": "E/C/D ladder, range lower endpoint, truncate without rounding",
         "divine_exalted_ratio": divine_exalted_ratio_summary(divine_exalted),
         "primary_source_status": primary_source_status,

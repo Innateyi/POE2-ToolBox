@@ -10,6 +10,10 @@ POE2 国际服实时通货物价 + 岛屿传言引擎：
 from __future__ import annotations
 
 from datetime import datetime
+import csv
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
+import hashlib
 import json
 import os
 import re
@@ -19,7 +23,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from . import bundles, config, safety
+from . import bundles, config, datc64, safety
 
 # 确保可导入内置精简版 POE2 国际服物价脚本
 if str(config.PRICE_VENDOR_DIR) not in sys.path:
@@ -59,16 +63,14 @@ def inspect_baseitems_price_state(data: bytes) -> dict[str, Any]:
         trimmed = entry.name.rstrip()
         if not trimmed:
             continue
-        is_hit = bool(_DETECT_PATCHED_NAME_RE.search(trimmed)) or (
-            len(trimmed) <= 12 and bool(_DETECT_SHORT_CORE_RE.search(trimmed))
-        )
-        if not is_hit:
-            continue
+        matched_kind = None
         if re.search(rf"\[{_STYLED_PRICE_RE}\]\Z", trimmed):
             bracket_count += 1
+            matched_kind = "bracket"
         elif re.search(rf"={_STYLED_PRICE_RE}\Z", trimmed):
             legacy_equals_count += 1
-        if len(patched_samples) < 8:
+            matched_kind = "legacy"
+        if matched_kind and len(patched_samples) < 8:
             patched_samples.append({
                 "metadata_path": entry.metadata_path,
                 "name": entry.name,
@@ -131,15 +133,37 @@ def maybe_save_clean_price_baseline(
     *,
     cache_root: Path = config.CACHE_DIR,
 ) -> None:
-    """若当前提取的 BaseItemTypes / EndgameMaps 尚未含物价或传言标记，缓存其洁净字节。"""
+    """若当前提取的 BaseItemTypes / EndgameMaps 尚未含物价或传言标记，原子缓存其洁净字节。"""
     bdir = _clean_baseline_dir(buildid_key, cache_root)
     bdir.mkdir(parents=True, exist_ok=True)
     if tc_baseitems_bytes is not None and not baseitems_look_price_patched(tc_baseitems_bytes):
-        (bdir / "baseitemtypes.clean.datc64").write_bytes(tc_baseitems_bytes)
+        config.atomic_write_bytes(bdir / "baseitemtypes.clean.datc64", tc_baseitems_bytes)
     if tc_endgamemaps_bytes is not None:
         st = inspect_endgamemaps_rumour_state(tc_endgamemaps_bytes)
         if st.get("compatible") and not st.get("patched"):
-            (bdir / "endgamemaps.clean.datc64").write_bytes(tc_endgamemaps_bytes)
+            config.atomic_write_bytes(bdir / "endgamemaps.clean.datc64", tc_endgamemaps_bytes)
+
+
+def _endgamemaps_non_rumour_fixed_sha256(data: bytes, layout: Any, rumour_entries: list[Any]) -> str:
+    """对 EndgameMaps 固定表体（屏蔽 20 个传言指针 8 字节）与所有非传言字符串列计算结构哈希，防止误回退新版汉化。"""
+    buf = bytearray(data[: layout.string_base])
+    for entry in rumour_entries:
+        p = entry.pointer_pos
+        if 4 <= p and p + 8 <= len(buf):
+            buf[p : p + 8] = b"\x00" * 8
+    h = hashlib.sha256(buf)
+    # 同时把除传言列外的可读字符串内容纳入指纹，确保同 buildid 下补译地图名不会被旧基线覆盖回退
+    rc, rl, sep = datc64.parse_datc64(data)
+    rumour_offset = island_mod.RUMOUR_TEXT_OFFSET
+    for col in (0, 32, 164, 172, 180):
+        if col == rumour_offset or col + 8 > rl:
+            continue
+        for r in range(rc):
+            off = int.from_bytes(data[4 + r * rl + col : 4 + r * rl + col + 8], "little")
+            val = datc64.read_u16_str(data, sep, off)
+            if val is not None:
+                h.update(f"{r}:{col}:{val}\n".encode("utf-8"))
+    return h.hexdigest()
 
 
 def _same_endgamemaps_clean_baseline(saved: bytes, stripped: bytes) -> bool:
@@ -150,9 +174,176 @@ def _same_endgamemaps_clean_baseline(saved: bytes, stripped: bytes) -> bool:
             return False
         if len(e1) != len(e2):
             return False
-        return all(a.row_index == b.row_index and a.text == b.text for a, b in zip(e1, e2))
+        if not all(a.row_index == b.row_index and a.text == b.text for a, b in zip(e1, e2)):
+            return False
+        return _endgamemaps_non_rumour_fixed_sha256(saved, l1, e1) == _endgamemaps_non_rumour_fixed_sha256(stripped, l2, e2)
     except Exception:
         return False
+
+
+# =============================================================================
+# 2.5 实时物价异常值护栏（同系阶位单调性校验，根治低量刷单导致的次级精华=1D 污染）
+# =============================================================================
+_PRICE_VAL_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([CDE])\s*$", re.IGNORECASE)
+_TIERED_ITEM_RE = re.compile(
+    r"^(Lesser|Greater|Perfect)\s+(Essence of .+|.+ Rune|Jeweller's Orb|Orb of .+|Regal Orb|Exalted Orb|Chaos Orb)$"
+)
+_LOW_SHARD_CAP_NAMES: frozenset[str] = frozenset({
+    "Scroll of Wisdom",
+    "Scroll Fragment",
+    "Transmutation Shard",
+    "Alteration Shard",
+    "Alchemy Shard",
+    "Regal Shard",
+    "Chance Shard",
+    "Artificer's Shard",
+})
+
+
+def _normalize_rate_str(raw: Any) -> str:
+    """将可能来自 Fraction 的 'a/b' 汇率字符串规范化为十进制字符串，避免 Decimal() 抛 InvalidOperation。"""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    if "/" in s:
+        try:
+            frac = Fraction(s)
+            val = Decimal(frac.numerator) / Decimal(frac.denominator)
+            return f"{val:.6f}".rstrip("0").rstrip(".")
+        except Exception:
+            return ""
+    try:
+        val = Decimal(s)
+        return str(val) if val.is_finite() and val > 0 else ""
+    except InvalidOperation:
+        return ""
+
+
+def _price_str_to_exalted(price_str: str, div_ex: float, chaos_ex: float) -> float | None:
+    m = _PRICE_VAL_RE.match(price_str or "")
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = m.group(2).upper()
+    if unit == "D":
+        return val * div_ex
+    if unit == "C":
+        return val * chaos_ex
+    return val
+
+
+def sanitize_prices_csv_anomalies(
+    prices_csv_path: Path,
+    *,
+    divine_exalted: str = "",
+    chaos_exalted: str = "",
+    item_metadata_map_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """
+    对拉取到的 prices.csv 执行极端异常值护栏清洗（原地原子写回）：
+      1. 同系阶位单调性：若 Lesser <精华/符文/通货> 报价 >= 0.5D 且 >= 同系更高阶（Normal/Greater/Perfect）价格的 5 倍，
+         判定为低成交量异常刷单，自动降级替换为同系更高阶的最低合法价格（防止次级心灵精华=1D 污染标价与过滤器）。
+      2. 常见基础碎片/卷轴防操纵上限（> 0.5D 一律剔除异常报价）。
+    返回被清洗的异常条目清单。
+    """
+    meta_path = item_metadata_map_path or (config.ASSETS_FILTER_DIR / "item_metadata_map.json")
+    en_by_mp: dict[str, str] = {}
+    if meta_path.is_file():
+        try:
+            en_by_mp = json.loads(meta_path.read_text(encoding="utf-8")).get("en_by_metadata") or {}
+        except Exception:
+            en_by_mp = {}
+    if not en_by_mp:
+        return []
+
+    try:
+        div_ex = float(_normalize_rate_str(divine_exalted) or "250")
+    except ValueError:
+        div_ex = 250.0
+    try:
+        chaos_ex = float(_normalize_rate_str(chaos_exalted) or "12")
+    except ValueError:
+        chaos_ex = 12.0
+    if div_ex <= 0:
+        div_ex = 250.0
+    if chaos_ex <= 0:
+        chaos_ex = 12.0
+
+    with Path(prices_csv_path).open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or ["metadata_path", "name", "price", "new_name"])
+        rows = list(reader)
+
+    if not rows:
+        return []
+
+    # 收集同系各阶位报价（tier: 0=Lesser, 1=Base/Normal, 2=Greater, 3=Perfect）
+    tier_rank = {"Lesser": 0, "Base": 1, "Greater": 2, "Perfect": 3}
+    family_prices: dict[str, dict[int, tuple[float, str]]] = {}
+    row_info: list[tuple[int, str, float | None]] = []
+
+    for idx, r in enumerate(rows):
+        mp = (r.get("metadata_path") or "").strip()
+        en = en_by_mp.get(mp, "")
+        pr_str = (r.get("price") or "").strip()
+        ex_val = _price_str_to_exalted(pr_str, div_ex, chaos_ex)
+        row_info.append((idx, en, ex_val))
+        if not en or ex_val is None or ex_val <= 0:
+            continue
+        m = _TIERED_ITEM_RE.match(en)
+        if m:
+            t_lbl, fam = m.group(1), m.group(2)
+            rk = tier_rank[t_lbl]
+            prev = family_prices.setdefault(fam, {}).get(rk)
+            if prev is None or ex_val < prev[0]:
+                family_prices[fam][rk] = (ex_val, pr_str)
+        elif en.startswith("Essence of ") or en.endswith(" Rune"):
+            prev = family_prices.setdefault(en, {}).get(1)
+            if prev is None or ex_val < prev[0]:
+                family_prices[en][1] = (ex_val, pr_str)
+
+    anomalies: list[dict[str, Any]] = []
+    filtered_rows: list[dict[str, str]] = []
+    for idx, en, ex_val in row_info:
+        r = dict(rows[idx])
+        pr_str = (r.get("price") or "").strip()
+        if en in _LOW_SHARD_CAP_NAMES and ex_val is not None and ex_val >= 0.5 * div_ex:
+            anomalies.append({"en": en, "old_price": pr_str, "action": "dropped_low_shard_spike"})
+            continue
+
+        m = _TIERED_ITEM_RE.match(en) if en else None
+        if m and ex_val is not None and ex_val >= 0.5 * div_ex:
+            t_lbl, fam = m.group(1), m.group(2)
+            rk = tier_rank[t_lbl]
+            if rk < 3:
+                higher_entries = [
+                    (hrk, hex_v, hstr)
+                    for hrk, (hex_v, hstr) in family_prices.get(fam, {}).items()
+                    if hrk > rk and hex_v > 0
+                ]
+                if higher_entries:
+                    # 取同系更高阶中最低合法价作参照：低阶不应达到高阶 5 倍且超过 0.5D
+                    higher_entries.sort(key=lambda x: x[1])
+                    ref_rk, ref_ex, ref_str = higher_entries[0]
+                    if ex_val >= ref_ex * 5.0 and ref_ex < 0.25 * div_ex:
+                        anomalies.append({
+                            "en": en,
+                            "old_price": pr_str,
+                            "new_price": ref_str,
+                            "reason": f"同系高阶({fam} tier={ref_rk})仅 {ref_str}，拦截低阶异常暴涨",
+                        })
+                        r["price"] = ref_str
+        filtered_rows.append(r)
+
+    if anomalies:
+        out_lines = []
+        import io
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(filtered_rows)
+        config.atomic_write_text(Path(prices_csv_path), buf.getvalue(), encoding="utf-8", newline="\n")
+    return anomalies
 
 
 # =============================================================================
@@ -182,14 +373,14 @@ def save_verified_season_price_cache(
     cdir.mkdir(parents=True, exist_ok=True)
     csv_bytes = Path(prices_csv_path).read_bytes()
     dst_csv = cdir / "prices.csv"
-    dst_csv.write_bytes(csv_bytes)
+    config.atomic_write_bytes(dst_csv, csv_bytes)
     meta = {
         "schema_version": 1,
         "league": league,
         "scout_league": scout_league,
         "fetched_at": datetime.now().isoformat(timespec="seconds"),
-        "divine_exalted": str(divine_exalted or ""),
-        "chaos_exalted": str(chaos_exalted or ""),
+        "divine_exalted": _normalize_rate_str(divine_exalted),
+        "chaos_exalted": _normalize_rate_str(chaos_exalted),
         "matched_items": int(matched_items),
         "source": source_label,
         "prices_csv_sha256": bundles.sha256_bytes(csv_bytes),
@@ -264,8 +455,8 @@ def apply_prices_csv_to_baseitems_bytes(
             patch_same_name_duplicates=True,
             report=rep_json,
             colorize_price=True,
-            divine_exalted=divine_exalted,
-            chaos_exalted=chaos_exalted,
+            divine_exalted=_normalize_rate_str(divine_exalted),
+            chaos_exalted=_normalize_rate_str(chaos_exalted),
         )
         patched_bytes = out_dat.read_bytes()
         report = json.loads(rep_json.read_text(encoding="utf-8"))
@@ -438,6 +629,7 @@ def fetch_live_currency_prices(
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=180,
         )
         if proc.returncode != 0 or not patched_dat.is_file():
             err_tail = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip()[-1000:]
@@ -451,10 +643,26 @@ def fetch_live_currency_prices(
         resolved_ninja_league = str(summary.get("poe_ninja_league") or summary.get("league") or "unknown")
         resolved_scout_league = str(summary.get("league") or "")
         display_rates = summary.get("display_rates_exalted") or {}
-        div_ex = str(display_rates.get("divine") or summary.get("divine_price_exalted") or "")
-        chaos_ex = str(display_rates.get("chaos") or "")
+        div_ex = _normalize_rate_str(display_rates.get("divine") or summary.get("divine_price_exalted") or "")
+        chaos_ex = _normalize_rate_str(display_rates.get("chaos") or "")
 
         prices_csv = out_dir / "prices.csv"
+        anomalies = sanitize_prices_csv_anomalies(
+            prices_csv,
+            divine_exalted=div_ex,
+            chaos_exalted=chaos_ex,
+        )
+        if anomalies:
+            # 若拦截并修正了极端异常报价，用清洗后的 prices.csv 重新生成 patched_baseitems_bytes
+            patched_bytes, _rep = apply_prices_csv_to_baseitems_bytes(
+                tc_baseitems_bytes,
+                prices_csv,
+                divine_exalted=div_ex,
+                chaos_exalted=chaos_ex,
+            )
+        else:
+            patched_bytes = patched_dat.read_bytes()
+
         save_verified_season_price_cache(
             league=resolved_ninja_league,
             scout_league=resolved_scout_league,
@@ -467,13 +675,14 @@ def fetch_live_currency_prices(
         )
 
         return {
-            "patched_baseitems_bytes": patched_dat.read_bytes(),
+            "patched_baseitems_bytes": patched_bytes,
             "league": resolved_ninja_league,
             "scout_league": resolved_scout_league,
             "matched_items": matched,
             "divine_exalted": div_ex,
             "chaos_exalted": chaos_ex,
             "fallback_matched_items": int(summary.get("fallback_matched_items", 0)),
+            "anomalies_sanitized": anomalies,
             "used_cache": False,
             "summary": summary,
         }
@@ -484,19 +693,21 @@ def build_price_and_rumour_entries(
     *,
     buildid_key: str,
     tc_baseitems_override: bytes | None = None,
+    tc_endgamemaps_override: bytes | None = None,
     offline_prices_csv: Path | None = None,
     expected_league: str | None = None,
     confirm_cache_callback: Callable[[dict[str, Any]], bool] | None = None,
     cache_root: Path = config.CACHE_DIR,
     config_path: Path = config.CONFIG_PATH,
     include_island_rumours: bool = True,
+    save_clean_baseline: bool = True,
     force_online_failure_for_test: bool = False,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """
     准备通货物价（BaseItemTypes）与岛屿传言（EndgameMaps）的待写入条目。
     支持：
       - 直接指定 offline_prices_csv（用于沙箱测试或指定价表）
-      - 优先在线拉取 poe.ninja + poe2scout
+      - 优先在线拉取 poe.ninja + poe2scout（含极端异常值护栏）
       - 全源断网时自动查找同赛季已验证缓存，提示缓存时间并请用户确认（严禁跨赛季套用）
     """
     extracted = bundles.extract_files_batch(
@@ -506,12 +717,12 @@ def build_price_and_rumour_entries(
     )
     tc_bi = tc_baseitems_override if tc_baseitems_override is not None else extracted.get(BUNDLE_TC_BASEITEMS)
     en_bi = extracted.get(BUNDLE_EN_BASEITEMS)
-    tc_em = extracted.get(BUNDLE_TC_ENDGAMEMAPS)
+    tc_em = tc_endgamemaps_override if tc_endgamemaps_override is not None else extracted.get(BUNDLE_TC_ENDGAMEMAPS)
     if tc_bi is None:
         raise RuntimeError(f"无法从当前游戏提取 {BUNDLE_TC_BASEITEMS}")
 
-    # 写前若当前表尚无物价/传言，先保存洁净基线供「仅清除物价层」字节级还原
-    maybe_save_clean_price_baseline(buildid_key, tc_bi, tc_em, cache_root=cache_root)
+    if save_clean_baseline:
+        maybe_save_clean_price_baseline(buildid_key, tc_bi, tc_em, cache_root=cache_root)
 
     entries_to_write: dict[str, bytes] = {}
     price_info: dict[str, Any] = {}
@@ -550,10 +761,11 @@ def build_price_and_rumour_entries(
                 "fallback_matched_items": live["fallback_matched_items"],
                 "divine_exalted": live["divine_exalted"],
                 "chaos_exalted": live["chaos_exalted"],
+                "anomalies_sanitized": live.get("anomalies_sanitized", []),
                 "used_cache": False,
             }
         except Exception as online_exc:
-            # 断网或行情源不可达 -> 严格检查本地同赛季已验证缓存
+            # 断网或行情源不可达 -> 严格检查本地同赛季已验证缓存（严禁跨赛季套用）
             cached = load_verified_season_price_cache(saved_league, cache_root=cache_root) if saved_league else None
             if cached is None:
                 return {}, {
@@ -562,16 +774,6 @@ def build_price_and_rumour_entries(
                     "reason": (
                         f"所有在线行情源不可达，且本地无同赛季（{saved_league or '未知赛季'}）已验证缓存，"
                         "已保持游戏原状安全退出。"
-                    ),
-                }
-            # 严禁跨赛季套用
-            if expected_league and cached["league"].casefold() != expected_league.strip().casefold():
-                return {}, {
-                    "status": "aborted_cross_season",
-                    "online_error": str(online_exc),
-                    "reason": (
-                        f"禁止跨赛季套用旧价：目标赛季为 {expected_league}，"
-                        f"而本地缓存属于 {cached['league']}，已保持游戏原状安全退出。"
                     ),
                 }
             allow_use = False
@@ -587,8 +789,8 @@ def build_price_and_rumour_entries(
             patched_bi, rep = apply_prices_csv_to_baseitems_bytes(
                 tc_bi,
                 Path(cached["prices_csv_path"]),
-                divine_exalted=cached.get("divine_exalted", ""),
-                chaos_exalted=cached.get("chaos_exalted", ""),
+                divine_exalted=_normalize_rate_str(cached.get("divine_exalted", "")),
+                chaos_exalted=_normalize_rate_str(cached.get("chaos_exalted", "")),
             )
             entries_to_write[BUNDLE_TC_BASEITEMS] = patched_bi
             price_info = {
@@ -610,11 +812,15 @@ def build_price_and_rumour_entries(
             if patched_em is not None:
                 entries_to_write[BUNDLE_TC_ENDGAMEMAPS] = patched_em
 
-    return entries_to_write, {
+    out_meta: dict[str, Any] = {
         "status": "ready",
         "price": price_info,
         "island_rumours": rumour_info,
     }
+    if not save_clean_baseline:
+        out_meta["_clean_tc_bi"] = tc_bi
+        out_meta["_clean_tc_em"] = tc_em
+    return entries_to_write, out_meta
 
 
 def update_daily_prices(
@@ -636,7 +842,7 @@ def update_daily_prices(
     safety.assert_safe_to_write(game_dir, process_names_override=process_names_override)
 
     ver = config.detect_game_version(game_dir)
-    buildid_key = f"b{ver.buildid}" if ver.buildid else f"f{ver.index_file_count}"
+    buildid_key = ver.buildid_key
     index_bin = game_dir / "Bundles2" / "_.index.bin"
 
     entries, meta = build_price_and_rumour_entries(
@@ -648,8 +854,11 @@ def update_daily_prices(
         cache_root=cache_root,
         config_path=config_path,
         include_island_rumours=include_island_rumours,
+        save_clean_baseline=False,
         force_online_failure_for_test=force_online_failure_for_test,
     )
+    clean_bi = meta.pop("_clean_tc_bi", None)
+    clean_em = meta.pop("_clean_tc_em", None)
     if meta.get("status") != "ready" or not entries:
         return meta
 
@@ -661,6 +870,11 @@ def update_daily_prices(
         skip_backup=skip_backup,
         process_names_override=process_names_override,
     )
+    # 事务成功落盘后再缓存洁净无物价基线
+    try:
+        maybe_save_clean_price_baseline(buildid_key, clean_bi, clean_em, cache_root=cache_root)
+    except Exception:
+        pass
     return {
         "status": "ok",
         "version": ver.to_dict(),
@@ -678,14 +892,14 @@ def clear_price_layer_only(
     process_names_override: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """
-    选项 [6]-B：仅清除通货物价与岛屿传言层（完整保留汉化与更纱黑体）。
+    维护菜单 [3]->[5]->[B]：仅清除通货物价与岛屿传言层（完整保留汉化与更纱黑体）。
     若本地缓存的同版本洁净基线与语义剥离结果结构及全部条目 100% 吻合，则字节级无损还原。
     """
     game_dir = Path(game_dir).resolve()
     safety.assert_safe_to_write(game_dir, process_names_override=process_names_override)
 
     ver = config.detect_game_version(game_dir)
-    buildid_key = f"b{ver.buildid}" if ver.buildid else f"f{ver.index_file_count}"
+    buildid_key = ver.buildid_key
     index_bin = game_dir / "Bundles2" / "_.index.bin"
 
     extracted = bundles.extract_files_batch(

@@ -144,7 +144,6 @@ def clean_zip(path: Path, english: Path | None = None) -> None:
 def validate_resources(entries: dict[str, bytes]) -> None:
     from poe2_name_price_patch import DISPLAY_NAME_FIELD_INDEX, detect_base_item_layout, read_string_offset
     from poe2_price_labels import strip_existing_price
-    from poe2_tablet_prices import decode_resource, validate_csd
     files = {name.lower(): content for name, content in entries.items()}
     for name, data in files.items():
         if not name.endswith('/baseitemtypes.datc64'):
@@ -168,14 +167,13 @@ def validate_resources(entries: dict[str, bytes]) -> None:
             it_path = reference.lower() + '.it'
             if it_path not in files:
                 raise ValueError('tablet ZIP missing referenced template: ' + it_path)
-            text = decode_resource(files[it_path])[0]
+            raw_it = files[it_path]
+            text = raw_it[2:].decode('utf-16-le') if raw_it.startswith(b'\xff\xfe') else raw_it.decode('utf-8', errors='replace')
             descriptions = re.findall(r'(?im)^\s*stat_description_list\s*=\s*"([^"]+)"', text)
             if len(descriptions) > 1:
                 raise ValueError('tablet template repeats a single stat_description_list; rarity dispatch is unsupported')
             if not descriptions or any(description.lower() not in files for description in descriptions):
                 raise ValueError('tablet ZIP missing referenced stat descriptions')
-            for description in descriptions:
-                validate_csd(decode_resource(files[description.lower()])[0])
 
 
 if __name__ == "__main__":

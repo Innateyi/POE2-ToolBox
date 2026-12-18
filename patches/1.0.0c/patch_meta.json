@@ -23,12 +23,12 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142253726,
-      "sha256": "8b908f1b41bba53c5c51048ad61506f8832211920303b5f2744d6b4639786236"
+      "size": 142265008,
+      "sha256": "2de586bb3714d93abbf1e8d235740d23b23fbcfdcc143c8f487c7c2a31f904b5"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 60301550,
-      "sha256": "4b94d9c88ad6f116ad879ff473e9c2e124109e3bc5937c252fbb5a3fcdd567ee"
+      "size": 60301385,
+      "sha256": "0f9aee92b02ab7467c3b1b6c41e6354e7ce0f32a49a9a6ce4b6be70922d6e3b5"
     }
   },
   "verify_entries": {
@@ -71,6 +71,26 @@
     "data/statdescriptions/stat_descriptions.csd": {
       "size": 6369506,
       "sha256": "50f8abafe815cc5c9e8f36e5788e0a086b29891cd5a17275e0fe8572f6f5beb2"
+    },
+    "data/balance/traditional chinese/acts.datc64": {
+      "size": 4432,
+      "sha256": "7e598f3df12fdc1d4fdf86877220bc73cbb804dd77ae30f606c3bd7b8a0fe95e"
+    },
+    "data/balance/traditional chinese/cosmeticspaneltab.datc64": {
+      "size": 1774,
+      "sha256": "ab450d813ac606f849816ff2cb316e8ebf66ba6e40dd3d2b3eb1dcb5931d925a"
+    },
+    "data/balance/traditional chinese/memorylinetype.datc64": {
+      "size": 4522,
+      "sha256": "c8750dc7ef629b0d04cc64ec68ada1f1f8c2ba235dff8fbba71e1df793a2f4a2"
+    },
+    "data/balance/traditional chinese/races.datc64": {
+      "size": 2794,
+      "sha256": "9bddcdf02ea8b4f8b582c1abc3a99b1909905cbd5b2650f5acf04cf78f989dcc"
+    },
+    "data/balance/traditional chinese/ritualrunetypes.datc64": {
+      "size": 7026,
+      "sha256": "692ecf05c2830c76a778e0d9b60a10e4f2b07a1a0d912961e688b93f79e89cd7"
     }
   }
 }

@@ -8,9 +8,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from . import config
+
+_DESC_START_RE = re.compile(r"^(?:description|no_description)(?:$|\s)")
+_DESC_HEADER_RE = re.compile(r"^description(?:$|\s)")
+_NO_DESC_HEADER_RE = re.compile(r"^no_description\s")
+
 
 def has_cjk(text: str) -> bool:
-    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+    return config.has_cjk(text)
 
 
 def decode_csd(raw: bytes) -> str:
@@ -20,11 +26,16 @@ def decode_csd(raw: bytes) -> str:
         return raw[2:].decode("utf-16-be")
     if raw.startswith(b"\xef\xbb\xbf"):
         return raw[3:].decode("utf-8")
-    # 默认尝试 UTF-16LE，失败回退 UTF-8
+    # 无 BOM 时通过空字节密度区分 UTF-16LE 与 UTF-8，避免偶数长度 UTF-8 被误解为乱码 UTF-16LE
+    if len(raw) >= 4 and len(raw) % 2 == 0 and raw.count(0) > len(raw) // 6:
+        try:
+            return raw.decode("utf-16-le")
+        except UnicodeDecodeError:
+            pass
     try:
-        return raw.decode("utf-16-le")
+        return raw.decode("utf-8")
     except UnicodeDecodeError:
-        return raw.decode("utf-8", errors="replace")
+        return raw.decode("utf-16-le", errors="replace")
 
 
 def encode_csd(text: str) -> bytes:
@@ -42,7 +53,7 @@ def split_csd_sections(text: str) -> list[dict[str, Any]]:
     hdr: list[str] = []
     while i < n:
         st = lines[i].strip()
-        if st == "description" or st.startswith("description ") or st.startswith("no_description "):
+        if _DESC_START_RE.match(st):
             break
         hdr.append(lines[i])
         i += 1
@@ -51,14 +62,16 @@ def split_csd_sections(text: str) -> list[dict[str, Any]]:
 
     while i < n:
         st = lines[i].strip()
-        if st.startswith("no_description "):
+        if _NO_DESC_HEADER_RE.match(st):
             sections.append({"type": "no_description", "key": st, "lines": [lines[i]]})
             i += 1
             continue
-        if st == "description" or st.startswith("description "):
+        if _DESC_HEADER_RE.match(st):
             desc_hdr = lines[i]
             i += 1
             if i >= n:
+                # 保留文件末尾孤立的 description 行，避免静默丢弃
+                sections.append({"type": "header", "lines": [desc_hdr]})
                 break
             key_line = lines[i]
             key = key_line.strip()
@@ -69,7 +82,7 @@ def split_csd_sections(text: str) -> list[dict[str, Any]]:
             cur_lines: list[str] = []
             while i < n:
                 st2 = lines[i].strip()
-                if st2 == "description" or st2.startswith("description ") or st2.startswith("no_description "):
+                if _DESC_START_RE.match(st2):
                     break
                 m = re.match(r'^\s*lang\s+"([^"]+)"\s*$', lines[i])
                 if m:
@@ -125,11 +138,26 @@ def get_lang_lines(sec: dict[str, Any], lang_name: str) -> list[str] | None:
 
 
 def set_lang_lines(sec: dict[str, Any], lang_name: str, new_lines: list[str]) -> None:
-    for idx, (ln, _ll) in enumerate(sec["lang_blocks"]):
+    for idx, (ln, old_ll) in enumerate(sec["lang_blocks"]):
         if ln == lang_name:
-            sec["lang_blocks"][idx] = (lang_name, list(new_lines))
+            # 保留原有末尾空行分隔
+            trailing = []
+            for tail in reversed(old_ll):
+                if tail == "":
+                    trailing.append("")
+                else:
+                    break
+            sec["lang_blocks"][idx] = (lang_name, list(new_lines) + trailing)
             return
-    sec["lang_blocks"].append((lang_name, list(new_lines)))
+    # 新增语言块时，将前一个末尾语言块的尾部空行转移到新块末尾，保持块间空行格式一致
+    trailing_blanks: list[str] = []
+    if sec["lang_blocks"]:
+        prev_lang, prev_lines = sec["lang_blocks"][-1]
+        trimmed = list(prev_lines)
+        while trimmed and trimmed[-1] == "":
+            trailing_blanks.append(trimmed.pop())
+        sec["lang_blocks"][-1] = (prev_lang, trimmed)
+    sec["lang_blocks"].append((lang_name, list(new_lines) + trailing_blanks))
 
 
 def clean_lang_lines(lines: list[str]) -> list[str]:

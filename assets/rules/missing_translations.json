@@ -1408,140 +1408,6 @@
         }
       ]
     },
-    "acts.datc64": {
-      "ref_id_col": 0,
-      "ref_val_cols": [
-        53,
-        69,
-        85,
-        117
-      ],
-      "entries": [
-        {
-          "id": "Act1",
-          "en": "Something dark awaits you in the forests of Ogham...",
-          "cn": "某种黑暗的存在正在欧甘的森林中等待着你……",
-          "ref_col": 69
-        },
-        {
-          "id": "Act2",
-          "en": "Once verdant plains now course with sands red and black.",
-          "cn": "曾经郁郁葱葱的平原，如今奔流着红黑交织的沙海。",
-          "ref_col": 69
-        },
-        {
-          "id": "Act4",
-          "en": "The sea holds many secrets. Those who seek must take care what they find.",
-          "cn": "大海蕴藏着诸多秘密。探寻之人务必谨防所见之物。",
-          "ref_col": 69
-        },
-        {
-          "id": "Act5",
-          "en": "The thrice-damned isle of Oriath has not been fully abandoned after all...",
-          "cn": "看来曾三遭厄运的奥瑞亚之岛终究未被彻底遗弃……",
-          "ref_col": 69
-        },
-        {
-          "id": "Act6",
-          "en": "The Cataclysm befouls the air, land and sea.",
-          "cn": "大灾变玷污了天空、大地与海洋。",
-          "ref_col": 69
-        },
-        {
-          "id": "Endgame",
-          "en": "A shattered world awaits redemption.",
-          "cn": "支离破碎的世界正等待救赎。",
-          "ref_col": 69
-        },
-        {
-          "id": "ConquerorsEzomytes",
-          "en": "EzomyteTown",
-          "cn": "艾兹麦",
-          "ref_col": 53
-        },
-        {
-          "id": "ConquerorsMaraketh",
-          "en": "MarakethTown",
-          "cn": "马拉克斯",
-          "ref_col": 53
-        },
-        {
-          "id": "ConquerorsKarui",
-          "en": "KaruiTown",
-          "cn": "卡鲁",
-          "ref_col": 53
-        }
-      ]
-    },
-    "ritualrunetypes.datc64": {
-      "ref_id_col": 0,
-      "ref_val_cols": [
-        92,
-        176
-      ],
-      "entries": [
-        {
-          "id": "Blood1",
-          "en": "Contaminated",
-          "cn": "污秽的",
-          "ref_col": 176
-        },
-        {
-          "id": "Blood2",
-          "en": "Prowling",
-          "cn": "潜伏的",
-          "ref_col": 92
-        },
-        {
-          "id": "Blood3",
-          "en": "Fractured",
-          "cn": "破裂的",
-          "ref_col": 92
-        },
-        {
-          "id": "Locust1",
-          "en": "Plagued",
-          "cn": "受瘟疫侵蚀的",
-          "ref_col": 92
-        },
-        {
-          "id": "Rats1",
-          "en": "Infested",
-          "cn": "受感染的",
-          "ref_col": 92
-        },
-        {
-          "id": "Infection1",
-          "en": "Tainted",
-          "cn": "受污染的",
-          "ref_col": 92
-        },
-        {
-          "id": "Miasma1",
-          "en": "Smothered",
-          "cn": "窒息的",
-          "ref_col": 92
-        },
-        {
-          "id": "Miasma2",
-          "en": "Sapping",
-          "cn": "削弱的",
-          "ref_col": 92
-        },
-        {
-          "id": "Frog1",
-          "en": "Croaking",
-          "cn": "蛙鸣的",
-          "ref_col": 92
-        },
-        {
-          "id": "Queen1",
-          "en": "Queen's",
-          "cn": "女王的",
-          "ref_col": 92
-        }
-      ]
-    },
     "blightcraftingitems.datc64": {
       "ref_id_col": null,
       "ref_val_cols": [
@@ -1645,40 +1511,6 @@
           "en": "Act VI",
           "cn": "第 6 章",
           "ref_col": 8
-        }
-      ]
-    },
-    "cosmeticspaneltab.datc64": {
-      "ref_id_col": 0,
-      "ref_val_cols": [
-        16
-      ],
-      "entries": [
-        {
-          "id": "consumable",
-          "en": "Consumables",
-          "cn": "消耗品",
-          "ref_col": 16
-        }
-      ]
-    },
-    "memorylinetype.datc64": {
-      "ref_id_col": 0,
-      "ref_val_cols": [
-        34
-      ],
-      "entries": [
-        {
-          "id": "MemoryLineAnarchy2",
-          "en": "of Ransacked Relics",
-          "cn": "洗劫遗物之",
-          "ref_col": 34
-        },
-        {
-          "id": "MemoryLineEssence1",
-          "en": "of Collective Stasis",
-          "cn": "集体静止之",
-          "ref_col": 34
         }
       ]
     },
@@ -2326,20 +2158,6 @@
           "en": "Hit enemies with <bold>{<white>{Armour Break}} <<skillicon:heavy_strike>> to remove their Armour. It takes more than one hit for bosses!\r\n\r\nUse <bold>{<white>{Leap Slam}} <<skillicon:leap_slam>> on an an enemy with <bold>{<white>{Armour Break}} to do a <bold>{<white>{Heavy Stun}}\r\n\r\n<bold>{<white>{Supercharged Slam}} <<skillicon:channelled_slam>> is a <bold>{<white>{Channeled}} skill that you can use against a stunned enemy. Hold the mouse down for more damage!\r\n\r\nUsing <bold>{<white>{Infernal Cry}} <<skillicon:infernal_cry>> will charge up your next skill. Use it before <bold>{<white>{Supercharged Slam}} <<skillicon:channelled_slam>> for massive damage.\r\n\r\nUse <bold>{<white>{Sunder}} <<skillicon:new_sunder>> on an enemy with <bold>{<white>{Armour Break}} to do massive damage.\r\n\r\nDon't forget to turn on <bold>{<white>{Herald of Ash}} <<skillicon:herald_of_ash>>. It will increase your damage!\r\n\r\nIf you are dying a lot, use <bold>{<white>{Dodge Roll!}} It's on space bar!",
           "cn": "使用<bold>{<white>{摧甲重击}} <<skillicon:heavy_strike>>击中敌人以造成<bold>{<white>{护甲粉碎}}，移除其护甲。面对首领需要多次击中！\r\n\r\n对陷入<bold>{<white>{护甲粉碎}}的敌人使用<bold>{<white>{跃击}} <<skillicon:leap_slam>>，以造成<bold>{<white>{重度晕眩}}。\r\n\r\n<bold>{<white>{蓄威神锤}} <<skillicon:channelled_slam>>是一个<bold>{<white>{持续吟唱}}技能，适合用来对付被晕眩的敌人。按住鼠标蓄力以造成更高伤害！\r\n\r\n使用<bold>{<white>{炽焰战吼}} <<skillicon:infernal_cry>>会强化你的下一个技能。在<bold>{<white>{蓄威神锤}} <<skillicon:channelled_slam>>之前施放，可打出海量伤害。\r\n\r\n对陷入<bold>{<white>{护甲粉碎}}的敌人使用<bold>{<white>{大地震击}} <<skillicon:new_sunder>>，可造成巨额伤害。\r\n\r\n别忘了开启<bold>{<white>{灰烬之捷}} <<skillicon:herald_of_ash>>，它会大幅提高你的伤害！\r\n\r\n如果你频繁阵亡，请善用<bold>{<white>{闪避翻滚}}！默认按键为空格键！",
           "ref_col": 24
-        }
-      ]
-    },
-    "races.datc64": {
-      "ref_id_col": 0,
-      "ref_val_cols": [
-        16
-      ],
-      "entries": [
-        {
-          "id": "PathOfEndurance",
-          "en": "Path of Endurance",
-          "cn": "耐力之路",
-          "ref_col": 16
         }
       ]
     }

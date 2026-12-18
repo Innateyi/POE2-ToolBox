@@ -1,15 +1,17 @@
 """
-POE2 1.0 混合掉落过滤器 + 148 项本地语音音效统一管理引擎：
-- 自动通过 Windows Shell API 定位真实「文档\\My Games\\Path of Exile 2」（兼容 OneDrive 与自定义文档盘）
-- 实时联动工具箱 cache\\price_cache\\*\\prices.csv 生成 5 档混合过滤器（无缓存/断网自动回退内置快照）
-- 部署前强制运行语法、1.0.0c 底材、官网规范与 107 项模拟掉落全自动校验（0 错误才落盘）
-- 仅原子更新本工具箱托管的 5 个 POE2_Mix_*.filter 与 mix_sfx/*.mp3（增量跳过未变音频，绝不删改用户自建过滤）
-- 支持随时独立部署/刷新与安全卸载，且全程无需关闭游戏
+POE2 1.0 AA 混合掉落过滤器 + 146 项简体中文语音统一管理引擎：
+- 通过 Win32 SHGetKnownFolderPath(FOLDERID_Documents) 定位真实「文档\\My Games\\Path of Exile 2」
+  （完美兼容 OneDrive 重定向与自定义文档盘，64 位指针安全释放）
+- 实时联动工具箱 cache\\price_cache\\<league>\\prices.csv 生成 5 档 AA_1..5_*.filter（无缓存/断网自动回退内置快照）
+- 部署前先在临时暂存目录完成生成 + 全量语法/WCAG/1.0.0c底材/确定性模拟掉落校验，0 错误才原子晋升到 cache/ 并落盘
+- SHA256 指纹保护：同步与卸载时自动识别并完整保留用户自定义的 AA音效/*.mp3，绝不覆盖或误删玩家自改语音
+- 自动平滑迁移清理旧版托管的 POE2_Mix_*.filter 与 mix_sfx/ 音频（同样保留用户自定义文件）
 """
 from __future__ import annotations
 
 import ctypes
 from datetime import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -17,7 +19,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import bundles, config
+from . import config
 from .filter_vendor import build_filters as build_filters_mod
 from .filter_vendor import validate_filters as validate_filters_mod
 
@@ -28,24 +30,69 @@ REQUIRED_FILTER_ASSETS: tuple[str, ...] = (
     "sound_manifest.json",
 )
 
+_DEFAULT_SFX_FOLDER = "AA音效"
+_LEGACY_FILTER_HEADER_MARKERS: tuple[str, ...] = (
+    "# POE2 1.0 优化混合过滤器",
+    "# POE2 1.0 AA 混合掉落过滤器",
+)
+
 
 # =============================================================================
 # 1. Windows 过滤器目录探测与配置项读写
 # =============================================================================
+class _GUID(ctypes.Structure):
+    _fields_ = [
+        ("Data1", ctypes.c_uint32),
+        ("Data2", ctypes.c_uint16),
+        ("Data3", ctypes.c_uint16),
+        ("Data4", ctypes.c_ubyte * 8),
+    ]
+
+
+# FOLDERID_Documents = {FDD39AD0-238F-46AF-ADB4-6C85480369C7}
+_FOLDERID_DOCUMENTS = _GUID(
+    0xFDD39AD0,
+    0x238F,
+    0x46AF,
+    (ctypes.c_ubyte * 8)(0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7),
+)
+
+
 def detect_windows_documents_dir() -> Path:
-    """优先通过 Windows Shell API 获取用户真实「文档」目录（兼容 OneDrive/自定义盘符）。"""
+    """通过 Win32 SHGetKnownFolderPath(FOLDERID_Documents) 获取真实「文档」目录（兼容 OneDrive / 自定义盘符）。"""
     if os.name == "nt":
         try:
-            csidl_personal = 5  # My Documents
-            shgfp_type_current = 0
-            buf = ctypes.create_unicode_buffer(4096)
-            res = ctypes.windll.shell32.SHGetFolderPathW(
-                None, csidl_personal, None, shgfp_type_current, buf
+            shell32 = ctypes.windll.shell32
+            ole32 = ctypes.windll.ole32
+            shell32.SHGetKnownFolderPath.argtypes = [
+                ctypes.POINTER(_GUID),
+                ctypes.c_uint32,
+                ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_void_p),
+            ]
+            shell32.SHGetKnownFolderPath.restype = ctypes.c_long
+            ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+            ole32.CoTaskMemFree.restype = None
+
+            p_path = ctypes.c_void_p()
+            hr = shell32.SHGetKnownFolderPath(
+                ctypes.byref(_FOLDERID_DOCUMENTS), 0, None, ctypes.byref(p_path)
             )
-            if res == 0 and buf.value.strip():
-                return Path(buf.value.strip())
+            try:
+                if hr == 0 and p_path.value:
+                    val = ctypes.wstring_at(p_path.value).strip()
+                    if val:
+                        return Path(val)
+            finally:
+                if p_path.value:
+                    ole32.CoTaskMemFree(p_path)
         except Exception:
             pass
+
+        # Fallback: OneDrive redirected Documents if present
+        onedrive_docs = Path.home() / "OneDrive" / "Documents"
+        if (onedrive_docs / "My Games" / "Path of Exile 2").is_dir():
+            return onedrive_docs
     return Path.home() / "Documents"
 
 
@@ -54,15 +101,25 @@ def detect_default_poe2_filter_dir() -> Path:
     return detect_windows_documents_dir() / "My Games" / "Path of Exile 2"
 
 
+def _clean_dir_input(raw: Path | str | None) -> str:
+    if raw is None:
+        return ""
+    s = str(raw).strip()
+    if len(s) >= 2 and ((s[0] == '"' and s[-1] == '"') or (s[0] == "'" and s[-1] == "'")):
+        s = s[1:-1].strip()
+    return s
+
+
 def resolve_filter_dir(
     *,
     config_path: Path = config.CONFIG_PATH,
     override: Path | str | None = None,
 ) -> Path:
-    if override:
-        return Path(str(override).strip().strip('"')).expanduser().resolve()
+    ov = _clean_dir_input(override)
+    if ov:
+        return Path(ov).expanduser().resolve()
     cfg = config.load_config(config_path)
-    saved = str(cfg.get("filter_dir") or "").strip()
+    saved = _clean_dir_input(cfg.get("filter_dir"))
     if saved:
         try:
             return Path(saved).expanduser().resolve()
@@ -72,7 +129,10 @@ def resolve_filter_dir(
 
 
 def save_filter_dir(filter_dir: Path | str, *, config_path: Path = config.CONFIG_PATH) -> Path:
-    resolved = Path(str(filter_dir).strip().strip('"')).expanduser().resolve()
+    cleaned = _clean_dir_input(filter_dir)
+    if not cleaned:
+        raise ValueError("过滤器目录路径不能为空")
+    resolved = Path(cleaned).expanduser().resolve()
     cfg = config.load_config(config_path)
     cfg["filter_dir"] = str(resolved)
     config.save_config(cfg, config_path)
@@ -82,8 +142,7 @@ def save_filter_dir(filter_dir: Path | str, *, config_path: Path = config.CONFIG
 def is_auto_sync_enabled(config_path: Path = config.CONFIG_PATH) -> bool:
     """默认开启：执行 [1]每日同步 或 [2]一键安装/修复 时自动联动生成并部署 5 档过滤器与音效。"""
     cfg = config.load_config(config_path)
-    val = cfg.get("filter_auto_sync", True)
-    return bool(val)
+    return bool(cfg.get("filter_auto_sync", True))
 
 
 def set_auto_sync_enabled(enabled: bool, config_path: Path = config.CONFIG_PATH) -> bool:
@@ -94,51 +153,131 @@ def set_auto_sync_enabled(enabled: bool, config_path: Path = config.CONFIG_PATH)
 
 
 # =============================================================================
-# 2. 内置资产完整性与已安装状态检测（严格只读）
+# 2. 内置资产完整性与已安装状态检测（严格只读，损坏 JSON 必失败）
 # =============================================================================
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _same_dir_path(a: str | Path, b: str | Path) -> bool:
+    try:
+        pa = os.path.normcase(str(Path(a).resolve()))
+        pb = os.path.normcase(str(Path(b).resolve()))
+        return pa == pb
+    except Exception:
+        return os.path.normcase(str(a)) == os.path.normcase(str(b))
+
+
 def _load_filter_config(assets_dir: Path = config.ASSETS_FILTER_DIR) -> dict[str, Any]:
-    return json.loads((Path(assets_dir) / "filter_config.json").read_text(encoding="utf-8"))
+    data = json.loads((Path(assets_dir) / "filter_config.json").read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("filter_config.json 顶层必须为 JSON 对象")
+    return data
+
+
+def _load_sound_manifest(assets_dir: Path = config.ASSETS_FILTER_DIR) -> dict[str, Any]:
+    data = json.loads((Path(assets_dir) / "sound_manifest.json").read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("sound_manifest.json 顶层必须为 JSON 对象")
+    return data
+
+
+def get_sfx_folder_name(assets_dir: Path = config.ASSETS_FILTER_DIR) -> str:
+    try:
+        cfg = _load_filter_config(assets_dir)
+        val = str(cfg.get("sfx_folder") or "").strip()
+        if val and "/" not in val and "\\" not in val and ".." not in val:
+            return val
+    except Exception:
+        pass
+    return _DEFAULT_SFX_FOLDER
 
 
 def get_managed_filter_filenames(assets_dir: Path = config.ASSETS_FILTER_DIR) -> list[str]:
     cfg = _load_filter_config(assets_dir)
-    return [str(t["filename"]) for t in cfg.get("tiers", [])]
+    return [str(t["filename"]) for t in cfg.get("tiers", []) if isinstance(t, dict) and t.get("filename")]
 
 
 def get_managed_sfx_filenames(assets_dir: Path = config.ASSETS_FILTER_DIR) -> list[str]:
-    sfx_dir = Path(assets_dir) / "mix_sfx"
+    sfx_dir = Path(assets_dir) / get_sfx_folder_name(assets_dir)
     if not sfx_dir.is_dir():
         return []
     return sorted(p.name for p in sfx_dir.iterdir() if p.is_file() and p.suffix.lower() == ".mp3")
 
 
 def inspect_filter_assets(assets_dir: Path = config.ASSETS_FILTER_DIR) -> dict[str, Any]:
-    """核验工具箱内置 assets/filter/ 配置 JSON 与 mix_sfx/*.mp3 资产完整性。"""
+    """严格核验工具箱内置 assets/filter/ 配置 JSON 与 AA音效/*.mp3 资产完整性（损坏 JSON 必报 ok=False）。"""
     assets_dir = Path(assets_dir)
     missing_json = [f for f in REQUIRED_FILTER_ASSETS if not (assets_dir / f).is_file()]
-    sfx_dir = assets_dir / "mix_sfx"
-    sfx_files = get_managed_sfx_filenames(assets_dir)
+    malformed_json: list[str] = []
+
+    sfx_folder = _DEFAULT_SFX_FOLDER
+    cfg_obj: dict[str, Any] | None = None
+    manifest_obj: dict[str, Any] | None = None
+
+    for fname in REQUIRED_FILTER_ASSETS:
+        if fname in missing_json:
+            continue
+        try:
+            parsed = json.loads((assets_dir / fname).read_text(encoding="utf-8"))
+            if not isinstance(parsed, dict):
+                malformed_json.append(f"{fname}: not a JSON object")
+                continue
+            if fname == "filter_config.json":
+                if not isinstance(parsed.get("tiers"), list) or not parsed["tiers"]:
+                    malformed_json.append(f"{fname}: missing non-empty tiers")
+                if not isinstance(parsed.get("palette"), dict) or not parsed["palette"]:
+                    malformed_json.append(f"{fname}: missing non-empty palette")
+                sf = str(parsed.get("sfx_folder") or "").strip()
+                if not sf or "/" in sf or "\\" in sf or ".." in sf:
+                    malformed_json.append(f"{fname}: invalid sfx_folder")
+                else:
+                    sfx_folder = sf
+                    cfg_obj = parsed
+            elif fname == "sound_manifest.json":
+                entries = parsed.get("entries")
+                if not isinstance(entries, dict) or not entries:
+                    malformed_json.append(f"{fname}: missing non-empty entries")
+                else:
+                    manifest_obj = parsed
+            elif fname == "item_metadata_map.json":
+                if not isinstance(parsed.get("en_by_metadata"), dict) or not parsed["en_by_metadata"]:
+                    malformed_json.append(f"{fname}: missing non-empty en_by_metadata")
+        except Exception as exc:
+            malformed_json.append(f"{fname}: {exc}")
+
+    sfx_dir = assets_dir / sfx_folder
+    sfx_files = (
+        sorted(p.name for p in sfx_dir.iterdir() if p.is_file() and p.suffix.lower() == ".mp3" and p.stat().st_size > 0)
+        if sfx_dir.is_dir()
+        else []
+    )
+    sfx_set = set(sfx_files)
 
     expected_sfx: set[str] = set()
     missing_sfx: list[str] = []
-    if (assets_dir / "sound_manifest.json").is_file():
-        try:
-            manifest = json.loads((assets_dir / "sound_manifest.json").read_text(encoding="utf-8"))
-            if isinstance(manifest, dict):
-                # sound_manifest 常见键为 sounds 或直接以 mp3 文件名为键
-                if isinstance(manifest.get("sounds"), dict):
-                    expected_sfx = {k for k in manifest["sounds"] if k.lower().endswith(".mp3")}
-                else:
-                    expected_sfx = {k for k in manifest if k.lower().endswith(".mp3")}
-            missing_sfx = sorted(name for name in expected_sfx if not (sfx_dir / name).is_file())
-        except Exception:
-            pass
+    if manifest_obj is not None:
+        expected_sfx = {k for k in manifest_obj["entries"] if str(k).lower().endswith(".mp3")}
+        missing_sfx = sorted(name for name in expected_sfx if name not in sfx_set)
 
-    ok = (not missing_json) and len(sfx_files) > 0 and (not missing_sfx)
+    ok = (
+        (not missing_json)
+        and (not malformed_json)
+        and (cfg_obj is not None)
+        and (manifest_obj is not None)
+        and len(sfx_files) > 0
+        and (not missing_sfx)
+    )
     return {
         "ok": ok,
         "assets_dir": str(assets_dir),
+        "sfx_folder": sfx_folder,
         "missing_json": missing_json,
+        "malformed_json": malformed_json,
         "sfx_count": len(sfx_files),
         "expected_sfx_count": len(expected_sfx) or len(sfx_files),
         "missing_sfx": missing_sfx,
@@ -151,14 +290,16 @@ def inspect_installed_filters(
     assets_dir: Path = config.ASSETS_FILTER_DIR,
     config_path: Path = config.CONFIG_PATH,
 ) -> dict[str, Any]:
-    """只读检测目标 POE2 文档目录中本工具箱托管过滤器与音效的安装状态。"""
+    """只读检测目标 POE2 文档目录中本工具箱托管过滤器与 AA音效 的安装状态。"""
     target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
     assets_ok = inspect_filter_assets(assets_dir)
-    if assets_ok["missing_json"]:
+    sfx_folder = assets_ok["sfx_folder"]
+    if not assets_ok["ok"]:
         return {
             "target_dir": str(target_dir),
             "target_dir_exists": target_dir.is_dir(),
             "assets_ok": False,
+            "sfx_folder": sfx_folder,
             "installed_filters": 0,
             "expected_filters": 5,
             "installed_sfx": 0,
@@ -166,84 +307,208 @@ def inspect_installed_filters(
             "auto_sync_enabled": is_auto_sync_enabled(config_path),
         }
 
+    cfg = _load_filter_config(assets_dir)
     managed_filters = get_managed_filter_filenames(assets_dir)
     managed_sfx = get_managed_sfx_filenames(assets_dir)
-    sfx_dst = target_dir / "mix_sfx"
+    sfx_dst = target_dir / sfx_folder
 
     present_filters = [f for f in managed_filters if (target_dir / f).is_file()]
     present_sfx = [f for f in managed_sfx if (sfx_dst / f).is_file()]
+
+    legacy_filters = [
+        f for f in cfg.get("legacy_filter_filenames", [])
+        if (target_dir / f).is_file()
+    ]
+    legacy_sfx_dirs = [
+        d for d in cfg.get("legacy_sfx_folders", [])
+        if (target_dir / d).is_dir()
+    ]
     return {
         "target_dir": str(target_dir),
         "target_dir_exists": target_dir.is_dir(),
-        "assets_ok": assets_ok["ok"],
+        "assets_ok": True,
+        "sfx_folder": sfx_folder,
         "installed_filters": len(present_filters),
         "expected_filters": len(managed_filters),
         "missing_filters": [f for f in managed_filters if f not in present_filters],
         "installed_sfx": len(present_sfx),
         "expected_sfx": len(managed_sfx),
+        "legacy_filters_present": legacy_filters,
+        "legacy_sfx_dirs_present": legacy_sfx_dirs,
         "auto_sync_enabled": is_auto_sync_enabled(config_path),
     }
 
 
 # =============================================================================
-# 3. 生成、107 项模拟掉落校验、一键增量安装与安全卸载
+# 3. 暂存生成、全量校验、SHA256 防覆盖部署、旧版迁移与安全卸载
 # =============================================================================
-def _atomic_copy_file(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
-    os.close(fd)
-    tmp_path = Path(tmp_name)
+def _load_install_state(cache_root: Path) -> dict[str, Any]:
+    state_path = Path(cache_root) / "filter_install_state.json"
+    if not state_path.is_file():
+        return {}
     try:
-        shutil.copy2(src, tmp_path)
-        os.replace(tmp_path, dst)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _is_toolbox_generated_filter(path: Path) -> bool:
+    try:
+        head = path.read_bytes()[:512].decode("utf-8", errors="ignore")
+        return any(m in head for m in _LEGACY_FILTER_HEADER_MARKERS)
+    except OSError:
+        return False
+
+
+def _cleanup_legacy_artifacts(
+    target_dir: Path,
+    cfg: dict[str, Any],
+    manifest: dict[str, Any],
+) -> tuple[list[str], int, list[str]]:
+    """
+    安全清理旧版托管的 POE2_Mix_*.filter 与 mix_sfx/*.mp3：
+    - 仅删除包含工具箱标准文件头的旧版 POE2_Mix_*.filter；
+    - 仅删除文件名属于旧版清单且 SHA256 与官方内置音频一致（或属于已废弃 2 项维金音频）的 MP3，
+      若用户在旧 mix_sfx 中自行替换过音频则原样保留！
+    """
+    removed_legacy_filters: list[str] = []
+    removed_legacy_sfx = 0
+    removed_legacy_dirs: list[str] = []
+
+    if not target_dir.is_dir():
+        return removed_legacy_filters, removed_legacy_sfx, removed_legacy_dirs
+
+    for fname in cfg.get("legacy_filter_filenames", []):
+        fp = target_dir / fname
+        if fp.is_file() and _is_toolbox_generated_filter(fp):
+            try:
+                fp.unlink()
+                removed_legacy_filters.append(fname)
+            except OSError:
+                pass
+
+    legacy_map: dict[str, str] = manifest.get("legacy_ascii_to_cn") or {}
+    legacy_pruned: set[str] = set(manifest.get("legacy_pruned_ascii") or [])
+    entries: dict[str, Any] = manifest.get("entries") or {}
+
+    for old_folder in cfg.get("legacy_sfx_folders", []):
+        old_dir = target_dir / old_folder
+        if not old_dir.is_dir():
+            continue
+        for old_ascii, new_cn in legacy_map.items():
+            fp = old_dir / old_ascii
+            if not fp.is_file():
+                continue
+            expected_sha = str((entries.get(new_cn) or {}).get("sha256") or "").lower()
+            try:
+                if expected_sha and _file_sha256(fp).lower() != expected_sha:
+                    # User customized this legacy audio file -> preserve!
+                    continue
+                fp.unlink()
+                removed_legacy_sfx += 1
+            except OSError:
+                pass
+        for pruned_name in legacy_pruned:
+            fp = old_dir / pruned_name
+            if fp.is_file():
+                try:
+                    fp.unlink()
+                    removed_legacy_sfx += 1
+                except OSError:
+                    pass
+        try:
+            if not any(old_dir.iterdir()):
+                old_dir.rmdir()
+                removed_legacy_dirs.append(old_folder)
+        except OSError:
+            pass
+
+    return removed_legacy_filters, removed_legacy_sfx, removed_legacy_dirs
 
 
 def generate_and_validate_filters(
     *,
     assets_dir: Path = config.ASSETS_FILTER_DIR,
     price_cache_dir: Path | None = None,
+    expected_league: str | None = None,
     out_dir: Path | None = None,
     cache_root: Path = config.CACHE_DIR,
+    config_path: Path = config.CONFIG_PATH,
     snapshot_only: bool = False,
     quiet: bool = True,
 ) -> dict[str, Any]:
     """
-    从工具箱实时物价缓存（或内置快照兜底）重新生成 5 档混合过滤器到临时/缓存目录，
-    并强制运行语法、1.0.0c 底材、官网规范与 107 项模拟掉落校验（0 错误才放行）。
+    先在独立临时暂存目录生成 5 档 AA 混合过滤器并运行全量校验（语法/1.0.0c底材/WCAG全5色物价对比度/确定性模拟掉落），
+    确认 0 错误后才原子晋升到 cache/generated_filters/，绝不把校验失败的半成品写入缓存！
     """
     assets_dir = Path(assets_dir)
     assets_status = inspect_filter_assets(assets_dir)
     if not assets_status["ok"]:
         raise FileNotFoundError(
-            f"工具箱内置过滤器资产不完整：missing_json={assets_status['missing_json']}, "
+            f"工具箱内置过滤器资产不完整或损坏：missing_json={assets_status['missing_json']}, "
+            f"malformed_json={assets_status['malformed_json']}, "
             f"sfx_count={assets_status['sfx_count']}, missing_sfx={assets_status['missing_sfx'][:5]}"
         )
 
     cache_root = Path(cache_root)
     p_cache = Path(price_cache_dir) if price_cache_dir is not None else (cache_root / "price_cache")
     gen_dir = Path(out_dir) if out_dir is not None else (cache_root / "generated_filters")
+    gen_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    build_report = build_filters_mod.build_all_filters(
-        assets_dir=assets_dir,
-        price_cache_dir=p_cache,
-        out_dir=gen_dir,
-        snapshot_only=snapshot_only,
-        update_snapshot=False,
-        quiet=quiet,
-    )
-    val_report = validate_filters_mod.validate_all_filters(
-        filter_dir=gen_dir,
-        assets_dir=assets_dir,
-        sfx_root=assets_dir,
-        quiet=quiet,
-    )
-    if not val_report["ok"]:
-        err_preview = "; ".join(val_report["errors"][:5])
-        raise RuntimeError(
-            f"过滤器自动校验未通过（{len(val_report['errors'])} 个错误），已中止部署：{err_preview}"
+    league_hint = expected_league
+    if not league_hint:
+        try:
+            league_hint = str(config.load_config(config_path).get("last_known_league") or "").strip() or None
+        except Exception:
+            league_hint = None
+
+    stage_dir = Path(tempfile.mkdtemp(prefix=".filters_stage_", dir=str(gen_dir.parent)))
+    try:
+        build_report = build_filters_mod.build_all_filters(
+            assets_dir=assets_dir,
+            price_cache_dir=p_cache,
+            expected_league=league_hint,
+            out_dir=stage_dir,
+            snapshot_only=snapshot_only,
+            update_snapshot=False,
+            quiet=quiet,
         )
+        val_report = validate_filters_mod.validate_all_filters(
+            filter_dir=stage_dir,
+            assets_dir=assets_dir,
+            sfx_root=assets_dir,
+            quiet=quiet,
+        )
+        if not val_report["ok"]:
+            err_preview = "; ".join(val_report["errors"][:5])
+            raise RuntimeError(
+                f"过滤器自动校验未通过（{len(val_report['errors'])} 个错误），已中止部署：{err_preview}"
+            )
+
+        # Validation passed (0 errors) -> atomically promote staged files to gen_dir
+        gen_dir.mkdir(parents=True, exist_ok=True)
+        for finfo in build_report["files"]:
+            fname = finfo["filename"]
+            dst = gen_dir / fname
+            config.atomic_copy_file(stage_dir / fname, dst)
+            finfo["path"] = str(dst)
+
+        report_src = stage_dir / "last_sync_report.json"
+        if report_src.is_file():
+            config.atomic_write_json(gen_dir / "last_sync_report.json", build_report)
+
+        # Remove stale legacy POE2_Mix_*.filter files inside cache/generated_filters
+        cfg = _load_filter_config(assets_dir)
+        for old_f in cfg.get("legacy_filter_filenames", []):
+            old_p = gen_dir / old_f
+            if old_p.is_file():
+                try:
+                    old_p.unlink()
+                except OSError:
+                    pass
+    finally:
+        shutil.rmtree(stage_dir, ignore_errors=True)
 
     return {
         "out_dir": str(gen_dir),
@@ -257,63 +522,106 @@ def install_filters_and_audio(
     filter_dir: Path | str | None = None,
     assets_dir: Path = config.ASSETS_FILTER_DIR,
     price_cache_dir: Path | None = None,
+    expected_league: str | None = None,
     cache_root: Path = config.CACHE_DIR,
     config_path: Path = config.CONFIG_PATH,
     snapshot_only: bool = False,
+    overwrite_custom_sfx: bool = False,
     quiet: bool = True,
 ) -> dict[str, Any]:
     """
-    一键生成、校验并部署全部 5 档过滤器与 148 项本地语音音效到 POE2 文档目录。
+    一键生成、校验并部署全部 5 档 AA_1..5_*.filter 与 146 项 AA音效/*.mp3 到 POE2 文档目录：
     - 无需关闭游戏即可随时运行（游戏内点一下过滤器刷新或重新选择即生效）
-    - MP3 采用体积+字节增量比对，已存在且一致的音频直接跳过，极速部署
-    - 绝不删除、覆盖用户自建的其他 .filter 或其他音效文件
+    - SHA256 增量与自定义语音保护：若玩家替换过 AA音效/<中文>.mp3，同步时自动跳过保留，绝不覆盖
+    - 自动安全清理旧版托管的 POE2_Mix_*.filter 与 mix_sfx/*.mp3（保留用户自定义文件）
     """
     assets_dir = Path(assets_dir)
+    cache_root = Path(cache_root)
     target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
     gen_res = generate_and_validate_filters(
         assets_dir=assets_dir,
         price_cache_dir=price_cache_dir,
+        expected_league=expected_league,
         cache_root=cache_root,
+        config_path=config_path,
         snapshot_only=snapshot_only,
         quiet=quiet,
     )
     gen_dir = Path(gen_res["out_dir"])
+    cfg = _load_filter_config(assets_dir)
+    manifest = _load_sound_manifest(assets_dir)
+    sfx_folder = get_sfx_folder_name(assets_dir)
 
     target_dir.mkdir(parents=True, exist_ok=True)
-    sfx_src_dir = assets_dir / "mix_sfx"
-    sfx_dst_dir = target_dir / "mix_sfx"
+    sfx_src_dir = assets_dir / sfx_folder
+    sfx_dst_dir = target_dir / sfx_folder
     sfx_dst_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. 原子部署 5 档托管过滤器（仅写入 POE2_Mix_*.filter，不动任何用户自建过滤）
+    prev_state = _load_install_state(cache_root)
+    same_target = bool(prev_state.get("target_dir")) and _same_dir_path(prev_state["target_dir"], target_dir)
+    prev_sfx_hashes: dict[str, str] = dict(prev_state.get("managed_sfx_hashes") or {}) if same_target else {}
+
+    # 1. 原子部署 5 档托管过滤器（仅写入 AA_*.filter，不动用户自建过滤）
     filters_updated: list[str] = []
     filters_unchanged: list[str] = []
+    managed_filter_hashes: dict[str, str] = {}
     for finfo in gen_res["build"]["files"]:
         fname = finfo["filename"]
         src_f = gen_dir / fname
         dst_f = target_dir / fname
-        if dst_f.is_file() and dst_f.stat().st_size == src_f.stat().st_size and dst_f.read_bytes() == src_f.read_bytes():
+        src_sha = _file_sha256(src_f)
+        if dst_f.is_file() and _file_sha256(dst_f) == src_sha:
             filters_unchanged.append(fname)
         else:
-            _atomic_copy_file(src_f, dst_f)
+            config.atomic_copy_file(src_f, dst_f)
             filters_updated.append(fname)
+        managed_filter_hashes[fname] = src_sha
 
-    # 2. 增量同步 148 项 mix_sfx 音效（仅复制缺失或字节不一致的 MP3）
+    # 2. 增量同步 AA音效/*.mp3，并按 SHA256 自动保护用户自定义替换的同名音频
     sfx_copied = 0
     sfx_skipped = 0
+    sfx_user_preserved: list[str] = []
+    managed_sfx_hashes: dict[str, str] = {}
     managed_sfx = get_managed_sfx_filenames(assets_dir)
+    manifest_entries: dict[str, Any] = manifest.get("entries") or {}
+
     for fname in managed_sfx:
         src_p = sfx_src_dir / fname
         dst_p = sfx_dst_dir / fname
-        if dst_p.is_file() and dst_p.stat().st_size == src_p.stat().st_size and dst_p.read_bytes() == src_p.read_bytes():
-            sfx_skipped += 1
-        else:
-            _atomic_copy_file(src_p, dst_p)
-            sfx_copied += 1
+        src_sha = str((manifest_entries.get(fname) or {}).get("sha256") or "").lower()
+        if not src_sha:
+            src_sha = _file_sha256(src_p).lower()
+        prev_sha = str(prev_sfx_hashes.get(fname) or "").lower()
 
-    # 3. 落盘安装状态记录到 cache/
+        if dst_p.is_file():
+            dst_sha = _file_sha256(dst_p).lower()
+            if dst_sha == src_sha:
+                sfx_skipped += 1
+                managed_sfx_hashes[fname] = src_sha
+                continue
+            if not overwrite_custom_sfx and (dst_sha != prev_sha):
+                # File on disk differs from both current official hash and last toolbox-installed hash
+                # -> User customized this audio! Preserve untouched!
+                sfx_user_preserved.append(fname)
+                managed_sfx_hashes[fname] = prev_sha or src_sha
+                continue
+
+        config.atomic_copy_file(src_p, dst_p)
+        sfx_copied += 1
+        managed_sfx_hashes[fname] = src_sha
+
+    # 3. 安全迁移清理旧版 POE2_Mix_*.filter 与 mix_sfx/
+    legacy_filters_removed, legacy_sfx_removed, legacy_dirs_removed = _cleanup_legacy_artifacts(
+        target_dir, cfg, manifest
+    )
+
+    # 4. 原子落盘安装状态与 SHA256 指纹到 cache/filter_install_state.json
     state_payload = {
+        "schema_version": 2,
         "installed_at": datetime.now().isoformat(timespec="seconds"),
         "target_dir": str(target_dir),
+        "sfx_folder": sfx_folder,
+        "filter_version": cfg.get("version", ""),
         "price_source": gen_res["build"]["source"],
         "league": gen_res["build"]["league"],
         "fetched_at": gen_res["build"]["fetched_at"],
@@ -321,9 +629,11 @@ def install_filters_and_audio(
         "sfx_total": len(managed_sfx),
         "sim_passed": gen_res["validation"]["sim_passed"],
         "sim_total": gen_res["validation"]["sim_total"],
+        "managed_filter_hashes": managed_filter_hashes,
+        "managed_sfx_hashes": managed_sfx_hashes,
     }
     try:
-        config.atomic_write_json(Path(cache_root) / "filter_install_state.json", state_payload)
+        config.atomic_write_json(cache_root / "filter_install_state.json", state_payload)
     except Exception:
         pass
 
@@ -331,18 +641,24 @@ def install_filters_and_audio(
         "status": "ok",
         "target_dir": str(target_dir),
         "generated_dir": str(gen_dir),
+        "sfx_folder": sfx_folder,
         "filters_total": len(gen_res["build"]["files"]),
         "filters_updated": filters_updated,
         "filters_unchanged": filters_unchanged,
         "sfx_total": len(managed_sfx),
         "sfx_copied": sfx_copied,
         "sfx_skipped": sfx_skipped,
+        "sfx_user_preserved": sfx_user_preserved,
+        "legacy_filters_removed": legacy_filters_removed,
+        "legacy_sfx_removed": legacy_sfx_removed,
+        "legacy_dirs_removed": legacy_dirs_removed,
         "price_source": gen_res["build"]["source"],
         "league": gen_res["build"]["league"],
         "fetched_at": gen_res["build"]["fetched_at"],
         "priced_items": gen_res["build"]["priced_items"],
         "sim_passed": gen_res["validation"]["sim_passed"],
         "sim_total": gen_res["validation"]["sim_total"],
+        "used_sfx_count": gen_res["validation"].get("used_sfx_count", len(managed_sfx)),
         "warnings": gen_res["validation"]["warnings"],
     }
 
@@ -351,16 +667,29 @@ def uninstall_managed_filters_and_audio(
     *,
     filter_dir: Path | str | None = None,
     assets_dir: Path = config.ASSETS_FILTER_DIR,
+    cache_root: Path = config.CACHE_DIR,
     config_path: Path = config.CONFIG_PATH,
 ) -> dict[str, Any]:
     """
-    安全卸载本工具箱托管的 5 档 POE2_Mix_*.filter 与 mix_sfx/*.mp3。
-    绝不删除用户自建的其他 .filter 或用户自己放进 mix_sfx/ 的其他文件。
+    安全卸载本工具箱托管的 5 档 AA_1..5_*.filter 与 AA音效/*.mp3（并清理旧版托管遗留）：
+    - 绝不删除用户自建的其他 .filter 或放入 AA音效/ 的额外文件
+    - 若某项 AA音效/<中文>.mp3 的 SHA256 与官方/上次工具箱安装指纹不一致（玩家自定义替换过），自动跳过保留！
     """
     assets_dir = Path(assets_dir)
+    cache_root = Path(cache_root)
     target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
+    cfg = _load_filter_config(assets_dir)
+    manifest = _load_sound_manifest(assets_dir)
+    sfx_folder = get_sfx_folder_name(assets_dir)
+
+    prev_state = _load_install_state(cache_root)
+    same_target = bool(prev_state.get("target_dir")) and _same_dir_path(prev_state["target_dir"], target_dir)
+    prev_sfx_hashes: dict[str, str] = dict(prev_state.get("managed_sfx_hashes") or {}) if same_target else {}
+    manifest_entries: dict[str, Any] = manifest.get("entries") or {}
+
     removed_filters: list[str] = []
     removed_sfx = 0
+    preserved_custom_sfx: list[str] = []
     removed_sfx_dir = False
 
     if target_dir.is_dir():
@@ -370,14 +699,32 @@ def uninstall_managed_filters_and_audio(
                 fp.unlink()
                 removed_filters.append(fname)
 
-        sfx_dst_dir = target_dir / "mix_sfx"
+        sfx_dst_dir = target_dir / sfx_folder
         if sfx_dst_dir.is_dir():
-            for fname in get_managed_sfx_filenames(assets_dir):
+            sfx_src_dir = assets_dir / sfx_folder
+            managed_names = sorted(
+                set(get_managed_sfx_filenames(assets_dir)) | set(prev_sfx_hashes.keys())
+            )
+            for fname in managed_names:
                 fp = sfx_dst_dir / fname
-                if fp.is_file():
-                    fp.unlink()
-                    removed_sfx += 1
-            # 仅当 mix_sfx 目录已空时清理目录本身
+                if not fp.is_file():
+                    continue
+                allowed_hashes: set[str] = set()
+                m_sha = str((manifest_entries.get(fname) or {}).get("sha256") or "").lower()
+                if m_sha:
+                    allowed_hashes.add(m_sha)
+                elif (sfx_src_dir / fname).is_file():
+                    allowed_hashes.add(_file_sha256(sfx_src_dir / fname).lower())
+                p_sha = str(prev_sfx_hashes.get(fname) or "").lower()
+                if p_sha:
+                    allowed_hashes.add(p_sha)
+
+                dst_sha = _file_sha256(fp).lower()
+                if allowed_hashes and dst_sha not in allowed_hashes:
+                    preserved_custom_sfx.append(fname)
+                    continue
+                fp.unlink()
+                removed_sfx += 1
             try:
                 if not any(sfx_dst_dir.iterdir()):
                     sfx_dst_dir.rmdir()
@@ -385,10 +732,24 @@ def uninstall_managed_filters_and_audio(
             except OSError:
                 pass
 
+        # Clean up any legacy POE2_Mix_* / mix_sfx managed files too
+        leg_f, leg_s, _leg_d = _cleanup_legacy_artifacts(target_dir, cfg, manifest)
+        removed_filters.extend(leg_f)
+        removed_sfx += leg_s
+
+    if same_target:
+        state_path = cache_root / "filter_install_state.json"
+        try:
+            state_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
     return {
         "status": "uninstalled" if (removed_filters or removed_sfx) else "nothing_to_remove",
         "target_dir": str(target_dir),
+        "sfx_folder": sfx_folder,
         "removed_filters": removed_filters,
         "removed_sfx_count": removed_sfx,
+        "preserved_custom_sfx": preserved_custom_sfx,
         "removed_sfx_dir": removed_sfx_dir,
     }

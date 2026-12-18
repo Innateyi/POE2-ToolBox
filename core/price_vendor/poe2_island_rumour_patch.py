@@ -461,12 +461,18 @@ def read_rumour_entry(
     if row_index >= layout.row_count:
         return None
     pointer_pos = 4 + row_index * layout.row_size + RUMOUR_TEXT_OFFSET
-    if pointer_pos + 4 > layout.string_base:
+    if pointer_pos + 8 > layout.string_base:
         return None
-    text_offset = struct.unpack_from("<I", data, pointer_pos)[0]
+    text_offset = struct.unpack_from("<Q", data, pointer_pos)[0]
+    if text_offset < 8 or text_offset % 2 != 0:
+        return None
     try:
         text = read_string_at_offset(data, layout, text_offset)
     except ValueError:
+        return None
+    # 校验字符串起点对齐：其前 2 字节应为空终止符或紧邻 0xBB*8 分隔符，严防命中堆内字符串中段切片！
+    abs_pos = layout.string_base + text_offset
+    if text_offset > 8 and data[abs_pos - 2 : abs_pos] != b"\x00\x00":
         return None
     return RumourEntry(
         map_index=map_index,
@@ -477,6 +483,24 @@ def read_rumour_entry(
     )
 
 
+def _find_exact_datc64_separator(data: bytes, row_count: int) -> tuple[int, int]:
+    """精确查找 0xBB*8 分隔符并返回 (row_size, string_base)，绝不向堆内部暴力幻觉行宽。"""
+    if row_count <= 0:
+        raise ValueError(f"invalid EndgameMaps row_count: {row_count}")
+    search_pos = 4
+    while True:
+        sep = data.find(b"\xbb" * 8, search_pos)
+        if sep == -1:
+            break
+        table_bytes = sep - 4
+        if table_bytes > 0 and table_bytes % row_count == 0:
+            row_size = table_bytes // row_count
+            if RUMOUR_TEXT_OFFSET + 8 <= row_size <= 1024:
+                return row_size, sep
+        search_pos = sep + 1
+    raise ValueError("EndgameMaps.datc64 缺少合法 0xBB*8 分隔符或行宽不兼容")
+
+
 def detect_endgame_maps_layout(data: bytes) -> DatLayout:
     if len(data) < 4096:
         raise ValueError("EndgameMaps.datc64 is too small")
@@ -485,48 +509,46 @@ def detect_endgame_maps_layout(data: bytes) -> DatLayout:
     if row_count <= max(RUMOUR_ROWS):
         raise ValueError(f"unexpected EndgameMaps row count: {row_count}")
 
-    best_layout: DatLayout | None = None
-    best_score = -1
-    best_rank = (-1, -1, -1)
-    best_score_count = 0
-    for row_size in range(RUMOUR_TEXT_OFFSET + 4, 360):
-        string_base = 4 + row_count * row_size
-        if string_base >= len(data):
-            continue
-        layout = DatLayout(
-            row_count=row_count, row_size=row_size, string_base=string_base
-        )
-        readable_entries: list[RumourEntry] = []
-        for map_index in range(len(RUMOUR_ROWS)):
-            entry = read_rumour_entry(data, layout, map_index)
-            if entry is not None:
-                readable_entries.append(entry)
-        score = len(readable_entries)
-        rank = (
-            score,
-            len({entry.text for entry in readable_entries}),
-            sum(1 for entry in readable_entries if entry.text_offset != 0),
-        )
-        if rank > best_rank:
-            best_score = score
-            best_rank = rank
-            best_layout = layout
-            best_score_count = 1
-        elif rank == best_rank:
-            best_score_count += 1
+    row_size, string_base = _find_exact_datc64_separator(data, row_count)
+    layout = DatLayout(
+        row_count=row_count, row_size=row_size, string_base=string_base
+    )
+    readable_entries: list[RumourEntry] = []
+    for map_index in range(len(RUMOUR_ROWS)):
+        entry = read_rumour_entry(data, layout, map_index)
+        if entry is not None:
+            readable_entries.append(entry)
 
+    # 额外语义校验：除 RUMOUR_ROWS 外，大多数普通异界地图在 RUMOUR_TEXT_OFFSET 应为空字符串（offset==8），
+    # 并且至少 75% 的 RUMOUR_ROWS 解码出互不相同且符合长度范围的真实传言文本，严防行偏移错写普通地图行！
     minimum_score = max(10, math.ceil(len(RUMOUR_ROWS) * 0.75))
-    if best_layout is None or best_score < minimum_score:
+    unique_texts = len({entry.text for entry in readable_entries})
+    if len(readable_entries) < minimum_score or unique_texts < minimum_score:
         raise ValueError(
-            "cannot detect EndgameMaps.datc64 row layout with sufficient confidence; "
-            f"readable={best_score}, required={minimum_score}"
+            "EndgameMaps.datc64 传言行校验未通过（可能已发生跨版本行偏移或列变动），已安全跳过："
+            f"readable={len(readable_entries)}, unique={unique_texts}, required={minimum_score}"
         )
-    if best_score_count != 1:
+    # 校验传言文本非纯路径/标识符且符合预期行索引分布（校验第 1 条非传言行偏移，若前插行导致错位则相邻行也会异常）
+    rumour_row_set = set(RUMOUR_ROWS)
+    non_rumour_populated = 0
+    for r in range(min(row_count, max(RUMOUR_ROWS) + 5)):
+        if r in rumour_row_set:
+            continue
+        p = 4 + r * row_size + RUMOUR_TEXT_OFFSET
+        if p + 8 <= string_base:
+            off = struct.unpack_from("<Q", data, p)[0]
+            if off > 8 and off % 2 == 0:
+                try:
+                    t = read_string_at_offset(data, layout, off)
+                    if t.strip():
+                        non_rumour_populated += 1
+                except ValueError:
+                    pass
+    if non_rumour_populated > 8:
         raise ValueError(
-            "EndgameMaps.datc64 row layout is ambiguous; "
-            f"{best_score_count} layouts share score {best_score}"
+            f"EndgameMaps.datc64 检测到 {non_rumour_populated} 条非预期行在传言列存在文本（疑似行索引整体偏移），已安全跳过"
         )
-    return best_layout
+    return layout
 
 
 def language_key_from_game_path(game_path: str) -> str:
@@ -579,19 +601,22 @@ def resolve_rumour_language_key(game_path: str, entries: list[RumourEntry]) -> s
     if path_lang == "zh-tw":
         simplified_hits = sum(ch in _SIMPLIFIED_RUMOUR_MARKERS for ch in joined)
         traditional_hits = sum(ch in _TRADITIONAL_RUMOUR_MARKERS for ch in joined)
-        if simplified_hits >= 3 and traditional_hits == 0:
+        if simplified_hits >= 3 and simplified_hits > traditional_hits * 2:
             return "zh-cn"
     return path_lang
 
 
 def strip_existing_hint(text: str) -> str:
-    match = TRAILING_HINT_RE.match(text)
-    if not match:
-        return text
-    hint = match.group("hint")
-    if hint not in ALL_KNOWN_HINTS:
-        return text
-    return match.group("base")
+    cur = text
+    for _ in range(5):
+        match = TRAILING_HINT_RE.match(cur)
+        if not match:
+            break
+        hint = match.group("hint")
+        if hint not in ALL_KNOWN_HINTS:
+            break
+        cur = match.group("base")
+    return cur
 
 
 def expected_hint(language_key: str, map_index: int, base_text: str) -> str:
@@ -684,7 +709,7 @@ def apply_replacements(
     appended_offsets: dict[str, int] = {}
 
     for replacement in sorted(replacements, key=lambda item: item.row_index):
-        current_offset = struct.unpack_from("<I", output, replacement.pointer_pos)[0]
+        current_offset = struct.unpack_from("<Q", output, replacement.pointer_pos)[0]
         if current_offset != replacement.old_string_offset:
             raise ValueError(
                 f"rumour pointer changed for row {replacement.row_index}: "
@@ -694,7 +719,7 @@ def apply_replacements(
         if new_offset is None:
             new_offset = append_utf16le_string(output, layout, replacement.new_text)
             appended_offsets[replacement.new_text] = new_offset
-        struct.pack_into("<I", output, replacement.pointer_pos, new_offset)
+        struct.pack_into("<Q", output, replacement.pointer_pos, new_offset)
 
     return bytes(output)
 

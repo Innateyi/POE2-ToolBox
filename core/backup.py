@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 import shutil
-import tempfile
+import time
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -22,6 +22,27 @@ from . import bundles, config, safety
 
 KIND_BASELINE = "首次基线"
 KIND_PRE_OVERWRITE = "最近覆盖前"
+
+
+class BackupVersionMismatchError(RuntimeError):
+    """备份所属游戏版本/索引结构与当前客户端不匹配时抛出的安全拦截异常。"""
+
+
+def _safe_resolve_backup_rel(base_dir: Path, rel: str) -> Path:
+    """校验 backup_meta.json 中的相对路径，严防路径穿越或盘符写入目录外。"""
+    if not isinstance(rel, str) or not rel.strip() or "\x00" in rel:
+        raise ValueError(f"备份元数据包含非法路径：{rel!r}")
+    norm = rel.replace("\\", "/")
+    if norm.startswith("/") or ":" in norm:
+        raise ValueError(f"备份元数据包含绝对路径或盘符：{rel!r}")
+    parts = norm.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        raise ValueError(f"备份元数据包含路径穿越或非法段：{rel!r}")
+    base_resolved = base_dir.resolve()
+    target = (base_resolved / Path(*parts)).resolve()
+    if not target.is_relative_to(base_resolved):
+        raise ValueError(f"备份路径越界：{rel!r}")
+    return target
 
 
 def _compute_bundles2_snapshot_manifest(bundles2_dir: Path) -> tuple[dict[str, dict[str, Any]], bool, str]:
@@ -67,15 +88,7 @@ def _compute_bundles2_snapshot_manifest(bundles2_dir: Path) -> tuple[dict[str, d
 
 
 def _copy_file_atomic(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
-    os.close(fd)
-    tmp_path = Path(tmp_name)
-    try:
-        shutil.copy2(src, tmp_path)
-        os.replace(tmp_path, dst)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    config.atomic_copy_file(src, dst)
 
 
 def list_backups(backup_root: Path = config.BACKUPS_DIR) -> list[dict[str, Any]]:
@@ -102,7 +115,27 @@ def list_backups(backup_root: Path = config.BACKUPS_DIR) -> list[dict[str, Any]]
 
 
 def _buildid_key_from_ver(ver: config.GameVersionInfo) -> str:
-    return f"b{ver.buildid}" if ver.buildid else f"f{ver.index_file_count}"
+    return ver.buildid_key
+
+
+def _verify_backup_files_intact(bdir: Path, files_meta: dict[str, dict[str, Any]]) -> bool:
+    """校验已有备份目录的全部文件是否真实存在且大小、SHA256 均完整无损。"""
+    if not files_meta or "_.index.bin" not in files_meta:
+        return False
+    for rel, info in files_meta.items():
+        try:
+            fp = _safe_resolve_backup_rel(bdir, rel)
+        except ValueError:
+            return False
+        if not fp.is_file():
+            return False
+        exp_size = info.get("size")
+        if exp_size is not None and fp.stat().st_size != int(exp_size):
+            return False
+        exp_sha = str(info.get("sha256") or "").lower()
+        if not exp_sha or bundles.sha256_file(fp).lower() != exp_sha:
+            return False
+    return True
 
 
 def create_pre_write_backup(
@@ -131,12 +164,11 @@ def create_pre_write_backup(
     has_baseline = any(b.get("backup_kind") == KIND_BASELINE for b in existing_for_ver)
 
     if has_baseline:
-        # 检查是否与已有首次基线或最近覆盖前状态完全一致（去重省空间）
+        # 检查是否与已有首次基线或最近覆盖前状态完全一致（去重前强制校验备份文件 SHA256 完整）
         for b in existing_for_ver:
             if b.get("state_sha256") == state_sha:
-                # 确认备份目录文件仍完整
                 bdir = Path(b["backup_dir"])
-                if all((bdir / rel).is_file() for rel in b.get("files", {})):
+                if _verify_backup_files_intact(bdir, b.get("files", {})):
                     return {**b, "skipped_duplicate": True}
         backup_kind = KIND_PRE_OVERWRITE
     else:
@@ -183,7 +215,14 @@ def create_pre_write_backup(
             "files": files_meta,
         }
         config.atomic_write_json(staging_dir / "backup_meta.json", meta)
-        staging_dir.rename(target_dir)
+        for attempt in range(5):
+            try:
+                staging_dir.rename(target_dir)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.1 * (2 ** attempt))
     except Exception:
         shutil.rmtree(staging_dir, ignore_errors=True)
         raise
@@ -223,9 +262,12 @@ def restore_backup(
     game_dir: Path,
     *,
     process_names_override: Iterable[str] | None = None,
+    allow_version_mismatch: bool = False,
 ) -> dict[str, Any]:
     """
-    从指定备份目录完整恢复游戏 Bundles2，并逐文件冷校验 SHA256。
+    从指定备份目录完整恢复游戏 Bundles2，并逐文件冷校验 SHA256：
+    - 默认检查备份版本（buildid_key / index_file_count）与当前游戏客户端一致，防止跨版本误恢复损坏新版游戏；
+    - 写入顺序采用事务安全顺序：先恢复非索引 bundle -> 再原子替换 _.index.bin -> 最后清理旧版多余 LibGGPK3 文件。
     """
     backup_dir = Path(backup_dir).resolve()
     game_dir = Path(game_dir).resolve()
@@ -245,47 +287,76 @@ def restore_backup(
         process_names_override=process_names_override,
     )
 
-    # 2. 校验备份源自身完整性（绝不用损坏的备份覆盖游戏）
-    for rel, info in files_meta.items():
-        src = backup_dir / rel
-        if not src.is_file():
-            raise FileNotFoundError(f"备份文件缺失：{src}")
-        actual_sha = bundles.sha256_file(src)
-        if actual_sha != info["sha256"]:
-            raise RuntimeError(f"备份源 SHA256 校验失败，拒绝恢复：{rel}")
+    # 1.5 跨版本安全护栏（事务回滚场景会传 allow_version_mismatch=True 跳过）
+    if not allow_version_mismatch:
+        cur_ver = config.detect_game_version(game_dir)
+        bkp_bkey = str(meta.get("buildid_key") or "")
+        bkp_fc = meta.get("index_file_count")
+        mismatches: list[str] = []
+        if bkp_bkey and bkp_bkey != cur_ver.buildid_key:
+            mismatches.append(f"版本键不匹配（备份={bkp_bkey}，当前={cur_ver.buildid_key}）")
+        if bkp_fc is not None and int(bkp_fc) != cur_ver.index_file_count:
+            mismatches.append(f"索引文件总数不匹配（备份={bkp_fc}，当前={cur_ver.index_file_count}）")
+        if mismatches:
+            raise BackupVersionMismatchError(
+                "拒绝跨版本恢复备份（以免将旧版 _.index.bin 覆盖到更新后的客户端导致无法启动）："
+                + "；".join(mismatches)
+            )
 
     bundles2_dir = game_dir / "Bundles2"
-    lib_dir = bundles2_dir / "LibGGPK3"
+    # 2. 严格校验全部相对路径与备份源自身 SHA256（绝不用越界或损坏备份覆盖游戏）
+    validated_pairs: list[tuple[str, Path, Path, str]] = []
+    for rel, info in files_meta.items():
+        src = _safe_resolve_backup_rel(backup_dir, rel)
+        dst = _safe_resolve_backup_rel(bundles2_dir, rel)
+        if not src.is_file():
+            raise FileNotFoundError(f"备份文件缺失：{src}")
+        exp_sha = str(info["sha256"]).lower()
+        actual_sha = bundles.sha256_file(src).lower()
+        if actual_sha != exp_sha:
+            raise RuntimeError(f"备份源 SHA256 校验失败，拒绝恢复：{rel}")
+        validated_pairs.append((rel, src, dst, exp_sha))
 
-    # 3. 同步 LibGGPK3 目录（若备份时无 LibGGPK3 则清空，若有则精准同步）
+    # 3. 事务安全顺序：先原子恢复所有数据卷（Tiny.V0.1 / LibGGPK3/**），最后原子切换 _.index.bin
+    non_index_pairs = [p for p in validated_pairs if p[0] != "_.index.bin"]
+    index_pairs = [p for p in validated_pairs if p[0] == "_.index.bin"]
+    for _rel, src, dst, _sha in sorted(non_index_pairs, key=lambda x: x[0]):
+        config.atomic_copy_file(src, dst)
+    for _rel, src, dst, _sha in index_pairs:
+        config.atomic_copy_file(src, dst)
+
+    # 4. 索引已切换完毕后，再清理多余的旧 LibGGPK3 文件与空目录（Windows 大小写不敏感比对）
+    lib_dir = bundles2_dir / "LibGGPK3"
     if not meta.get("had_libggpk3", False):
         if lib_dir.is_dir():
             shutil.rmtree(lib_dir)
     else:
-        expected_lib_rels = {rel for rel in files_meta if rel.startswith("LibGGPK3/")}
+        expected_lib_rels = {
+            rel.replace("\\", "/").casefold()
+            for rel in files_meta
+            if rel.replace("\\", "/").casefold().startswith("libggpk3/")
+        }
         if lib_dir.is_dir():
-            for fp in list(lib_dir.rglob("*")):
+            for fp in sorted(lib_dir.rglob("*"), reverse=True):
                 if fp.is_file():
-                    rel = fp.relative_to(bundles2_dir).as_posix()
-                    if rel not in expected_lib_rels:
+                    rel_cf = fp.relative_to(bundles2_dir).as_posix().casefold()
+                    if rel_cf not in expected_lib_rels:
                         fp.unlink()
-
-    # 4. 原子覆盖恢复每个文件
-    for rel in sorted(files_meta.keys()):
-        src = backup_dir / rel
-        dst = bundles2_dir / rel
-        _copy_file_atomic(src, dst)
+                elif fp.is_dir():
+                    try:
+                        fp.rmdir()
+                    except OSError:
+                        pass
 
     # 5. 恢复后冷回读校验全部文件 SHA256
     verified: dict[str, str] = {}
-    for rel, info in files_meta.items():
-        dst = bundles2_dir / rel
+    for rel, _src, dst, exp_sha in validated_pairs:
         if not dst.is_file():
             raise RuntimeError(f"恢复后目标文件不存在：{dst}")
-        restored_sha = bundles.sha256_file(dst)
-        if restored_sha != info["sha256"]:
+        restored_sha = bundles.sha256_file(dst).lower()
+        if restored_sha != exp_sha:
             raise RuntimeError(
-                f"恢复后 SHA256 校验不匹配：{rel} (actual={restored_sha[:12]}, expected={info['sha256'][:12]})"
+                f"恢复后 SHA256 校验不匹配：{rel} (actual={restored_sha[:12]}, expected={exp_sha[:12]})"
             )
         verified[rel] = restored_sha
 

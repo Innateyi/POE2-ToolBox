@@ -6,7 +6,6 @@ Bundles2 读写、Oodle 解压校验、安全白名单打包与事务性冷读�
 """
 from __future__ import annotations
 
-import ctypes
 import hashlib
 import os
 import shutil
@@ -18,6 +17,10 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import config, safety
+
+EXTRACT_ONE_TIMEOUT = 120
+EXTRACT_BATCH_TIMEOUT = 180
+PATCH_BUNDLE3_TIMEOUT = 300
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -88,6 +91,7 @@ def extract_file(index_bin: Path, bundle_path: str, output_path: Path) -> Path:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=EXTRACT_ONE_TIMEOUT,
     )
     if proc.returncode != 0 or not output_path.is_file():
         raise RuntimeError(
@@ -146,6 +150,7 @@ def extract_files_batch(
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=EXTRACT_BATCH_TIMEOUT,
         )
 
         result: dict[str, bytes] = {}
@@ -171,42 +176,11 @@ def extract_files_batch(
 # 2. 纯 Python Oodle 解压与完整冷读回（用于 1.0.0c 整包深度校验）
 # =============================================================================
 def decompress_bundle_oodle(bundle_path: Path, oodle_dll: Path = config.OODLE_DLL) -> tuple[dict[str, int], bytes]:
-    oodle = ctypes.WinDLL(str(oodle_dll))
-    oodle.OodleLZ_Decompress.argtypes = [
-        ctypes.c_void_p, ctypes.c_ssize_t,
-        ctypes.c_void_p, ctypes.c_ssize_t,
-        ctypes.c_int, ctypes.c_int, ctypes.c_int,
-        ctypes.c_void_p, ctypes.c_ssize_t,
-        ctypes.c_void_p, ctypes.c_void_p,
-        ctypes.c_void_p, ctypes.c_ssize_t, ctypes.c_int,
-    ]
-    oodle.OodleLZ_Decompress.restype = ctypes.c_ssize_t
-
+    """统一复用 config.decompress_oodle_bundle（带完整 60B 头部与 chunk 越界校验）。"""
     data = Path(bundle_path).read_bytes()
+    out = config.decompress_oodle_bundle(data, oodle_dll_path=oodle_dll)
     uncomp_size, total_payload, head_payload = struct.unpack_from("<III", data, 0)
     enc, unk10, _u2, _p2, nchunks, chunk_size = struct.unpack_from("<IIQQII", data, 12)
-    chunk_sizes = struct.unpack_from(f"<{nchunks}I", data, 60)
-    payload_offset = 60 + 4 * nchunks
-    if payload_offset != 12 + head_payload:
-        raise ValueError(f"Bundle 头部偏移异常：{bundle_path}")
-
-    out = bytearray(uncomp_size)
-    out_buf = (ctypes.c_char * chunk_size)()
-    pos = payload_offset
-    out_pos = 0
-    for i, csz in enumerate(chunk_sizes):
-        expected = min(chunk_size, uncomp_size - out_pos)
-        comp = data[pos : pos + csz]
-        pos += csz
-        res = oodle.OodleLZ_Decompress(
-            comp, csz, out_buf, expected,
-            1, 0, 0, None, 0, None, None, None, 0, 3
-        )
-        if res != expected:
-            raise RuntimeError(f"Oodle 解压失败 ({bundle_path.name} chunk {i})：{res} != {expected}")
-        out[out_pos : out_pos + expected] = out_buf[:expected]
-        out_pos += expected
-
     meta = {
         "uncomp_size": uncomp_size,
         "total_payload": total_payload,
@@ -216,7 +190,7 @@ def decompress_bundle_oodle(bundle_path: Path, oodle_dll: Path = config.OODLE_DL
         "nchunks": nchunks,
         "chunk_size": chunk_size,
     }
-    return meta, bytes(out)
+    return meta, out
 
 
 def parse_index_tables(raw: bytes) -> tuple[list[tuple[str, int]], dict[int, tuple[int, int, int]]]:
@@ -333,11 +307,19 @@ def run_patch_bundle3(index_bin: Path, patch_zip: Path) -> str:
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=PATCH_BUNDLE3_TIMEOUT,
     )
     combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
     if proc.returncode != 0:
         raise RuntimeError(f"PatchBundle3 写入失败（退出码={proc.returncode}）：\n{combined.strip()}")
-    for bad_token in ("Unhandled exception", "FileNotFoundException", "Could not load", "Error:"):
+    for bad_token in (
+        "Unhandled exception",
+        "FileNotFoundException",
+        "FileNotFound:",
+        "Could not found file in Index:",
+        "Could not load",
+        "Error:",
+    ):
         if bad_token.lower() in combined.lower():
             raise RuntimeError(f"PatchBundle3 输出异常标记 ({bad_token})：\n{combined.strip()}")
     return combined
@@ -384,7 +366,8 @@ def apply_patch_entries_transactional(
     index_bin = game_dir / "Bundles2" / "_.index.bin"
     _old_bc, old_file_count = config.read_index_header_counts(index_bin)
 
-    # 3. 写前备份
+    # 3. 写前备份：若 skip_backup=True（如 [2] 刚创建过持久备份后紧接叠加物价），
+    # 仍在临时目录创建事务内回滚快照，确保无论任何模式写入失败都能 100% 自动回滚到事务前洁净状态！
     backup_info = None
     if not skip_backup:
         backup_info = backup_mod.create_pre_write_backup(
@@ -395,7 +378,17 @@ def apply_patch_entries_transactional(
 
     # 4 & 5. 打包 -> 写入 -> 冷读回校验；任何失败自动回滚
     with tempfile.TemporaryDirectory(prefix="poe2_tx_patch_") as tmp:
-        patch_zip = Path(tmp) / "safe_patch.zip"
+        tmp_dir = Path(tmp)
+        ephemeral_backup_info = None
+        if backup_info is None:
+            ephemeral_backup_info = backup_mod.create_pre_write_backup(
+                game_dir,
+                operation_name=f"{operation_name}_tx_ephemeral",
+                backup_root=tmp_dir / "tx_rollback",
+            )
+        rollback_target = backup_info if backup_info is not None else ephemeral_backup_info
+
+        patch_zip = tmp_dir / "safe_patch.zip"
         build_safe_patch_zip(normalized_entries, patch_zip)
 
         try:
@@ -427,13 +420,15 @@ def apply_patch_entries_transactional(
                 raise RuntimeError("模拟冷读回校验失败（测试自动回滚）")
 
         except Exception as exc:
-            if backup_info is not None:
+            if rollback_target is not None:
                 backup_mod.restore_backup(
-                    Path(backup_info["backup_dir"]),
+                    Path(rollback_target["backup_dir"]),
                     game_dir,
                     process_names_override=process_names_override,
+                    allow_version_mismatch=True,
                 )
-            raise RuntimeError(f"写入或冷读回校验失败（已自动回滚）：{exc}") from exc
+                raise RuntimeError(f"写入或冷读回校验失败（已自动回滚）：{exc}") from exc
+            raise RuntimeError(f"写入或冷读回校验失败（无可用回滚点）：{exc}") from exc
 
     # 7. 成功后再滚动清理同版本旧覆盖快照（即使命中重复快照也清理更早的孤儿旧覆盖快照）
     pruned: list[str] = []

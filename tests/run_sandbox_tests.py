@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-POE2 国际服全能补丁工具箱 —— 强制 8 项沙箱验收测试套件。
-- 严格只在独立临时沙箱目录运行，绝不触碰任何真实游戏目录
+POE2 国际服全能补丁工具箱 —— 10 项强制沙箱验收测试套件。
+- 严格只在独立临时沙箱目录运行，绝不触碰任何真实游戏目录与真实文档目录
 - 支持通过环境变量指定测试基线素材路径：
   POE2_TEST_VANILLA_DIR / POE2_TEST_ADA_DIR / POE2_TEST_ORIG_FILES_DIR / POE2_TEST_REAL_GAME_DIR
-- 覆盖全部 8 项强制验收门禁并输出详尽实测证据
+- 覆盖全部 10 项强制验收门禁并输出详尽实测证据
 """
 from __future__ import annotations
 
@@ -248,15 +248,28 @@ def test_2_safety_whitelist_and_process_guard(sandbox_root: Path) -> str:
     assert bundles.sha256_file(idx_path) == idx_sha_before, "违禁测试后 _.index.bin 遭到修改！"
     assert not sb_backups.exists(), "违禁测试拦截前不应创建任何备份！"
 
-    # 2D. 进程锁测试：POE2 或 Steam 运行时必须抛 ProcessRunningError
-    for proc_name in ("PathOfExileSteam.exe", "steam.exe"):
+    # 2D. 进程锁测试：POE2 运行时拦截；日常待机 Steam (StateFlags=4) 放行；Steam 正在下载更新 (StateFlags=1048580) 拦截
+    try:
+        safety.assert_safe_to_write(sb_game, process_names_override={"PathOfExileSteam.exe"})
+        raise AssertionError("进程 PathOfExileSteam.exe 运行时未被拦截")
+    except safety.ProcessRunningError:
+        pass
+    # 日常待机 steam.exe 应放行（无需退出 Steam）
+    safety.assert_safe_to_write(sb_game, process_names_override={"steam.exe"})
+    # Steam 正在校验完整性 (StateFlags=131076 = 4|131072) 必须拦截
+    acf_p = sb_game.parent.parent / "appmanifest_2694490.acf"
+    orig_acf = acf_p.read_text(encoding="utf-8")
+    try:
+        acf_p.write_text(orig_acf.replace('"buildid"', '"StateFlags"\t\t"131076"\n\t"buildid"'), encoding="utf-8")
         try:
-            safety.assert_safe_to_write(sb_game, process_names_override={proc_name})
-            raise AssertionError(f"进程 {proc_name} 运行时未被拦截")
+            safety.assert_safe_to_write(sb_game, process_names_override={"steam.exe"})
+            raise AssertionError("Steam 正在校验完整性时未被拦截")
         except safety.ProcessRunningError:
             pass
+    finally:
+        acf_p.write_text(orig_acf, encoding="utf-8")
 
-    return f"全部 {len(forbidden_paths)} 类违禁路径(含 .tdt/.datcl64/新字体/路径穿越)三层硬拦截且零文件写入；进程锁对 POE2/Steam 均精准拦截"
+    return f"全部 {len(forbidden_paths)} 类违禁路径(含 .tdt/.datcl64/新字体/路径穿越)三层硬拦截且零文件写入；POE2/Steam活跃校验精准拦截，日常待机Steam免退放行"
 
 
 # =============================================================================
@@ -306,7 +319,7 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     assert bundles.sha256_bytes(ext[fonts.BUNDLE_FONT_SLOT_D]) == reg_sha
     assert bundles.sha256_bytes(ext[fonts.BUNDLE_FONT_SLOT_E]) == sb_sha
     assert fonts.inspect_uisettings_font_state(ext[fonts.BUNDLE_UI_TC])["is_sarasa_active"]
-    assert fonts.inspect_uisettings_font_state(ext[fonts.BUNDLE_UI_CONSOLE])["is_sarasa_active"]
+    assert fonts.inspect_uisettings_font_state(ext[fonts.BUNDLE_UI_CONSOLE], is_console=True)["is_sarasa_active"]
     assert bundles.sha256_bytes(ext["data/balance/traditional chinese/mappins.datc64"]) == meta["verify_entries"]["data/balance/traditional chinese/mappins.datc64"]["sha256"]
     assert not datc64.inspect_sanctum_room_types(ext["data/balance/traditional chinese/sanctumroomtypes.datc64"])["needs_fix"]
     assert csd.audit_csd_missing_tc(ext["data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd"])["missing_tc_count"] == 0
@@ -330,9 +343,9 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     assert res_b["status"] == "ok"
     assert not (sb_ada / "Bundles2" / "LibGGPK3").exists(), "覆盖后残留 LibGGPK3 应被清理（且已安全备份）"
     assert res_b["backup"]["had_libggpk3"] is True
-    assert len(res_b["verified_entries"]) == 10
+    assert len(res_b["verified_entries"]) == 15
 
-    # 3C. 事务性回滚验证：模拟冷读回校验失败时自动回滚回 1217 原版
+    # 3C. 事务性回滚验证：模拟冷读回校验失败时自动回滚回 1217 原版（含 skip_backup=True 临时回滚快照）
     sb_rb = _make_steam_sandbox(
         sandbox_root, "t3c_rollback", source_bundles_dir=VANILLA_1217_DIR, buildid="27464856"
     )
@@ -347,6 +360,23 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
             force_verify_failure_for_test=True,
         )
         raise AssertionError("模拟冷读回失败应抛出异常")
+    except RuntimeError as exc:
+        assert "自动回滚" in str(exc)
+    assert bundles.sha256_file(sb_rb / "Bundles2" / "_.index.bin") == orig_idx_sha
+    assert bundles.sha256_file(sb_rb / "Bundles2" / "Tiny.V0.1.bundle.bin") == orig_tiny_sha
+
+    # 3D. skip_backup=True 事务失败仍必须通过 ephemeral tx_rollback 完整还原！
+    try:
+        bundles.apply_patch_entries_transactional(
+            sb_rb,
+            {fonts.BUNDLE_FONT_SLOT_D: (config.ASSETS_FONTS_DIR / fonts.FONT_REG_FILENAME).read_bytes()},
+            operation_name="skip_backup_rollback_test",
+            backup_root=sandbox_root / "t3d_backups",
+            skip_backup=True,
+            process_names_override=set(),
+            force_verify_failure_for_test=True,
+        )
+        raise AssertionError("skip_backup=True 模拟校验失败应抛异常")
     except RuntimeError as exc:
         assert "自动回滚" in str(exc)
     assert bundles.sha256_file(sb_rb / "Bundles2" / "_.index.bin") == orig_idx_sha
@@ -507,14 +537,15 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     assert post_entries[logbook_path] == f"{by_path[logbook_path].name} [5C]", post_entries[logbook_path]
     # 不可交易任务物品必须彻底跳过标价并清除历史残留标签
     assert post_entries[quest_breachstone_path] == by_path[quest_breachstone_path].name, post_entries[quest_breachstone_path]
-    # 严禁任何旧 =价格 或 叠字 `] [`
+    # 严禁任何旧 =价格 或 叠字 `] [`（剥离单个 [L1]~[L4] 阶位标签后必须且仅有一个价格方括号）
     for p in (
         exalted_path, regal_path, chaos_path, divine_path, mirror_path,
         sample_essence.metadata_path, breachstone_path, audience_path, logbook_path,
     ):
         nm = post_entries[p]
         assert "=" not in nm, f"旧 =价格 残留：{nm}"
-        assert "] [" not in nm or re.search(r"\[L[1-4]\] \[", nm), f"疑似叠字：{nm}"
+        nm_no_tier = re.sub(r"\[L[1-4]\]", "", nm, count=1)
+        assert "] [" not in nm_no_tier and nm_no_tier.count("[") == 1, f"疑似价格叠字：{nm}"
 
     # 校验精华 [L1]~[L4] 完整保留
     ess_tag = re.search(r"\[L[1-4]\]", sample_essence.name).group(0)
@@ -621,8 +652,76 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
     sb_cache = sandbox_root / "t6_cache"
     idx_bin = sb_game / "Bundles2" / "_.index.bin"
 
+    needed_orig_rels = [
+        fonts.BUNDLE_UI_TC,
+        fonts.BUNDLE_UI_CONSOLE,
+        "data/balance/mappins.datc64",
+        "data/balance/traditional chinese/mappins.datc64",
+        "data/balance/sanctumroomtypes.datc64",
+        "data/balance/traditional chinese/sanctumroomtypes.datc64",
+        "data/balance/worldareas.datc64",
+        "data/balance/traditional chinese/worldareas.datc64",
+        "data/balance/baseitemtypes.datc64",
+        "data/balance/traditional chinese/baseitemtypes.datc64",
+        "data/balance/passiveskills.datc64",
+        "data/balance/traditional chinese/passiveskills.datc64",
+        "data/balance/activeskills.datc64",
+        "data/balance/traditional chinese/activeskills.datc64",
+        "data/balance/keywordpopups.datc64",
+        "data/balance/traditional chinese/keywordpopups.datc64",
+        "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd",
+    ]
+    extracted_fallback: dict[str, bytes] = {}
+    using_fallback = not (ORIG_FILES_DIR and (ORIG_FILES_DIR / "data" / "balance" / "traditional chinese" / "sanctumroomtypes.datc64").is_file())
+    if using_fallback:
+        src_index_for_orig = (
+            REAL_GAME_DIR / "Bundles2" / "_.index.bin"
+            if (REAL_GAME_DIR is not None and (REAL_GAME_DIR / "Bundles2" / "_.index.bin").is_file())
+            else (VANILLA_1217_DIR / "_.index.bin")
+        )
+        extracted_fallback = bundles.extract_files_batch(
+            src_index_for_orig,
+            needed_orig_rels,
+        )
+
     def _orig(rel: str) -> bytes:
+        if using_fallback:
+            return extracted_fallback[rel]
         return (ORIG_FILES_DIR / rel.replace("/", os.sep)).read_bytes()
+
+    # 若使用回退提取文件，先把 UI XML / mappins / eviscerate.csd 还原为“官版大更新未修复”态，真实端到端测试跨版本修复！
+    ui_tc_raw = _orig(fonts.BUNDLE_UI_TC)
+    ui_con_raw = _orig(fonts.BUNDLE_UI_CONSOLE)
+    mp_tc_raw = _orig("data/balance/traditional chinese/mappins.datc64")
+    evis_raw = _orig("data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd")
+    if using_fallback:
+        # Strip Sarasa fonts back to official Noto Sans CJK TC & remove InstalledFont slots
+        for is_con, raw_xml in ((False, ui_tc_raw), (True, ui_con_raw)):
+            xt = fonts._decode_xml_utf16(raw_xml)
+            xt = re.sub(r"<InstalledFont\b[^>]*FZFWZhuZiAOldMincho-[DE]\.ttf[^>]*/>\s*", "", xt, flags=re.IGNORECASE)
+            xt = xt.replace(fonts.SARASA_SB_TYPEFACE, "Noto Sans CJK TC Bold")
+            xt = xt.replace(fonts.SARASA_REG_TYPEFACE, "Noto Sans CJK TC")
+            if is_con:
+                ui_con_raw = b"\xff\xfe" + xt.encode("utf-16-le")
+            else:
+                ui_tc_raw = b"\xff\xfe" + xt.encode("utf-16-le")
+        # Strip [奖励] suffixes from mappins name column so apply_mappins_rewards must dynamically re-add >= 60 tags!
+        mp_ed = datc64.DatC64Editor(mp_tc_raw, "mappins.datc64")
+        mp_rules = json.loads((config.ASSETS_RULES_DIR / "mappins_rewards.json").read_text(encoding="utf-8"))
+        name_col_mp = int(mp_rules["reference_columns"]["name"])
+        for r in range(mp_ed.rc):
+            s = mp_ed.get_str(r, name_col_mp)
+            if s and ("[" in s or "【" in s):
+                cleaned_s = re.sub(r"\s*(?:\[[^\]]+\]|【[^】]+】)\s*", "", s).strip()
+                mp_ed.set_str(r, name_col_mp, cleaned_s)
+        mp_tc_raw = mp_ed.to_bytes()
+        # Strip Traditional Chinese lang blocks from eviscerate.csd so CSD repair must fill them back!
+        ev_text = csd.decode_csd(evis_raw)
+        ev_secs = csd.split_csd_sections(ev_text)
+        for sec in ev_secs:
+            if sec["type"] == "description":
+                sec["lang_blocks"] = [(lg, ls) for lg, ls in sec["lang_blocks"] if lg != "Traditional Chinese"]
+        evis_raw = csd.encode_csd(csd.render_csd_sections(ev_secs))
 
     # 构造折叠 1 元组 Bug 的 sanctumroomtypes（基于官版 TC，将每行 4 元组折叠为逗号拼接的 1 元组！）
     sr_orig = _orig("data/balance/traditional chinese/sanctumroomtypes.datc64")
@@ -658,10 +757,10 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
     fake_incompat_em = struct.pack("<I", 10) + (b"\x00" * (10 * 64)) + (b"\xbb" * 8) + (b"\x00" * 32)
 
     fixture_entries = {
-        fonts.BUNDLE_UI_TC: _orig(fonts.BUNDLE_UI_TC),
-        fonts.BUNDLE_UI_CONSOLE: _orig(fonts.BUNDLE_UI_CONSOLE),
+        fonts.BUNDLE_UI_TC: ui_tc_raw,
+        fonts.BUNDLE_UI_CONSOLE: ui_con_raw,
         "data/balance/mappins.datc64": _orig("data/balance/mappins.datc64"),
-        "data/balance/traditional chinese/mappins.datc64": _orig("data/balance/traditional chinese/mappins.datc64"),
+        "data/balance/traditional chinese/mappins.datc64": mp_tc_raw,
         "data/balance/sanctumroomtypes.datc64": _orig("data/balance/sanctumroomtypes.datc64"),
         "data/balance/traditional chinese/sanctumroomtypes.datc64": collapsed_sanctum,
         "data/balance/worldareas.datc64": wa_en,
@@ -675,9 +774,7 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
         "data/balance/keywordpopups.datc64": _orig("data/balance/keywordpopups.datc64"),
         "data/balance/traditional chinese/keywordpopups.datc64": _orig("data/balance/traditional chinese/keywordpopups.datc64"),
         "data/balance/traditional chinese/endgamemaps.datc64": fake_incompat_em,
-        "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": _orig(
-            "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd"
-        ),
+        "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": evis_raw,
     }
     _raw_patchbundle3_for_fixture(idx_bin, fixture_entries)
 
@@ -739,7 +836,7 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
     assert bundles.sha256_bytes(post[fonts.BUNDLE_FONT_SLOT_D]) == reg_sha
     assert bundles.sha256_bytes(post[fonts.BUNDLE_FONT_SLOT_E]) == sb_sha
     assert fonts.inspect_uisettings_font_state(post[fonts.BUNDLE_UI_TC])["is_sarasa_active"]
-    assert fonts.inspect_uisettings_font_state(post[fonts.BUNDLE_UI_CONSOLE])["is_sarasa_active"]
+    assert fonts.inspect_uisettings_font_state(post[fonts.BUNDLE_UI_CONSOLE], is_console=True)["is_sarasa_active"]
     assert not datc64.inspect_sanctum_room_types(post["data/balance/traditional chinese/sanctumroomtypes.datc64"])["needs_fix"]
     assert csd.audit_csd_missing_tc(post["data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd"])["missing_tc_count"] == 0
     assert price_engine.baseitems_look_price_patched(post[price_engine.BUNDLE_TC_BASEITEMS]) is True
@@ -900,7 +997,7 @@ def test_8_backup_rolling_retention(sandbox_root: Path) -> str:
 
 
 # =============================================================================
-# 门禁 9：内置 5 档混合过滤器生成、107 项模拟校验、增量音效部署与安全卸载测试
+# 门禁 9：内置 5 档 AA 混合过滤器生成、WCAG/模拟掉落校验、SHA256自改语音保护与安全卸载测试
 # =============================================================================
 def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     sb_docs = sandbox_root / "t9_poe2_docs"
@@ -908,17 +1005,20 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     sb_cfg = sandbox_root / "t9_config.json"
     sb_docs.mkdir(parents=True, exist_ok=True)
 
-    # 预先放入用户自建过滤器与自建音效，验证绝不被覆盖或误删
+    # 预先放入用户自建过滤器、旧版托管遗留(POE2_Mix_1 + mix_sfx/divine.mp3)与用户自定义音效
     user_filter = sb_docs / "MyCustom_Filter.filter"
     user_filter.write_text("# user custom filter\nShow\n", encoding="utf-8")
-    user_sfx_dir = sb_docs / "mix_sfx"
-    user_sfx_dir.mkdir(parents=True, exist_ok=True)
-    user_custom_mp3 = user_sfx_dir / "my_user_custom_sound.mp3"
-    user_custom_mp3.write_bytes(b"USER_CUSTOM_MP3_DATA")
+    (sb_docs / "POE2_Mix_1_剧情开荒.filter").write_text("# POE2 1.0 优化混合过滤器\nShow\n", encoding="utf-8")
+    old_sfx_dir = sb_docs / "mix_sfx"
+    old_sfx_dir.mkdir(parents=True, exist_ok=True)
+    orig_divine_bytes = (config.ASSETS_FILTER_DIR / "AA音效" / "神圣石.mp3").read_bytes()
+    (old_sfx_dir / "divine.mp3").write_bytes(orig_divine_bytes)
+    user_custom_old_mp3 = old_sfx_dir / "my_user_custom_sound.mp3"
+    user_custom_old_mp3.write_bytes(b"USER_CUSTOM_MP3_DATA")
 
-    # 9A. 校验内置资产完整性 + 首轮生成、107 项校验与全量部署（离线快照兜底）
+    # 9A. 校验内置资产完整性 + 首轮生成、WCAG/模拟掉落校验与全量部署（离线快照兜底）
     assets_st = filter_engine.inspect_filter_assets()
-    assert assets_st["ok"] is True and assets_st["sfx_count"] >= 148, f"内置过滤资产异常: {assets_st}"
+    assert assets_st["ok"] is True and assets_st["sfx_count"] == 146 and assets_st["sfx_folder"] == "AA音效", f"内置过滤资产异常: {assets_st}"
 
     res1 = filter_engine.install_filters_and_audio(
         filter_dir=sb_docs,
@@ -929,12 +1029,18 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     )
     assert res1["status"] == "ok"
     assert res1["filters_total"] == 5 and len(res1["filters_updated"]) == 5
-    assert res1["sfx_total"] >= 148 and res1["sfx_copied"] == res1["sfx_total"] and res1["sfx_skipped"] == 0
-    assert res1["sim_passed"] == res1["sim_total"] and res1["sim_total"] >= 100
+    assert res1["sfx_total"] == 146 and res1["sfx_copied"] == 146 and res1["sfx_skipped"] == 0
+    assert res1["sim_passed"] == res1["sim_total"] and res1["sim_total"] >= 150
+    assert res1["legacy_filters_removed"] == ["POE2_Mix_1_剧情开荒.filter"]
+    assert res1["legacy_sfx_removed"] == 1
+    assert not (sb_docs / "POE2_Mix_1_剧情开荒.filter").exists()
+    assert not (old_sfx_dir / "divine.mp3").exists()
     assert user_filter.read_text(encoding="utf-8") == "# user custom filter\nShow\n"
-    assert user_custom_mp3.read_bytes() == b"USER_CUSTOM_MP3_DATA"
+    assert user_custom_old_mp3.read_bytes() == b"USER_CUSTOM_MP3_DATA"
 
-    # 9B. 二次部署验证增量跳过（全部 5 档过滤器与 148 项 MP3 均零重复写入）
+    # 9B. 玩家自定义替换 AA音效/神圣石.mp3，二次部署验证增量跳过 + SHA256 自动保护不覆盖！
+    custom_divine = b"ID3_USER_CUSTOM_DIVINE_MP3_BYTES_999"
+    (sb_docs / "AA音效" / "神圣石.mp3").write_bytes(custom_divine)
     res2 = filter_engine.install_filters_and_audio(
         filter_dir=sb_docs,
         cache_root=sb_cache,
@@ -943,7 +1049,9 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
         quiet=True,
     )
     assert len(res2["filters_updated"]) == 0 and len(res2["filters_unchanged"]) == 5
-    assert res2["sfx_copied"] == 0 and res2["sfx_skipped"] == res1["sfx_total"]
+    assert res2["sfx_copied"] == 0 and res2["sfx_skipped"] == 145
+    assert res2["sfx_user_preserved"] == ["神圣石.mp3"]
+    assert (sb_docs / "AA音效" / "神圣石.mp3").read_bytes() == custom_divine
 
     # 9C. 开关自动同步配置写入 config.json
     assert filter_engine.is_auto_sync_enabled(sb_cfg) is True
@@ -952,17 +1060,21 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     filter_engine.set_auto_sync_enabled(True, sb_cfg)
     assert filter_engine.is_auto_sync_enabled(sb_cfg) is True
 
-    # 9D. 安全卸载：仅删本工具箱 5 档与 148 项 MP3，完整保留用户自建过滤与自建音效
+    # 9D. 安全卸载：仅删本工具箱 5 档 AA_*.filter 与 145 项官方语音，完整保留自建过滤与玩家自改的神圣石.mp3！
     ures = filter_engine.uninstall_managed_filters_and_audio(
         filter_dir=sb_docs,
+        cache_root=sb_cache,
         config_path=sb_cfg,
     )
     assert ures["status"] == "uninstalled"
     assert len(ures["removed_filters"]) == 5
-    assert ures["removed_sfx_count"] == res1["sfx_total"]
-    assert user_filter.is_file() and user_custom_mp3.is_file(), "卸载误删了用户自建文件！"
+    assert ures["removed_sfx_count"] == 145
+    assert ures["preserved_custom_sfx"] == ["神圣石.mp3"]
+    assert (sb_docs / "AA音效" / "神圣石.mp3").read_bytes() == custom_divine
+    assert user_filter.is_file() and user_custom_old_mp3.is_file(), "卸载误删了用户自建文件！"
 
-    # 9E. 验证非交互 CLI 参数 `--sync-filters --filter-dir <sb_docs> --snapshot-only --json`
+    # 9E. 验证非交互 CLI 参数 `--sync-filters --filter-dir <sb_docs> --cache-root <sb_cache> --snapshot-only --json`
+    #     使用 --cache-root 严格隔离，绝不污染工具箱真实 cache/filter_install_state.json！
     proc = subprocess.run(
         [
             str(config.PYTHON_EXE),
@@ -970,6 +1082,8 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
             "--sync-filters",
             "--filter-dir",
             str(sb_docs),
+            "--cache-root",
+            str(sb_cache),
             "--snapshot-only",
             "--json",
         ],
@@ -982,15 +1096,16 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     assert proc.returncode == 0, f"CLI --sync-filters 失败: {proc.stdout}\n{proc.stderr}"
     cli_out = json.loads(proc.stdout)
     assert cli_out["status"] == "ok" and cli_out["filters_total"] == 5
+    assert cli_out["sfx_user_preserved"] == ["神圣石.mp3"]
 
     return (
-        f"5档过滤生成+107项校验({res1['sim_passed']}/{res1['sim_total']})、首轮部署{res1['sfx_total']}项音效、"
-        "二次增量零重复写盘、安全卸载保用户自建过滤、CLI --sync-filters 全部通过"
+        f"5档AA过滤生成+校验({res1['sim_passed']}/{res1['sim_total']})、146项中文语音同步、"
+        "旧版POE2_Mix/mix_sfx迁移清理、SHA256自改语音保护、CLI --sync-filters 沙箱隔离全部通过"
     )
 
 
 # =============================================================================
-# 门禁 10：GitHub 自更新白名单扩展（支持过滤器与 148 项 MP3，拒绝非法文件）
+# 门禁 10：GitHub 自更新白名单扩展（支持过滤器与 146 项 AA音效 MP3，拒绝非法文件）
 # =============================================================================
 def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
     allowed_cases = [
@@ -998,7 +1113,8 @@ def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
         "core/filter_vendor/build_filters.py",
         "assets/filter/filter_config.json",
         "assets/filter/docs/音效对照表.md",
-        "assets/filter/mix_sfx/divine.mp3",
+        "assets/filter/docs/本地过滤器与自定义语音指南.md",
+        "assets/filter/AA音效/神圣石.mp3",
         "assets/rules/missing_translations.json",
         "patches/1.0.0c/patch_meta.json",
     ]
@@ -1006,8 +1122,9 @@ def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
         assert updater.normalize_allowed_update_path(rel) is not None, f"合法白名单路径被误拒：{rel}"
 
     blocked_cases = [
-        "assets/filter/mix_sfx/evil.exe",
-        "assets/filter/mix_sfx/sub/divine.mp3",
+        "assets/filter/AA音效/evil.exe",
+        "assets/filter/AA音效/sub/神圣石.mp3",
+        "assets/filter/mix_sfx/divine.mp3",
         "assets/filter/evil.py",
         "assets/fonts/SarasaUiSC-Regular.ttf",
         "config.json",
@@ -1016,22 +1133,22 @@ def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
     for rel in blocked_cases:
         assert updater.normalize_allowed_update_path(rel) is None, f"非法路径未被白名单拦截：{rel}"
 
-    # 路径穿越必须抛 UpdateValidationError
-    for bad in ("assets/filter/../../evil.py", "../config.json"):
+    # 路径穿越与 NTFS ADS 必须抛 UpdateValidationError
+    for bad in ("assets/filter/../../evil.py", "../config.json", "core/evil.py:ads", "patches/../patch_meta.json"):
         try:
             updater.normalize_allowed_update_path(bad)
-            raise AssertionError(f"路径穿越未被拦截：{bad}")
+            raise AssertionError(f"路径穿越/非法字符未被拦截：{bad}")
         except updater.UpdateValidationError:
             pass
 
-    return f"自更新白名单放行 {len(allowed_cases)} 类合法过滤/音效/代码路径，严格拦截 {len(blocked_cases)} 类非法路径与路径穿越"
+    return f"自更新白名单放行 {len(allowed_cases)} 类合法过滤/AA音效/代码路径，严格拦截 {len(blocked_cases)} 类非法路径与穿越/ADS"
 
 
 def main() -> int:
     t_start = time.time()
     real_before = _stat_real_game_dir()
     print("=" * 78)
-    print("POE2 国际服全能补丁工具箱 —— 8 项强制沙箱验收测试")
+    print("POE2 国际服全能补丁工具箱 —— 10 项强制沙箱验收测试")
     print("=" * 78)
 
     tests = [
@@ -1043,8 +1160,8 @@ def main() -> int:
         ("6. 跨版本动态修复 [3] + 大更新只读审计 [4]", test_6_cross_version_repair_and_audit),
         ("7. 一键备份恢复（首次基线）& 仅清物价层", test_7_restore_baseline_and_clear_price_layer),
         ("8. 备份极简滚动保留（永久基线+单份最近覆盖前）", test_8_backup_rolling_retention),
-        ("9. 5档混合过滤器生成/校验/增量音效部署/安全卸载", test_9_filter_and_audio_integration),
-        ("10. GitHub自更新白名单（过滤器与148项MP3安全隔离）", test_10_updater_filter_whitelist),
+        ("9. 5档AA过滤生成/校验/SHA256自改语音保护/安全卸载", test_9_filter_and_audio_integration),
+        ("10. GitHub自更新白名单（过滤器与146项AA音效安全隔离）", test_10_updater_filter_whitelist),
     ]
 
     passed = 0
