@@ -46,9 +46,12 @@ BACKUPS_DIR: Path = TOOLBOX_ROOT / "backups"
 CACHE_DIR: Path = TOOLBOX_ROOT / "cache"
 REPORTS_DIR: Path = TOOLBOX_ROOT / "reports"
 CONFIG_PATH: Path = TOOLBOX_ROOT / "config.json"
+VERSION_PATH: Path = TOOLBOX_ROOT / "version.json"
 
+DEFAULT_GITHUB_REPO = "Innateyi/POE2-ToolBox"
 STEAM_POE2_APPID = "2694490"
 EXPECTED_1_0_0C_BUILDID = "27464856"
+EXPECTED_1_0_0C_COMPAT_BUILDIDS = ("27464856", "27491293")
 EXPECTED_1_0_0C_FILE_COUNT = 4915200
 
 
@@ -379,6 +382,7 @@ def detect_game_version(
 
     meta = load_patch_1_0_0c_meta()
     exp_buildid = str(meta["steam_buildid"])
+    compat_buildids = {exp_buildid} | {str(x) for x in meta.get("compatible_steam_buildids", []) if str(x).strip()}
     exp_file_count = int(meta["index_file_count"])
     exp_bi = meta["baseitemtypes_signature"]
 
@@ -394,8 +398,9 @@ def detect_game_version(
     bi_msha = str(baseitems_sig["metadata_paths_sha256"]) if baseitems_sig and "metadata_paths_sha256" in baseitems_sig else None
 
     reasons: list[str] = []
-    if buildid is not None and buildid != exp_buildid:
-        reasons.append(f"Steam buildid 不匹配：当前 {buildid}，1.0.0c 预期 {exp_buildid}")
+    if buildid is not None and buildid not in compat_buildids:
+        compat_label = "/".join(sorted(compat_buildids))
+        reasons.append(f"Steam buildid 不匹配：当前 {buildid}，1.0.0c 兼容版本 {compat_label}")
     if file_count != exp_file_count:
         reasons.append(f"_.index.bin 文件总数不匹配：当前 {file_count}，1.0.0c 预期 {exp_file_count}")
     if bi_rc is not None and bi_rc != int(exp_bi["row_count"]):

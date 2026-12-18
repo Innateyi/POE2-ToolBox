@@ -27,6 +27,7 @@
    - **`[5]` 单独注入/修复更纱黑体**：支持双字重内嵌、UI XML 动态改写、当前用户级 HKCU 无 UAC 静默装字体，及内置字体缺失时从官方 `be5invis/Sarasa-Gothic` Release 自动下载校验。
    - **`[6]` 极简滚动备份与一键恢复 / 仅清物价层**：每个游戏版本（按 `buildid` 区分）永久保护 1 份「首次基线」+ 仅保留 1 份「最近覆盖前」；支持完整恢复或仅清除物价层（保留汉化与更纱黑体）。
    - **`[7]` 环境、游戏路径与字体自检/修复**。
+   - **`[8]` 从 GitHub 实时更新工具箱 / 规则库 / 补丁底板**：一键从 `Innateyi/POE2-ToolBox` 实时拉取最新源码、跨版本 JSON 规则库与兼容版本清单（支持国内镜像自动回退、代理配置、全量 JSON/Python 语法校验、安全白名单隔离、写前自动快照与失败/手动回滚，以及按需同步 GitHub Release 中的 `.bin` 底板并校验 SHA256）。
 
 ---
 
@@ -36,7 +37,8 @@
 
 ```text
 POE2-ToolBox/
-├── POE2补丁工具箱.bat              # 唯一主入口（UTF-8，双击运行，直接回车执行 [1]）
+├── POE2补丁工具箱.bat              # 唯一主入口（UTF-8，双击运行，直接回车执行 [1]，支持自更新自动重载）
+├── version.json                    # 工具箱版本号、默认 GitHub 更新仓库与更新说明
 ├── README.md                       # 本说明文档
 ├── README_使用说明.txt              # 离线纯文本说明
 ├── core/                           # 核心引擎模块
@@ -50,6 +52,7 @@ POE2-ToolBox/
 │   ├── price_engine.py             # 国际服实时通货物价([价格]5档彩色)+岛屿传言+仅清物价层
 │   ├── installer.py                # 选项 [2] 1.0.0c覆盖与选项 [3] 跨版本动态修复增强
 │   ├── audit.py                    # 选项 [4] 大更新只读差异与漏译审计
+│   ├── updater.py                  # 选项 [8] GitHub 实时自更新、SHA256校验与事务回滚
 │   ├── cli.py                      # 交互菜单与命令行入口
 │   └── price_vendor/               # 精简 POE2 国际服物价与岛屿传言脚本
 ├── assets/
@@ -67,6 +70,20 @@ POE2-ToolBox/
 ├── cache/                          # 同赛季物价缓存与洁净基线
 └── reports/                        # 只读大更新审计报告输出目录
 ```
+
+---
+
+## GitHub 实时更新说明（面向玩家 & 维护者）
+
+- **玩家日常更新**：打开 `POE2补丁工具箱.bat` 选择 **`[8]`** 即可一键检查并同步最新版（也可在命令行运行 `POE2补丁工具箱.bat --check-update` / `--update`）。
+  - **绝对不碰用户数据**：自更新严格白名单隔离，绝不覆盖 `config.json`、`backups/`、`cache/`、`reports/`、`runtime/`、`assets/fonts/`。
+  - **国内网络友好**：默认 `auto` 模式（直连优先，超时自动回退内置加速镜像），也支持在 `[8] -> [4]` 中自定义代理或镜像前缀；所有文件落地前均执行 ZIP 完整性、Python 语法、JSON 解析与 SHA256 强校验。
+  - **随时回滚**：每次更新前自动快照到 `backups/_toolbox_self_update_prev/`，异常自动回滚，也可在 `[8] -> [R]` 一键还原。
+- **维护者发布新版流程**：
+  1. **仅更新代码 / 跨版本规则库 / 兼容热修 `buildid`**：递增 `version.json` 的 `toolbox_version` 并 `git push` 到 `main` 分支，所有玩家在 `[8]` 几秒内即可热更新完成。
+  2. **同时更新了大体积底板 `.bin`（如新赛季/新整合底板）**：
+     - 先运行 `.\POE2补丁工具箱.bat --export-release-dir .\release_upload` 导出并校验 `patch_meta.json`、`_.index.bin`、`Tiny.V0.1.bundle.bin` 与 `SHA256SUMS.txt`；
+     - 推送 `main` 后在 GitHub 创建一个新 Release，将上述 3 个附件上传到 Release Assets；玩家选 `[8]` 时会自动检测到新底板并按需下载 + 校验 SHA256。
 
 ---
 

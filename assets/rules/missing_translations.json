@@ -246,7 +246,8 @@
     "passiveskills.datc64": {
       "ref_id_col": 0,
       "ref_val_cols": [
-        50
+        50,
+        492
       ],
       "entries": [
         {
@@ -272,6 +273,210 @@
           "en": "Perpetual Motion",
           "cn": "永动机",
           "ref_col": 50
+        },
+        {
+          "id": "QuestFlagRewardPassiveCroneDropUsed",
+          "en": "Find Beira in Clearfell",
+          "cn": "在克里费尔找到贝拉",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSpiritDraught1Used",
+          "en": "Find the King in the Mists in Freythorn",
+          "cn": "在茂棘深林找到迷雾之王",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveManorGargoyleUsed",
+          "en": "Find Candlemass in Ogham Manor",
+          "cn": "在欧甘庄园找到烛火雕像",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveMedallion",
+          "en": "Find the Kabala Clan Relic in Keth or Sun Clan Relic in the Bone Pits",
+          "cn": "在克斯找到卡芭菈部族遗物，或在遗迹深坑找到烈日部族遗物",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveMedallionSerpentActive____",
+          "en": "Find the Kabala Clan Relic in Keth",
+          "cn": "在克斯找到卡芭菈部族遗物",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveMedallionHyenaActive",
+          "en": "Find the Sun Clan Relic in the Bone Pits",
+          "cn": "在遗迹深坑找到烈日部族遗物",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveKinarhaShrineActivated",
+          "en": "Find the Sisters of Garukhan shrine in the Spires of Deshar",
+          "cn": "在德莎尔的高塔找到格鲁坎的姐妹神龛",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSnakeLadyPotion_",
+          "en": "Find the source of the Orok poison in the Venom Crypts",
+          "cn": "在蛇毒地窟找到奥洛克毒素的来源",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSnakeLadyPotionUsed1",
+          "en": "Find the source of the Orok poison in the Venom Crypts",
+          "cn": "在蛇毒地窟找到奥洛克毒素的来源",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSnakeLadyPotionUsed2",
+          "en": "Find the source of the Orok poison in the Venom Crypts",
+          "cn": "在蛇毒地窟找到奥洛克毒素的来源",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSnakeLadyPotionUsed3",
+          "en": "Find the source of the Orok poison in the Venom Crypts",
+          "cn": "在蛇毒地窟找到奥洛克毒素的来源",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSoulCoreConsumableUsed",
+          "en": "Find Blackjaw in Jiquani's Machinarium",
+          "cn": "在佳华尼的机械迷城找到遗世的黑颚",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveSpiritDraught2Used",
+          "en": "Find Ignagduk in the Azak Bog",
+          "cn": "在阿扎卡泥沼找到伊格纳杜克",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveAct4Totem",
+          "en": "Hunt the Great White One on Whakapanu Island",
+          "cn": "在瓦卡帕努岛猎杀巨白鲨",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveAct4KaomTotemUsed",
+          "en": "Hunt the Great White One on Whakapanu Island",
+          "cn": "在瓦卡帕努岛猎杀巨白鲨",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveAct4RakiataTotemUsed",
+          "en": "Hunt the Great White One on Whakapanu Island",
+          "cn": "在瓦卡帕努岛猎杀巨白鲨",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveNavaliCorpseActivated",
+          "en": "Find Navali in the Eye of Hinekora",
+          "cn": "在辛格拉之眼找到娜瓦莉",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo1_",
+          "en": "Complete Tawhoa's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成塔赫亚的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo1Used",
+          "en": "Complete Tawhoa's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成塔赫亚的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo1_2Used",
+          "en": "Complete Tawhoa's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成塔赫亚的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo2",
+          "en": "Complete Tasalio's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成塔萨里奥的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo2Used",
+          "en": "Complete Tasalio's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成塔萨里奥的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo2_2Used",
+          "en": "Complete Tasalio's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成塔萨里奥的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo3",
+          "en": "Complete Ngamahu's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成努葛玛呼的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo3Used",
+          "en": "Complete Ngamahu's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成努葛玛呼的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveTattoo3_2Used_",
+          "en": "Complete Ngamahu's trial in the Halls of the Dead",
+          "cn": "在亡者之境完成努葛玛呼的试炼",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveJusticeScaleActive",
+          "en": "Find the Goddess of Justice in Solitary Confinement",
+          "cn": "在遗世监禁找到正义女神",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveJusticeScaleActive1_",
+          "en": "Find the Goddess of Justice in Solitary Confinement",
+          "cn": "在遗世监禁找到正义女神",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveJusticeScaleActive2",
+          "en": "Find the Goddess of Justice in Solitary Confinement",
+          "cn": "在遗世监禁找到正义女神",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveWaterWheelVial-TitansHeadUsed",
+          "en": "Clear the blockage in the Cisterns",
+          "cn": "清除储水区的堵塞",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveGemcrustSkullUsed",
+          "en": "Explore the Blighted Crypt",
+          "cn": "探索菌潮地穴",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveLogbookQuestRune2Used_",
+          "en": "Complete Expedition Remnant encounters",
+          "cn": "完成先祖秘藏残片遭遇战",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveLogbookQuestRune3Used",
+          "en": "Complete Expedition Remnant encounters",
+          "cn": "完成先祖秘藏残片遭遇战",
+          "ref_col": 492
+        },
+        {
+          "id": "QuestFlagRewardPassiveLogbookQuestRune4Used__",
+          "en": "Complete Expedition Remnant encounters",
+          "cn": "完成先祖秘藏残片遭遇战",
+          "ref_col": 492
         }
       ]
     },
@@ -379,6 +584,18 @@
           "id": "ElementalFocusSupport",
           "en": "Supports any Skill that [Hit|Hits], causing it to deal more [ElementalDamage|Elemental damage] but be unable to inflict [ElementalAilments|Elemental Ailments].",
           "cn": "辅助任意能[Hit|击中]的技能，造成更高的[ElementalDamage|元素伤害]，但无法施加[ElementalAilments|元素异常状态]。",
+          "ref_col": 32
+        },
+        {
+          "id": "SevirasHungerSupport",
+          "en": "Supports [Strike|Strikes] you use yourself, providing them a powerful [VampiricBoost|Vampiric Boost] at the cost of inflicting [CorruptedBlood|Corrupted Blood] on you.\r\nCannot Support Skills used by [Minion|Minions].",
+          "cn": "辅助你使用的[Strike|打击]，使其获得强力的[VampiricBoost|吸血加持]，代价是对你施加[CorruptedBlood|腐化之血]。\r\n无法辅助[Minion|召唤生物]使用的技能。",
+          "ref_col": 32
+        },
+        {
+          "id": "AtzirisCommunionSupport",
+          "en": "Supports [Persistent] Skills, making them [Reservation|Reserve] Life instead of [Spirit]. Cannot Support Skills which create [Minion|Minions].",
+          "cn": "辅助[Persistent|永久性]技能，使其改为[Reservation|保留]生命而非[Spirit|精魂]。",
           "ref_col": 32
         }
       ]
@@ -658,6 +875,30 @@
           "en": "Siege Weapon",
           "cn": "攻城器械",
           "ref_col": 8
+        },
+        {
+          "id": "ChatSenderDev",
+          "en": "{0} (Dev)",
+          "cn": "{0} (开发者)",
+          "ref_col": 8
+        },
+        {
+          "id": "ChatSenderMod",
+          "en": "{0} (Mod)",
+          "cn": "{0} (管理员)",
+          "ref_col": 8
+        },
+        {
+          "id": "SteamPointsCostExceedsSteamWallet",
+          "en": "The cost of this pack exceeds the Steam Wallet limit. To purchase it with a set of smaller transactions, please contact support@grindinggear.com",
+          "cn": "该组合包的花费超出 Steam 钱包上限。如需分多次小额交易购买，请联系 support@grindinggear.com。",
+          "ref_col": 8
+        },
+        {
+          "id": "ChatBoxTo",
+          "en": "To",
+          "cn": "发给",
+          "ref_col": 8
         }
       ]
     },
@@ -769,6 +1010,84 @@
           "en": "Coffers",
           "cn": "宝匣",
           "ref_col": 8
+        },
+        {
+          "id": "ObjectDisplayTextDominusDominusLibraryCase",
+          "en": "[DNT-UNUSED] Forbbiden Bookcase",
+          "cn": "禁忌书架",
+          "ref_col": 8
+        },
+        {
+          "id": "InteractErrorDominusSecretPassage",
+          "en": "[DNT-UNUSED] You need 4 pieces of a medallion.",
+          "cn": "你需要 4 块纹章碎片。",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterMode",
+          "en": "[DNT-UNUSED] Price Check Stat Mode",
+          "cn": "查价词缀模式",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterModeDesc",
+          "en": "[DNT-UNUSED] Choose how price check fills stat values.<size:3>{\n}Range — fills Min and Max around the item value.<size:3>{\n}Min Only — fills only Min with the exact value.",
+          "cn": "选择查价时词缀数值的填充方式。<size:3>{\n}区间模式 — 围绕物品数值同时填充最小值与最大值。<size:3>{\n}仅最小值 — 仅将精确数值填入最小值。",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterModeRange",
+          "en": "[DNT-UNUSED] Range",
+          "cn": "区间",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterModeMinOnly",
+          "en": "[DNT-UNUSED] Min Only",
+          "cn": "仅最小值",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterRangeLowerRatio",
+          "en": "[DNT-UNUSED] Price Check Lower Range",
+          "cn": "查价下限比例",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterRangeLowerRatioDesc",
+          "en": "[DNT-UNUSED] Percentage applied below the stat value.",
+          "cn": "应用于词缀数值下限的百分比。",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterRangeUpperRatio",
+          "en": "[DNT-UNUSED] Price Check Upper Range",
+          "cn": "查价上限比例",
+          "ref_col": 8
+        },
+        {
+          "id": "PriceCheckStatFilterRangeUpperRatioDesc",
+          "en": "[DNT-UNUSED] Percentage applied above the stat value.",
+          "cn": "应用于词缀数值上限的百分比。",
+          "ref_col": 8
+        },
+        {
+          "id": "GamepadManageSkillSocketsModeTitle",
+          "en": "[DNT-UNUSED] Manage Socket Mode\r\n{0} to exit mode",
+          "cn": "管理插槽模式\r\n按 {0} 退出模式",
+          "ref_col": 8
+        },
+        {
+          "id": "SocketedAugmentHasNoEffect",
+          "en": "[DNT-UNUSED] Socketed Augments have no Effect",
+          "cn": "已镶嵌的增幅器不会生效",
+          "ref_col": 8
+        },
+        {
+          "id": "AutoLootCustomTargetEmpty",
+          "en": "[DNT-TENCENT-ONLY] Assign any currency",
+          "cn": "指定任意通货",
+          "ref_col": 16
         }
       ]
     },
@@ -1367,7 +1686,8 @@
       "ref_id_col": 0,
       "ref_val_cols": [
         12,
-        44
+        44,
+        164
       ],
       "entries": [
         {
@@ -1435,6 +1755,591 @@
           "en": "Garden Hedge Straight",
           "cn": "花园直篱",
           "ref_col": 12
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionCurrency/ExportGrandmaster",
+          "en": "<<xbox_button_a>> to export and send your current character to Grinding Gear Games staff for use in the Hall of Grandmasters unique map. For more information, visit www.pathofexile.com/grandmasters",
+          "cn": "按 <<xbox_button_a>> 导出并将你当前的角色发送给 Grinding Gear Games 工作人员，用于传奇地图“元帅殿堂”。欲了解更多信息，请访问 www.pathofexile.com/grandmasters",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionItemEffects/MicrotransactionApplyVisualIdentity",
+          "en": "<<xbox_button_a>> to select, then <<xbox_button_a>> on the item you wish to take the appearance from, then <<xbox_button_a>> on the item you wish to apply it to. The first item is destroyed but can later be recovered.",
+          "cn": "按 <<xbox_button_a>> 选中，接着在想要提取外观的物品上按 <<xbox_button_a>>，然后在想要应用外观的物品上按 <<xbox_button_a>>。第一件物品会被摧毁，但之后可以复原。",
+          "ref_col": 44
+        },
+        {
+          "id": "Metadata/Items/MicrotransactionItemEffects/MicrotransactionTrackingScrollofExoticItems",
+          "en": "Pin this scroll to display it in the social panel",
+          "cn": "固定此卷轴以在社交面板中展示",
+          "ref_col": 164
+        }
+      ]
+    },
+    "endgamemaps.datc64": {
+      "ref_id_col": null,
+      "ref_val_cols": [
+        32,
+        164,
+        172,
+        180
+      ],
+      "entries": [
+        {
+          "id": "",
+          "en": "Sprawling infrastructure of waste and water.",
+          "cn": "错综的水道绵延开来，输送着清水与污物。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "Corruption carpets the once-loved promenade.",
+          "cn": "曾经备受喜爱的步道，如今已被腐化覆盖。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "An audience long gone, yet the show must go on.",
+          "cn": "观众早已散尽，演出却仍要继续。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "Dreary ruins born of imposed suffering.",
+          "cn": "苦难强加于此，只留下一片凄凉废墟。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "Shadow oozes from the cracks of gilded glory.",
+          "cn": "阴影从镀金的辉煌之下，沿着裂缝渗出。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "A foul plague spreads among noble bones.",
+          "cn": "恶疫在贵族的骸骨间蔓延。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "Decadence built upon the backs of pious fools.",
+          "cn": "奢靡繁华，皆靠虔诚愚者的血汗堆砌。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "Skies as black as the wrathful water below.",
+          "cn": "天空与下方翻涌的怒涛一样漆黑。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "They march to their death, urged ever onward.",
+          "cn": "他们在一声声催促中走向死亡。",
+          "ref_col": 32
+        },
+        {
+          "id": "",
+          "en": "Eye of the Storm",
+          "cn": "风暴之眼",
+          "ref_col": 164
+        },
+        {
+          "id": "",
+          "en": "Within the storm, warriors can be seen, heard and feared.",
+          "cn": "风暴之中，战士的身影若隐若现，令人闻声丧胆。",
+          "ref_col": 172
+        },
+        {
+          "id": "",
+          "en": "Find and activate a Karui Beacon in a nearby Map to remove the Maelstrom and gain access to this Map.",
+          "cn": "在附近的地图中找到并激活卡鲁信标，驱散漩涡即可进入此地图。",
+          "ref_col": 180
+        },
+        {
+          "id": "",
+          "en": "Temporal Sandstorm",
+          "cn": "时空沙暴",
+          "ref_col": 164
+        },
+        {
+          "id": "",
+          "en": "The Temporal's tongue captures the ear of those vying for power.",
+          "cn": "时空之舌攫住了那些争权夺利者的耳朵。",
+          "ref_col": 172
+        },
+        {
+          "id": "",
+          "en": "Find and activate Temporal Tethers in nearby Maps to dispel the Sandstorm and gain access to this Map.",
+          "cn": "在附近的地图中找到并激活时空信标，驱散沙暴即可进入此地图。",
+          "ref_col": 180
+        },
+        {
+          "id": "",
+          "en": "Mansion in the Mists",
+          "cn": "迷雾豪邸",
+          "ref_col": 164
+        },
+        {
+          "id": "",
+          "en": "Dead litter the surrounding woods, their blood drained and taken.",
+          "cn": "周围的林间尸横遍野，鲜血已被抽干掠尽。",
+          "ref_col": 172
+        },
+        {
+          "id": "",
+          "en": "Lure nearby Draiocht Wisps to this Mansion to purge the evil surrounding it.\r\nDraiocht Wisps can be lured closer by completing Maps that they gather about.",
+          "cn": "将附近的德莱契鬼灵引诱至这座豪邸，净化笼罩其周围的邪恶。\r\n完成德莱契鬼灵聚集处的地图，即可将其引诱得更近。",
+          "ref_col": 180
+        },
+        {
+          "id": "",
+          "en": "Estazunti's Vault",
+          "cn": "埃斯塔祖提的宝库",
+          "ref_col": 164
+        },
+        {
+          "id": "",
+          "en": "Closed and forgotten to time, the Vault holds living secrets.",
+          "cn": "尘封于时光之外、早已被遗忘的宝库之中，藏着鲜活的秘密。",
+          "ref_col": 172
+        },
+        {
+          "id": "",
+          "en": "Find and activate a Vessel of Estazunti in one of the connected Maps to access the Sealed Vault.",
+          "cn": "在相连的某张地图中找到并激活埃斯塔祖提的容器，即可进入封印宝库。",
+          "ref_col": 180
+        }
+      ]
+    },
+    "gemtags.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "invocation",
+          "en": "[Invocation]",
+          "cn": "[Invocation|咒祈]",
+          "ref_col": 8
+        }
+      ]
+    },
+    "music.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        29
+      ],
+      "entries": [
+        {
+          "id": "Jukebox_A5Arena",
+          "en": "The Grand Arena",
+          "cn": "大竞技场",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Cellar",
+          "en": "The Undercroft",
+          "cn": "地下暗道",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Cemetery",
+          "en": "The Hallowed Tombs",
+          "cn": "圣洁墓所",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Cistern",
+          "en": "The Cisterns",
+          "cn": "储水区",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Cradle",
+          "en": "Cradle of the Nine",
+          "cn": "九子摇篮",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5DenOfPleasure",
+          "en": "Den of Pleasure",
+          "cn": "极乐之巢",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5DominusEstate",
+          "en": "Estate of the High Templar",
+          "cn": "神主庄园",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Estates",
+          "en": "Fallen Estates",
+          "cn": "堕落庄园",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Gardens",
+          "en": "Gardens of Cecilia",
+          "cn": "塞西莉亚花园",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Harbour",
+          "en": "Oriath Harbour",
+          "cn": "奥瑞亚港口",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5OpulentCrypt",
+          "en": "Blighted Crypt",
+          "cn": "菌潮地穴",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Plaza",
+          "en": "Plaza of Patrons",
+          "cn": "庇护者广场",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5ProcessionHalls",
+          "en": "The Procession Hall",
+          "cn": "仪仗大厅",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Rooftops",
+          "en": "Noble Terraces",
+          "cn": "贵族阳台",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Slums",
+          "en": "Slums of Theopolis",
+          "cn": "费欧普洛斯贫民窟",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Square",
+          "en": "Square of the Saviour",
+          "cn": "救世主广场",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Temples",
+          "en": "Eternal Pantheon",
+          "cn": "永恒神殿",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5ThraxBoss",
+          "en": "Thrax, Cyclops of Trarthus",
+          "cn": "特雷克斯，特拉特斯独眼巨人",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5RatKingBoss",
+          "en": "The Vermin Lord",
+          "cn": "毒虫领主",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5PaeliusBoss",
+          "en": "Paulius, Protector of the Nine",
+          "cn": "保利乌斯，九子护卫",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5ArmandoBoss",
+          "en": "Armando, the Showman",
+          "cn": "阿曼多，作秀大师",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5SiroBoss",
+          "en": "Siro, the Tortured Beast",
+          "cn": "西罗，苦痛野兽",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5OdygBoss",
+          "en": "Odyg, the Watch Sergeant",
+          "cn": "奥迪格，守夜军士",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5BlightedCoreBoss",
+          "en": "Heart of the Blight",
+          "cn": "菌潮之心",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5StatueBoss",
+          "en": "The Profane Colossus",
+          "cn": "亵渎巨像",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5HighPriestBoss",
+          "en": "Nero, Pontifex of Utopia",
+          "cn": "尼禄，乌托邦大祭司",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5UrseaBoss",
+          "en": "Ursea, Matron of the Slumborn",
+          "cn": "厄希亚，贫民窟主母",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5LumeriusBoss",
+          "en": "Lumerius, the Saviour",
+          "cn": "卢梅留斯，救世主",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5PhanosBoss",
+          "en": "Phanos, Last Disciple of Auria",
+          "cn": "法诺斯，奥莉亚的末代信徒",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A5Town",
+          "en": "The Hideaway",
+          "cn": "隐秘居所",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6AsalasDream",
+          "en": "Asala's Dream",
+          "cn": "艾萨拉之梦",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6BeastCorruption",
+          "en": "Corrupted Expanse",
+          "cn": "腐化荒原",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6BeastNexus",
+          "en": "Domain of the Beast",
+          "cn": "邪兽领域",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6CountessDream",
+          "en": "Oriana's Dream",
+          "cn": "奥莉安娜之梦",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6DoryanisDream",
+          "en": "Doryani's Dream",
+          "cn": "多里亚尼之梦",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6JadePalace",
+          "en": "Tavakai's Dream",
+          "cn": "塔瓦凯之梦",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6BeastBoss",
+          "en": "The Beast",
+          "cn": "邪兽",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6AsalaBoss",
+          "en": "Asala, the Divine Sekhema",
+          "cn": "艾萨拉，神圣丝克玛",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6CountessBoss",
+          "en": "Oriana, the Fractured",
+          "cn": "奥莉安娜，破碎之人",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6DoryaniBoss",
+          "en": "Doryani,  the Prodigium",
+          "cn": "多里亚尼，奇智之才",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6TavakaiBoss",
+          "en": "Tavakai, the Ngakuramakoi",
+          "cn": "塔瓦凯，纳库雷默柯",
+          "ref_col": 29
+        },
+        {
+          "id": "Jukebox_A6Town",
+          "en": "All That Remains",
+          "cn": "仅存之物",
+          "ref_col": 29
+        }
+      ]
+    },
+    "flavourtext.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        10
+      ],
+      "entries": [
+        {
+          "id": "FourUniqueGlovesStr9",
+          "en": "The Cyclops of Trarthus became the star\r\nof the Oriath Arena, but he was merely\r\nbiding his time, waiting for his chance...",
+          "cn": "特拉特斯独眼巨人成为了奥瑞亚大竞技场的明星，\r\n但他不过是在蛰伏待机，等待属于自己的时机……",
+          "ref_col": 10
+        }
+      ]
+    },
+    "npcs.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "Metadata/Monsters/BoneCultists/BoneCultists_Shield/BoneCultistShieldBoss",
+          "en": "Og, the Mangler",
+          "cn": "奥格，肢解凶徒",
+          "ref_col": 8
+        }
+      ]
+    },
+    "charactertextaudio.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        8
+      ],
+      "entries": [
+        {
+          "id": "Str4b_Gameplay_A5_12_09.",
+          "en": "No doubt this was stolen.",
+          "cn": "毫无疑问，这是偷来的。",
+          "ref_col": 8
+        }
+      ]
+    },
+    "npctalkdialoguetextaudio.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        24
+      ],
+      "entries": [
+        {
+          "id": "RogA4_PearlQuest_B1=a",
+          "en": "Hmm. I've an idea. I know I've got something around here that'd fit that nicely...",
+          "cn": "嗯，我有个主意。我这儿肯定有件正合适的东西……",
+          "ref_col": 24
+        },
+        {
+          "id": "TujenA4_KanuBetrayal_B2_DexInt4_a1",
+          "en": "Huh... hadn't considered that.",
+          "cn": "唔……我倒没想过这点。",
+          "ref_col": 24
+        },
+        {
+          "id": "Ailith_MonasteryFirstInteract_D2_DexInt4_a1",
+          "en": "Perhaps it would be easier to show you than tell you.",
+          "cn": "或许直接展示给你看，比口头解释更容易明白。",
+          "ref_col": 24
+        }
+      ]
+    },
+    "npctextaudio.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        24
+      ],
+      "entries": [
+        {
+          "id": "CountessDream_Emerge",
+          "en": "Now... you die!",
+          "cn": "现在……受死吧！",
+          "ref_col": 24
+        },
+        {
+          "id": "BetrayalEinharMenagerieIntro",
+          "en": "Welcome to Einhar's menagerie, exile. This is where I keep the beasts we capture. Do not worry about their wellbeing - I do not think they will worry about yours!! Haha! A little humour for you.\r\n\r\nBut seriously, exile, Einhar takes very good care of the beasts we capture. I feed them, clean them, and read them the poems I write. Then, when you are ready, we slaughter them at the blood altar, to prove to the First Ones that we are worthy of survival. That part is not so friendly to the beasts, but if you read my poetry, you may consider it an act of mercy. Hahaha! Again, humour! My poetry is great.\r\n\r\nPlease, look around! Take your time! But do not feed the animals. That is Einhar's job.",
+          "cn": "欢迎来到伊恩哈尔的魔物园，流放者。这是我安置我们所捕获的野兽的地方。不要担心它们的福祉——不觉得它们也不会关心你的！！哈哈！一点小小的幽默。\r\n\r\n但说真的，流放者，伊恩哈尔把我们捕获的野兽照顾得很好。我喂它们，给它们做清洁，给它们读我写的诗。然后，你们准备好了，我们就在鲜血祭坛前把它们宰杀，向初生之子们证明，我们有活下来的价值。这个环节对野兽不太友好，但如果你读了我的诗，你可能会认为这是一种仁慈的行为。哈哈哈！再来一点幽默！我的诗棒极了。\r\n\r\n请随便逛逛！慢慢看！但别喂这些野兽，那是伊恩哈尔的工作。",
+          "ref_col": 24
+        }
+      ]
+    },
+    "commands.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        25
+      ],
+      "entries": [
+        {
+          "id": "WarpToHideout",
+          "en": "/hideout warps you to your personal Hideout.",
+          "cn": "/hideout 将你传送至你的个人藏身处。",
+          "ref_col": 25
+        },
+        {
+          "id": "WarpToGuildHideout",
+          "en": "/guild warps you to your Guild's Hideout.",
+          "cn": "/guild 将你传送至你的公会藏身处。",
+          "ref_col": 25
+        },
+        {
+          "id": "Emote",
+          "en": "/emote [X] Has your character play the X emote animation. Leaving X blank will provide the list of emotes available to you.",
+          "cn": "/emote [X] 让你的角色播放 X 表情动作。留空 X 将列出你当前可用的表情动作。",
+          "ref_col": 25
+        }
+      ]
+    },
+    "characterpaneldescriptionmodes.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        16
+      ],
+      "entries": [
+        {
+          "id": "Seconds",
+          "en": "{0}s",
+          "cn": "{0}秒",
+          "ref_col": 16
+        }
+      ]
+    },
+    "kioskmodecharactertutorials.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        24
+      ],
+      "entries": [
+        {
+          "id": "Str2bClass",
+          "en": "Hit enemies with <bold>{<white>{Armour Break}} <<skillicon:heavy_strike>> to remove their Armour. It takes more than one hit for bosses!\r\n\r\nUse <bold>{<white>{Leap Slam}} <<skillicon:leap_slam>> on an an enemy with <bold>{<white>{Armour Break}} to do a <bold>{<white>{Heavy Stun}}\r\n\r\n<bold>{<white>{Supercharged Slam}} <<skillicon:channelled_slam>> is a <bold>{<white>{Channeled}} skill that you can use against a stunned enemy. Hold the mouse down for more damage!\r\n\r\nUsing <bold>{<white>{Infernal Cry}} <<skillicon:infernal_cry>> will charge up your next skill. Use it before <bold>{<white>{Supercharged Slam}} <<skillicon:channelled_slam>> for massive damage.\r\n\r\nUse <bold>{<white>{Sunder}} <<skillicon:new_sunder>> on an enemy with <bold>{<white>{Armour Break}} to do massive damage.\r\n\r\nDon't forget to turn on <bold>{<white>{Herald of Ash}} <<skillicon:herald_of_ash>>. It will increase your damage!\r\n\r\nIf you are dying a lot, use <bold>{<white>{Dodge Roll!}} It's on space bar!",
+          "cn": "使用<bold>{<white>{摧甲重击}} <<skillicon:heavy_strike>>击中敌人以造成<bold>{<white>{护甲粉碎}}，移除其护甲。面对首领需要多次击中！\r\n\r\n对陷入<bold>{<white>{护甲粉碎}}的敌人使用<bold>{<white>{跃击}} <<skillicon:leap_slam>>，以造成<bold>{<white>{重度晕眩}}。\r\n\r\n<bold>{<white>{蓄威神锤}} <<skillicon:channelled_slam>>是一个<bold>{<white>{持续吟唱}}技能，适合用来对付被晕眩的敌人。按住鼠标蓄力以造成更高伤害！\r\n\r\n使用<bold>{<white>{炽焰战吼}} <<skillicon:infernal_cry>>会强化你的下一个技能。在<bold>{<white>{蓄威神锤}} <<skillicon:channelled_slam>>之前施放，可打出海量伤害。\r\n\r\n对陷入<bold>{<white>{护甲粉碎}}的敌人使用<bold>{<white>{大地震击}} <<skillicon:new_sunder>>，可造成巨额伤害。\r\n\r\n别忘了开启<bold>{<white>{灰烬之捷}} <<skillicon:herald_of_ash>>，它会大幅提高你的伤害！\r\n\r\n如果你频繁阵亡，请善用<bold>{<white>{闪避翻滚}}！默认按键为空格键！",
+          "ref_col": 24
+        }
+      ]
+    },
+    "races.datc64": {
+      "ref_id_col": 0,
+      "ref_val_cols": [
+        16
+      ],
+      "entries": [
+        {
+          "id": "PathOfEndurance",
+          "en": "Path of Endurance",
+          "cn": "耐力之路",
+          "ref_col": 16
         }
       ]
     }

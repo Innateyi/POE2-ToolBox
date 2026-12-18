@@ -24,7 +24,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from core import audit, backup, bundles, config, fonts, installer, price_engine, safety  # noqa: E402
+from core import audit, backup, bundles, config, fonts, installer, price_engine, safety, updater  # noqa: E402
 
 
 # =============================================================================
@@ -189,6 +189,15 @@ def run_self_check(
         and rules_ok
         and bool(font_check.get("assets_valid"))
     )
+    local_ver = updater.load_local_version()
+    upd_settings = updater.get_update_settings()
+    checks["toolbox"] = {
+        "version": local_ver.get("toolbox_version"),
+        "release_date": local_ver.get("release_date"),
+        "github_repo": upd_settings["repo"],
+        "github_branch": upd_settings["branch"],
+        "mirror_mode": upd_settings["mirror_mode"],
+    }
     checks["ok"] = all_runtime_ok
     return checks
 
@@ -197,6 +206,9 @@ def _print_self_check(res: dict[str, Any]) -> None:
     print()
     print(_hr("="))
     print("【环境、游戏路径与字体自检结果】")
+    tb = res.get("toolbox") or {}
+    if tb:
+        print(f"  工具箱版本        ：{tb.get('version')} ({tb.get('release_date')}) | GitHub={tb.get('github_repo')}@{tb.get('github_branch')}")
     rt = res["runtime"]
     print(f"  便携 Python       ：{'正常' if rt['python']['exists'] else '缺失'} ({rt['python']['path']})")
     print(f"  便携 .NET 8       ：{'正常' if rt['dotnet_runtime_exec']['ok'] else '异常'} ({rt['dotnet_runtime_exec']['detail']})")
@@ -365,12 +377,232 @@ def _action_7_env_and_path(game_dir: Path | None) -> Path | None:
     return Path(res["game"]["path"]) if res["game"].get("detected") and res["game"].get("path") else game_dir
 
 
+def _make_console_progress_cb(prefix: str = "下载进度") -> Any:
+    last_printed = [-1]
+
+    def _cb(done: int, total: int | None, label: str) -> None:
+        mb = done / (1024 * 1024)
+        if total and total > 0:
+            pct = min(100, int(done * 100 / total))
+            if pct != last_printed[0] and (pct % 5 == 0 or done >= total):
+                last_printed[0] = pct
+                tmb = total / (1024 * 1024)
+                print(f"\r  {prefix} [{label}]：{mb:.1f} / {tmb:.1f} MB ({pct}%)", end="", flush=True)
+        else:
+            step = int(mb)
+            if step != last_printed[0]:
+                last_printed[0] = step
+                print(f"\r  {prefix} [{label}]：{mb:.1f} MB", end="", flush=True)
+
+    return _cb
+
+
+def _print_update_check_result(res: dict[str, Any]) -> None:
+    print()
+    print(_hr("="))
+    print("【GitHub 实时更新检查结果】")
+    lv = res.get("local_version") or {}
+    rv = res.get("remote_version") or {}
+    bc = res.get("branch_commit") or {}
+    rel = res.get("release") or {}
+    bins = res.get("local_patch_bins") or {}
+
+    print(f"  GitHub 仓库       ：{res.get('repo')} (分支: {res.get('branch')}, 线路策略: {res.get('mirror_mode')})")
+    print(f"  本地工具箱版本    ：{lv.get('toolbox_version', '未知')} ({lv.get('release_date', '')})")
+    if rv:
+        print(f"  远程最新版本      ：{rv.get('toolbox_version', '未知')} ({rv.get('release_date', '')})")
+        if rv.get("notes"):
+            print(f"  远程更新说明      ：{rv.get('notes')}")
+    if bc:
+        print(f"  主分支最新提交    ：{bc.get('short_sha', '')} | {bc.get('date', '')} | {bc.get('message', '')}")
+    if rel:
+        print(f"  最新 Release      ：{rel.get('tag_name', '')} ({rel.get('published_at', '')})")
+        if rel.get("html_url"):
+            print(f"  Release 链接      ：{rel.get('html_url')}")
+    else:
+        print("  最新 Release      ：暂无（已自动基于主分支检查源码与规则库更新）")
+
+    print(f"  源码与规则库状态  ：{'【有可用更新】' if res.get('code_update_available') else '无需更新'} — {res.get('code_update_reason')}")
+    if bins.get("available"):
+        if bins.get("needs_download"):
+            need_names = ", ".join(list(bins.get("missing", [])) + list(bins.get("mismatched", [])))
+            if res.get("release_has_patch_bins"):
+                print(f"  底板二进制 (.bin) ：【有可同步更新】需同步 {need_names}（来自最新 Release 附件，下载后自动校验 SHA256）")
+            else:
+                print(f"  底板二进制 (.bin) ：本地与远程清单不一致 ({need_names})，但最新 Release 暂未上传 .bin 附件")
+        else:
+            print(f"  底板二进制 (.bin) ：本地 SHA256 与远程 100% 一致（无需重复下载大文件）")
+    if res.get("api_warnings"):
+        print("  网络提示          ：" + "；".join(res["api_warnings"]))
+    print(_hr("="))
+
+
+def _configure_updater_interactive() -> None:
+    cur = updater.get_update_settings()
+    print()
+    print(_hr("-"))
+    print("【配置 GitHub 实时更新源与网络加速】")
+    print(f"  当前仓库     ：{cur['repo']}")
+    print(f"  当前分支     ：{cur['branch']}")
+    print(f"  线路模式     ：{cur['mirror_mode']}（auto=直连优先失败自动走镜像 | direct=仅直连 | custom=自定义镜像优先）")
+    print(f"  自定义镜像   ：{cur['custom_mirror'] or '(未设置)'}")
+    print(f"  自定义代理   ：{cur['proxy'] or '(自动遵循系统代理)'}")
+    print("  直接回车表示保持当前项不变；输入 clear 可清空自定义代理/镜像。")
+
+    new_repo = input(f"  GitHub 仓库 [默认 {cur['repo']}]：").strip()
+    new_branch = input(f"  分支名 [默认 {cur['branch']}]：").strip()
+    new_mode = input(f"  线路模式 (auto/direct/custom) [默认 {cur['mirror_mode']}]：").strip().lower()
+    new_mirror = input(f"  自定义镜像前缀 (如 https://ghfast.top/，输入 clear 清空)：").strip()
+    new_proxy = input(f"  HTTP(S) 代理 (如 http://127.0.0.1:7890，输入 clear 清空)：").strip()
+
+    patch: dict[str, Any] = {}
+    if new_repo:
+        patch["github_repo"] = new_repo
+    if new_branch:
+        patch["github_branch"] = new_branch
+    if new_mode:
+        patch["mirror_mode"] = new_mode
+    if new_mirror:
+        patch["custom_mirror"] = "" if new_mirror.lower() == "clear" else new_mirror
+    if new_proxy:
+        patch["proxy"] = "" if new_proxy.lower() == "clear" else new_proxy
+
+    if patch:
+        saved = updater.save_update_settings(patch)
+        print(f"[完成] 已保存更新配置：{json.dumps(saved, ensure_ascii=False)}")
+    else:
+        print("未修改任何配置。")
+
+
+def _action_8_github_update() -> int | None:
+    """
+    选项 [8]：从 GitHub 实时检查与更新工具箱/规则库/补丁底板。
+    返回 RESTART_EXIT_CODE (42) 时外层循环退出并触发 .bat 自动重新加载新版 Python 模块。
+    """
+    cur = updater.get_update_settings()
+    lv = updater.load_local_version()
+    rb_info = updater.get_self_update_rollback_info()
+
+    print()
+    print(_hr("-"))
+    print("【GitHub 实时更新工具箱、规则库与补丁底板】")
+    print(f"  本地版本   ：{lv.get('toolbox_version', '未知')} ({lv.get('release_date', '')})")
+    print(f"  更新仓库   ：{cur['repo']} @ {cur['branch']} | 线路模式：{cur['mirror_mode']}")
+    print("  安全承诺   ：绝不覆盖 config.json、backups/、cache/、reports/、runtime/、assets/fonts/；写前自动备份。")
+    print("  [1] (默认回车) 立即检查并更新最新版（源码 + 规则库 + 兼容版本锁，按需同步 Release 底板）")
+    print("  [2] 仅检查 GitHub 远程版本状态（只读，不修改任何文件）")
+    print("  [3] 强制重新同步 GitHub 最新源码与规则库")
+    print("  [4] 配置 GitHub 仓库 / 国内镜像加速 / 代理")
+    if rb_info:
+        print(f"  [R] 回滚到上次自更新前版本 ({rb_info.get('from_version')}，快照时间 {rb_info.get('created_at')})")
+    else:
+        print("  [R] 回滚到上次自更新前版本（当前暂无自更新快照）")
+    print("  [0] 返回主菜单")
+    sub = (input("请选择 [1/2/3/4/R/0]（默认回车执行 [1]）：").strip() or "1").upper()
+
+    if sub == "0":
+        return None
+    if sub == "4":
+        _configure_updater_interactive()
+        return None
+    if sub == "R":
+        if not rb_info:
+            print("\n[提示] 尚未执行过工具箱自更新，暂无可回滚快照。")
+            return None
+        confirm = input(f"确认将工具箱代码与规则库回滚到 {rb_info.get('from_version')}？[y/N]：").strip().lower()
+        if confirm not in ("y", "yes"):
+            print("已取消回滚。")
+            return None
+        rb_res = updater.rollback_last_self_update()
+        print(
+            f"\n[完成] 已回滚到版本 {rb_res['restored_version']}（恢复 {len(rb_res['restored_files'])} 个文件，"
+            f"移除新增 {len(rb_res['removed_files'])} 个文件）。"
+        )
+        print("工具箱将自动重新加载回滚后的模块...")
+        return updater.RESTART_EXIT_CODE
+
+    if sub not in ("1", "2", "3"):
+        print(f"[提示] 无效选项：{sub!r}")
+        return None
+
+    print(f"\n>>> 正在连接 GitHub ({cur['repo']} @ {cur['branch']}) 检查最新版本...")
+    chk = updater.check_for_updates()
+    _print_update_check_result(chk)
+
+    if sub == "2":
+        return None
+
+    need_restart = False
+    bat_changed = False
+
+    if sub == "3" or chk.get("code_update_available"):
+        do_code = True
+        if sub == "1":
+            ans = input("是否立即下载并更新工具箱源码与跨版本规则库？[Y/n]（默认 Y）：").strip().lower()
+            do_code = ans in ("", "y", "yes")
+        if do_code:
+            print("\n>>> 正在下载并校验 GitHub 源码与规则库更新包...")
+            upd_res = updater.apply_code_and_rules_update(
+                chk,
+                progress_callback=_make_console_progress_cb("源码与规则包"),
+            )
+            print()
+            if upd_res["status"] == "already_up_to_date":
+                print("[提示] 本地全部白名单文件与 GitHub 字节一致，无需修改。")
+            else:
+                print(
+                    f"[完成] 工具箱已更新：{upd_res['from_version']} -> {upd_res['to_version']} "
+                    f"（更新 {len(upd_res['updated_files'])} 个文件，新增 {len(upd_res['added_files'])} 个文件）"
+                )
+                for fn in (upd_res["updated_files"] + upd_res["added_files"])[:15]:
+                    print(f"    - {fn}")
+                if len(upd_res["updated_files"]) + len(upd_res["added_files"]) > 15:
+                    print("    - ...")
+                print(f"  回滚快照已保存：{upd_res['rollback_dir']}")
+                if upd_res.get("deferred_patch_metas"):
+                    print("  [安全提示] 检测到远程更新了补丁底板 .bin，已暂缓更新 patch_meta.json，待下方同步 .bin 后一并生效。")
+                need_restart = bool(upd_res.get("restart_recommended"))
+                bat_changed = bool(upd_res.get("bat_changed"))
+    else:
+        print("\n[提示] 工具箱源码与规则库已是最新版本。")
+
+    if chk.get("patch_bins_update_available"):
+        bins = chk["local_patch_bins"]
+        need_names = ", ".join(list(bins.get("missing", [])) + list(bins.get("mismatched", [])))
+        ans_bin = input(
+            f"\n检测到 GitHub Release 包含新版补丁底板 ({need_names}，体积约 60~200MB)，是否立即下载并校验 SHA256？[y/N]："
+        ).strip().lower()
+        if ans_bin in ("y", "yes"):
+            def _bin_cb(fname: str, done: int, total: int | None, label: str) -> None:
+                mb = done / (1024 * 1024)
+                if total and total > 0:
+                    pct = min(100, int(done * 100 / total))
+                    print(f"\r  正在下载 {fname} [{label}]：{mb:.1f} / {total / (1024 * 1024):.1f} MB ({pct}%)", end="", flush=True)
+                else:
+                    print(f"\r  正在下载 {fname} [{label}]：{mb:.1f} MB", end="", flush=True)
+
+            print("\n>>> 正在同步 GitHub Release 补丁底板并逐文件校验 SHA256...")
+            bin_res = updater.apply_release_patch_bins_update(chk, progress_callback=_bin_cb)
+            print()
+            print(f"[完成] 补丁底板已同步并 100% 通过 SHA256 校验：{', '.join(bin_res.get('downloaded', []))}")
+
+    if need_restart:
+        if bat_changed:
+            print("\n[重要] 启动脚本 POE2补丁工具箱.bat 已更新，请关闭本窗口后重新双击 POE2补丁工具箱.bat 启动新版！")
+            return 0
+        print("\n[完成] 新版代码已就绪，正在自动重启工具箱以加载最新模块...")
+        return updater.RESTART_EXIT_CODE
+    return None
+
+
 def interactive_loop(initial_game_dir: Path | None = None) -> int:
     game_dir = initial_game_dir or config.resolve_or_detect_game_dir()
+    local_ver = updater.load_local_version()
+    ver_label = local_ver.get("toolbox_version", "1.0.0c")
     while True:
         print()
         print(_hr("="))
-        print("           POE2 国际服全能补丁工具箱 (便携零依赖 · 零封号安全版)")
+        print(f"   POE2 国际服全能补丁工具箱 v{ver_label} (便携零依赖 · 零封号安全版)")
         print(_hr("="))
         if game_dir and config.is_valid_poe2_bundles2_dir(game_dir):
             try:
@@ -390,6 +622,7 @@ def interactive_loop(initial_game_dir: Path | None = None) -> int:
         print("  [5] 单独注入/修复更纱黑体                      [跨版本通用]")
         print("  [6] 一键恢复备份 / 仅清除物价层")
         print("  [7] 环境、游戏路径与字体自检/修复")
+        print("  [8] 从 GitHub 实时更新工具箱 / 规则库 / 补丁   [自动备份 · 支持镜像加速]")
         print("  [0] 退出工具箱")
         print(_hr("="))
 
@@ -409,8 +642,24 @@ def interactive_loop(initial_game_dir: Path | None = None) -> int:
             game_dir = _action_7_env_and_path(game_dir)
             continue
 
+        if choice == "8":
+            try:
+                rc = _action_8_github_update()
+                if rc is not None:
+                    return rc
+            except Exception as exc:
+                print()
+                print("!" * 74)
+                print(f"[GitHub 更新中止] {exc}")
+                print("!" * 74)
+            try:
+                input("\n按回车键返回主菜单...")
+            except (EOFError, KeyboardInterrupt):
+                return 0
+            continue
+
         if choice not in ("1", "2", "3", "4", "5", "6"):
-            print(f"[提示] 无效选项：{choice!r}，请输入 1~7 或 0。")
+            print(f"[提示] 无效选项：{choice!r}，请输入 1~8 或 0。")
             continue
 
         if not game_dir or not config.is_valid_poe2_bundles2_dir(game_dir):
@@ -449,7 +698,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--game-dir", type=Path, default=None, help="指定游戏目录（覆盖 config.json）")
     parser.add_argument("--self-check", action="store_true", help="非交互执行环境与资产自检并退出")
     parser.add_argument("--audit", action="store_true", help="非交互执行只读大更新审计并退出")
-    parser.add_argument("--json", action="store_true", help="以 JSON 格式输出结果（配合 --self-check / --audit）")
+    parser.add_argument("--check-update", action="store_true", help="非交互从 GitHub 检查最新版本并退出")
+    parser.add_argument("--update", action="store_true", help="非交互从 GitHub 下载并应用源码与规则库更新")
+    parser.add_argument("--with-patch-bins", action="store_true", help="配合 --update 一并从 GitHub Release 同步底板 .bin")
+    parser.add_argument("--rollback-update", action="store_true", help="非交互回滚上一次工具箱自更新")
+    parser.add_argument("--export-release-dir", type=Path, default=None, help="作者发布辅助：导出并校验 GitHub Release 附件到指定目录")
+    parser.add_argument("--repo", type=str, default=None, help="临时覆盖 GitHub 仓库 (owner/repo)")
+    parser.add_argument("--branch", type=str, default=None, help="临时覆盖 GitHub 分支名")
+    parser.add_argument("--mirror", type=str, default=None, help="临时覆盖线路模式 (auto / direct / 自定义镜像前缀)")
+    parser.add_argument("--proxy", type=str, default=None, help="临时覆盖 HTTP(S) 代理地址")
+    parser.add_argument("--json", action="store_true", help="以 JSON 格式输出结果")
     args = parser.parse_args(argv)
 
     if args.self_check:
@@ -471,6 +729,71 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(res["summary_text"])
         return 0
+
+    if args.export_release_dir is not None:
+        exp = updater.export_release_assets(args.export_release_dir)
+        if args.json:
+            print(json.dumps(exp, ensure_ascii=False, indent=2))
+        else:
+            print(f"[完成] 已导出并校验 GitHub Release 附件到：{exp['output_dir']}")
+            for f in exp["exported_files"]:
+                print(f"  - {f}")
+            print(f"  - {Path(exp['checksums_file']).name}")
+        return 0
+
+    if args.rollback_update:
+        rb = updater.rollback_last_self_update()
+        if args.json:
+            print(json.dumps(rb, ensure_ascii=False, indent=2))
+        else:
+            print(f"[完成] 已回滚到 {rb['restored_version']}（恢复 {len(rb['restored_files'])} 项，移除新增 {len(rb['removed_files'])} 项）")
+        return 0
+
+    if args.check_update or args.update:
+        try:
+            chk = updater.check_for_updates(
+                repo_override=args.repo,
+                branch_override=args.branch,
+                mirror_override=args.mirror,
+                proxy_override=args.proxy,
+            )
+            if args.check_update and not args.update:
+                if args.json:
+                    print(json.dumps(chk, ensure_ascii=False, indent=2))
+                else:
+                    _print_update_check_result(chk)
+                return 0
+
+            out: dict[str, Any] = {"check": chk}
+            out["code_update"] = updater.apply_code_and_rules_update(
+                chk,
+                repo_override=args.repo,
+                branch_override=args.branch,
+                mirror_override=args.mirror,
+                proxy_override=args.proxy,
+            )
+            if args.with_patch_bins and chk.get("patch_bins_update_available"):
+                out["patch_bins_update"] = updater.apply_release_patch_bins_update(
+                    chk,
+                    repo_override=args.repo,
+                    mirror_override=args.mirror,
+                    proxy_override=args.proxy,
+                )
+            if args.json:
+                print(json.dumps(out, ensure_ascii=False, indent=2))
+            else:
+                _print_update_check_result(chk)
+                cu = out["code_update"]
+                print(f"[源码与规则库更新] 状态={cu['status']}，更新={len(cu['updated_files'])}，新增={len(cu['added_files'])}")
+                if "patch_bins_update" in out:
+                    print(f"[底板 .bin 同步] 状态={out['patch_bins_update']['status']}，文件={out['patch_bins_update']['downloaded']}")
+            return 0
+        except Exception as exc:
+            if args.json:
+                print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
+            else:
+                print(f"[GitHub 更新失败] {exc}", file=sys.stderr)
+            return 1
 
     return interactive_loop(initial_game_dir=args.game_dir)
 

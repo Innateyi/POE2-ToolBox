@@ -29,9 +29,10 @@ def _is_likely_untranslated_english(text: str) -> bool:
         return False
     if _INTERNAL_TOKEN_RE.match(s):
         return False
-    if s.startswith(("Metadata/", "Art/", "Audio/", "Shaders/", "Data/")):
+    if s.startswith(("Metadata/", "Art/", "Audio/", "Shaders/", "Data/", "WIP ")):
         return False
-    if "[DNT]" in s or "DNT" == s:
+    upper = s.upper()
+    if upper == "DNT" or re.search(r"\[(?:DNT\b|UNUSED\b)", s, flags=re.IGNORECASE):
         return False
     # 排除像 FooBar_Baz_123 这种纯内部代码标识符（无空格且含下划线）
     if " " not in s and "_" in s:

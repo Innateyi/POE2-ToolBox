@@ -103,22 +103,22 @@
       "id": "G2_town_marker_keth",
       "en_name": "Keth",
       "cn_base_name": "克斯",
-      "reward_tag": "[<questitem>{卡巴拉部落圣物}]",
-      "full_cn_name": "克斯[<questitem>{卡巴拉部落圣物}]"
+      "reward_tag": "[<questitem>{卡芭菈部族遗物}]",
+      "full_cn_name": "克斯[<questitem>{卡芭菈部族遗物}]"
     },
     {
       "id": "G2_town_marker_titans",
       "en_name": "Valley of the Titans",
       "cn_base_name": "巨人之谷",
-      "reward_tag": "[<questitem>{镶嵌圣物}]",
-      "full_cn_name": "巨人之谷[<questitem>{镶嵌圣物}]"
+      "reward_tag": "[<questitem>{镶嵌遗物}]",
+      "full_cn_name": "巨人之谷[<questitem>{镶嵌遗物}]"
     },
     {
       "id": "G2_4_1",
       "en_name": "Keth",
       "cn_base_name": "克斯",
-      "reward_tag": "[<questitem>{卡巴拉部落圣物}]",
-      "full_cn_name": "克斯[<questitem>{卡巴拉部落圣物}]"
+      "reward_tag": "[<questitem>{卡芭菈部族遗物}]",
+      "full_cn_name": "克斯[<questitem>{卡芭菈部族遗物}]"
     },
     {
       "id": "G2_4_1_Kabala",
@@ -138,15 +138,15 @@
       "id": "G2_5_2",
       "en_name": "The Bone Pits",
       "cn_base_name": "遗迹深坑",
-      "reward_tag": "[<questitem>{太阳部落圣物}]",
-      "full_cn_name": "遗迹深坑[<questitem>{太阳部落圣物}]"
+      "reward_tag": "[<questitem>{烈日部族遗物}]",
+      "full_cn_name": "遗迹深坑[<questitem>{烈日部族遗物}]"
     },
     {
       "id": "G2_6",
       "en_name": "Valley of the Titans",
       "cn_base_name": "巨人之谷",
-      "reward_tag": "[<questitem>{镶嵌圣物}]",
-      "full_cn_name": "巨人之谷[<questitem>{镶嵌圣物}]"
+      "reward_tag": "[<questitem>{镶嵌遗物}]",
+      "full_cn_name": "巨人之谷[<questitem>{镶嵌遗物}]"
     },
     {
       "id": "G2_6_FragmentAltar",

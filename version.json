@@ -1,0 +1,8 @@
+{
+  "toolbox_version": "1.0.0c.20261218.2",
+  "game_version": "1.0.0c",
+  "release_date": "2026-12-18",
+  "github_repo": "Innateyi/POE2-ToolBox",
+  "github_branch": "main",
+  "notes": "同步1218地图钉、全量腾讯官中补译(20表+18CSD 100%覆盖)、兼容27491293纯EXE热修、新增GitHub实时自更新"
+}

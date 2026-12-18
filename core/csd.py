@@ -185,6 +185,21 @@ def patch_csd_missing_blocks(
     }
 
 
+_QUOTED_STR_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+_PLACEHOLDER_ONLY_STRIP_RE = re.compile(r"\{\d+[^}]*\}|<<[^>]*>>|<[^>]+>")
+_HAS_EN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+
+
+def _en_block_needs_translation(en_lines: list[str]) -> bool:
+    """判断英文原块是否包含真实可翻译英文文本（排除纯 "{0}" 数值/索引占位块）。"""
+    for ln in en_lines:
+        for q in _QUOTED_STR_RE.findall(ln):
+            cleaned = _PLACEHOLDER_ONLY_STRIP_RE.sub("", q).strip()
+            if _HAS_EN_WORD_RE.search(cleaned):
+                return True
+    return False
+
+
 def audit_csd_missing_tc(csd_bytes: bytes) -> dict[str, Any]:
     """只读审计单个 .csd 文件中缺失 Traditional Chinese 的 description 块。"""
     sections = split_csd_sections(decode_csd(csd_bytes))
@@ -194,6 +209,8 @@ def audit_csd_missing_tc(csd_bytes: bytes) -> dict[str, Any]:
 
     for sec in sections:
         if sec["type"] != "description":
+            continue
+        if not _en_block_needs_translation(sec["en_lines"]):
             continue
         total += 1
         cur_tc = get_lang_lines(sec, "Traditional Chinese")

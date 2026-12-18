@@ -19,8 +19,16 @@ if not exist "%POE_PY%" (
     exit /b 1
 )
 
+:RUN_CLI
 "%POE_PY%" "%TOOLBOX_DIR%\core\cli.py" %*
 set "EXIT_CODE=%ERRORLEVEL%"
+
+if "%EXIT_CODE%"=="42" (
+    echo.
+    echo [工具箱已完成更新，正在自动重新加载新版模块...]
+    echo.
+    goto RUN_CLI
+)
 
 if not "%EXIT_CODE%"=="0" (
     echo.

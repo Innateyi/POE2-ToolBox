@@ -3,6 +3,135 @@
   "description": "缺失 .csd 技能汉化块规则库（按文件相对路径 + description stat key 匹配，绝不覆盖新版已有中文）",
   "fallback_copy_embedded_sc_to_tc": true,
   "files": {
+    "data/statdescriptions/active_skill_gem_stat_descriptions.csd": {
+      "2 flame_link_minimum_fire_damage flame_link_maximum_fire_damage": [
+        "\t1",
+        "\t\t# # \"[Link|羁绊]目标附加 {0} 至 {1} 点[Fire|火焰]伤害\""
+      ]
+    },
+    "data/statdescriptions/atlas_stat_descriptions.csd": {
+      "1 dummy_display_ancient_modifier_multichoice": [
+        "\t1",
+        "\t\t# \"调控[BonusMapEvent|远古词缀]的获取途径\""
+      ],
+      "1 map_ritual_rite_enable_better_bonuses": [
+        "\t1",
+        "\t\t# \"无名者仪式中的地图词缀得到强化\""
+      ]
+    },
+    "data/statdescriptions/chest_stat_descriptions.csd": {
+      "1 chest_display_ezomyte": [
+        "\t6",
+        "\t\t1 \"召唤不稳定之灵\"",
+        "\t\t2 \"召唤会重生的蘑菇\"",
+        "\t\t3 \"亡灵降下箭雨\"",
+        "\t\t4 \"受锈蚀之王缠身\"",
+        "\t\t5 \"受寒冬女巫诅咒\"",
+        "\t\t6 \"受远古蠕虫守护\""
+      ]
+    },
+    "data/statdescriptions/gem_stat_descriptions.csd": {
+      "1 grenades_can_be_detonated_by_detonators": [
+        "\t1",
+        "\t\t# \"榴弹可被引爆技能引爆\""
+      ],
+      "1 projectiles_spiral": [
+        "\t1",
+        "\t\t1|# \"被辅助技能以螺旋轨迹发射[Projectile|投射物]\""
+      ],
+      "1 support_trigger_mana_flare_on_cast_if_on_full_mana_and_mana_cost": [
+        "\t1",
+        "\t\t# \"被辅助技能具有魔力消耗且在你处于满魔力时使用，则[Trigger|触发][Matching|对应]的魔力耀斑技能\""
+      ]
+    },
+    "data/statdescriptions/meta_gem_stat_descriptions.csd": {
+      "2 skill_invocation_energy_cost_per_X_ms_of_base_attack_time is_dark_invocation": [
+        "\t2",
+        "\t\t#  0 \"镶嵌的[Attack|攻击]每有 {0} 秒[BaseSkillAttackTime|基础攻击时间]，消耗 10 能量以创造一道使用该[Attack|攻击]的幻影\" divide_by_one_hundred_2dp_if_required 1",
+        "\t\t# !0 \"镶嵌的[Attack|攻击]每有 {0} 秒[BaseSkillAttackTime|基础攻击时间]，消耗 10 能量以创造一道使用该[Attack|攻击]的[Shade|幽影]\" divide_by_one_hundred_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/passive_skill_stat_descriptions.csd": {
+      "1 ascendancy_random_ignite_effect_+%_final_up_to_%": [
+        "\t1",
+        "\t\t# \"你施加的[Ignite|点燃]随机获得至多总增 {0}% [BuffMagnitude|强度]\""
+      ],
+      "1 chance_%_for_elemental_ailments_targeting_allies_in_presence_of_your_melee_totems_to_redirect_to_one_of_those_totems": [
+        "\t1",
+        "\t\t# \"你的近战[Totem|图腾]有 {0}% 几率替其范围内的[Allies|友军]承受部分元素异常状态\""
+      ],
+      "1 display_fire_djinn_enable_living_bomb": [
+        "\t1",
+        "\t\t1|# \"启用活体炸弹\""
+      ],
+      "1 display_sand_djinn_enable_explode_teleport": [
+        "\t1",
+        "\t\t1|# \"启用爆裂传送\""
+      ],
+      "1 display_sand_djinn_enable_hand_slam": [
+        "\t1",
+        "\t\t# \"启用巨掌猛击\""
+      ],
+      "1 display_sand_djinn_enable_knife_throw": [
+        "\t1",
+        "\t\t1|# \"启用飞刃投掷\""
+      ],
+      "1 melee_totems_consume_enemy_elemental_ground_effects_on_summon": [
+        "\t1",
+        "\t\t# \"当你召唤近战[Totem|图腾]时，移除附近敌人的[ElementalGround|元素地面效果]\""
+      ],
+      "1 melee_totems_create_jagged_ground_on_summon_chance_%": [
+        "\t1",
+        "\t\t# \"召唤近战[Totem|图腾]时有 {0}% 几率在其周围制造[JaggedGround|崎岖之地]\""
+      ],
+      "1 projectile_attacks_always_chain_to_marked_enemies_with_%_increased_chaining_distance": [
+        "\t1",
+        "\t\t1|# \"[Projectile|投射物][Attack|攻击]必定[Chain|连锁]至被[Mark|印记]标记的敌人，且[Chain|连锁距离]提高 {0}%\""
+      ],
+      "1 random_freeze_duration_+%_up_to_%": [
+        "\t1",
+        "\t\t# \"你施加的[Freeze|冻结]随机获得至多提高 {0}% 持续时间\""
+      ],
+      "1 totem_jagged_ground_base_duration_ms": [
+        "\t1",
+        "\t\t# \"召唤近战[Totem|图腾]时制造的[JaggedGround|崎岖之地]持续 {0} 秒\" milliseconds_to_seconds_0dp 1"
+      ]
+    },
+    "data/statdescriptions/skill_stat_descriptions.csd": {
+      "1 mechanical_limits_damage_+%_final_per_overclock": [
+        "\t2",
+        "\t\t# table_only \"每层超频使[Empowered|强化]弩箭伤害总增@{0}\"",
+        "\t\t# \"每层超频使被强化技能造成的伤害总增 {0}%\""
+      ],
+      "1 mechanical_limits_mana_cost_+%_final_per_overclock": [
+        "\t2",
+        "\t\t# table_only \"每层超频使技能魔力消耗总增@{0}%\"",
+        "\t\t# \"每层超频使魔力消耗总增 {0}%\""
+      ],
+      "1 skill_used_by_mirage_chieftain_damage_+%_final": [
+        "\t2",
+        "\t\t1|# \"蜃影酋长使用的技能造成的伤害总增 {0}%\"",
+        "\t\t#|-1 \"蜃影酋长使用的技能造成的伤害总降 {0}%\" negate 1"
+      ],
+      "1 soul_link_grants_damage_taken_+%_final": [
+        "\t2",
+        "\t\t1|# \"[Link|羁绊]目标受到的伤害总增 {0}%\"",
+        "\t\t#|-1 \"[Link|羁绊]目标受到的伤害总降 {0}%\" negate 1"
+      ],
+      "1 soul_link_grants_take_%_of_hit_damage_from_soul_link_source_energy_shield_before_you": [
+        "\t1",
+        "\t\t# \"[Link|羁绊]目标受到的[Hit|击中]伤害中有 {0}% 优先由你的[EnergyShield|能量护盾]承受\""
+      ],
+      "1 wolf_warcry_maximum_number_of_wolves": [
+        "\t2",
+        "\t\t# table_only \"群狼永久存在且不会复活。最大群狼数量 {0}。若已达上限，将改为治疗生命最低的狼而非召唤新狼。\"",
+        "\t\t# \"群狼永久存在且不会复活。最大群狼数量 {0}。若已达上限，将改为治疗生命最低的狼而非召唤新狼。\""
+      ],
+      "1 wolf_warcry_summon_x_additional_wolf_for_each_endurance_chage_consumed": [
+        "\t1",
+        "\t\t# \"每消耗 1 个耐力球，额外召唤 {0} 只狼\""
+      ]
+    },
     "data/statdescriptions/specific_skill_stat_descriptions/blade_vortex/statset_1.csd": {
       "1 active_skill_area_of_effect_radius": [
         "\t1",
@@ -196,6 +325,14 @@
         "\t\t# \"技能使用期间，之前每[Strike|打击]过一次，造成的伤害总增 {0}%\""
       ]
     },
+    "data/statdescriptions/specific_skill_stat_descriptions/falling_thunder.csd": {
+      "1 lightning_strike_base_number_of_projectiles_when_charged": [
+        "\t3",
+        "\t\t# table_only \"消耗[Charges|暴击球]时的[Projectile|投射物]数量@{0}\"",
+        "\t\t1 \"若消耗了[Charges|暴击球]，则发射 {0} 个[Projectile|投射物]\"",
+        "\t\t2|# \"若消耗了[Charges|暴击球]，则发射 {0} 个[Projectile|投射物]\""
+      ]
+    },
     "data/statdescriptions/specific_skill_stat_descriptions/forge_of_the_redblade.csd": {
       "1 active_skill_area_of_effect_radius": [
         "\t1",
@@ -257,6 +394,26 @@
         "\t\t# table_only \"[IceCrystals|冰晶]持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
       ]
     },
+    "data/statdescriptions/specific_skill_stat_descriptions/imbued_attacks.csd": {
+      "1 imbued_attacks_imbuement_effect_+%_for_empowered_attacks": [
+        "\t1",
+        "\t\t# \"被强化攻击的注能效果提高 {0}%\""
+      ],
+      "1 imbued_attacks_empowers_X_attacks": [
+        "\t2",
+        "\t\t1 \"强化 {0} 次攻击\"",
+        "\t\t1|# \"强化 {0} 次攻击\""
+      ],
+      "1 imbued_attacks_empowers_1_additional_attack_per_X_infusions_consumed": [
+        "\t2",
+        "\t\t1 \"每消耗 1 层元素灌注，额外强化 1 次攻击\"",
+        "\t\t# \"每消耗 {0} 层元素灌注，额外强化 1 次攻击\""
+      ],
+      "1 imbued_attacks_additional_x_ms_cooldown_per_infusion_consumed": [
+        "\t1",
+        "\t\t# \"每消耗 1 层元素灌注，冷却时间 {0:+d} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
     "data/statdescriptions/specific_skill_stat_descriptions/kinetic_overload.csd": {
       "1 active_skill_secondary_area_of_effect_radius": [
         "\t1",
@@ -310,6 +467,13 @@
         "\t\t# \"在风暴中消耗魔力和生命的 {0}%\\n加入该技能的每秒魔力消耗\""
       ]
     },
+    "data/statdescriptions/specific_skill_stat_descriptions/meta_arcane_archery.csd": {
+      "1 arcane_archery_gain_X_centienergy_per_10_mana_cost_of_ranged_attack": [
+        "\t2",
+        "\t\t1|# table_only \"远程[Attack|攻击]每消耗 10 点魔力获得的[Energy|能量]@{0}\" divide_by_one_hundred_2dp_if_required 1",
+        "\t\t1|# \"远程[Attack|攻击]每消耗 10 点魔力获得 {0} 点[Energy|能量]\" divide_by_one_hundred_2dp_if_required 1"
+      ]
+    },
     "data/statdescriptions/specific_skill_stat_descriptions/molten_blast/statset_0.csd": {
       "1 active_skill_area_of_effect_radius": [
         "\t1",
@@ -324,6 +488,51 @@
         "\t2",
         "\t\t10 \"爆炸范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
         "\t\t# \"爆炸范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/shield_wall.csd": {
+      "1 base_main_hand_weapon_damage_as_added_off_hand_attack_damage_%": [
+        "\t1",
+        "\t\t1|# \"获得等同于主手武器伤害 {0}% 的附加伤害\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/spirit_of_the_fox.csd": {
+      "1 spellflux_frequency_+%_final_per_socketed_valid_spell": [
+        "\t2",
+        "\t\t1|# \"幻影每可施放 1 个[Spell|法术]或[Attack|攻击]，幻影频率总增 {0}%\"",
+        "\t\t#|-1 \"幻影每可施放 1 个[Spell|法术]或[Attack|攻击]，幻影频率总降 {0}%\" negate 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/sulphite_grenade.csd": {
+      "1 secondary_buff_effect_duration": [
+        "\t2",
+        "\t\t1000 \"亚硫酸中毒[Buff|增益]持续 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"亚硫酸中毒[Buff|增益]持续 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/the_flawed_edict.csd": {
+      "1 cannot_generate_edict_declaration": [
+        "\t1",
+        "\t\t# \"无法获得[EdictDeclaration|敕令宣告]\""
+      ],
+      "1 disable_rare_mod_on_hit_%_chance": [
+        "\t2",
+        "\t\t#|99 \"此攻击击中稀有怪物时有 {0}% 几率禁用其 1 条词缀\"",
+        "\t\t100 \"此攻击击中稀有怪物时禁用其 1 条词缀\""
+      ],
+      "1 the_flawed_edict_damage_+%_final_to_add_each_second": [
+        "\t2",
+        "\t\t#|-1 \"每持续吟唱 1 秒，伤害总降 {0}%\"",
+        "\t\t1|# \"每持续吟唱 1 秒，伤害总增 {0}%\""
+      ],
+      "1 the_flawed_edict_life_cost_%_to_add_to_cost_per_second": [
+        "\t2",
+        "\t\t# table_only \"继承自所用技能的生命消耗@{0}%\"",
+        "\t\t# \"持续吟唱期间消耗生命的 {0}% 会\\n计入此技能的每秒生命消耗\""
+      ],
+      "1 the_flawed_edict_required_declaration": [
+        "\t1",
+        "\t\t# \"需要[EdictDeclaration|敕令宣告]充能至 100% 才可使用\""
       ]
     },
     "data/statdescriptions/specific_skill_stat_descriptions/thrashing_vines.csd": {
@@ -421,6 +630,20 @@
         "\t\t#|-1 \"对[Rarity|传奇]敌人施加的[CorruptedBlood|腐化之血]总降 {0}%\" negate 1"
       ]
     },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_explosive_growth.csd": {
+      "2 support_attack_accelerated_growth_hit_damage_+%_final_per_poison_stack support_attack_accelerated_growth_hit_damage_max_poison_stacks": [
+        "\t2",
+        "\t\t1|# # \"敌人身上的每层[Poison|中毒]使爆炸[Hit|击中]造成的伤害总增 {0}%，最多 {1}%\"",
+        "\t\t#|-1 # \"敌人身上的每层[Poison|中毒]使爆炸[Hit|击中]造成的伤害总降 {0}%，最多 {1}%\" negate 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_miniature_bell.csd": {
+      "1 support_mini_bells_maximum_bells_allowed": [
+        "\t2",
+        "\t\t1 \"[Limit|上限] {0} 口钟\"",
+        "\t\t2|# \"[Limit|上限] {0} 口钟\""
+      ]
+    },
     "data/statdescriptions/specific_skill_stat_descriptions/triggered_pillar_of_flame.csd": {
       "1 active_skill_area_of_effect_radius": [
         "\t1",
@@ -499,6 +722,33 @@
         "\t\t# table_only \"命运共享持续时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
       ]
     },
+    "data/statdescriptions/specific_skill_stat_descriptions/witch_hunter_mark.csd": {
+      "1 witchhunter_mark_chance_%_to_create_remnant_on_crit_vs_marked_target": [
+        "\t2",
+        "\t\t1|99 \"被[Mark|印记]标记的敌人受到[Critical|暴击]时有 {0}% 几率生成 1 个猎人[Remnant|残片]\"",
+        "\t\t100|# \"被[Mark|印记]标记的敌人受到[Critical|暴击]时生成 1 个猎人[Remnant|残片]\""
+      ],
+      "2 witch_hunter_mark_base_movement_velocity_+% witch_hunter_mark_attack_and_cast_speed_+%": [
+        "\t1",
+        "\t\t1|# 1|# \"来自人形敌人[Remnant|残片]赋予的[Buff|增益]提供 {0}% 移动速度提高，以及 {1}% [Attack|攻击]和施法速度提高\""
+      ],
+      "1 witch_hunter_mark_evasion_rating_%_to_gain_as_armour": [
+        "\t1",
+        "\t\t1|# \"来自构装体敌人[Remnant|残片]赋予的增益使你获得等同于[Evasion|闪避]值 {0}% 的[Armour|护甲]\""
+      ],
+      "1 witch_hunter_mark_flask_and_charm_charges_to_grant": [
+        "\t1",
+        "\t\t1|# \"收集来自野兽敌人的[Remnant|残片]时恢复 {0} 点[Flask|药剂]与[Charm|护符]充能\""
+      ],
+      "1 witch_hunter_mark_life_regeneration_rate_per_minute_equal_to_your_maximum_life_%": [
+        "\t1",
+        "\t\t1|# \"来自恶魔敌人[Remnant|残片]赋予的[Buff|增益]提供每秒回复 {0}% 生命上限\" per_minute_to_per_second_2dp_if_required 1"
+      ],
+      "1 witch_hunter_mark_cannot_die": [
+        "\t1",
+        "\t\t1|# \"来自亡灵敌人[Remnant|残片]赋予的[Buff|增益]使你的生命无法被降至 0\""
+      ]
+    },
     "data/statdescriptions/stat_descriptions.csd": {
       "1 skill_repeat_count": [
         "\t2",
@@ -530,6 +780,173 @@
       "1 strike_skills_used_with_finality_perform_a_final_strike_if_they_have_one": [
         "\t1",
         "\t\t# \"[DNT-UNUSED]拥有[Finality|绝杀]时，若可能，使用的[Strike|打击]技能必定发动一次[FinalStrike|终结打击]\""
+      ],
+      "1 fire_damage_taken_%_causes_additional_physical_damage": [
+        "\t1",
+        "\t\t# \"承受的[Fire|火焰]伤害中有 {0}% 额外作为[Physical|物理]伤害承受\""
+      ],
+      "1 armour_break_equal_to_%_physical_damage_dealt_spells": [
+        "\t1",
+        "\t\t# \"[ArmourBreak|护甲粉碎]值等同于所造成[Physical|物理][Spell|法术]伤害的 {0}%\""
+      ],
+      "1 your_ailments_deal_damage_faster_%_while_affected_by_malevolence": [
+        "\t1",
+        "\t\t# \"受怨毒光环影响时，你施加的伤害性异常状态造成伤害的速度加快 {0}%\""
+      ],
+      "1 aggravate_bleeding_inflicted_vs_shocked_enemy": [
+        "\t1",
+        "\t\t# \"你对被[Shock|感电]的敌人施加的[Bleeding|流血]会被[Aggravate|加剧]\""
+      ],
+      "1 all_lightning_damage_to_bleeding_enemies_can_electrocute": [
+        "\t1",
+        "\t\t# \"对[Bleeding|流血]敌人造成的[Hit|击中][Lightning|闪电]伤害[Contributes|作用于][Electrocute|触电]积蓄\""
+      ],
+      "1 blasphemy_no_reservation": [
+        "\t1",
+        "\t\t# \"渎神光环无保留消耗\""
+      ],
+      "1 chance_to_avoid_cost_with_evasion_and_%_mana_cost": [
+        "\t1",
+        "\t\t# \"闪避值同时提供[AvoidUpfrontManaCost|防止预支魔力消耗]的几率\""
+      ],
+      "1 chance_to_reduce_cost_with_deflection_and_%_mana_cost": [
+        "\t1",
+        "\t\t# \"偏斜值同时提供部分[AvoidUpfrontManaCost|防止预支魔力消耗]的几率\\n修正击中[Deflect|偏斜]伤害量的词缀也作用于部分[AvoidUpfrontManaCost|防止]的[UpfrontCost|预支]魔力消耗量\""
+      ],
+      "1 chill_ground_as_though_dealing_X_damage_on_using_a_wind_skill": [
+        "\t1",
+        "\t\t# \"当你使用[Wind|风系技能]时，按造成 {0} 点伤害的基准制造[ChilledGround|冰缓地面]\""
+      ],
+      "1 display_stat_coming_soon": [
+        "\t1",
+        "\t\t# \"即将推出\""
+      ],
+      "1 dummy_display_duelist1_choice1": [
+        "\t1",
+        "\t\t1|# \"从以下效果中选择一项：\\n每点盛怒还会防止击中造成生命损失的 1%，改为在 4 秒内逐渐失去等量生命\\n攻击若能消耗 1 个耐力球，对 2 米内目标造成的伤害总增 X%\\n被强化攻击获得等同于伤害 40% 的额外火焰伤害\""
+      ],
+      "1 dummy_display_duelist1_choice2": [
+        "\t1",
+        "\t\t1|# \"从以下效果中选择一项：\\n生命偷取的 20% 可溢出生命上限\\n若近期曾击中近距离敌人，技能速度提高 15%\\n击中流血敌人时，立即结算其接下来 0.25 秒本应承受的流血伤害\""
+      ],
+      "1 dummy_display_duelist1_choice3": [
+        "\t1",
+        "\t\t1|# \"从以下效果中选择一项：\\n消耗狂怒球的技能视为额外消耗 1 个狂怒球\\n消耗狂怒球的技能少消耗 1 个狂怒球，但若近期未消耗过狂怒球仍视为消耗\\n偏斜时获得 1 个狂怒球（若近期未曾以此方式获得狂怒球）\""
+      ],
+      "1 dummy_display_duelist1_choice4": [
+        "\t1",
+        "\t\t1|# \"从以下效果中选择一项：\\n你施加的点燃会扩散至在 1.5 米内停留 1 秒的其他敌人\\n敌人达到可被晕眩、触电或冻结状态所需的积蓄值总降 15%\\n永久性技能持续时间提高 25%，且永久性技能冷却回复速度提高 25%\""
+      ],
+      "1 dummy_display_is_obliterated": [
+        "\t1",
+        "\t\t# \"已湮灭 #233763\""
+      ],
+      "1 dummy_display_stat_rune_delevel_inherent_skill": [
+        "\t1",
+        "\t\t# \"降低固有技能等级\""
+      ],
+      "2 gain_%_damage_as_extra_imbuement_buff_after_using_or_triggering_elemental_skill base_imbuement_buff_duration_ms": [
+        "\t1",
+        "\t\t# # \"当你使用或[Trigger|触发][ElementalDamage|元素]技能时获得持续 {1} 秒的注能，[Gain|获得]等同于伤害 {0}% 的该技能元素类型的额外伤害\" milliseconds_to_seconds 2"
+      ],
+      "1 gain_stealth_when_you_use_a_travel_skill_no_more_than_once_every_8_seconds": [
+        "\t1",
+        "\t\t# \"你使用位移技能时获得[Stealth|潜行]，每 8 秒最多触发一次\""
+      ],
+      "1 infernal_flame_instead_of_mana_at_%_ratio": [
+        "\t2",
+        "\t\t200 \"魔力上限被替换为两倍的地狱烈焰上限\\n消耗技能花费时改为获得地狱烈焰，而非消耗魔力\"",
+        "\t\t# \"无效数值\""
+      ],
+      "1 ignite_ground_as_though_dealing_X_damage_on_using_a_wind_skill": [
+        "\t1",
+        "\t\t# \"当你使用[Wind|风系技能]时，按造成 {0} 点伤害的基准制造[IgnitedGround|点燃地面]\""
+      ],
+      "1 internecine_draw_%_damage_gained_as_lightning_per_cleansed_form": [
+        "\t1",
+        "\t\t# \"当前每拥有 1 层净化形态，[Gain|获得]等同于伤害 {0}% 的[Lightning|闪电]伤害\""
+      ],
+      "1 internecine_draw_%_damage_gained_as_physical_per_corrupted_form": [
+        "\t1",
+        "\t\t# \"当前每拥有 1 层腐化形态，[Gain|获得]等同于伤害 {0}% 的[Physical|物理]伤害\""
+      ],
+      "1 internecine_draw_always_bleed_at_maximum_corrupted_form": [
+        "\t1",
+        "\t\t# \"处于腐化形态上限时，击中必定施加[Bleeding|流血]\""
+      ],
+      "1 internecine_draw_always_shock_at_maximum_cleansed_form": [
+        "\t1",
+        "\t\t# \"处于净化形态上限时，击中必定施加[Shock|感电]\""
+      ],
+      "1 internecine_draw_gain_cleansing_on_bow_attack": [
+        "\t1",
+        "\t\t# \"[Bow|弓][Attack|攻击]时获得 1 层净化形态\""
+      ],
+      "1 internecine_draw_gain_corruption_on_bow_attack": [
+        "\t1",
+        "\t\t# \"[Bow|弓][Attack|攻击]时获得 1 层腐化形态\""
+      ],
+      "1 internecine_draw_lightning_damage_taken_on_attack_per_cleansed_form_above_corrupted_form": [
+        "\t1",
+        "\t\t# \"净化形态层数每超出腐化形态层数 1 层，[Attack|攻击]时承受 {0} 点闪电伤害\""
+      ],
+      "1 internecine_draw_maximum_stacks": [
+        "\t1",
+        "\t\t# \"净化形态与腐化形态的层数上限为 {0} 层\""
+      ],
+      "1 internecine_draw_physical_damage_taken_on_attack_per_corrupted_form_above_cleansed_form": [
+        "\t1",
+        "\t\t# \"腐化形态层数每超出净化形态层数 1 层，[Attack|攻击]时承受 {0} 点物理伤害\""
+      ],
+      "1 local_disable_rare_mod_on_hit_%_chance": [
+        "\t2",
+        "\t\t#|99 \"击中稀有怪物时有 {0}% 几率禁用其 1 条词缀\"",
+        "\t\t100 \"击中稀有怪物时禁用其 1 条词缀\""
+      ],
+      "1 local_edict_declaration_gain_per_mod_disabled": [
+        "\t1",
+        "\t\t# \"当你禁用一条稀有怪物词缀时，获得 {0}% [EdictDeclaration|敕令宣告]\""
+      ],
+      "1 local_flask_life_recovery_from_flasks_instead_recovers_ward": [
+        "\t1",
+        "\t\t100 \"持续期间，[Flask|药剂]提供的生命回复改为作用于[Ward|符文结界]\""
+      ],
+      "1 local_repeatable_attacks_repeat_chance_%": [
+        "\t1",
+        "\t\t# \"[Repeat|可重复][Attack|攻击]有 {0}% 几率[Repeat|重复]\""
+      ],
+      "1 local_socketed_augments_have_no_effect": [
+        "\t1",
+        "\t\t# \"已镶嵌的[Augment|增幅器]不会生效\""
+      ],
+      "1 local_unique_flask_maximum_rage_is_doubled_during_effect": [
+        "\t1",
+        "\t\t# \"持续期间，[Rage|盛怒]上限翻倍\""
+      ],
+      "1 local_unique_jewel_lightning_tendrils_skill_area_of_effect_+%_per_enemy_hit_with_50_int_in_radius": [
+        "\t1",
+        "\t\t# \"范围内至少有 40 点[Intelligence|智慧]时，电能释放每次重复每击中 1 名敌人，范围效果提高 {0}%\""
+      ],
+      "1 mace_skill_base_physical_damage_%_to_convert_to_cold": [
+        "\t1",
+        "\t\t# \"[Mace|锤]类技能的 {0}% [Physical|物理]伤害[Conversion|转化]为[Cold|冰霜]伤害\""
+      ],
+      "1 next_melee_strike_is_critical_after_gaining_weapon_drenched_in_poison": [
+        "\t1",
+        "\t\t# \"施加涂毒后，你的下一次[Melee|近战][Strike|打击]必定[Critical|暴击]\""
+      ],
+      "1 non_travel_attack_skill_repeat_count": [
+        "\t2",
+        "\t\t1 \"非位移[Attack|攻击]技能额外发动 {0} 次\"",
+        "\t\t# \"非位移[Attack|攻击]技能额外发动 {0} 次\""
+      ],
+      "1 shock_ground_on_using_a_wind_skill": [
+        "\t1",
+        "\t\t# \"当你使用[Wind|风系技能]时制造[ShockedGround|感电地面]\""
+      ],
+      "1 wind_skills_deal_no_non_elemental_damage": [
+        "\t1",
+        "\t\t# \"[Wind|风系技能]无法造成非[ElementalDamage|元素]伤害\""
       ]
     }
   }

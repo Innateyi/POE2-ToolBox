@@ -3,6 +3,14 @@
   "game_version": "1.0.0c",
   "steam_appid": "2694490",
   "steam_buildid": "27464856",
+  "compatible_steam_buildids": [
+    "27464856",
+    "27491293"
+  ],
+  "buildid_notes": {
+    "27464856": "1.0.0c 初始版本",
+    "27491293": "2026-12-18 纯 EXE 热修（仅更新 PathOfExileSteam.exe 与 PathOfExile_x64Steam.exe，Bundles2 零改动）"
+  },
   "index_file_count": 4915200,
   "index_bundle_count": 28333,
   "baseitemtypes_signature": {
@@ -15,12 +23,12 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142302617,
-      "sha256": "bf5f7b3c39b1baab29105384d2ef7187b9fded70e78c6fa3eeacf319d8b8b156"
+      "size": 142253726,
+      "sha256": "8b908f1b41bba53c5c51048ad61506f8832211920303b5f2744d6b4639786236"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 60300359,
-      "sha256": "ba60a369de1a0e340daed7bc2a51562c891185c7574c99a23fc355d45cdac89b"
+      "size": 60301550,
+      "sha256": "4b94d9c88ad6f116ad879ff473e9c2e124109e3bc5937c252fbb5a3fcdd567ee"
     }
   },
   "verify_entries": {
@@ -41,8 +49,8 @@
       "sha256": "3c527e9aed900b654b2de3b0e0d2ad1b832b5255312e3640443a905718671b2f"
     },
     "data/balance/traditional chinese/mappins.datc64": {
-      "size": 397728,
-      "sha256": "85799c1c85a20765456803910e611fd9f3f5b44fef7df386102993d1a8fbd799"
+      "size": 397884,
+      "sha256": "951331405b5c5580ad2dff61bf3a77e0906d01c1607c877ff5d5295464479344"
     },
     "data/balance/traditional chinese/sanctumroomtypes.datc64": {
       "size": 8098,
@@ -53,16 +61,16 @@
       "sha256": "c37f7599afa0713ffb26efcfef032d1ffdc8691a434577f887ef5d22b822ab1f"
     },
     "data/balance/traditional chinese/endgamemaps.datc64": {
-      "size": 94180,
-      "sha256": "fb8c275c595288edf2aedc55b7894b2c3764f154ec8489ddc57945659d1862c6"
+      "size": 95056,
+      "sha256": "9b8ad801d7ee540367c96552cdd5b0920c196a36abe5a0ae54a7239129ac31a4"
     },
     "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
       "size": 7124,
       "sha256": "c31fa35ad02422d8cd181501f9e36acf10e74b9fe1ec6ed4855020b2d9e0627e"
     },
     "data/statdescriptions/stat_descriptions.csd": {
-      "size": 6362098,
-      "sha256": "8bf42214b102f4c452f877e1e192313987a5221f083215a67957751f561b0e99"
+      "size": 6369506,
+      "sha256": "50f8abafe815cc5c9e8f36e5788e0a086b29891cd5a17275e0fe8572f6f5beb2"
     }
   }
 }
