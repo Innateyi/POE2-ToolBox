@@ -534,57 +534,71 @@ def _action_8_github_update() -> int | None:
 
     need_restart = False
     bat_changed = False
+    code_needed = (sub == "3") or bool(chk.get("code_update_available"))
+    bins_needed = bool(chk.get("patch_bins_update_available"))
 
-    if sub == "3" or chk.get("code_update_available"):
-        do_code = True
-        if sub == "1":
-            ans = input("是否立即下载并更新工具箱源码与跨版本规则库？[Y/n]（默认 Y）：").strip().lower()
-            do_code = ans in ("", "y", "yes")
-        if do_code:
-            print("\n>>> 正在下载并校验 GitHub 源码与规则库更新包...")
-            upd_res = updater.apply_code_and_rules_update(
-                chk,
-                progress_callback=_make_console_progress_cb("源码与规则包"),
+    if not code_needed and not bins_needed:
+        print("\n[提示] 工具箱源码、跨版本规则库与补丁底板均为最新版本，无需更新。")
+        return None
+
+    do_code = code_needed
+    do_bins = bins_needed
+    if sub == "1":
+        plan_lines: list[str] = []
+        if code_needed:
+            plan_lines.append("  1) 源码、跨版本规则库与兼容版本清单（轻量热更新，约 ~100 KB）")
+        if bins_needed:
+            bins = chk["local_patch_bins"]
+            need_names = ", ".join(list(bins.get("missing", [])) + list(bins.get("mismatched", [])))
+            dl_mb = (bins.get("download_bytes") or 0) / (1024 * 1024)
+            size_hint = f"约 {dl_mb:.1f} MB" if dl_mb > 0 else "按需流式下载"
+            plan_lines.append(f"  2) GitHub Release 新版补丁底板 ({need_names}，{size_hint}，下载后自动 100% 校验 SHA256)")
+        print("\n即将一键同步以下最新内容：")
+        for line in plan_lines:
+            print(line)
+        ans = input("是否立即一键更新全部内容？[Y/n]（直接回车立即开始）：").strip().lower()
+        if ans not in ("", "y", "yes"):
+            print("已取消更新。")
+            return None
+
+    if do_code:
+        print("\n>>> 正在下载并校验 GitHub 源码与规则库更新包...")
+        upd_res = updater.apply_code_and_rules_update(
+            chk,
+            progress_callback=_make_console_progress_cb("源码与规则包"),
+        )
+        print()
+        if upd_res["status"] == "already_up_to_date":
+            print("[提示] 本地全部白名单源码与规则文件与 GitHub 字节一致，无需修改。")
+        else:
+            print(
+                f"[完成] 工具箱已更新：{upd_res['from_version']} -> {upd_res['to_version']} "
+                f"（更新 {len(upd_res['updated_files'])} 个文件，新增 {len(upd_res['added_files'])} 个文件）"
             )
-            print()
-            if upd_res["status"] == "already_up_to_date":
-                print("[提示] 本地全部白名单文件与 GitHub 字节一致，无需修改。")
+            for fn in (upd_res["updated_files"] + upd_res["added_files"])[:15]:
+                print(f"    - {fn}")
+            if len(upd_res["updated_files"]) + len(upd_res["added_files"]) > 15:
+                print("    - ...")
+            print(f"  回滚快照已保存：{upd_res['rollback_dir']}")
+            if upd_res.get("deferred_patch_metas") and not do_bins:
+                print("  [安全提示] 检测到远程更新了补丁底板 .bin，已暂缓更新 patch_meta.json，待同步 .bin 后一并生效。")
+            need_restart = bool(upd_res.get("restart_recommended"))
+            bat_changed = bool(upd_res.get("bat_changed"))
+
+    if do_bins:
+        def _bin_cb(fname: str, done: int, total: int | None, label: str) -> None:
+            mb = done / (1024 * 1024)
+            if total and total > 0:
+                pct = min(100, int(done * 100 / total))
+                print(f"\r  正在下载 {fname} [{label}]：{mb:.1f} / {total / (1024 * 1024):.1f} MB ({pct}%)", end="", flush=True)
             else:
-                print(
-                    f"[完成] 工具箱已更新：{upd_res['from_version']} -> {upd_res['to_version']} "
-                    f"（更新 {len(upd_res['updated_files'])} 个文件，新增 {len(upd_res['added_files'])} 个文件）"
-                )
-                for fn in (upd_res["updated_files"] + upd_res["added_files"])[:15]:
-                    print(f"    - {fn}")
-                if len(upd_res["updated_files"]) + len(upd_res["added_files"]) > 15:
-                    print("    - ...")
-                print(f"  回滚快照已保存：{upd_res['rollback_dir']}")
-                if upd_res.get("deferred_patch_metas"):
-                    print("  [安全提示] 检测到远程更新了补丁底板 .bin，已暂缓更新 patch_meta.json，待下方同步 .bin 后一并生效。")
-                need_restart = bool(upd_res.get("restart_recommended"))
-                bat_changed = bool(upd_res.get("bat_changed"))
-    else:
-        print("\n[提示] 工具箱源码与规则库已是最新版本。")
+                print(f"\r  正在下载 {fname} [{label}]：{mb:.1f} MB", end="", flush=True)
 
-    if chk.get("patch_bins_update_available"):
-        bins = chk["local_patch_bins"]
-        need_names = ", ".join(list(bins.get("missing", [])) + list(bins.get("mismatched", [])))
-        ans_bin = input(
-            f"\n检测到 GitHub Release 包含新版补丁底板 ({need_names}，体积约 60~200MB)，是否立即下载并校验 SHA256？[y/N]："
-        ).strip().lower()
-        if ans_bin in ("y", "yes"):
-            def _bin_cb(fname: str, done: int, total: int | None, label: str) -> None:
-                mb = done / (1024 * 1024)
-                if total and total > 0:
-                    pct = min(100, int(done * 100 / total))
-                    print(f"\r  正在下载 {fname} [{label}]：{mb:.1f} / {total / (1024 * 1024):.1f} MB ({pct}%)", end="", flush=True)
-                else:
-                    print(f"\r  正在下载 {fname} [{label}]：{mb:.1f} MB", end="", flush=True)
-
-            print("\n>>> 正在同步 GitHub Release 补丁底板并逐文件校验 SHA256...")
-            bin_res = updater.apply_release_patch_bins_update(chk, progress_callback=_bin_cb)
-            print()
-            print(f"[完成] 补丁底板已同步并 100% 通过 SHA256 校验：{', '.join(bin_res.get('downloaded', []))}")
+        print("\n>>> 正在一键同步 GitHub Release 最新补丁底板并逐文件校验 SHA256...")
+        bin_res = updater.apply_release_patch_bins_update(chk, progress_callback=_bin_cb)
+        print()
+        print(f"[完成] 补丁底板已同步并 100% 通过 SHA256 校验：{', '.join(bin_res.get('downloaded', []))}")
+        print("  [提示] 新版补丁底板已就绪，返回主菜单选择 [2] 即可一键覆盖写入游戏！")
 
     if need_restart:
         if bat_changed:
@@ -699,8 +713,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-check", action="store_true", help="非交互执行环境与资产自检并退出")
     parser.add_argument("--audit", action="store_true", help="非交互执行只读大更新审计并退出")
     parser.add_argument("--check-update", action="store_true", help="非交互从 GitHub 检查最新版本并退出")
-    parser.add_argument("--update", action="store_true", help="非交互从 GitHub 下载并应用源码与规则库更新")
-    parser.add_argument("--with-patch-bins", action="store_true", help="配合 --update 一并从 GitHub Release 同步底板 .bin")
+    parser.add_argument("--update", action="store_true", help="非交互一键从 GitHub 更新源码、规则库与新版 Release 底板")
+    parser.add_argument("--code-only", action="store_true", help="配合 --update 仅更新源码与规则库，跳过 Release 底板 .bin 同步")
+    parser.add_argument("--with-patch-bins", action="store_true", help="兼容保留参数（--update 默认已自动按需同步 Release 底板）")
     parser.add_argument("--rollback-update", action="store_true", help="非交互回滚上一次工具箱自更新")
     parser.add_argument("--export-release-dir", type=Path, default=None, help="作者发布辅助：导出并校验 GitHub Release 附件到指定目录")
     parser.add_argument("--repo", type=str, default=None, help="临时覆盖 GitHub 仓库 (owner/repo)")
@@ -772,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
                 mirror_override=args.mirror,
                 proxy_override=args.proxy,
             )
-            if args.with_patch_bins and chk.get("patch_bins_update_available"):
+            if (not args.code_only) and chk.get("patch_bins_update_available"):
                 out["patch_bins_update"] = updater.apply_release_patch_bins_update(
                     chk,
                     repo_override=args.repo,

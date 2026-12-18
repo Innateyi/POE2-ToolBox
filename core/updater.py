@@ -479,20 +479,25 @@ def _inspect_local_patch_bins(
     missing: list[str] = []
     mismatched: list[str] = []
     matched: list[str] = []
+    download_bytes = 0
     for fname in ("_.index.bin", "Tiny.V0.1.bundle.bin"):
         spec = files_spec.get(fname)
         if not isinstance(spec, dict) or not spec.get("sha256"):
             continue
         fp = target_dir / fname
+        fsize = int(spec["size"]) if spec.get("size") is not None else 0
         if not fp.is_file():
             missing.append(fname)
+            download_bytes += fsize
             continue
         exp_size = spec.get("size")
         if exp_size is not None and fp.stat().st_size != int(exp_size):
             mismatched.append(fname)
+            download_bytes += fsize
             continue
         if bundles.sha256_file(fp).lower() != str(spec["sha256"]).lower():
             mismatched.append(fname)
+            download_bytes += fsize
         else:
             matched.append(fname)
 
@@ -503,6 +508,7 @@ def _inspect_local_patch_bins(
         "matched": matched,
         "missing": missing,
         "mismatched": mismatched,
+        "download_bytes": download_bytes,
         "needs_download": bool(missing or mismatched),
     }
 
@@ -629,10 +635,14 @@ def check_for_updates(
     except Exception as exc:
         api_warnings.append(f"读取远程 version.json 失败：{exc}")
 
+    target_game_ver = str((remote_version or {}).get("game_version") or local_ver.get("game_version") or "1.0.0c").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", target_game_ver):
+        target_game_ver = "1.0.0c"
+
     remote_patch_meta: dict[str, Any] | None = None
     try:
         remote_patch_meta = _http_get_json(
-            f"{settings['raw_base']}/{repo}/{urllib.parse.quote(branch)}/patches/1.0.0c/patch_meta.json",
+            f"{settings['raw_base']}/{repo}/{urllib.parse.quote(branch)}/patches/{urllib.parse.quote(target_game_ver)}/patch_meta.json",
             settings=settings,
             timeout=timeout,
             accept="application/json,*/*",
@@ -699,7 +709,8 @@ def check_for_updates(
             code_update_reason = f"远程分支提交 {remote_sha[:7]}（尚未包含新版 version.json，本地版本 {local_ver_str}）"
 
     # 核对本地 patch_meta.json 与远程 patch_meta.json 是否存在关键差异（例如新增兼容热修 buildid）
-    local_meta_path = toolbox_root / "patches" / "1.0.0c" / "patch_meta.json"
+    meta_ver = str((remote_patch_meta or {}).get("game_version") or target_game_ver)
+    local_meta_path = toolbox_root / "patches" / meta_ver / "patch_meta.json"
     if remote_patch_meta and local_meta_path.is_file():
         try:
             local_meta = json.loads(local_meta_path.read_text(encoding="utf-8"))
