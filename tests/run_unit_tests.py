@@ -691,7 +691,18 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     act_pb, _, snd_pb = validate_filters.simulate_drop(b5, {"Class": "Augment", "BaseType": "Perfect Body Rune"})
     assert act_pb == "Show" and snd_pb == "AA音效/超级符文.mp3"
 
-    return f"合成物价全阶梯跃迁、次级精华异常价清洗、精魂Lv8=12C、WCAG>=4.5、146/146音频全通过 ({val['sim_passed']}/{val['sim_total']})"
+    # Verify v3.0 vivid solid-fill visual hierarchy & NeverSink 1.0.1a rules
+    _, _, div_sz, div_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Divine Orb"})
+    _, _, ann_sz, ann_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Orb of Annulment"})
+    _, _, ch_sz, ch_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Chaos Orb"})
+    _, _, ex_sz, ex_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1})
+    assert div_sz == 45 and ann_sz == 42 and ch_sz == 40 and ex_sz == 38, (div_sz, ann_sz, ch_sz, ex_sz)
+    assert div_bg == (218, 8, 98, 255) and ann_bg == (92, 16, 158, 255) and ch_bg == (160, 54, 12, 255) and ex_bg == (22, 94, 186, 255)
+    assert validate_filters.simulate_drop(b4, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Show"
+    assert validate_filters.simulate_drop(b5, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Hide"
+    assert validate_filters.simulate_drop(b5, {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Normal", "AlwaysShow": True})[0] == "Show"
+
+    return f"合成物价全阶梯跃迁、v3.0实色填充与字号阶梯、NeverSink 1.0.1a策略、分档对比度、146/146音频全通过 ({val['sim_passed']}/{val['sim_total']})"
 
 
 # =============================================================================

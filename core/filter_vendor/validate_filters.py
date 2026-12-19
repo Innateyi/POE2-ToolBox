@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 r"""
-POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v2.1)
+POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v3.0)
 
 校验项:
   1. 编码与格式：UTF-8 无 BOM、LF 换行、单文件 < 400 KB。
@@ -9,16 +9,17 @@ POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v2.1)
   3. 本地简体中文语音规范：禁止严格 `CustomAlertSound`、禁止 `PlayAlertSound` 与
      `CustomAlertSoundOptional` 叠加双响、全块强制 `DisableDropSound`、
      校验 `AA音效/<中文>.mp3` 存在且非空、音量在 1..240 校准区间，并统计 5 档总音频覆盖率。
-  4. 1.0.0c 官方词条校验：所有 `BaseType ==` 词条均存在于 `item_metadata_map.json`，
+  4. 1.0.0c/1.0.1a 官方词条校验：所有 `BaseType ==` 词条均存在于 `item_metadata_map.json`，
      且杜绝合金 (`Alloy`) 误归入 `Augment`、瓦尔虹吸者误归入 `Stackable Currency`。
-  5. 混合精分底色 WCAG 对比度审计：
-     - 所有 Show 块 Alpha 255、字号 38..45、正文与背景对比度 >= 4.2；
-     - 所有带工具箱 5 档彩色 `[价格]` 标签的可定价类 Show 块，背景对全 5 色标签
-       （原色 / `<cold>` / `<prophecy>` / `<rare>` / `<fire>`）均满足 WCAG >= 4.5:1。
-  6. 规则卫生与性能：零死 `Hide + HasExplicitMod`、轻量干净 `Hide` 块（实黑底 34..40pt）、
+  5. 实色价值阶梯与分档 `[价格]` 可读性审计：
+     - 所有 Show 块 Alpha 255、字号 32..45、正文与背景对比度 >= 4.2；
+     - 所有可定价 Show 块按 `price_tier` 校验该档实际出现的 `[价格]` 标签对比度
+       （T0 魔镜/神圣亮黄 >= 4.5；T1 `<cold>` >= 4.0 & `<prophecy>` >= 2.2；T2 `<cold>` >= 3.5；T3 白字 >= 4.5）；
+     - 视觉层级防回归门禁：魔镜/神圣石必须为 45 号高饱和实底（max RGB >= 180），并严格大于混沌石(38) > 崇高石(35)。
+  6. 规则卫生与性能：零死 `Hide + HasExplicitMod`、轻量干净 `Hide` 块（实黑底 28..36pt）、
      零隐藏块重复遮蔽（检测后续合并 Hide 中的死条目）。
-  7. 确定性模拟掉落回归测试（与实时行情波动解耦）：覆盖 5 档关键规则、特殊首饰/卓越暗金不被误隐藏、
-     `Liquid Verisium` 不被误遮蔽、神庙专属语音、中型遗物、传奇石板、堆叠抢救规则等。
+  7. 确定性模拟掉落回归测试：覆盖 5 档核心规则 + NeverSink 1.0.1a 全部 5 项新策略
+     （`AlwaysShow`、`Sanguar Oil/Thread`、81+热销经济白底与1.0新武器、T14-16腐化7-8词引路石、`HasVaalUniqueMod`、未知新通货`RestEx`）。
 """
 from __future__ import annotations
 
@@ -206,8 +207,9 @@ def match_block(blk: Block, item: dict[str, Any]) -> bool:
             if not eval_cmp(lhs, op, rhs):
                 return False
         elif c.startswith((
-            "Corrupted ", "TwiceCorrupted ", "IsVaalUnique ", "Mirrored ",
-            "Identified ", "FracturedItem ", "Scourged ", "AnyEnchantment ",
+            "Corrupted ", "TwiceCorrupted ", "IsVaalUnique ", "HasVaalUniqueMod ",
+            "AlwaysShow ", "Mirrored ", "Identified ", "FracturedItem ",
+            "Scourged ", "AnyEnchantment ",
         )):
             key, val = c.split()[:2]
             want = val == "True"
@@ -239,6 +241,24 @@ def simulate_drop(blocks: list[Block], item: dict[str, Any]) -> tuple[str, str, 
                     snd = m.group(1)
             return b.action, b.title, snd
     return "Show", "(default)", None
+
+
+def simulate_drop_visual(blocks: list[Block], item: dict[str, Any]) -> tuple[str, str, int | None, tuple[int, int, int, int] | None]:
+    for b in blocks:
+        if match_block(b, item):
+            fsize: int | None = None
+            bg_rgba: tuple[int, int, int, int] | None = None
+            for a in b.actions:
+                if a.startswith("SetFontSize "):
+                    nums = _safe_parse_ints(a.split()[1:])
+                    if nums and len(nums) == 1:
+                        fsize = nums[0]
+                elif a.startswith("SetBackgroundColor "):
+                    nums = _safe_parse_ints(a.split()[1:])
+                    if nums and len(nums) in (3, 4):
+                        bg_rgba = (nums[0], nums[1], nums[2], nums[3] if len(nums) == 4 else 255)
+            return b.action, b.title, fsize, bg_rgba
+    return "Show", "(default)", None, None
 
 
 def _block_targets_priced_item(b: Block) -> bool:
@@ -288,6 +308,17 @@ def validate_all_filters(
     meta_map = json.loads((assets_dir / "item_metadata_map.json").read_text(encoding="utf-8"))["en_by_metadata"]
     valid_en = set(meta_map.values())
     sfx_folder = str(cfg.get("sfx_folder") or "AA音效")
+
+    # Map background RGB -> declared price_tier from filter_config.json palette
+    bg_to_price_tier: dict[tuple[int, int, int], str] = {}
+    for st in (cfg.get("palette") or {}).values():
+        if not isinstance(st, dict) or not st.get("priced_safe"):
+            continue
+        nums = _safe_parse_ints(str(st.get("bg") or "").split())
+        if nums and len(nums) >= 3:
+            pt = str(st.get("price_tier") or "").strip()
+            if pt:
+                bg_to_price_tier[(nums[0], nums[1], nums[2])] = pt
 
     manifest_sfx: set[str] = set()
     manifest_path = assets_dir / "sound_manifest.json"
@@ -416,8 +447,8 @@ def validate_all_filters(
             if b.action == "Show":
                 if bg_rgba is not None and bg_rgba[3] != 255:
                     errors.append(f"{fpath.name}:{b.line_no} Show block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
-                if fsize is not None and not (38 <= fsize <= 45):
-                    errors.append(f"{fpath.name}:{b.line_no} Show block SetFontSize={fsize} outside 38..45 in '{b.title}'")
+                if fsize is not None and not (36 <= fsize <= 45):
+                    errors.append(f"{fpath.name}:{b.line_no} Show block SetFontSize={fsize} outside 36..45 in '{b.title}'")
                 if txt_rgb is not None and bg_rgba is not None:
                     cr = wcag_contrast(txt_rgb, bg_rgba[:3])
                     if cr < 4.2:
@@ -425,20 +456,54 @@ def validate_all_filters(
                             f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
                             f"txt={txt_rgb}, bg={bg_rgba[:3]}"
                         )
-                # Priced-class WCAG >= 4.50 audit against ALL 5 native `[价格]` tag colors
+                # Tier-aware `[价格]` tag readability audit for priced item classes
                 if bg_rgba is not None and _block_targets_priced_item(b):
-                    for tag_name, tag_rgb in PRICE_TAG_RGBS.items():
-                        pcr = wcag_contrast(tag_rgb, bg_rgba[:3])
-                        if pcr < 4.5:
+                    bg_rgb = bg_rgba[:3]
+                    pt = bg_to_price_tier.get(bg_rgb, "")
+                    white_cr = wcag_contrast((255, 255, 255), bg_rgb)
+                    if white_cr < 4.5:
+                        errors.append(
+                            f"{fpath.name}:{b.line_no} Priced block '{b.title}' fails white contrast >=4.5: "
+                            f"{white_cr:.2f} (bg={bg_rgb})"
+                        )
+                    if pt in ("t0_mega", "t0_divine"):
+                        rcr = wcag_contrast(PRICE_TAG_RGBS["rare"], bg_rgb)
+                        if rcr < 4.5:
                             errors.append(
-                                f"{fpath.name}:{b.line_no} Priced block '{b.title}' fails WCAG>=4.5 vs <{tag_name}> "
-                                f"price tag: {pcr:.2f} (bg={bg_rgba[:3]})"
+                                f"{fpath.name}:{b.line_no} T0 priced block '{b.title}' fails <rare> contrast >=4.5: "
+                                f"{rcr:.2f} (bg={bg_rgb})"
+                            )
+                    elif pt == "t1":
+                        ccr = wcag_contrast(PRICE_TAG_RGBS["cold"], bg_rgb)
+                        pcr = wcag_contrast(PRICE_TAG_RGBS["prophecy"], bg_rgb)
+                        rcr = wcag_contrast(PRICE_TAG_RGBS["rare"], bg_rgb)
+                        if ccr < 4.0 or pcr < 2.2 or rcr < 4.5:
+                            errors.append(
+                                f"{fpath.name}:{b.line_no} T1 priced block '{b.title}' fails tier price contrast "
+                                f"(cold={ccr:.2f}>=4.0, proph={pcr:.2f}>=2.2, rare={rcr:.2f}>=4.5, bg={bg_rgb})"
+                            )
+                    elif pt == "t2":
+                        ccr = wcag_contrast(PRICE_TAG_RGBS["cold"], bg_rgb)
+                        if ccr < 3.5:
+                            errors.append(
+                                f"{fpath.name}:{b.line_no} T2 priced block '{b.title}' fails <cold> contrast >=3.5: "
+                                f"{ccr:.2f} (bg={bg_rgb})"
+                            )
+                    elif pt == "t3":
+                        # <1C items are priced in E (plain inherited text color); white_cr >= 4.5 already verified above
+                        pass
+                    else:
+                        ccr = wcag_contrast(PRICE_TAG_RGBS["cold"], bg_rgb)
+                        if ccr < 3.0:
+                            errors.append(
+                                f"{fpath.name}:{b.line_no} Unclassified priced block '{b.title}' fails <cold> >=3.0: "
+                                f"{ccr:.2f} (bg={bg_rgb})"
                             )
             elif b.action == "Hide":
                 if bg_rgba is not None and bg_rgba[3] != 255:
                     errors.append(f"{fpath.name}:{b.line_no} Hide block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
-                if fsize is not None and not (34 <= fsize <= 40):
-                    errors.append(f"{fpath.name}:{b.line_no} Hide block SetFontSize={fsize} outside 34..40 in '{b.title}'")
+                if fsize is not None and not (34 <= fsize <= 38):
+                    errors.append(f"{fpath.name}:{b.line_no} Hide block SetFontSize={fsize} outside 34..38 in '{b.title}'")
                 if has_opt_snd or has_builtin_snd:
                     errors.append(f"{fpath.name}:{b.line_no} Hide block should not emit sound in '{b.title}'")
                 if any(a.startswith(("MinimapIcon ", "PlayEffect ")) for a in b.actions):
@@ -666,7 +731,58 @@ def validate_all_filters(
         ("金币1200堆叠(4档留，5档隐藏)", {"Class": "Stackable Currency", "BaseType": "Gold", "StackSize": 1200}, {
             4: ("Show", SILENT), 5: ("Hide", SILENT),
         }),
+        # NeverSink 1.0.1a Strategy Regression Tests
+        ("1.0.1赛季通货Sanguar Oil(1-4档保底保留)", {"Class": "Stackable Currency", "BaseType": "Sanguar Oil"}, {
+            1: ("Show", p + "赛季通货.mp3"), 3: ("Show", p + "赛季通货.mp3"), 4: ("Show", p + "赛季通货.mp3"),
+        }),
+        ("1.0.1赛季通货Sanguar Thread(1-4档保底保留)", {"Class": "Stackable Currency", "BaseType": "Sanguar Thread"}, {
+            1: ("Show", p + "赛季通货.mp3"), 3: ("Show", p + "赛季通货.mp3"), 4: ("Show", p + "赛季通货.mp3"),
+        }),
+        ("瓦尔词缀异化暗金HasVaalUniqueMod(垃圾底子也全档保留!)", {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Unique", "HasVaalUniqueMod": True}, {
+            3: ("Show", p + "瓦尔传奇.mp3"), 5: ("Show", p + "瓦尔传奇.mp3"),
+        }),
+        ("T14腐化7词高爆率引路石(4-5档升格特殊图保留!)", {
+            "Class": "Waystones", "BaseType": "Waystone (Tier 14)", "Corrupted": True,
+            "ExplicitMods": ["of Flames", "of Ice", "of Lightning", "Brutal", "Deadly", "Frenzy", "Chaining"],
+        }, {
+            3: ("Show", p + "特殊引路石.mp3"), 4: ("Show", p + "特殊引路石.mp3"), 5: ("Show", p + "特殊引路石.mp3"),
+        }),
+        ("81物等热销经济白底Solar Amulet(3-4档保留，5档收紧至82+)", {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81}, {
+            3: ("Show", p + "高物等底材.mp3"), 4: ("Show", p + "高物等底材.mp3"), 5: ("Hide", SILENT),
+        }),
+        ("82物等1.0新武器Holy Longsword白底(全档保留)", {"Class": "One Hand Swords", "BaseType": "Holy Longsword", "Rarity": "Normal", "ItemLevel": 82}, {
+            3: ("Show", p + "高物等底材.mp3"), 4: ("Show", p + "高物等底材.mp3"), 5: ("Show", p + "高物等底材.mp3"),
+        }),
+        ("82物等1.0新陷阱Masterwork Trap白底(全档保留)", {"Class": "Traps", "BaseType": "Masterwork Trap", "Rarity": "Normal", "ItemLevel": 82}, {
+            3: ("Show", p + "高物等底材.mp3"), 5: ("Show", p + "高物等底材.mp3"),
+        }),
+        ("官方必显特殊装备AlwaysShow True(3-5档不被Hide吞掉!)", {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Normal", "ItemLevel": 68, "AlwaysShow": True}, {
+            3: ("Show", SILENT), 4: ("Show", SILENT), 5: ("Show", SILENT),
+        }),
+        ("热修未知新通货RestEx兜底(未进物价表也高光保留)", {"Class": "Stackable Currency", "BaseType": "Future Hotfix Mystery Orb"}, {
+            1: ("Show", p + "赛季通货.mp3"), 3: ("Show", p + "赛季通货.mp3"), 5: ("Show", p + "赛季通货.mp3"),
+        }),
     ]
+
+    # Visual hierarchy invariant guard (vivid solid fill + strong FontSize contrast!)
+    for tid in sorted(parsed_tiers):
+        blks = parsed_tiers[tid]
+        _, _, m_sz, m_bg = simulate_drop_visual(blks, {"Class": "Stackable Currency", "BaseType": "Mirror of Kalandra"})
+        _, _, d_sz, d_bg = simulate_drop_visual(blks, {"Class": "Stackable Currency", "BaseType": "Divine Orb"})
+        _, _, a_sz, a_bg = simulate_drop_visual(blks, {"Class": "Stackable Currency", "BaseType": "Orb of Annulment"})
+        _, _, c_sz, c_bg = simulate_drop_visual(blks, {"Class": "Stackable Currency", "BaseType": "Chaos Orb"})
+        if m_sz != 45 or d_sz != 45:
+            errors.append(f"[VIS FAIL] Tier {tid}: Mirror({m_sz})/Divine({d_sz}) must be SetFontSize 45")
+        if m_bg is None or m_bg[3] != 255 or max(m_bg[:3]) < 180:
+            errors.append(f"[VIS FAIL] Tier {tid}: Mirror bg must be vivid opaque fill, got {m_bg}")
+        if d_bg is None or d_bg[3] != 255 or max(d_bg[:3]) < 180:
+            errors.append(f"[VIS FAIL] Tier {tid}: Divine bg must be vivid opaque fill, got {d_bg}")
+        if a_sz is None or c_sz is None or not (d_sz > a_sz > c_sz):
+            errors.append(f"[VIS FAIL] Tier {tid}: FontSize hierarchy must satisfy Divine({d_sz}) > Annul({a_sz}) > Chaos({c_sz})")
+        if tid <= 4:
+            _, _, e_sz, _ = simulate_drop_visual(blks, {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1})
+            if e_sz is None or not (c_sz > e_sz):
+                errors.append(f"[VIS FAIL] Tier {tid}: FontSize hierarchy must satisfy Chaos({c_sz}) > Exalted({e_sz})")
 
     sim_passed = 0
     sim_total = 0

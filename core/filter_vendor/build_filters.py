@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 r"""
-POE2 1.0 AA 混合掉落过滤器生成器 (Hybrid Fine-Grained Palette v2.1 + AA音效 146项简体中文语音)
+POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.0 + NeverSink 1.0.1a 策略 + AA音效 146项简体中文语音)
 
 特性:
   1. 5 档成长过滤（AA_1_剧情开荒 ~ AA_5_终局打宝），专为 POE2 1.0 国际服本地使用打造。
   2. 实时联动工具箱 `cache/price_cache/<league>/prices.csv`，内置同系阶梯单调性异常价格纠偏
      与 SHA256 完整性校验，无缓存/断网时自动回退内置 `price_snapshot.json`。
-  3. 混合精分底色体系 (Hybrid Fine-Grained Palette, Alpha 255):
-     - 带工具箱 5 档彩色 `[价格]` 后缀的可定价类（通货/神庙/秘藏/4大做装材料/预兆/3大增幅器/Boss门票/血脉与未切割宝石）：
-       按品类细分为独立深天鹅绒色相底色 + 鲜明专属边框/图标/光柱，所有底色均通过全 5 色 `[价格]` 标签 WCAG >= 4.5:1 对比度校验。
-     - 无 `[价格]` 后缀的品类（传奇/卓越/双瓦/破溃/82+做装白底/机会石底材/3类特殊首饰/鉴黄鉴蓝/引路石/石板/试炼/遗物/珠宝/咒符/药剂/任务/金币）：
-       高辨识独立色系，纯白象牙高光由 T0 顶级传奇独享，82+ 白底改用翡翠嫩绿彻底不撞神圣石。
-  4. 本地简体中文语音：`CustomAlertSoundOptional "AA音效/<中文>.mp3" <calibrated_vol>` + 全块 `DisableDropSound`，
+  3. 高饱和跨色相实色填充体系 (Solid Value-Tier Palette v3.0, Alpha 255):
+     - 可定价通货与玩法材料（基础/赛季通货、神庙、秘藏、精华、情感、催化剂、骨骸、预兆、符文、灵核、雕像、血脉与未切割宝石、门票）：
+       融合剑心跨色相满底实色（正红 >=3D → 玫红 1D-3D → 皇家紫 5C-1D → 焦糖橙 1C-5C → 钴蓝/砖红 <1C）
+       与 NeverSink 分级亮框（T0 亮金/纯白粗框、T1 淡金亮框、T2/T3 同色平块）+ 强对比字号阶梯（45 → 41 → 38 → 35 → 33 → Hide 30），
+       品类通过小地图专属图形 + 146 项简体中文语音精确区分，按档位兼容工具箱 5 色 `[价格]` 标签可读性。
+     - 无 `[价格]` 后缀品类（传奇/卓越/双瓦/破溃/82+顶底/81+热销经济底/机会石底材/3类特殊首饰/鉴黄鉴蓝/引路石/石板/试炼/遗物/珠宝/咒符/药剂/任务/金币）：
+       高辨识独立实底，纯白象牙高光由 T0 顶级传奇独享，82+/81+ 做装白底采用翡翠绿/薄荷绿彻底不撞神圣石。
+  4. NeverSink 1.0.1a 稳健策略增强：`AlwaysShow True` 官方必显保护、1.0.1 赛季通货 `Sanguar Oil/Thread`、
+     81+ 经济热销白底与 1.0 新武器/陷阱/盾牌底材、T14-16 腐化 7-8 词满词高爆率引路石、
+     `HasVaalUniqueMod True` 瓦尔词缀暗金保护、未知热修新通货显眼兜底 (`RestEx`)。
+  5. 本地简体中文语音：`CustomAlertSoundOptional "AA音效/<中文>.mp3" <calibrated_vol>` + 全块 `DisableDropSound`，
      146 项实测 dB 校准音量，100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
-  5. 稳健匹配规则：`Class` 采用实战容错子串匹配，`BaseType ==` 坚持 1.0.0c 全量精确校验；
-     修复 `Liquid Verisium` 误遮蔽、卓越/特殊首饰传奇误隐藏、`Vaal Siphoner` 归类、未切割精魂宝石实时定价等全部问题。
 """
 from __future__ import annotations
 
@@ -347,9 +350,10 @@ def categorize_priced_items(price_ctx: dict[str, Any], cfg: dict[str, Any]) -> d
         elif "VaultKey" in mp or "Reliquary Key" in en:
             cat = "vault_key"
         elif "ConquerorsReforge" in mp or en in {
-            "Mark of Silas", "Raw Bloodstone", "Sanguar Resin", "Scarlet Hide",
-            "Incurable Hide", "Undying Hide", "Crimson Iron", "Sanguine Iron",
-            "Sovereign Iron", "Vermilion Gold", "Auric Gold", "Eternal Gold",
+            "Mark of Silas", "Raw Bloodstone", "Sanguar Resin", "Sanguar Oil", "Sanguar Thread",
+            "Scarlet Hide", "Incurable Hide", "Undying Hide",
+            "Crimson Iron", "Sanguine Iron", "Sovereign Iron",
+            "Vermilion Gold", "Auric Gold", "Eternal Gold",
             "Bloodvial of Eldra", "Bloodvial of Rithva", "Bloodvial of Sevira",
             "Bloodvial of Komaki",
         }:
@@ -416,6 +420,8 @@ def categorize_priced_items(price_ctx: dict[str, Any], cfg: dict[str, Any]) -> d
         ("Crystallised Corruption", "temple", "t1"),
         ("Core Destabiliser", "temple", "t1"),
         ("Orb of Extraction", "temple", "t0"),
+        ("Sanguar Oil", "season_currency", "t2"),
+        ("Sanguar Thread", "season_currency", "t2"),
     ]
     valid_en = price_ctx.get("valid_en_names", set())
     for en, cat, bucket in unpriced_floor:
@@ -446,7 +452,7 @@ class FilterBuilder:
         self.hide_style = cfg.get("hide_style") or {
             "border": "0 0 0",
             "bg": "0 0 0 255",
-            "size": 38,
+            "size": 36,
         }
         self.sfx_folder = cfg["sfx_folder"]
         self.sound_entries = manifest["entries"]
@@ -715,9 +721,9 @@ def generate_tier(
         f"# 实时物价同步: {price_ctx['source']} @ {price_ctx['fetched_at']} "
         f"(1D = {price_ctx['divine_exalted']:.1f}E ≈ {price_ctx['divine_chaos']:.1f}C, 1C = {price_ctx['chaos_exalted']:.2f}E)"
     )
-    fb.comment("# 混合精分底色 v2.1: 带 [价格] 类独立深天鹅绒色相底(全5色标签 WCAG>=4.5:1) + 无价格类高辨识实底")
-    fb.comment("# 本地中文语音 v2.1: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 146 项实测 dB 校准中文语音")
-    fb.comment("# 规则稳健优化 v2.1: 实战子串 Class + 精确 BaseType == + 零死 HasExplicitMod + 合并 Hide(按 Alt 实黑底 38号字)")
+    fb.comment("# 实色价值阶梯 v3.1: 剑心跨色相高饱和同色实边(正红/玫红/皇家紫/焦糖橙/钴蓝，零白边虚化) × 舒适强对比字号(45/42/40/38/37/Hide 36)")
+    fb.comment("# 本地中文语音 v3.1: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 146 项实测 dB 校准中文语音")
+    fb.comment("# NeverSink 1.0.1a 策略融合: AlwaysShow保护 + 81+热销经济白底 + 腐化7-8词满词图 + HasVaalUniqueMod + 未知新通货RestEx兜底")
     fb.comment(f"# 本地音效目录: 将 {cfg['sfx_folder']} 文件夹放入 文档\\My Games\\Path of Exile 2\\ 即可启用完整中文语音")
     fb.comment("# ===========================================================================")
     fb.comment("")
@@ -730,7 +736,7 @@ def generate_tier(
     fb.comment("#     SetTextColor 8 42 16")
     fb.comment("#     SetBorderColor 16 148 56")
     fb.comment("#     SetBackgroundColor 178 242 192 255")
-    fb.comment("#     SetFontSize 42")
+    fb.comment("#     SetFontSize 40")
     fb.comment("#     MinimapIcon 0 Green Star")
     fb.comment("#     PlayEffect Green")
     fb.comment(f'#     CustomAlertSoundOptional "{cfg["sfx_folder"]}/高物等底材.mp3" 220')
@@ -883,8 +889,8 @@ def generate_tier(
         hidden_stackable_currency.extend(["Gemcutter's Prism", "Arcanist's Etcher", "Glassblower's Bauble"])
 
     if t <= 3:
-        fb.block("Show", "护甲片", ['Class "Stackable Currency"', 'BaseType == "Armourer\'s Scrap"'], "t3_quality_curr", override_size=38, override_icon=None, sound="护甲片.mp3")
-        fb.block("Show", "磨刀石", ['Class "Stackable Currency"', 'BaseType == "Blacksmith\'s Whetstone"'], "t3_quality_curr", override_size=38, override_icon=None, sound="磨刀石.mp3")
+        fb.block("Show", "护甲片", ['Class "Stackable Currency"', 'BaseType == "Armourer\'s Scrap"'], "t3_quality_curr", override_size=37, override_icon=None, sound="护甲片.mp3")
+        fb.block("Show", "磨刀石", ['Class "Stackable Currency"', 'BaseType == "Blacksmith\'s Whetstone"'], "t3_quality_curr", override_size=37, override_icon=None, sound="磨刀石.mp3")
     else:
         hidden_stackable_currency.extend(["Armourer's Scrap", "Blacksmith's Whetstone"])
 
@@ -944,6 +950,7 @@ def generate_tier(
     fb.section("高价传奇与特殊多孔传奇")
     fb.block("Show", "双瓦传奇", ["Rarity Unique", "TwiceCorrupted True"], "t0_unique", sound="双瓦传奇.mp3")
     fb.block("Show", "瓦尔传奇", ["Rarity Unique", "IsVaalUnique True"], "t1_unique_high", sound="瓦尔传奇.mp3")
+    fb.block("Show", "瓦尔词缀异化传奇(HasVaalUniqueMod)", ["Rarity Unique", "HasVaalUniqueMod True"], "t1_unique_high", sound="瓦尔传奇.mp3")
     fb.block("Show", "卡兰德之触", ["Mirrored True", "Rarity Unique", 'BaseType == "Ring"'], "t0_unique", sound="超级传奇.mp3")
     fb.block("Show", "限定传奇(老公老公~)", ["Rarity Unique", f"BaseType == {qlist(UNIQUE_LIMITED)}"], "t0_unique", sound="限定传奇.mp3")
     fb.block("Show", "超级传奇(哇哦牛的一匹!)", ["Rarity Unique", f"BaseType == {qlist(UNIQUE_SUPER)}"], "t0_unique", sound="超级传奇.mp3")
@@ -1063,12 +1070,12 @@ def generate_tier(
         fb.block("Show", "实用秘藏/合金/溶剂/液态维金(实时1C-5C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_mid)}"], "t2_expedition", sound="溶剂.mp3")
     if ex_mid_e:
         if t <= 4:
-            fb.block("Show", "中高价秘藏/合金/星辉矿(实时0.25C-1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_mid_e)}"], "t3_expedition", override_size=40, sound="合金.mp3")
+            fb.block("Show", "中高价秘藏/合金/星辉矿(实时0.25C-1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_mid_e)}"], "t3_expedition", sound="合金.mp3")
         else:
             hidden_stackable_currency.extend(ex_mid_e)
     if ex_low:
         if t <= 3:
-            fb.block("Show", "常规秘藏/合金/星辉矿(实时<0.25C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_low)}"], "t3_expedition", override_size=38, override_icon=None, sound="星辉矿石.mp3")
+            fb.block("Show", "常规秘藏/合金/星辉矿(实时<0.25C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_low)}"], "t3_expedition", override_size=37, override_icon=None, sound="星辉矿石.mp3")
         else:
             hidden_stackable_currency.extend(ex_low)
 
@@ -1154,7 +1161,7 @@ def generate_tier(
                 fb.block(
                     "Show", f"常规{label_cn}(实时<0.25C)",
                     [cls_cond, f"BaseType == {qlist(b_t3)}"],
-                    style_t3, override_size=38, override_icon=None, sound=snd_t3,
+                    style_t3, override_size=37, override_icon=None, sound=snd_t3,
                 )
             elif defer_stackable_hide:
                 hidden_stackable_currency.extend(x for x in b_t3 if not _covered_by_catchall(x))
@@ -1165,7 +1172,7 @@ def generate_tier(
                 fb.block(
                     "Show", f"其他未定价{label_cn}兜底",
                     catchall_conds,
-                    style_t3, override_size=38, override_icon=None, sound=snd_t3,
+                    style_t3, override_size=37, override_icon=None, sound=snd_t3,
                 )
             elif not skip_class_hide:
                 fb.hide(f"屏蔽低价{label_cn}兜底", catchall_conds)
@@ -1193,7 +1200,7 @@ def generate_tier(
     )
     if t <= 3:
         # Future-proof Show fallback for any brand-new Emotion (safe because Expedition / Liquid Verisium is already matched above!)
-        fb.block("Show", "其他未来新增液化情感兜底", ['Class "Stackable Currency"', 'BaseType "Liquid "'], "t3_emotion", override_size=38, override_icon=None, sound="液化情感.mp3")
+        fb.block("Show", "其他未来新增液化情感兜底", ['Class "Stackable Currency"', 'BaseType "Liquid "'], "t3_emotion", override_size=37, override_icon=None, sound="液化情感.mp3")
 
     emit_tiered_category(
         "催化剂（独立深翡翠森绿色系 · 实时物价自动分级）", "catalyst", 'Class "Stackable Currency"', "催化剂",
@@ -1277,7 +1284,7 @@ def generate_tier(
     lg_low = lg.get("t3_mid", []) + lg.get("t3", [])
     if lg_low:
         if t <= 4:
-            fb.block("Show", "常规血脉宝石(实时<1C)", ['Class "Support Gem"', f"BaseType == {qlist(lg_low)}"], "t3_gem", override_size=40, sound="血脉宝石.mp3")
+            fb.block("Show", "常规血脉宝石(实时<1C)", ['Class "Support Gem"', f"BaseType == {qlist(lg_low)}"], "t3_gem", sound="血脉宝石.mp3")
         else:
             fb.hide("屏蔽低价常规血脉宝石", ['Class "Support Gem"', f"BaseType == {qlist(lg_low)}"])
 
@@ -1330,8 +1337,8 @@ def generate_tier(
 
     # Kalguuran & High-Level/Quality Cut Gems (runs AFTER all Uncut Gem terminal blocks!)
     if t <= 4:
-        fb.block("Show", "卡古兰技能石", ['Class "Skill Gem"', f"BaseType == {qlist(KALGUUR_SKILL_GEMS)}"], "t3_gem", override_size=40, sound="技能宝石.mp3")
-        fb.block("Show", "卡古兰辅助宝石", ['Class "Support Gem"', f"BaseType == {qlist(KALGUUR_SUPPORT_GEMS)}"], "t3_gem", override_size=40, sound="辅助宝石.mp3")
+        fb.block("Show", "卡古兰技能石", ['Class "Skill Gem"', f"BaseType == {qlist(KALGUUR_SKILL_GEMS)}"], "t3_gem", sound="技能宝石.mp3")
+        fb.block("Show", "卡古兰辅助宝石", ['Class "Support Gem"', f"BaseType == {qlist(KALGUUR_SUPPORT_GEMS)}"], "t3_gem", sound="辅助宝石.mp3")
     fb.block("Show", "高品已切割技能石(15品+)", ['Class "Skill Gem" "Support Gem"', "Quality >= 15"], "t2_gem19", sound="技能宝石.mp3")
     fb.block("Show", "20级已切割技能石", ['Class "Skill Gem" "Support Gem"', "GemLevel >= 20"], "t2_gem19", sound="技能宝石.mp3")
     if t <= 2:
@@ -1349,7 +1356,7 @@ def generate_tier(
     fb.block(
         "Show", "有价词缀魔法碑牌(高价值收益词缀)",
         ['Class "Tablet"', "Corrupted False", "Identified True", "Rarity Magic", f"HasExplicitMod >= 1 {qlist(MODS_TABLET)}"],
-        "t2_tablet", override_size=42, override_beam="Green", sound="先驱石板.mp3",
+        "t2_tablet", override_size=40, override_beam="Green", sound="先驱石板.mp3",
     )
     fb.block(
         "Show", "主流先驱石板",
@@ -1364,6 +1371,16 @@ def generate_tier(
     fb.block(
         "Show", "T15-16迷雾/附魔亢奋引路石",
         ['Class "Waystone"', "AnyEnchantment True", 'BaseType == "Waystone (Tier 15)" "Waystone (Tier 16)"'],
+        "t2_waystone_special", sound="特殊引路石.mp3",
+    )
+    fb.block(
+        "Show", "T14-16腐化满词高爆率引路石(7-8词特殊图)",
+        [
+            'Class "Waystone"',
+            "Corrupted True",
+            'BaseType == "Waystone (Tier 14)" "Waystone (Tier 15)" "Waystone (Tier 16)"',
+            'HasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"',
+        ],
         "t2_waystone_special", sound="特殊引路石.mp3",
     )
     if t <= 3:
@@ -1494,6 +1511,15 @@ def generate_tier(
         "t2_base82", sound="高物等底材.mp3",
     )
 
+    # 81+ Hot Economy White Crafting Bases (NeverSink 1.0.1a group2t1/group2t2) — kept in [1]~[4], tightened to 82+ only in [5]
+    eco_81 = hv.get("economy_81_craft", [])
+    if t <= 4 and eco_81:
+        fb.block(
+            "Show", "81+热门经济做装白底(薄荷绿·NeverSink 1.0.1a)",
+            ["Rarity Normal", "Corrupted False", "ItemLevel >= 81", f"BaseType == {qlist(eco_81)}"],
+            "t2_base81", sound="高物等底材.mp3",
+        )
+
     # Identified High-T Explicit Mod Gear — ONLY emit when shown (ZERO dead Hide+HasExplicitMod!)
     if t <= 4:
         fb.block(
@@ -1572,6 +1598,9 @@ def generate_tier(
         fb.block("Show", "剧情魔法过渡装(40级前)", ["AreaLevel < 40", "Rarity Magic", f"Class {ALL_GEAR_CLASSES}"], "t3_magic_id")
         fb.block("Show", "剧情普通过渡装(20级前)", ["AreaLevel < 20", "Rarity Normal", f"Class {ALL_GEAR_CLASSES}"], "t4_gear_campaign")
 
+    # NeverSink 1.0.1a `AlwaysShow True` protection: rescue game-flagged mandatory gear right before Hide Layer!
+    fb.block("Show", "官方必显特殊装备保护(AlwaysShow)", ["AlwaysShow True", "Rarity <= Rare", f"Class {ALL_GEAR_CLASSES}"], "t2_alwaysshow")
+
     # Single consolidated lightweight Hide for all remaining junk Normal/Magic/Rare gear
     fb.hide("合并屏蔽其余无用普通/魔法/稀有装备", ["Rarity <= Rare", f"Class {ALL_GEAR_CLASSES}"])
 
@@ -1586,7 +1615,13 @@ def generate_tier(
     fb.block("Show", f"金币堆叠(>={gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {gold_min}"], "t4_gold")
     fb.hide(f"低堆叠金币(<{gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"'])
 
-    fb.block("Show", "其他未知新赛季通货/硬币/碎片兜底", ['Class "Currency"', 'BaseType "Coin" "Shard" "Orb" "Key"'], "t2_currency")
+    # NeverSink 1.0.1a `RestEx` style safety net: highlight any brand-new hotfix Currency/Omen/Augment/Fragment missed by static/price lists!
+    fb.block(
+        "Show", "热修未知新通货/预兆/增幅器/门票显眼兜底(RestEx)",
+        ['Class "Stackable Currency" "Omen" "Augment" "Map Fragment" "Pinnacle Key" "Vault Key"'],
+        "t1_unknown_new", sound="赛季通货.mp3",
+    )
+    fb.block("Show", "其他未知新赛季通货/硬币/碎片兜底", ['Class "Currency"', 'BaseType "Coin" "Shard" "Orb" "Key"'], "t1_unknown_new", sound="赛季通货.mp3")
     fb.block("Show", "全局安全兜底(防止遗漏未来新版本未收录物品)", [], "t4_gear_campaign", disable_drop_sound=True)
 
     return fb.render()
