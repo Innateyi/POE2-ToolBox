@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
@@ -423,6 +424,42 @@ namespace Poe2AllInOne
                 return;
             }
 
+            if (cmd == "get_runtime_state")
+            {
+                Dictionary<string, object> data = new Dictionary<string, object>();
+                data["game_running"] = NativeMethods.IsPoe2Running();
+                data["official_logged_in"] = _tradeClient.HasSessionCookie;
+                data["data_dir"] = _settings.DataDir;
+                data["proxy_warning"] = _tradeClient.LastProxyWarning;
+                SendReply(reqId, true, data);
+                return;
+            }
+
+            if (cmd == "search_market")
+            {
+                string q = req.ContainsKey("query") && req["query"] != null ? req["query"].ToString() : "";
+                double maxEx = 0;
+                if (req.ContainsKey("max_exalted") && req["max_exalted"] != null)
+                {
+                    double.TryParse(req["max_exalted"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out maxEx);
+                }
+                int limit = 80;
+                if (req.ContainsKey("limit") && req["limit"] != null)
+                {
+                    int.TryParse(req["limit"].ToString(), out limit);
+                }
+                if (limit <= 0 || limit > 500) limit = 80;
+                LocalMarketIndex mkt = _getMarket();
+                Dictionary<string, object> data = new Dictionary<string, object>();
+                data["league"] = mkt.League;
+                data["fetched_at"] = mkt.FetchedAt ?? "";
+                data["divine_exalted"] = mkt.DivineExalted;
+                data["chaos_exalted"] = mkt.ChaosExalted;
+                data["items"] = mkt.SearchMarketEntries(q, maxEx, limit);
+                SendReply(reqId, true, data);
+                return;
+            }
+
             if (cmd == "run_cli")
             {
                 List<string> cliArgs = new List<string>();
@@ -772,6 +809,12 @@ namespace Poe2AllInOne
             if (p.ContainsKey("unique_min_listing_count")) _settings.UniqueMinListingCount = Convert.ToInt32(p["unique_min_listing_count"]);
             if (p.ContainsKey("unique_low_confidence_mode") && p["unique_low_confidence_mode"] != null) _settings.UniqueLowConfidenceMode = p["unique_low_confidence_mode"].ToString();
             if (p.ContainsKey("filter_auto_sync")) _settings.FilterAutoSync = Convert.ToBoolean(p["filter_auto_sync"]);
+            if (p.ContainsKey("filter_palette") && p["filter_palette"] != null)
+            {
+                string pal = p["filter_palette"].ToString().Trim().ToLowerInvariant();
+                if (pal == "vivid" || pal == "velvet") _settings.FilterPalette = pal;
+            }
+            if (p.ContainsKey("extension_sites") && p["extension_sites"] != null) _settings.ExtensionSites = p["extension_sites"].ToString().Trim();
             if (p.ContainsKey("proxy_mode") && p["proxy_mode"] != null) _settings.ProxyMode = p["proxy_mode"].ToString();
             if (p.ContainsKey("custom_proxy") && p["custom_proxy"] != null) _settings.CustomProxy = p["custom_proxy"].ToString().Trim();
             if (p.ContainsKey("theme") && p["theme"] != null) _settings.Theme = p["theme"].ToString();

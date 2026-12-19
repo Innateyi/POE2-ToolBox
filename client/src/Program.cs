@@ -244,6 +244,10 @@ namespace Poe2AllInOne
                     payload["item"] = item.ToDto();
                     payload["trade"] = tradeRes;
                     payload["raw_clipboard"] = clip;
+                    Dictionary<string, object> rates1 = new Dictionary<string, object>();
+                    rates1["divine_exalted"] = mkt.DivineExalted;
+                    rates1["chaos_exalted"] = mkt.ChaosExalted;
+                    payload["rates"] = rates1;
                     await _overlay.ShowOverlayPayloadAsync("price_check", payload, Cursor.Position);
                 }
             }
@@ -293,6 +297,10 @@ namespace Poe2AllInOne
                         payload["item"] = item.ToDto();
                         payload["trade"] = tradeRes;
                         payload["raw_clipboard"] = raw;
+                        Dictionary<string, object> rates2 = new Dictionary<string, object>();
+                        rates2["divine_exalted"] = mkt.DivineExalted;
+                        rates2["chaos_exalted"] = mkt.ChaosExalted;
+                        payload["rates"] = rates2;
                         await _overlay.ShowOverlayPayloadAsync("price_check", payload, null);
                     }
                 }

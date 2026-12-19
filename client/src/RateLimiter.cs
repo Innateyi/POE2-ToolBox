@@ -224,6 +224,7 @@ namespace Poe2AllInOne
         public readonly Dictionary<string, string> PriceByEnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> PriceByCnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _enByMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public readonly List<Dictionary<string, string>> SnapshotEntries = new List<Dictionary<string, string>>();
 
         public static LocalMarketIndex Load(string repoRoot, string cacheRoot)
         {
@@ -307,6 +308,12 @@ namespace Poe2AllInOne
                     if (en.Length > 0) PriceByEnName[en] = price;
                     if (metaPath.Length > 0 && en.Length > 0) _enByMetadata[metaPath] = en;
                     if (cn.Length > 0) PriceByCnName[cn] = price;
+                    Dictionary<string, string> entry = new Dictionary<string, string>();
+                    entry["metadata_path"] = metaPath;
+                    entry["en"] = en;
+                    entry["cn"] = cn;
+                    entry["price"] = price;
+                    SnapshotEntries.Add(entry);
                     loaded++;
                 }
                 SnapshotItemCount = loaded;
@@ -490,6 +497,44 @@ namespace Poe2AllInOne
                 return true;
             }
             return false;
+        }
+
+        /// <summary>V5 找货工作台：按关键词 / 价格上限在本地快照翻查（使用叠加后的有效价格，零网络请求）。</summary>
+        public List<Dictionary<string, object>> SearchMarketEntries(string query, double maxExalted, int limit)
+        {
+            string q = (query ?? "").Trim().ToLowerInvariant();
+            bool hasBudget = maxExalted > 0;
+            List<KeyValuePair<double, Dictionary<string, object>>> scored = new List<KeyValuePair<double, Dictionary<string, object>>>();
+            for (int i = 0; i < SnapshotEntries.Count; i++)
+            {
+                Dictionary<string, string> e = SnapshotEntries[i];
+                string mp = e.ContainsKey("metadata_path") ? e["metadata_path"] : "";
+                string en = e.ContainsKey("en") ? e["en"] : "";
+                string cn = e.ContainsKey("cn") ? e["cn"] : "";
+                string price = e.ContainsKey("price") ? e["price"] : "";
+                if (!string.IsNullOrEmpty(mp) && PriceByMetadata.ContainsKey(mp)) price = PriceByMetadata[mp];
+                else if (!string.IsNullOrEmpty(en) && PriceByEnName.ContainsKey(en)) price = PriceByEnName[en];
+                if (price.Length == 0) continue;
+                if (q.Length > 0)
+                {
+                    bool hit = (en.ToLowerInvariant().IndexOf(q) >= 0) || (cn.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) || (mp.ToLowerInvariant().IndexOf(q) >= 0);
+                    if (!hit) continue;
+                }
+                double ex = ScanLedger.ParsePriceToExalted(price, DivineExalted, ChaosExalted);
+                if (hasBudget && ex > maxExalted) continue;
+                Dictionary<string, object> dto = new Dictionary<string, object>();
+                dto["metadata_path"] = mp;
+                dto["en"] = en;
+                dto["cn"] = cn;
+                dto["price"] = price;
+                dto["exalted"] = Math.Round(ex, 2);
+                dto["divine"] = DivineExalted > 0 ? Math.Round(ex / DivineExalted, 3) : 0.0;
+                scored.Add(new KeyValuePair<double, Dictionary<string, object>>(ex, dto));
+            }
+            scored.Sort(delegate(KeyValuePair<double, Dictionary<string, object>> a, KeyValuePair<double, Dictionary<string, object>> b) { return a.Key.CompareTo(b.Key); });
+            List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
+            for (int i = 0; i < scored.Count && i < limit; i++) result.Add(scored[i].Value);
+            return result;
         }
 
         private static string[] SplitCsvLine(string line)

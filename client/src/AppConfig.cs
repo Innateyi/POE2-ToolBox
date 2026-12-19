@@ -28,6 +28,8 @@ namespace Poe2AllInOne
         public int UniqueMinListingCount;
         public string UniqueLowConfidenceMode;
         public bool FilterAutoSync;
+        public string FilterPalette;      // "vivid" (default) | "velvet"
+        public string ExtensionSites;     // csv: "trade2,poe_ninja,pobbin,poe2scout"
 
         public string ProxyMode;     // "system" | "custom" | "direct"
         public string CustomProxy;   // e.g. "http://127.0.0.1:7890" or "socks5://127.0.0.1:10808"
@@ -104,6 +106,8 @@ namespace Poe2AllInOne
             UniqueMinListingCount = 3;
             UniqueLowConfidenceMode = "tilde";
             FilterAutoSync = true;
+            FilterPalette = "vivid";
+            ExtensionSites = "trade2,poe_ninja,pobbin,poe2scout";
             ProxyMode = "system";
             CustomProxy = "";
             Theme = "system";
@@ -173,6 +177,8 @@ namespace Poe2AllInOne
                 UniqueMinListingCount = GetInt(map, "unique_min_listing_count", UniqueMinListingCount);
                 UniqueLowConfidenceMode = GetStr(map, "unique_low_confidence_mode", UniqueLowConfidenceMode);
                 FilterAutoSync = GetBool(map, "filter_auto_sync", FilterAutoSync);
+                FilterPalette = GetStr(map, "filter_palette", FilterPalette);
+                ExtensionSites = GetStr(map, "extension_sites", ExtensionSites);
                 ProxyMode = GetStr(map, "proxy_mode", ProxyMode);
                 CustomProxy = GetStr(map, "custom_proxy", CustomProxy);
                 Theme = GetStr(map, "theme", Theme);
@@ -222,6 +228,8 @@ namespace Poe2AllInOne
                 outMap["unique_min_listing_count"] = UniqueMinListingCount;
                 outMap["unique_low_confidence_mode"] = UniqueLowConfidenceMode;
                 outMap["filter_auto_sync"] = FilterAutoSync;
+                outMap["filter_palette"] = FilterPalette;
+                outMap["extension_sites"] = ExtensionSites;
                 outMap["proxy_mode"] = ProxyMode;
                 outMap["custom_proxy"] = CustomProxy;
                 outMap["theme"] = Theme;
@@ -269,6 +277,9 @@ namespace Poe2AllInOne
             d["unique_min_listing_count"] = UniqueMinListingCount;
             d["unique_low_confidence_mode"] = UniqueLowConfidenceMode;
             d["filter_auto_sync"] = FilterAutoSync;
+            d["filter_palette"] = FilterPalette;
+            d["extension_sites"] = ExtensionSites;
+            d["crash_log"] = Path.Combine(DataDir, "logs", "crash.log");
             d["proxy_mode"] = ProxyMode;
             d["custom_proxy"] = CustomProxy;
             d["theme"] = Theme;

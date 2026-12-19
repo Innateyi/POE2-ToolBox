@@ -11,8 +11,50 @@
     extensionDir: "",
     browsers: [],
     ocr: null,
-    windowMode: "not_running"
+    windowMode: "not_running",
+    iconManifest: null,
+    palette: "vivid",
+    marketLoaded: false,
+    marketItems: [],
+    gameRunning: false,
+    officialLoggedIn: false
   };
+
+  var ICON_BASE = "https://icons.poe2helper.local/";
+  var PALETTES = {
+    vivid: {
+      title: "vivid · 鲜艳高亮（默认）",
+      desc: "高亮度 / 高饱和 / 高对比，关键基色严禁落入暗灰线以下；暗图、亮图、HDR 下都一眼可辨。",
+      swatches: ["#fff36b", "#ff7a1a", "#ff2e63", "#35f2ff", "#62ff6a", "#b16cff", "#ffd400", "#ffffff"],
+      lines: [
+        ["通货 · 神圣石 / 崇高石", "#fff36b"],
+        ["高价值暗金 / 稀有底材", "#ff7a1a"],
+        ["危险词缀 / 混沌伤害", "#ff2e63"],
+        ["技能宝石 / 魔力", "#35f2ff"],
+        ["生命 / 药剂 / 回复", "#62ff6a"],
+        ["传奇装备", "#b16cff"],
+        ["小地图标记 / 传送点", "#ffd400"]
+      ]
+    },
+    velvet: {
+      title: "velvet · 丝绒暗金（经典）",
+      desc: "旧版 AA 丝绒色板：低饱和暗金质感，眼睛久看不累，适合偏暗显示与长时间刷图。",
+      swatches: ["#c9a94f", "#b06a2c", "#a13a3a", "#4a9aa8", "#5c9a5c", "#8a6fb0", "#b8963c", "#d8d2c0"],
+      lines: [
+        ["通货 · 神圣石 / 崇高石", "#c9a94f"],
+        ["高价值暗金 / 稀有底材", "#b06a2c"],
+        ["危险词缀 / 混沌伤害", "#a13a3a"],
+        ["技能宝石 / 魔力", "#4a9aa8"],
+        ["生命 / 药剂 / 回复", "#5c9a5c"],
+        ["传奇装备", "#8a6fb0"],
+        ["小地图标记 / 传送点", "#b8963c"]
+      ]
+    }
+  };
+
+  function iconUrl(rel) {
+    return ICON_BASE + String(rel || "").replace(/^\/+/, "");
+  }
 
   function toast(msg) {
     var bar = document.getElementById("toastBar");
@@ -98,12 +140,165 @@
       }
       if (msg.type === "toast") {
         toast(msg.msg || "");
+        return;
+      }
+      if (msg.type === "theme_changed") {
+        applyTheme(msg.theme || "dark");
+        return;
+      }
+      if (msg.type === "proxy_changed") {
+        var pcs = msg.settings || {};
+        applyProxyWarning(msg.proxy_warning || pcs.proxy_warning || "");
+        if (pcs.resolved_theme) applyTheme(pcs.resolved_theme);
+        return;
+      }
+      if (msg.type === "login_state_changed") {
+        state.officialLoggedIn = !!msg.official_logged_in;
+        updateLoginChip();
+        return;
+      }
+      if (msg.type === "game_state_changed") {
+        state.gameRunning = !!msg.game_running;
+        updateGameChip();
+        return;
       }
     });
   }
 
   function applyTheme(resolvedTheme) {
     document.documentElement.setAttribute("data-theme", resolvedTheme === "light" ? "light" : "dark");
+  }
+
+  // ---------- topbar runtime chips (V2 顶栏运行状态) ----------
+  function updateGameChip() {
+    var chip = document.getElementById("chipGame");
+    var txt = document.getElementById("chipGameText");
+    if (!chip || !txt) return;
+    chip.className = "status-chip " + (state.gameRunning ? "on" : "off");
+    txt.textContent = state.gameRunning ? "运行中" : "未运行";
+  }
+  function updateLoginChip() {
+    var chip = document.getElementById("chipLogin");
+    var txt = document.getElementById("chipLoginText");
+    var btnLogin = document.getElementById("btnTopLogin");
+    var btnLogout = document.getElementById("btnTopLogout");
+    if (!chip || !txt) return;
+    chip.className = "status-chip " + (state.officialLoggedIn ? "on" : "off");
+    txt.textContent = state.officialLoggedIn ? "已登录（仅内存）" : "未登录";
+    if (btnLogin) btnLogin.style.display = state.officialLoggedIn ? "none" : "";
+    if (btnLogout) btnLogout.style.display = state.officialLoggedIn ? "" : "none";
+  }
+  function applyProxyWarning(text) {
+    var chip = document.getElementById("chipProxyWarn");
+    var box = document.getElementById("proxyWarnBox");
+    if (chip) {
+      if (text) { chip.textContent = "⚠ 代理提示"; chip.style.display = ""; chip.title = text; }
+      else { chip.style.display = "none"; chip.title = ""; }
+    }
+    if (box) {
+      if (text) { box.textContent = text; box.style.display = "block"; }
+      else { box.style.display = "none"; }
+    }
+  }
+  async function pollRuntimeState() {
+    if (!window.chrome || !window.chrome.webview) return;
+    var r = await callHost("get_runtime_state");
+    if (r && r.ok && r.data) {
+      state.gameRunning = !!r.data.game_running;
+      state.officialLoggedIn = !!r.data.official_logged_in;
+      updateGameChip();
+      updateLoginChip();
+      if (r.data.proxy_warning !== undefined) applyProxyWarning(r.data.proxy_warning);
+    }
+  }
+
+  // ---------- palette preview (V2/V3) ----------
+  function renderPalettes() {
+    var bar = document.getElementById("paletteBar");
+    if (!bar) return;
+    var keys = Object.keys(PALETTES);
+    bar.innerHTML = keys.map(function (k) {
+      var p = PALETTES[k];
+      var active = k === state.palette;
+      var sw = p.swatches.map(function (c) { return '<span style="background:' + c + ';"></span>'; }).join("");
+      var lines = p.lines.map(function (l) {
+        return '<div class="pl"><span class="dot" style="background:' + l[1] + ';"></span><span style="color:' + l[1] + ';font-weight:700;">' + escapeHtml(l[0]) + '</span></div>';
+      }).join("");
+      return '<div class="palette-card' + (active ? " active" : "") + '" data-palette="' + k + '">' +
+        '<h4><span>' + escapeHtml(p.title) + '</span>' + (active ? '<span class="badge badge-ok">当前使用</span>' : '') + '</h4>' +
+        '<div class="palette-swatches">' + sw + '</div>' +
+        '<div class="palette-preview">' + lines + '</div>' +
+        '<div class="palette-meta">' + escapeHtml(p.desc) + '</div></div>';
+    }).join("");
+    var cards = bar.querySelectorAll(".palette-card");
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].addEventListener("click", function () {
+        state.palette = this.getAttribute("data-palette");
+        renderPalettes();
+      });
+    }
+    var hint = document.getElementById("paletteHint");
+    if (hint) hint.textContent = "当前选择：" + PALETTES[state.palette].title + "（点击卡片切换预览；点击右侧按钮保存并重新生成过滤器生效）";
+  }
+
+  // ---------- 找货工作台 (V5) ----------
+  function marketCategory(it) {
+    var mp = String(it.metadata_path || "").toLowerCase();
+    if (mp.indexOf("currency") >= 0) return "currency";
+    if (mp.indexOf("waystone") >= 0 || mp.indexOf("tablet") >= 0) return "tablet";
+    return "other";
+  }
+  function renderMarketResults(data, query) {
+    var items = (data && data.items) || [];
+    var tb = document.getElementById("mktBody");
+    var sum = document.getElementById("mktSummary");
+    var dRate = data && data.divine_exalted ? data.divine_exalted : 250;
+    if (sum) {
+      sum.textContent = "联赛：" + (data.league || "—") + " · 快照时间：" + ((data.fetched_at || "").slice(0, 19).replace("T", " ")) +
+        " · 1D = " + dRate + "E · 命中 " + items.length + " 条" + (query ? "（关键词：" + query + "）" : "");
+    }
+    if (items.length === 0) {
+      tb.innerHTML = '<tr><td colspan="5" class="muted">没有符合条件的物品，请放宽预算或关键词。</td></tr>';
+      return;
+    }
+    tb.innerHTML = items.map(function (it) {
+      var cat = marketCategory(it);
+      var catLabel = cat === "currency" ? '<span class="badge badge-warn">通货</span>' : cat === "tablet" ? '<span class="badge badge-info">碑牌/引路石</span>' : '<span class="badge badge-ok">其他</span>';
+      var ico = "rarity/" + (cat === "currency" ? "currency" : "normal") + ".svg";
+      var div = it.divine != null ? Number(it.divine).toFixed(2) + " D" : "—";
+      return '<tr><td><img class="mkt-icon" src="' + iconUrl(ico) + '" onerror="this.style.display=\'none\'" alt="" />' + escapeHtml(it.cn || it.en || "—") + '</td>' +
+        '<td class="mono">' + escapeHtml(it.en || "—") + '</td><td>' + catLabel + '</td>' +
+        '<td class="mkt-price">' + escapeHtml(it.price || "—") + '</td><td>' + escapeHtml(div) + '</td></tr>';
+    }).join("");
+  }
+  async function searchMarket() {
+    var q = (document.getElementById("txtMktQuery").value || "").trim();
+    var budget = parseFloat(document.getElementById("numMktBudget").value);
+    var unit = document.getElementById("selMktBudgetUnit").value;
+    var cat = document.getElementById("selMktCategory").value;
+    var sort = document.getElementById("selMktSort").value;
+    var r = await callHost("search_market", { query: q, limit: 618 });
+    if (!r.ok) { toast("行情查询失败：" + ((r.data && r.data.error) || "请重试")); return; }
+    var meta = r.data || {};
+    var dRate = meta.divine_exalted || 250;
+    var list = (meta.items || []).slice();
+    if (isFinite(budget) && budget > 0) {
+      var maxD = unit === "divine" ? budget : budget / dRate;
+      list = list.filter(function (it) { return Number(it.divine || 0) <= maxD + 1e-9; });
+    }
+    if (cat !== "ALL") list = list.filter(function (it) { return marketCategory(it) === cat; });
+    if (sort === "price_desc") list.sort(function (a, b) { return Number(b.exalted || 0) - Number(a.exalted || 0); });
+    else if (sort === "name") list.sort(function (a, b) { return String(a.cn || a.en || "").localeCompare(String(b.cn || b.en || ""), "zh-CN"); });
+    else list.sort(function (a, b) { return Number(a.exalted || 0) - Number(b.exalted || 0); });
+    state.marketLoaded = true;
+    state.marketItems = list;
+    state.marketMeta = meta;
+    var view = { league: meta.league, fetched_at: meta.fetched_at, divine_exalted: meta.divine_exalted, items: list.slice(0, 200) };
+    renderMarketResults(view, q);
+  }
+  async function ensureMarketLoaded() {
+    if (state.marketLoaded) return;
+    await searchMarket();
   }
 
   function bindNav() {
@@ -118,6 +313,7 @@
         var el = document.getElementById("page-" + target);
         if (el) el.classList.add("active");
         if (target === "filters" && state.sfxItems.length === 0) loadSfxList();
+        if (target === "farm") ensureMarketLoaded();
         if (target === "backups") loadBackups();
       });
     }
@@ -220,7 +416,61 @@
     document.getElementById("chkAutoStart").checked = !!s.auto_start;
     document.getElementById("chkStashWheel").checked = !!s.stash_wheel_enabled;
 
+    state.palette = (s.filter_palette === "velvet") ? "velvet" : "vivid";
+    renderPalettes();
+    var sites = String(s.extension_sites || "trade2,poe_ninja,pobbin,poe2scout").split(",");
+    var siteMap = { chkSiteTrade2: "trade2", chkSitePoeNinja: "poe_ninja", chkSitePobbin: "pobbin", chkSitePoe2Scout: "poe2scout" };
+    Object.keys(siteMap).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.checked = sites.indexOf(siteMap[id]) >= 0;
+    });
+
+    // data dir & topbar chips
+    var dd = document.getElementById("chipDataDirText");
+    if (dd) dd.textContent = s.data_dir || "—";
+    var chipDd = document.getElementById("chipDataDir");
+    if (chipDd) chipDd.title = s.data_dir || "";
+    var sd = document.getElementById("setDataDir");
+    if (sd) sd.textContent = s.data_dir || "—";
+    var scr = document.getElementById("setCacheRoot");
+    if (scr) scr.textContent = s.cache_root || "—";
+    var scp = document.getElementById("setConfigPath");
+    if (scp) scp.textContent = s.config_path || "—";
+    var scl = document.getElementById("setCrashLog");
+    if (scl) scl.textContent = s.crash_log || "—";
+    var chipDpi = document.getElementById("chipDpiText");
+    if (chipDpi) chipDpi.textContent = s.dpi_awareness || "—";
+    var legacy = document.getElementById("legacyConfigBanner");
+    if (legacy) {
+      if (s.legacy_config_found) {
+        legacy.textContent = "检测到旧版程序目录 config.json（%程序目录%\\config.json）。已启用纯安装版数据目录，旧配置仅作只读参考，不会写入新数据目录。";
+        legacy.style.display = "block";
+      } else {
+        legacy.style.display = "none";
+      }
+    }
+    if (typeof s.official_logged_in === "boolean") {
+      state.officialLoggedIn = s.official_logged_in;
+      updateLoginChip();
+    }
+    if (s.proxy_warning !== undefined) applyProxyWarning(s.proxy_warning);
+
     renderHotkeys(s.hotkeys || {}, conflicts || {});
+  }
+
+  function renderSfxIcon(filename) {
+    var m = state.iconManifest;
+    var rel = "";
+    if (m && m.sfx && m.sfx[filename]) rel = m.sfx[filename];
+    else {
+      var cat = "misc";
+      var known = ["legendary", "currency", "map", "jewel", "flask", "rune", "omen", "essence", "quest", "voice", "high"];
+      for (var i = 0; i < known.length; i++) {
+        if (String(filename).toLowerCase().indexOf(known[i]) >= 0) { cat = known[i]; break; }
+      }
+      rel = "sfx/sfx_" + cat + ".svg";
+    }
+    return iconUrl(rel);
   }
 
   function renderHotkeys(hk, conflicts) {
@@ -315,7 +565,7 @@
     tb.innerHTML = rows.map(function (it) {
       var badge = it.is_custom ? '<span class="badge badge-warn">用户自改 (SHA保护)</span>' : '<span class="badge badge-ok">官方四源</span>';
       return '<tr>' +
-        '<td class="mono">' + escapeHtml(it.filename) + '</td>' +
+        '<td><span class="sfx-name"><img class="sfx-ico" src="' + escapeHtml(renderSfxIcon(it.filename)) + '" onerror="this.style.display=\'none\'" alt="" /><span class="mono">' + escapeHtml(it.filename) + '</span></span></td>' +
         '<td>' + escapeHtml(it.source_pack) + '</td>' +
         '<td>' + escapeHtml(it.calibrated_vol) + '</td>' +
         '<td>' + badge + '</td>' +
@@ -634,16 +884,84 @@
       var r = await callHost("ledger_export_csv");
       if (r.ok) toast("记账板 CSV 已导出：" + r.data.path);
     });
+
+    // ---------- V2/V4/V5 additions ----------
+    var topLogin = document.getElementById("btnTopLogin");
+    if (topLogin) topLogin.addEventListener("click", function () { callHost("open_official_login"); toast("已打开官网登录窗口；登录完成后自动捕获会话（仅内存保存）"); });
+    var topLogout = document.getElementById("btnTopLogout");
+    if (topLogout) topLogout.addEventListener("click", async function () {
+      var r = await callHost("logout_official");
+      if (r.ok) { state.officialLoggedIn = false; updateLoginChip(); toast("已退出官网登录并清除会话"); }
+    });
+    var logout2 = document.getElementById("btnLogoutOfficial");
+    if (logout2) logout2.addEventListener("click", async function () {
+      var r = await callHost("logout_official");
+      if (r.ok) { state.officialLoggedIn = false; updateLoginChip(); toast("已退出官网登录并清除会话"); }
+    });
+    var openDataDirBtns = ["btnTopOpenDataDir", "btnOpenDataDir2"];
+    openDataDirBtns.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("click", function () { callHost("open_data_dir"); });
+    });
+
+    var btnApplyPalette = document.getElementById("btnApplyPalette");
+    if (btnApplyPalette) btnApplyPalette.addEventListener("click", async function () {
+      var sr = await callHost("save_settings", { patch: { filter_palette: state.palette } });
+      if (!sr.ok) { toast("保存配色失败"); return; }
+      toast("已保存配色「" + state.palette + "」，正在重新生成 5 档过滤器…");
+      var r = await runCli(["--sync-filters"]);
+      toast(r.ok ? ("5 档过滤器已按「" + state.palette + "」配色重新生成并部署！") : "过滤器重新生成失败，请查看日志");
+      refreshStatus();
+    });
+
+    var btnSaveExtSites = document.getElementById("btnSaveExtSites");
+    if (btnSaveExtSites) btnSaveExtSites.addEventListener("click", async function () {
+      var ids = [];
+      var map = { chkSiteTrade2: "trade2", chkSitePoeNinja: "poe_ninja", chkSitePobbin: "pobbin", chkSitePoe2Scout: "poe2scout" };
+      Object.keys(map).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && el.checked) ids.push(map[id]);
+      });
+      var r = await callHost("save_settings", { patch: { extension_sites: ids.join(",") } });
+      var hint = document.getElementById("extSitesHint");
+      if (r.ok) {
+        if (hint) hint.textContent = "已保存：" + (ids.length ? ids.join(" / ") : "全部关闭") + "（扩展选项页可同步开关）";
+        toast("P2 站点开关已保存");
+      }
+    });
+
+    var btnMktSearch = document.getElementById("btnMktSearch");
+    if (btnMktSearch) btnMktSearch.addEventListener("click", searchMarket);
+    var btnMktReload = document.getElementById("btnMktReload");
+    if (btnMktReload) btnMktReload.addEventListener("click", async function () { await searchMarket(); toast("已重新加载本地行情快照"); });
+    var txtMktQuery = document.getElementById("txtMktQuery");
+    if (txtMktQuery) txtMktQuery.addEventListener("keydown", function (e) { if (e.key === "Enter") searchMarket(); });
+  }
+
+  async function loadIconManifest() {
+    try {
+      var resp = await fetch(ICON_BASE + "icon_manifest.json", { cache: "no-store" });
+      if (resp && resp.ok) {
+        state.iconManifest = await resp.json();
+      }
+    } catch (e) {
+      state.iconManifest = null;
+    }
   }
 
   async function boot() {
     bindNav();
     bindEvents();
+    await loadIconManifest();
     var init = await callHost("init");
     if (init.ok && init.data) {
       state.extensionDir = init.data.extension_dir || "";
       state.windowMode = init.data.window_mode || "not_running";
+      state.gameRunning = !!init.data.game_running;
+      state.officialLoggedIn = !!init.data.official_logged_in;
       populateSettingsUi(init.data.settings || {}, init.data.hotkey_conflicts || {});
+      updateGameChip();
+      updateLoginChip();
       renderOcr(init.data.ocr);
       renderBrowsers(init.data.browsers);
       renderHistory(init.data.price_history || []);
@@ -652,6 +970,7 @@
       if (!state.settings.first_run_completed) {
         openWizard();
       }
+      setInterval(pollRuntimeState, 15000);
     }
   }
 

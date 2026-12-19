@@ -1,0 +1,1128 @@
+{
+  "schema_version": 1,
+  "generated_by": "scripts/generate_icon_library.py",
+  "brand": {
+    "logo": "brand/logo.svg",
+    "app_icon": "../client/app_icon.ico",
+    "app_icon_png": "../client/app_icon_256.png"
+  },
+  "currency": {
+    "divine": {
+      "file": "currency/divine.svg",
+      "zh_cn": "神圣石",
+      "en": "Divine Orb",
+      "color": "#f2c14e"
+    },
+    "exalted": {
+      "file": "currency/exalted.svg",
+      "zh_cn": "崇高石",
+      "en": "Exalted Orb",
+      "color": "#f2933c"
+    },
+    "chaos": {
+      "file": "currency/chaos.svg",
+      "zh_cn": "混沌石",
+      "en": "Chaos Orb",
+      "color": "#e2573f"
+    },
+    "mirror": {
+      "file": "currency/mirror.svg",
+      "zh_cn": "卡兰德的魔镜",
+      "en": "Mirror of Kalandra",
+      "color": "#59d6d0"
+    },
+    "annulment": {
+      "file": "currency/annulment.svg",
+      "zh_cn": "剥离石",
+      "en": "Orb of Annulment",
+      "color": "#b98cf0"
+    },
+    "vaal": {
+      "file": "currency/vaal.svg",
+      "zh_cn": "瓦尔宝珠",
+      "en": "Vaal Orb",
+      "color": "#ff6b6b"
+    },
+    "regal": {
+      "file": "currency/regal.svg",
+      "zh_cn": "富豪石",
+      "en": "Regal Orb",
+      "color": "#6fa8ff"
+    },
+    "alchemy": {
+      "file": "currency/alchemy.svg",
+      "zh_cn": "点金石",
+      "en": "Orb of Alchemy",
+      "color": "#8fd16a"
+    },
+    "scour": {
+      "file": "currency/scour.svg",
+      "zh_cn": "重铸石",
+      "en": "Orb of Scouring",
+      "color": "#c0c7d1"
+    },
+    "chance": {
+      "file": "currency/chance.svg",
+      "zh_cn": "机会石",
+      "en": "Orb of Chance",
+      "color": "#7fd6ff"
+    },
+    "fracturing": {
+      "file": "currency/fracturing.svg",
+      "zh_cn": "破溃宝珠",
+      "en": "Fracturing Orb",
+      "color": "#74e0ff"
+    },
+    "essence": {
+      "file": "currency/essence.svg",
+      "zh_cn": "精华",
+      "en": "Essence",
+      "color": "#ff8ad8"
+    },
+    "catalyst": {
+      "file": "currency/catalyst.svg",
+      "zh_cn": "催化剂",
+      "en": "Catalyst",
+      "color": "#d9a066"
+    },
+    "omen": {
+      "file": "currency/omen.svg",
+      "zh_cn": "预兆",
+      "en": "Omen",
+      "color": "#b489ff"
+    },
+    "breach": {
+      "file": "currency/breach.svg",
+      "zh_cn": "裂隙石",
+      "en": "Breachstone",
+      "color": "#c46bff"
+    },
+    "ritual": {
+      "file": "currency/ritual.svg",
+      "zh_cn": "祭祀",
+      "en": "Ritual",
+      "color": "#ff5d7a"
+    },
+    "expedition": {
+      "file": "currency/expedition.svg",
+      "zh_cn": "远征",
+      "en": "Expedition",
+      "color": "#ffb347"
+    },
+    "delirium": {
+      "file": "currency/delirium.svg",
+      "zh_cn": "谵妄",
+      "en": "Delirium",
+      "color": "#94a7ff"
+    },
+    "waystone": {
+      "file": "currency/waystone.svg",
+      "zh_cn": "引路石",
+      "en": "Waystone",
+      "color": "#63c7ff"
+    },
+    "tablet": {
+      "file": "currency/tablet.svg",
+      "zh_cn": "石板",
+      "en": "Tablet",
+      "color": "#b8c4d6"
+    },
+    "currency": {
+      "file": "currency/currency.svg",
+      "zh_cn": "通货",
+      "en": "Currency",
+      "color": "#e8b45a"
+    }
+  },
+  "nav": {
+    "overview": {
+      "file": "nav/overview.svg",
+      "label": "总览"
+    },
+    "filters": {
+      "file": "nav/filters.svg",
+      "label": "过滤与 151 项音效"
+    },
+    "prices": {
+      "file": "nav/prices.svg",
+      "label": "物价与查价"
+    },
+    "i18n": {
+      "file": "nav/i18n.svg",
+      "label": "三语词库与汉化"
+    },
+    "extension": {
+      "file": "nav/extension.svg",
+      "label": "浏览器扩展中心"
+    },
+    "backup": {
+      "file": "nav/backup.svg",
+      "label": "备份与回滚"
+    },
+    "settings": {
+      "file": "nav/settings.svg",
+      "label": "设置与关于"
+    },
+    "farm": {
+      "file": "nav/farm.svg",
+      "label": "找货工作台"
+    },
+    "patch": {
+      "file": "nav/patch.svg",
+      "label": "补丁与三项物价"
+    }
+  },
+  "ui": {
+    "close": {
+      "file": "ui/close.svg"
+    },
+    "pin": {
+      "file": "ui/pin.svg"
+    },
+    "volume": {
+      "file": "ui/volume.svg"
+    },
+    "play": {
+      "file": "ui/play.svg"
+    },
+    "refresh": {
+      "file": "ui/refresh.svg"
+    },
+    "folder": {
+      "file": "ui/folder.svg"
+    },
+    "copy": {
+      "file": "ui/copy.svg"
+    },
+    "shield": {
+      "file": "ui/shield.svg"
+    },
+    "search": {
+      "file": "ui/search.svg"
+    },
+    "palette": {
+      "file": "ui/palette.svg"
+    },
+    "download": {
+      "file": "ui/download.svg"
+    },
+    "check": {
+      "file": "ui/check.svg"
+    },
+    "warn": {
+      "file": "ui/warn.svg"
+    },
+    "trash": {
+      "file": "ui/trash.svg"
+    },
+    "upload": {
+      "file": "ui/upload.svg"
+    },
+    "drag": {
+      "file": "ui/drag.svg"
+    },
+    "lock": {
+      "file": "ui/lock.svg"
+    },
+    "unlock": {
+      "file": "ui/unlock.svg"
+    },
+    "external": {
+      "file": "ui/external.svg"
+    },
+    "book": {
+      "file": "ui/book.svg"
+    },
+    "terminal": {
+      "file": "ui/terminal.svg"
+    },
+    "clipboard": {
+      "file": "ui/clipboard.svg"
+    },
+    "star": {
+      "file": "ui/star.svg"
+    }
+  },
+  "rarity": {
+    "normal": {
+      "file": "rarity/normal.svg",
+      "color": "#c8cdd6",
+      "label": "Normal / 普通"
+    },
+    "magic": {
+      "file": "rarity/magic.svg",
+      "color": "#8888ff",
+      "label": "Magic / 魔法"
+    },
+    "rare": {
+      "file": "rarity/rare.svg",
+      "color": "#f0e05a",
+      "label": "Rare / 稀有"
+    },
+    "unique": {
+      "file": "rarity/unique.svg",
+      "color": "#e08a2e",
+      "label": "Unique / 传奇"
+    },
+    "gem": {
+      "file": "rarity/gem.svg",
+      "color": "#4fd6c8",
+      "label": "Gem / 宝石"
+    },
+    "currency": {
+      "file": "rarity/currency.svg",
+      "color": "#e8b45a",
+      "label": "Currency / 通货"
+    },
+    "quest": {
+      "file": "rarity/quest.svg",
+      "color": "#8fd16a",
+      "label": "Quest / 任务"
+    },
+    "corrupted": {
+      "file": "rarity/corrupted.svg",
+      "color": "#ff5d5d",
+      "label": "Corrupted / 腐化"
+    }
+  },
+  "sfx_categories": {
+    "legendary": {
+      "label": "传奇",
+      "color": "#f0983e",
+      "icon": "sfx/sfx_legendary.svg"
+    },
+    "currency": {
+      "label": "通货",
+      "color": "#f2c14e",
+      "icon": "sfx/sfx_currency.svg"
+    },
+    "map": {
+      "label": "地图",
+      "color": "#63c7ff",
+      "icon": "sfx/sfx_map.svg"
+    },
+    "jewel": {
+      "label": "珠宝",
+      "color": "#59d6d0",
+      "icon": "sfx/sfx_jewel.svg"
+    },
+    "flask": {
+      "label": "药剂",
+      "color": "#ff6b8a",
+      "icon": "sfx/sfx_flask.svg"
+    },
+    "rune": {
+      "label": "符文",
+      "color": "#b489ff",
+      "icon": "sfx/sfx_rune.svg"
+    },
+    "omen": {
+      "label": "预兆",
+      "color": "#c46bff",
+      "icon": "sfx/sfx_omen.svg"
+    },
+    "essence": {
+      "label": "精华",
+      "color": "#ff8ad8",
+      "icon": "sfx/sfx_essence.svg"
+    },
+    "quest": {
+      "label": "任务",
+      "color": "#8fd16a",
+      "icon": "sfx/sfx_quest.svg"
+    },
+    "voice": {
+      "label": "语音",
+      "color": "#94a7ff",
+      "icon": "sfx/sfx_voice.svg"
+    },
+    "high": {
+      "label": "高价值",
+      "color": "#ffe08a",
+      "icon": "sfx/sfx_high.svg"
+    },
+    "misc": {
+      "label": "通用",
+      "color": "#b8c4d6",
+      "icon": "sfx/sfx_misc.svg"
+    }
+  },
+  "sfx": {
+    "三孔传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "两孔传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "任务道具.mp3": {
+      "icon": "sfx/sfx_quest.svg",
+      "category": "quest",
+      "color": "#8fd16a"
+    },
+    "传奇先驱石板.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "传奇咒符.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "传奇珠宝.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "传奇维金.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "传奇药剂.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "传奇装备.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "传奇遗物.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "低等工匠石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "先祖秘藏日志.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "先驱石板.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "剥离石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "卓越三孔装备.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "卓越两孔装备.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "卓越咒符.mp3": {
+      "icon": "sfx/sfx_jewel.svg",
+      "category": "jewel",
+      "color": "#59d6d0"
+    },
+    "卓越品质装备.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "卓越四孔装备.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "卓越维金.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "卓越药剂.mp3": {
+      "icon": "sfx/sfx_flask.svg",
+      "category": "flask",
+      "color": "#ff6b8a"
+    },
+    "卡兰德的魔镜.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "双瓦传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "双瓦装备.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "合金.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "君王之颅.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "咒符.mp3": {
+      "icon": "sfx/sfx_jewel.svg",
+      "category": "jewel",
+      "color": "#59d6d0"
+    },
+    "圣物厅钥匙.mp3": {
+      "icon": "sfx/sfx_quest.svg",
+      "category": "quest",
+      "color": "#8fd16a"
+    },
+    "地图碎片.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "增幅石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "失落珠宝.mp3": {
+      "icon": "sfx/sfx_jewel.svg",
+      "category": "jewel",
+      "color": "#59d6d0"
+    },
+    "奥术师的铭刻.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "孕育赠礼.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "完美增幅石.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "完美富豪石.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "完美崇高石.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "完美工匠石.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "完美混沌石.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "完美溶剂.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "完美蜕变石.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "宝石匠的棱镜.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "富豪石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "崇高石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "巅峰危机碎片.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "巧匠石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "巨灵币.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "库勒马克之邀.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "建筑师宝珠.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "引路石.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "技能宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "护甲片.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "拟像裂片.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "星辉矿石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "暗影呼唤.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "机会石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "机会石底材.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "机会石碎片.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "核心失稳装置.mp3": {
+      "icon": "sfx/sfx_rune.svg",
+      "category": "rune",
+      "color": "#b489ff"
+    },
+    "梦魇拟像.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "液化情感.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "混沌石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "渡鸦倒影.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "溶剂.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "灵核.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "灵魂硬币.mp3": {
+      "icon": "sfx/sfx_rune.svg",
+      "category": "rune",
+      "color": "#b489ff"
+    },
+    "点金石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "特殊引路石.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "献祭宝珠.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "玻璃弹珠.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "珠宝.mp3": {
+      "icon": "sfx/sfx_jewel.svg",
+      "category": "jewel",
+      "color": "#59d6d0"
+    },
+    "瓦尔传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "瓦尔培育宝珠.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "瓦尔宝珠.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "瓦尔注能装置.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "瓦尔虹吸者.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "破损三耀之火.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "破溃宝珠.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "磨刀石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "神圣之花.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "神圣石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "神秘钥匙.mp3": {
+      "icon": "sfx/sfx_quest.svg",
+      "category": "quest",
+      "color": "#8fd16a"
+    },
+    "秘术溶剂.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "稀有催化剂.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "稀有液化情感.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "稀有灵核.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "稀有符文.mp3": {
+      "icon": "sfx/sfx_rune.svg",
+      "category": "rune",
+      "color": "#b489ff"
+    },
+    "稀有精华.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "稀有血脉宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "稀有雕像.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "稀有预兆.mp3": {
+      "icon": "sfx/sfx_omen.svg",
+      "category": "omen",
+      "color": "#c46bff"
+    },
+    "稀有骨骸.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "稀有高级传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "符文.mp3": {
+      "icon": "sfx/sfx_rune.svg",
+      "category": "rune",
+      "color": "#b489ff"
+    },
+    "精华.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "精魂宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "结晶腐化.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "致命贪婪碎片.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "萃取石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "蜕变石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "血脉宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "裂隙石.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "裂隙碎片.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "裂隙领主圣器.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "裂隙首饰.mp3": {
+      "icon": "sfx/sfx_map.svg",
+      "category": "map",
+      "color": "#63c7ff"
+    },
+    "谒王之约.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "贪婪战书.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "赛季通货.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "起源碎片.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "超级催化剂.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "超级合金.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级技能宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级液化情感.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级灵核.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级符文.mp3": {
+      "icon": "sfx/sfx_rune.svg",
+      "category": "rune",
+      "color": "#b489ff"
+    },
+    "超级精华.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "超级精魂宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级血脉宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级赛季通货.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "超级雕像.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "超级预兆.mp3": {
+      "icon": "sfx/sfx_omen.svg",
+      "category": "omen",
+      "color": "#c46bff"
+    },
+    "超级骨骸.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "辅助宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "辛格拉的发辫.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "远古注能装置.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "迷宫钥匙.mp3": {
+      "icon": "sfx/sfx_quest.svg",
+      "category": "quest",
+      "color": "#8fd16a"
+    },
+    "迷雾项链.mp3": {
+      "icon": "sfx/sfx_jewel.svg",
+      "category": "jewel",
+      "color": "#59d6d0"
+    },
+    "遗物.mp3": {
+      "icon": "sfx/sfx_quest.svg",
+      "category": "quest",
+      "color": "#8fd16a"
+    },
+    "重铸三耀之火.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "镜湖首饰.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "限定传奇.mp3": {
+      "icon": "sfx/sfx_legendary.svg",
+      "category": "legendary",
+      "color": "#f0983e"
+    },
+    "雕像.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "顶级圣物厅钥匙.mp3": {
+      "icon": "sfx/sfx_quest.svg",
+      "category": "quest",
+      "color": "#8fd16a"
+    },
+    "预兆.mp3": {
+      "icon": "sfx/sfx_omen.svg",
+      "category": "omen",
+      "color": "#c46bff"
+    },
+    "骨骸.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高物等底材.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高等工匠石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "高级催化剂.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "高级增幅石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高级富豪石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "高级崇高石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "高级液化情感.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高级混沌石.mp3": {
+      "icon": "sfx/sfx_currency.svg",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "高级灵核.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高级符文.mp3": {
+      "icon": "sfx/sfx_rune.svg",
+      "category": "rune",
+      "color": "#b489ff"
+    },
+    "高级精华.mp3": {
+      "icon": "sfx/sfx_essence.svg",
+      "category": "essence",
+      "color": "#ff8ad8"
+    },
+    "高级蜕变石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高级血脉宝石.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高级雕像.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "高级预兆.mp3": {
+      "icon": "sfx/sfx_omen.svg",
+      "category": "omen",
+      "color": "#c46bff"
+    },
+    "高级骨骸.mp3": {
+      "icon": "sfx/sfx_misc.svg",
+      "category": "misc",
+      "color": "#b8c4d6"
+    }
+  },
+  "stats": {
+    "currency": 21,
+    "nav": 9,
+    "ui": 23,
+    "rarity": 8,
+    "sfx": 151,
+    "sfx_by_category": {
+      "legendary": 24,
+      "currency": 24,
+      "map": 8,
+      "jewel": 5,
+      "flask": 1,
+      "rune": 6,
+      "omen": 4,
+      "essence": 7,
+      "quest": 6,
+      "voice": 0,
+      "high": 0,
+      "misc": 66
+    }
+  }
+}

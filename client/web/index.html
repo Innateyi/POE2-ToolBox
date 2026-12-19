@@ -3,23 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>POE2 全能助手 v2</title>
+  <title>POE2 全能助手 v3</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
-      <h1>POE2 全能助手</h1>
-      <div class="sub" id="verLabel">1219 融合版 · 轻量客户端</div>
+      <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo.svg" alt="POE2 全能助手" onerror="this.onerror=null;this.src='logo.svg'" />
+      <div>
+        <h1>POE2 全能助手</h1>
+        <div class="sub" id="verLabel">v3 一体化版 · 轻量客户端</div>
+      </div>
     </div>
-    <button class="nav-item active" data-page="overview">概览与一键同步</button>
-    <button class="nav-item" data-page="pricecheck">查价与市场工具</button>
-    <button class="nav-item" data-page="patch">补丁与三项物价</button>
-    <button class="nav-item" data-page="filters">过滤与 151 项音效</button>
-    <button class="nav-item" data-page="extension">浏览器扩展中心</button>
-    <button class="nav-item" data-page="backups">备份恢复与审计</button>
-    <button class="nav-item" data-page="settings">网络与设置</button>
+    <button class="nav-item active" data-page="overview"><img class="nav-ico" src="https://icons.poe2helper.local/nav/overview.svg" alt="" onerror="this.remove()" />概览与一键同步</button>
+    <button class="nav-item" data-page="pricecheck"><img class="nav-ico" src="https://icons.poe2helper.local/nav/prices.svg" alt="" onerror="this.remove()" />查价与市场工具</button>
+    <button class="nav-item" data-page="farm"><img class="nav-ico" src="https://icons.poe2helper.local/nav/farm.svg" alt="" onerror="this.remove()" />找货工作台</button>
+    <button class="nav-item" data-page="patch"><img class="nav-ico" src="https://icons.poe2helper.local/nav/patch.svg" alt="" onerror="this.remove()" />补丁与三项物价</button>
+    <button class="nav-item" data-page="filters"><img class="nav-ico" src="https://icons.poe2helper.local/nav/filters.svg" alt="" onerror="this.remove()" />过滤与 151 项音效</button>
+    <button class="nav-item" data-page="extension"><img class="nav-ico" src="https://icons.poe2helper.local/nav/extension.svg" alt="" onerror="this.remove()" />浏览器扩展中心</button>
+    <button class="nav-item" data-page="backups"><img class="nav-ico" src="https://icons.poe2helper.local/nav/backup.svg" alt="" onerror="this.remove()" />备份恢复与审计</button>
+    <button class="nav-item" data-page="settings"><img class="nav-ico" src="https://icons.poe2helper.local/nav/settings.svg" alt="" onerror="this.remove()" />网络与设置</button>
     <div class="sidebar-footer">
       <div>零封号白名单 · 关闭即释放 WebView2</div>
       <div id="trayHint" class="muted" style="margin-top:4px;">关窗自动驻留托盘（≤30MB）</div>
@@ -27,16 +31,31 @@
   </aside>
 
   <main class="main">
+    <header class="topbar">
+      <span class="status-chip off" id="chipGame"><span class="dot"></span>游戏进程：<b id="chipGameText">检测中…</b></span>
+      <span class="status-chip off" id="chipLogin"><span class="dot"></span>官网登录：<b id="chipLoginText">未登录</b>
+        <button id="btnTopLogin" title="打开 WebView2 官网登录窗口">登录</button>
+        <button id="btnTopLogout" style="display:none;" title="清除内存中的 POESESSID">退出</button>
+      </span>
+      <span class="status-chip" id="chipDataDir">数据目录：<span class="mono" id="chipDataDirText">…</span><button id="btnTopOpenDataDir">打开</button></span>
+      <span class="status-chip warn" id="chipProxyWarn" style="display:none;"></span>
+      <span style="flex:1;"></span>
+      <span class="status-chip" id="chipDpi" title="DPI 感知模式">DPI：<b id="chipDpiText">…</b></span>
+      <span class="status-chip" id="chipVersion">v3.0.0</span>
+    </header>
+
+    <div class="content">
     <!-- 1. 概览与一键同步 -->
     <section class="page active" id="page-overview">
       <div class="between" style="margin-bottom:14px;">
         <h2>概览与一键同步</h2>
         <div class="row">
-          <button class="btn" id="btnRefreshStatus">刷新状态</button>
-          <button class="btn" id="btnShowCheatSheet">速查表 (Alt+C)</button>
+          <button class="btn" id="btnRefreshStatus"><img src="https://icons.poe2helper.local/ui/refresh.svg" alt="" onerror="this.remove()" />刷新状态</button>
+          <button class="btn" id="btnShowCheatSheet"><img src="https://icons.poe2helper.local/ui/book.svg" alt="" onerror="this.remove()" />速查表 (Alt+C)</button>
         </div>
       </div>
 
+      <div id="legacyConfigBanner" class="banner banner-warn" style="display:none;"></div>
       <div id="patchAlertBanner" class="banner banner-warn" style="display:none;"></div>
       <div id="stalePriceBanner" class="banner banner-warn" style="display:none;"></div>
 
@@ -79,14 +98,14 @@
     <section class="page" id="page-pricecheck">
       <h2>查价与市场工具（三语支持 · 4 层防掉线）</h2>
       <div class="banner banner-info">
-        游戏内悬停物品按 <b>Alt+E</b>（可切换 EE2 预设）自动发送 <code>Ctrl+Alt+C</code> 解析 T 级与词缀并悬浮查价；此处也可直接粘贴物品文本测试或使用剪贴板连扫记账板。
+        游戏内悬停物品按 <b>Alt+Q</b>（可切换 EE2 预设）自动解析 T 级与词缀并悬浮查价；此处也可直接粘贴物品文本测试或使用剪贴板连扫记账板。
       </div>
       <div class="grid-2">
         <div class="card">
           <h3>三语剪贴板解析与查价工作台</h3>
           <textarea id="txtClipInput" placeholder="粘贴 POE2 英文 / 繁体 / 简体（含 [价格] 补丁标签）物品文本..."></textarea>
           <div class="row" style="margin-top:10px;">
-            <button class="btn btn-primary" id="btnParsePrice">解析并查价</button>
+            <button class="btn btn-primary" id="btnParsePrice"><img src="https://icons.poe2helper.local/ui/search.svg" alt="" onerror="this.remove()" />解析并查价</button>
             <button class="btn" id="btnAddLedger">加入连扫记账板</button>
           </div>
           <div id="parseResultBox" style="margin-top:12px;"></div>
@@ -114,7 +133,48 @@
       </div>
     </section>
 
-    <!-- 3. 补丁与三项物价 -->
+    <!-- 3. 找货工作台 (V5) -->
+    <section class="page" id="page-farm">
+      <div class="between" style="margin-bottom:14px;">
+        <h2>找货工作台（本地行情快照翻查 · 零网络请求）</h2>
+        <button class="btn" id="btnMktReload"><img src="https://icons.poe2helper.local/ui/refresh.svg" alt="" onerror="this.remove()" />重新加载行情</button>
+      </div>
+      <div class="card">
+        <div class="row">
+          <input type="text" id="txtMktQuery" placeholder="输入关键词（英文 / 中文，如 Divine / 神圣 / 裂隙）..." style="flex:1;min-width:220px;" />
+          <select id="selMktCategory">
+            <option value="ALL">全部分类</option>
+            <option value="currency">通货</option>
+            <option value="unique">暗金装备</option>
+            <option value="tablet">碑牌 / 引路石</option>
+            <option value="other">其他</option>
+          </select>
+          <span class="muted">最高可接受价</span>
+          <input type="number" id="numMktBudget" min="0" step="0.1" placeholder="不限" style="width:90px;" />
+          <select id="selMktBudgetUnit">
+            <option value="divine">D（神圣石）</option>
+            <option value="exalted">E（崇高石）</option>
+          </select>
+          <select id="selMktSort">
+            <option value="price_asc">价格从低到高</option>
+            <option value="price_desc">价格从高到低</option>
+            <option value="name">按名称</option>
+          </select>
+          <button class="btn btn-primary" id="btnMktSearch"><img src="https://icons.poe2helper.local/ui/search.svg" alt="" onerror="this.remove()" />搜索</button>
+        </div>
+        <div id="mktSummary" class="muted" style="margin-top:8px;">输入关键词或留空直接搜索，展示本地价格快照（618 条行情，含实时叠加层）。</div>
+      </div>
+      <div class="card">
+        <div class="mkt-table-wrap">
+          <table>
+            <thead><tr><th>物品</th><th>英文名</th><th>分类</th><th>价格</th><th>约合（D）</th></tr></thead>
+            <tbody id="mktBody"><tr><td colspan="5" class="muted">尚未搜索</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 补丁与三项物价 -->
     <section class="page" id="page-patch">
       <h2>1219 安全融合补丁与三项物价</h2>
       <div class="card">
@@ -168,7 +228,7 @@
       </div>
     </section>
 
-    <!-- 4. 过滤与 151 项音效 -->
+    <!-- 5. 过滤与 151 项音效 -->
     <section class="page" id="page-filters">
       <div class="between" style="margin-bottom:14px;">
         <h2>5 档 AA 混合过滤器与 151 项四源语音</h2>
@@ -185,6 +245,19 @@
           <label><input type="checkbox" id="chkAutoSyncFilter" checked /> 每日同步自动联动过滤</label>
         </div>
       </div>
+
+      <div class="card">
+        <div class="between" style="margin-bottom:4px;">
+          <h3 style="margin-bottom:0;">过滤器配色方案（配色重构 v4.0 · vivid 鲜艳高亮 / velvet 丝绒经典）</h3>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" id="btnApplyPalette"><img src="https://icons.poe2helper.local/ui/palette.svg" alt="" onerror="this.remove()" />保存配色并重新生成 5 档过滤器</button>
+          </div>
+        </div>
+        <div class="muted">vivid 为默认配色：高亮度、高对比、跨过暗灰线，保证在暗色/亮色地图背景与各类 HDR 设置下都一眼可辨；velvet 保留旧版丝绒暗金质感。</div>
+        <div class="palette-bar" id="paletteBar"></div>
+        <div class="muted" id="paletteHint" style="margin-top:8px;"></div>
+      </div>
+
       <div class="card">
         <div class="between" style="margin-bottom:10px;">
           <div class="pill-bar" id="sfxSourcePills">
@@ -207,7 +280,7 @@
       </div>
     </section>
 
-    <!-- 5. 浏览器扩展中心 -->
+    <!-- 6. 浏览器扩展中心 -->
     <section class="page" id="page-extension">
       <h2>合体版浏览器扩展中心（PoeXD 防崩版 + 统一三语翻译）</h2>
       <div class="grid-2">
@@ -230,9 +303,23 @@
           </div>
         </div>
       </div>
+      <div class="card">
+        <h3>P2 站点开关（统一三语翻译覆盖站点）</h3>
+        <div class="muted" style="margin-bottom:6px;">控制扩展在哪些站点启用页面内三语翻译（扩展「选项」页与这里保持同名开关；保存后会写入偏好并在下次同步词库时写入扩展配置）。</div>
+        <div class="grid-2">
+          <div class="toggle-row"><div><b>官方交易行 trade2</b><div class="toggle-desc">pathofexile.com/trade2 · 物品名 / 词缀 / 筛选项三语对照</div></div><input type="checkbox" id="chkSiteTrade2" checked /></div>
+          <div class="toggle-row"><div><b>poe.ninja</b><div class="toggle-desc">物价走势 · 暗金 / 通货 / 碑牌名称汉化</div></div><input type="checkbox" id="chkSitePoeNinja" checked /></div>
+          <div class="toggle-row"><div><b>pobb.in</b><div class="toggle-desc">BD 分享页 · 装备与技能名三语标注</div></div><input type="checkbox" id="chkSitePobbin" checked /></div>
+          <div class="toggle-row"><div><b>poe2scout</b><div class="toggle-desc">通货 / 暗金行情站 · 名称与类别翻译</div></div><input type="checkbox" id="chkSitePoe2Scout" checked /></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-primary btn-sm" id="btnSaveExtSites">保存站点开关</button>
+          <span class="muted" id="extSitesHint"></span>
+        </div>
+      </div>
     </section>
 
-    <!-- 6. 备份恢复与大更新审计 -->
+    <!-- 7. 备份恢复与大更新审计 -->
     <section class="page" id="page-backups">
       <div class="between" style="margin-bottom:14px;">
         <h2>备份恢复与大更新只读审计</h2>
@@ -254,7 +341,7 @@
       </div>
     </section>
 
-    <!-- 7. 网络与设置 -->
+    <!-- 8. 网络与设置 -->
     <section class="page" id="page-settings">
       <h2>网络代理、快捷键、主题与系统设置</h2>
       <div class="grid-2">
@@ -272,7 +359,9 @@
             <button class="btn btn-primary" id="btnSaveProxy">保存并热应用代理</button>
             <button class="btn" id="btnNetDiag">并发测速诊断 (5 端点)</button>
             <button class="btn" id="btnOfficialLogin">可选：官网登录 (WebView2)</button>
+            <button class="btn" id="btnLogoutOfficial">退出官网登录</button>
           </div>
+          <div id="proxyWarnBox" class="banner banner-warn" style="display:none;margin-top:10px;"></div>
           <div id="netDiagBox" style="margin-top:10px;"></div>
         </div>
 
@@ -294,7 +383,7 @@
             </div>
           </div>
           <div class="toggle-row">
-            <div><span>剪贴板真实样本采集模式</span><div class="toggle-desc">默认关闭；开启后脱敏保存查价文本至 cache/clipboard_samples/</div></div>
+            <div><span>剪贴板真实样本采集模式</span><div class="toggle-desc">默认关闭；开启后脱敏保存查价文本至数据目录 cache/clipboard_samples/</div></div>
             <input type="checkbox" id="chkSampleCapture" />
           </div>
           <div class="toggle-row">
@@ -310,6 +399,7 @@
             <button class="btn" id="btnCheckUpdate">检查更新</button>
             <button class="btn" id="btnExportDiag">导出诊断包 ZIP</button>
             <button class="btn" id="btnOpenWizard">首次运行向导</button>
+            <button class="btn" id="btnOpenDataDir2"><img src="https://icons.poe2helper.local/ui/folder.svg" alt="" onerror="this.remove()" />打开数据目录</button>
           </div>
         </div>
       </div>
@@ -335,14 +425,24 @@
           <div id="ocrStatusBox" class="muted">检测中...</div>
         </div>
       </div>
+
+      <div class="card">
+        <h3>数据目录（程序目录与用户数据分离 · 纯安装版架构）</h3>
+        <div class="toggle-row"><span>数据目录（配置 / 备份 / 缓存 / 日志 / 过滤）</span><span class="mono" id="setDataDir">—</span></div>
+        <div class="toggle-row"><span>缓存根目录</span><span class="mono" id="setCacheRoot">—</span></div>
+        <div class="toggle-row"><span>配置文件</span><span class="mono" id="setConfigPath">—</span></div>
+        <div class="toggle-row"><span>崩溃与诊断日志</span><span class="mono" id="setCrashLog">—</span></div>
+        <div class="muted" style="margin-top:6px;">默认位于 <code>%LOCALAPPDATA%\POE2-ToolBox</code>；可用 <code>--data-dir &lt;目录&gt;</code> 覆盖。安装目录仅存放程序与只读资源，升级 / 卸载不会触碰用户数据。</div>
+      </div>
     </section>
+    </div>
   </main>
 </div>
 
 <!-- 首次运行向导弹窗 -->
 <div class="modal-backdrop" id="wizardModal">
   <div class="modal">
-    <h2 style="margin-bottom:8px;">欢迎使用《POE2 全能助手 v2》首次运行向导</h2>
+    <h2 style="margin-bottom:8px;">欢迎使用《POE2 全能助手 v3》首次运行向导</h2>
     <div id="wizardBody" style="margin:12px 0;"></div>
     <div class="between" style="margin-top:16px;">
       <button class="btn" id="btnWizardDiag">测试 5 端点连通性</button>

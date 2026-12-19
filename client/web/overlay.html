@@ -4,153 +4,580 @@
   <meta charset="utf-8" />
   <title>POE2 Overlay</title>
   <style>
+    :root {
+      --bg: rgba(13, 17, 25, 0.95);
+      --bg-soft: rgba(255, 255, 255, 0.045);
+      --line: rgba(232, 180, 90, 0.28);
+      --line-soft: rgba(255, 255, 255, 0.09);
+      --gold: #e8b45a;
+      --gold-bright: #ffd98a;
+      --text: #edf1f8;
+      --muted: #96a0b3;
+      --ok: #3fb950;
+      --warn: #f0b429;
+      --err: #ff6b6b;
+      --normal: #c8cdd6;
+      --magic: #8888ff;
+      --rare: #f0e05a;
+      --unique: #e08a2e;
+      --gem: #4fd6c8;
+      --currency: #e8b45a;
+    }
+    [data-theme="light"] {
+      --bg: rgba(252, 250, 245, 0.97);
+      --bg-soft: rgba(20, 26, 38, 0.04);
+      --line: rgba(154, 103, 0, 0.35);
+      --line-soft: rgba(20, 26, 38, 0.1);
+      --gold: #9a6700;
+      --gold-bright: #7a5100;
+      --text: #1b2330;
+      --muted: #5b6475;
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; background: transparent !important; overflow: hidden;
       font-family: "Sarasa UI SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
-      color: #edf1f8; font-size: 13px;
+      color: var(--text); font-size: 13px;
     }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(232, 180, 90, 0.35); border-radius: 3px; }
     .panel {
-      margin: 8px; padding: 14px; border-radius: 12px;
-      background: rgba(16, 21, 30, 0.94);
-      border: 1px solid rgba(229, 184, 92, 0.55);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-      max-height: calc(100vh - 16px); overflow-y: auto;
+      margin: 8px; padding: 0; border-radius: 14px; overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      height: calc(100vh - 16px); display: flex; flex-direction: column;
     }
-    [data-theme="light"] .panel {
-      background: rgba(255, 255, 255, 0.95);
-      color: #172030; border-color: rgba(154, 103, 0, 0.55);
+    .titlebar {
+      display: flex; align-items: center; gap: 7px; padding: 8px 10px;
+      background: linear-gradient(180deg, rgba(232, 180, 90, 0.16), rgba(232, 180, 90, 0.03));
+      border-bottom: 1px solid var(--line); cursor: move; user-select: none; flex: 0 0 auto;
     }
-    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 8px; }
-    .title { font-size: 15px; font-weight: 700; color: #e5b85c; }
-    [data-theme="light"] .title { color: #9a6700; }
-    .btn {
-      padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.08); color: inherit; cursor: pointer; font-size: 12px;
+    .brand-logo { width: 20px; height: 20px; border-radius: 5px; }
+    .brand-title { font-weight: 700; color: var(--gold-bright); font-size: 13px; letter-spacing: .4px; }
+    .spacer { flex: 1; }
+    .league-chip {
+      font-size: 11px; padding: 2px 7px; border-radius: 999px; color: var(--gold);
+      background: rgba(232, 180, 90, 0.12); border: 1px solid var(--line); max-width: 150px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    .btn-accent { background: #e5b85c; color: #151820; border-color: #e5b85c; font-weight: 700; }
-    .mod-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
-    .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; background: rgba(229,184,92,0.22); color: #f5ce7a; font-size: 11px; font-weight: 700; }
-    .num-in { width: 52px; padding: 2px 4px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.22); background: rgba(0,0,0,0.3); color: inherit; font-size: 12px; }
-    .listing { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .muted { opacity: 0.72; font-size: 12px; }
+    .icon-btn {
+      width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 7px; border: 1px solid var(--line-soft); background: var(--bg-soft);
+      color: var(--text); cursor: pointer; padding: 0;
+    }
+    .icon-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+    .icon-btn.active { background: rgba(232, 180, 90, 0.25); border-color: var(--gold); color: var(--gold-bright); }
+    .icon-btn img { width: 15px; height: 15px; display: block; }
+    .scroll { padding: 12px 14px 14px; overflow-y: auto; flex: 1 1 auto; }
+
+    /* rarity banner */
+    .rarity-banner {
+      position: relative; display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; margin-bottom: 10px; border-radius: 10px;
+      border: 1px solid var(--line-soft); background: var(--bg-soft);
+    }
+    .rarity-banner::before {
+      content: ""; position: absolute; inset: 0; border-radius: 10px; pointer-events: none;
+      background: linear-gradient(90deg, var(--rar-color, #c8cdd6) 0%, transparent 72%); opacity: 0.22;
+    }
+    .rarity-banner.rar-normal { --rar-color: var(--normal); border-color: rgba(200, 205, 214, 0.45); }
+    .rarity-banner.rar-magic { --rar-color: var(--magic); border-color: rgba(136, 136, 255, 0.55); }
+    .rarity-banner.rar-rare { --rar-color: var(--rare); border-color: rgba(240, 224, 90, 0.55); }
+    .rarity-banner.rar-unique { --rar-color: var(--unique); border-color: rgba(224, 138, 46, 0.65); }
+    .rarity-banner.rar-gem { --rar-color: var(--gem); border-color: rgba(79, 214, 200, 0.55); }
+    .rarity-banner.rar-currency { --rar-color: var(--currency); border-color: rgba(232, 180, 90, 0.65); }
+    .rarity-icon { width: 30px; height: 30px; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+    .rarity-text { min-width: 0; position: relative; z-index: 1; }
+    .rarity-name { font-size: 15px; font-weight: 800; color: var(--rar-color, var(--text)); line-height: 1.2; word-break: break-word; }
+    .rarity-sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .rarity-tag {
+      position: absolute; right: 10px; top: 8px; font-size: 10px; font-weight: 800; letter-spacing: 1px;
+      padding: 2px 7px; border-radius: 999px; color: #111; background: var(--rar-color, #c8cdd6);
+    }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .stat-cell { padding: 6px 8px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
+    .stat-cell .k { font-size: 10px; color: var(--muted); }
+    .stat-cell .v { font-size: 13px; font-weight: 700; margin-top: 1px; }
+
+    .price-hero {
+      display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px;
+      background: linear-gradient(90deg, rgba(63, 185, 80, 0.16), rgba(63, 185, 80, 0.02));
+      border: 1px solid rgba(63, 185, 80, 0.35); margin-bottom: 8px;
+    }
+    .price-hero .big { font-size: 20px; font-weight: 800; color: var(--ok); }
+    .price-hero .src { font-size: 11px; color: var(--muted); }
+    .warn-box { padding: 7px 10px; border-radius: 8px; font-size: 12px; color: var(--warn);
+      background: rgba(240, 180, 41, 0.1); border: 1px solid rgba(240, 180, 41, 0.35); margin-bottom: 8px; }
+
+    .section-title { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: .8px; margin: 10px 0 6px; display: flex; align-items: center; gap: 6px; }
+    .section-title .bar { width: 3px; height: 12px; border-radius: 2px; background: var(--gold); display: inline-block; }
+
+    /* price distribution */
+    .hist { display: flex; align-items: flex-end; gap: 5px; height: 78px; padding: 6px 8px 0; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
+    .hist .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+    .hist .n { font-size: 10px; color: var(--muted); }
+    .hist .bar { width: 100%; max-width: 34px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); min-height: 2px; opacity: .9; }
+    .hist .col.hot .bar { background: linear-gradient(180deg, #8ff0a0, var(--ok)); }
+    .hist-labels { display: flex; gap: 5px; padding: 3px 8px 0; }
+    .hist-labels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); }
+    .hist-summary { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    /* mods */
+    .mod-chip {
+      border: 1px solid var(--line-soft); border-radius: 9px; padding: 6px 8px; margin-bottom: 5px;
+      background: var(--bg-soft); transition: border-color .12s;
+    }
+    .mod-chip:hover { border-color: var(--line); }
+    .mod-chip.disabled { opacity: .5; }
+    .mod-top { display: flex; align-items: center; gap: 6px; }
+    .mod-top .txt { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; word-break: break-word; }
+    .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 800; margin-right: 4px; vertical-align: 1px; }
+    .tier-1 { background: #ffd24a; color: #3a2600; }
+    .tier-2 { background: #e0702a; color: #2a1000; }
+    .tier-3 { background: #7aa7ff; color: #071a3a; }
+    .tier-n { background: rgba(255,255,255,0.14); color: var(--muted); }
+    .num-in { width: 50px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: inherit; font-size: 11px; text-align: center; }
+    [data-theme="light"] .num-in { background: rgba(0,0,0,0.05); }
+    .rollbar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+    .rollbar .track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); position: relative; overflow: visible; }
+    [data-theme="light"] .rollbar .track { background: rgba(0,0,0,0.12); }
+    .rollbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7aa7ff, #ffd24a 70%, #ff7a45); }
+    .rollbar .knob { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.6); transform: translateX(-1.5px); }
+    .rollbar .pct { font-size: 10px; font-weight: 700; width: 66px; text-align: right; color: var(--gold-bright); }
+    .rollbar .range { font-size: 10px; color: var(--muted); width: 76px; text-align: right; }
+
     .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer;
+      background: var(--bg-soft); color: inherit; font-size: 12px; line-height: 1.2;
+    }
+    .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+    .btn-accent { background: linear-gradient(180deg, #f3c66c, #d99f3f); color: #1a1408; border-color: #f3c66c; font-weight: 800; }
+    .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
+    .btn-sm { padding: 3px 7px; font-size: 11px; }
+
+    .listing { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line-soft); }
+    .listing:last-child { border-bottom: 0; }
+    .listing .who { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .listing .price { font-weight: 800; color: var(--gold-bright); font-size: 13px; }
+    .muted { opacity: .75; font-size: 11px; }
+    .notice-box { padding: 12px; border-radius: 10px; background: rgba(240, 180, 41, 0.1); border: 1px solid rgba(240, 180, 41, 0.4); line-height: 1.5; }
+    .flash { animation: flash .5s ease; }
+    @keyframes flash { from { background: rgba(232,180,90,.3); } to { background: transparent; } }
   </style>
 </head>
 <body>
 <div class="panel" id="rootPanel">
-  <div class="hdr">
-    <span class="title">POE2 全能助手悬浮窗</span>
-    <button class="btn" id="btnClose">ESC 关闭</button>
+  <div class="titlebar" id="titlebar" title="按住拖动悬浮窗">
+    <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo.svg" alt="" onerror="this.style.visibility='hidden'" />
+    <span class="brand-title">POE2 全能助手</span>
+    <span class="spacer"></span>
+    <span class="league-chip" id="leagueChip" style="display:none;"></span>
+    <button class="icon-btn" data-interactive data-act="reload" title="按当前勾选重新查价">
+      <img src="https://icons.poe2helper.local/ui/refresh.svg" alt="刷新" onerror="this.replaceWith(document.createTextNode('↻'))" />
+    </button>
+    <button class="icon-btn" id="btnPin" data-interactive data-act="pin" title="图钉锁定（禁止自动隐藏）">
+      <img id="pinImg" src="https://icons.poe2helper.local/ui/pin.svg" alt="固定" onerror="this.replaceWith(document.createTextNode('📌'))" />
+    </button>
+    <button class="icon-btn" data-interactive data-act="close" title="关闭 (ESC)">
+      <img src="https://icons.poe2helper.local/ui/close.svg" alt="关闭" onerror="this.replaceWith(document.createTextNode('✕'))" />
+    </button>
   </div>
-  <div id="content">等待触发...</div>
+  <div class="scroll" id="content"><div class="muted">等待触发…</div></div>
 </div>
 <script>
 (function () {
+  "use strict";
+  var ICON_BASE = "https://icons.poe2helper.local/";
+  var pinned = false;
+  var lastPayload = null;
+  var lastMode = "";
+
   function send(obj) {
     if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(obj);
   }
   function esc(s) {
-    return String(s || "").replace(/[&<>"']/g, function (c) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  document.getElementById("btnClose").addEventListener("click", function () { send({ action: "close_overlay" }); });
+  function icon(name) { return ICON_BASE + name; }
+  function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d || 0); }
+
+  // ---------- interactive state bridge (WM_MOUSEACTIVATE gate) ----------
+  var interactive = false;
+  function setInteractive(next) {
+    if (next === interactive) return;
+    interactive = next;
+    send({ action: "interactive_state", active: interactive });
+  }
+  document.addEventListener("mouseover", function (e) {
+    setInteractive(!!(e.target && e.target.closest && e.target.closest("[data-interactive]")));
+  });
+  document.addEventListener("mouseout", function (e) {
+    var to = e.relatedTarget;
+    setInteractive(!!(to && to.closest && to.closest("[data-interactive]")));
+  });
+
+  // ---------- dragging (host moves window using Cursor.Position; JS only signals state) ----------
+  var dragging = false;
+  var titlebar = document.getElementById("titlebar");
+  titlebar.addEventListener("mousedown", function (e) {
+    if (e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest("[data-interactive]")) return;
+    dragging = true;
+    send({ action: "overlay_drag_start" });
+    e.preventDefault();
+  });
+  window.addEventListener("mousemove", function () {
+    if (dragging) send({ action: "overlay_drag_move" });
+  });
+  window.addEventListener("mouseup", function () {
+    if (!dragging) return;
+    dragging = false;
+    send({ action: "overlay_drag_end" });
+  });
+
+  function updatePinUi() {
+    var b = document.getElementById("btnPin");
+    if (!b) return;
+    if (pinned) b.classList.add("active"); else b.classList.remove("active");
+    b.title = pinned ? "已锁定（点击取消固定）" : "图钉锁定（禁止自动隐藏）";
+  }
+  function togglePin() {
+    pinned = !pinned;
+    updatePinUi();
+    send({ action: "overlay_pin", pinned: pinned });
+  }
+
+  // ---------- helpers ----------
+  var CURRENCY_KEYWORDS = [
+    ["CurrencyDuplicate", "mirror"], ["Mirror of Kalandra", "mirror"], ["卡兰德的魔镜", "mirror"],
+    ["CurrencyModValues", "divine"], ["Divine Orb", "divine"], ["神圣石", "divine"],
+    ["CurrencyAddModToRare", "exalted"], ["Exalted Orb", "exalted"], ["崇高石", "exalted"],
+    ["CurrencyRerollRare", "chaos"], ["Chaos Orb", "chaos"], ["混沌石", "chaos"],
+    ["CurrencyRemoveMod", "annulment"], ["Orb of Annulment", "annulment"], ["剥离石", "annulment"],
+    ["CurrencyCorrupt", "vaal"], ["Vaal Orb", "vaal"], ["瓦尔宝珠", "vaal"],
+    ["CurrencyUpgradeMagicToRare", "regal"], ["Regal Orb", "regal"], ["富豪石", "regal"],
+    ["CurrencyUpgradeToRare", "alchemy"], ["Orb of Alchemy", "alchemy"], ["点金石", "alchemy"],
+    ["CurrencyUpgradeToMagic", "chance"], ["Orb of Chance", "chance"], ["机会石", "chance"],
+    ["CurrencyFractureRare", "fracturing"], ["Fracturing Orb", "fracturing"], ["破溃宝珠", "fracturing"],
+    ["CurrencyEssence", "essence"], ["Essence", "essence"], ["精华", "essence"],
+    ["Catalyst", "catalyst"], ["催化剂", "catalyst"], ["Omen", "omen"], ["预兆", "omen"],
+    ["Breachstone", "breach"], ["裂隙石", "breach"], ["Waystone", "waystone"], ["引路石", "waystone"],
+    ["Tablet", "tablet"], ["石板", "tablet"]
+  ];
+  function currencyIconFor(it) {
+    var hay = [it.metadata_path, it.name_en, it.base_type_en, it.name_cn, it.base_type_cn].join(" | ");
+    for (var i = 0; i < CURRENCY_KEYWORDS.length; i++) {
+      if (hay.indexOf(CURRENCY_KEYWORDS[i][0]) >= 0) return "currency/" + CURRENCY_KEYWORDS[i][1] + ".svg";
+    }
+    if (it.rarity === "Currency") return "currency/currency.svg";
+    if (it.rarity === "Gem") return "rarity/gem.svg";
+    return null;
+  }
+  function rarityClass(r) {
+    var k = String(r || "Normal").toLowerCase();
+    if (k === "magic" || k === "rare" || k === "unique" || k === "currency" || k === "gem") return "rar-" + k;
+    return "rar-normal";
+  }
+  function rarityIcon(r) {
+    var k = String(r || "Normal").toLowerCase();
+    if (k !== "magic" && k !== "rare" && k !== "unique" && k !== "currency" && k !== "gem") k = "normal";
+    return "rarity/" + k + ".svg";
+  }
+  function rarityLabel(r) {
+    var map = { Normal: "普通", Magic: "魔法", Rare: "稀有", Unique: "传奇", Currency: "通货", Gem: "宝石" };
+    return map[r] || (r || "物品");
+  }
+
+  function toDivine(amount, currency, rates) {
+    var d = num(rates.divine_exalted, 250), c = num(rates.chaos_exalted, 14);
+    var cur = String(currency || "").toLowerCase();
+    if (cur === "divine" || cur === "d" || cur === "神圣石") return amount;
+    if (cur === "exalted" || cur === "e" || cur === "崇高石") return d > 0 ? amount / d : 0;
+    if (cur === "chaos" || cur === "c" || cur === "混沌石") return d > 0 ? (amount * c) / d : 0;
+    if (cur === "mirror") return amount * 1248;
+    return 0;
+  }
+  function fmtPrice(amount, currency) {
+    var cur = String(currency || "").toLowerCase();
+    var sym = { divine: "D", exalted: "E", chaos: "C", mirror: "面镜" }[cur] || cur;
+    return amount + " " + sym;
+  }
+
+  function renderHistogram(listings, rates, localPrice) {
+    var vals = [];
+    for (var i = 0; i < listings.length; i++) {
+      var v = toDivine(num(listings[i].amount, 0), listings[i].currency, rates);
+      if (v > 0) vals.push(v);
+    }
+    var buckets = [
+      { label: "≤1D", lo: 0, hi: 1 }, { label: "1-3D", lo: 1, hi: 3 }, { label: "3-5D", lo: 3, hi: 5 },
+      { label: "5-10D", lo: 5, hi: 10 }, { label: "10-20D", lo: 10, hi: 20 }, { label: "20D+", lo: 20, hi: Infinity }
+    ];
+    var counts = buckets.map(function () { return 0; });
+    vals.forEach(function (v) {
+      for (var b = 0; b < buckets.length; b++) { if (v > buckets[b].lo && v <= buckets[b].hi || (b === 0 && v <= 1)) { counts[b]++; break; } }
+    });
+    var max = Math.max.apply(null, counts.concat([1]));
+    var html = '<div class="hist">';
+    for (var k = 0; k < buckets.length; k++) {
+      var h = Math.max(3, Math.round((counts[k] / max) * 46));
+      html += '<div class="col' + (counts[k] === max && counts[k] > 0 ? " hot" : "") + '">' +
+        '<span class="n">' + counts[k] + '</span>' +
+        '<div class="bar" style="height:' + h + 'px;"></div></div>';
+    }
+    html += '</div><div class="hist-labels">' + buckets.map(function (b) { return '<span>' + b.label + '</span>'; }).join("") + '</div>';
+    if (vals.length > 0) {
+      vals.sort(function (a, b) { return a - b; });
+      var med = vals[Math.floor(vals.length / 2)];
+      var sum = vals.reduce(function (a, b) { return a + b; }, 0);
+      html += '<div class="hist-summary">样本 ' + vals.length + ' 条 · 中位 ' + med.toFixed(2) + ' D · 均价 ' + (sum / vals.length).toFixed(2) + ' D</div>';
+    } else if (localPrice) {
+      html += '<div class="hist-summary">暂无实时挂单样本，显示本地估价：' + esc(localPrice) + '</div>';
+    }
+    return html;
+  }
+
+  function renderRollBar(m) {
+    var min = num(m.roll_min, 0), max = num(m.roll_max, 0), v = num(m.primary_value, 0);
+    if (!(max > min) || v === 0) return "";
+    var pct = Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
+    var tierCls = "roll-pct";
+    return '<div class="rollbar">' +
+      '<span class="range">' + min + ' ~ ' + max + '</span>' +
+      '<div class="track"><div class="fill" style="width:' + pct.toFixed(1) + '%"></div><div class="knob" style="left:' + pct.toFixed(1) + '%"></div></div>' +
+      '<span class="pct">Roll ' + pct.toFixed(0) + '%</span></div>';
+  }
+
+  function connectRequery(p) {
+    var btn = document.getElementById("btnRequery");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var box = document.getElementById("content");
+      var ovs = [];
+      var cbs = box.querySelectorAll("input[data-midx]");
+      for (var i = 0; i < cbs.length; i++) {
+        var idx = cbs[i].getAttribute("data-midx");
+        var minEl = box.querySelector('input[data-min="' + idx + '"]');
+        ovs.push({ id: cbs[i].getAttribute("data-sid"), enabled: cbs[i].checked, min: minEl ? minEl.value : "" });
+      }
+      send({ action: "requery_trade", raw_clipboard: p.raw_clipboard || "", mod_overrides: ovs });
+    });
+  }
+
+  function renderPriceCheck(p) {
+    lastPayload = p;
+    var it = p.item || {};
+    var tr = p.trade || {};
+    var rates = p.rates || { divine_exalted: 250, chaos_exalted: 14 };
+    var box = document.getElementById("content");
+    var leagueChip = document.getElementById("leagueChip");
+    var league = tr.league || p.league || "";
+    if (league) { leagueChip.textContent = league; leagueChip.style.display = ""; }
+    else leagueChip.style.display = "none";
+
+    var curIcon = currencyIconFor(it);
+    var html = "";
+
+    // 1) rarity title banner
+    html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
+      '<img class="rarity-icon" src="' + icon(curIcon || rarityIcon(it.rarity)) + '" onerror="this.src=\'' + icon(rarityIcon(it.rarity)) + '\'" alt="" />' +
+      '<div class="rarity-text">' +
+        '<div class="rarity-name">' + esc(it.name_cn || it.name_en || it.name_raw || it.base_type_cn || it.base_type_en || "未知物品") + '</div>' +
+        '<div class="rarity-sub">' + esc([it.name_en, it.base_type_cn || it.base_type_en, it.item_class].filter(Boolean).join(" · ")) + '</div>' +
+      '</div>' +
+      '<span class="rarity-tag">' + esc(rarityLabel(it.rarity)) + '</span></div>';
+
+    // 2) key stats
+    var stats = [];
+    if (num(it.total_dps) > 0) stats.push(["总 DPS", it.total_dps]);
+    if (num(it.phys_dps) > 0) stats.push(["物理 DPS", it.phys_dps]);
+    if (num(it.ele_dps) > 0) stats.push(["元素 DPS", it.ele_dps]);
+    if (num(it.armour) > 0) stats.push(["护甲", it.armour]);
+    if (num(it.evasion) > 0) stats.push(["闪避", it.evasion]);
+    if (num(it.energy_shield) > 0) stats.push(["能量护盾", it.energy_shield]);
+    if (num(it.item_level) > 0) stats.push(["物品等级", it.item_level]);
+    if (num(it.quality) > 0) stats.push(["品质", "+" + it.quality + "%"]);
+    if (num(it.waystone_tier) > 0) stats.push(["引路石阶", "T" + it.waystone_tier]);
+    if (num(it.stack_size) > 0) stats.push(["堆叠", it.stack_size]);
+    if (stats.length > 0) {
+      html += '<div class="stat-grid">';
+      stats.slice(0, 6).forEach(function (s) {
+        html += '<div class="stat-cell"><div class="k">' + esc(s[0]) + '</div><div class="v">' + esc(s[1]) + '</div></div>';
+      });
+      html += '</div>';
+    }
+
+    // 3) price hero
+    if (tr.local_price) {
+      html += '<div class="price-hero"><div class="big">' + esc(tr.local_price) + '</div>' +
+        '<div class="src">本地估价 · ' + esc(tr.source_label || "") + '</div></div>';
+    } else if (tr.trade_url && tr.listings && tr.listings.length > 0) {
+      var first = tr.listings[0];
+      html += '<div class="price-hero"><div class="big">' + esc(fmtPrice(first.amount, first.currency)) + '</div>' +
+        '<div class="src">' + esc(tr.source_label || "官网实时挂单") + ' · 共 ' + esc(tr.total != null ? tr.total : tr.listings.length) + ' 条</div></div>';
+    } else {
+      html += '<div class="price-hero"><div class="big" style="font-size:15px;">暂无估价</div>' +
+        '<div class="src">' + esc(tr.source_label || "未命中本地行情，可 Alt+Q 打开官网精确搜索") + '</div></div>';
+    }
+    if (tr.warning) html += '<div class="warn-box">⚠ ' + esc(tr.warning) + '</div>';
+    if (tr.proxy_warning) html += '<div class="warn-box">' + esc(tr.proxy_warning) + '</div>';
+
+    // 4) price distribution histogram
+    var listings = tr.listings || [];
+    html += '<div class="section-title"><span class="bar"></span>价格分布</div>' + renderHistogram(listings, rates, tr.local_price);
+
+    // 5) mod chips with roll bars
+    var mods = it.mods || [];
+    if (mods.length > 0) {
+      html += '<div class="section-title"><span class="bar"></span>词缀筛选（' + mods.length + '）</div>';
+      mods.forEach(function (m, idx) {
+        var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
+        var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
+        html += '<div class="mod-chip' + (m.selected === false ? " disabled" : "") + '" data-chip="' + idx + '">' +
+          '<div class="mod-top">' +
+            '<input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" ' + (m.selected !== false ? "checked" : "") + ' />' +
+            '<span class="txt">' + tierBadge + esc(m.clean_text) + '</span>' +
+            '<input class="num-in" data-interactive data-min="' + idx + '" value="' + (num(m.primary_value) > 0 ? Math.floor(num(m.primary_value) * 0.85) : "") + '" placeholder="min" title="最低数值筛选" />' +
+          '</div>' + renderRollBar(m) + '</div>';
+      });
+      html += '<div class="row" style="margin-top:8px;">' +
+        '<button class="btn btn-accent" data-interactive id="btnRequery">按勾选词缀重新查价</button>' +
+        '<button class="btn" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button>' +
+        '</div>';
+    } else {
+      html += '<div class="row" style="margin-top:10px;">' +
+        '<button class="btn btn-accent" data-interactive id="btnRequery">重新查价</button>' +
+        '<button class="btn" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button></div>';
+    }
+
+    // 6) live listings
+    if (listings.length > 0) {
+      html += '<div class="section-title"><span class="bar"></span>实时挂单（前 ' + listings.length + ' 条）</div>';
+      listings.forEach(function (l) {
+        html += '<div class="listing"><div style="min-width:0;">' +
+          '<div class="price">' + esc(fmtPrice(l.amount, l.currency)) + '</div>' +
+          '<div class="who">' + esc(l.account || "") + (l.online ? " · 在线" : "") + '</div></div>' +
+          '<button class="btn btn-sm" data-interactive data-wh="' + esc(l.whisper || "") + '">复制密语</button></div>';
+      });
+    }
+
+    box.innerHTML = html;
+    box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
+    connectRequery(p);
+
+    var ot = document.getElementById("btnOpenTrade");
+    if (ot) ot.addEventListener("click", function () {
+      var url = tr.trade_url || ("https://www.pathofexile.com/trade2/search/poe2/" + encodeURIComponent(league || ""));
+      send({ action: "open_url", url: url });
+    });
+    var whs = box.querySelectorAll("button[data-wh]");
+    for (var k = 0; k < whs.length; k++) {
+      whs[k].addEventListener("click", function () { send({ action: "copy_whisper", text: this.getAttribute("data-wh") }); });
+    }
+    var chips = box.querySelectorAll("input[data-midx]");
+    for (var c = 0; c < chips.length; c++) {
+      chips[c].addEventListener("change", function () {
+        var chip = this.closest(".mod-chip");
+        if (chip) { if (this.checked) chip.classList.remove("disabled"); else chip.classList.add("disabled"); }
+      });
+    }
+  }
+
+  function renderWhisperBar(p) {
+    lastPayload = p;
+    var w = p.whisper || {};
+    var min = Math.floor((p.map_elapsed_sec || 0) / 60);
+    var sec = (p.map_elapsed_sec || 0) % 60;
+    document.getElementById("leagueChip").style.display = "none";
+    document.getElementById("content").innerHTML =
+      '<div class="rarity-banner rar-currency"><img class="rarity-icon" src="' + icon("ui/book.svg") + '" alt="" />' +
+      '<div class="rarity-text"><div class="rarity-name">交易密语 · ' + esc(w.player) + '</div>' +
+      '<div class="rarity-sub">' + esc(w.timestamp || "") + ' · 刷图计时 ' + min + ':' + (sec < 10 ? "0" : "") + sec + '</div></div>' +
+      '<span class="rarity-tag">WHISPER</span></div>' +
+      '<div class="stat-grid" style="grid-template-columns: 1fr 1fr;">' +
+      '<div class="stat-cell"><div class="k">物品</div><div class="v">' + esc(w.item) + '</div></div>' +
+      '<div class="stat-cell"><div class="k">标价</div><div class="v" style="color:var(--gold-bright)">' + esc(w.price) + '</div></div></div>' +
+      '<div class="row">' +
+        '<button class="btn btn-accent" data-interactive id="wInv">邀请</button>' +
+        '<button class="btn" data-interactive id="wTrd">交易</button>' +
+        '<button class="btn" data-interactive id="wThk">感谢</button>' +
+        '<button class="btn" data-interactive id="wSld">已售</button>' +
+      '</div>';
+    document.getElementById("wInv").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/invite " + w.player }); });
+    document.getElementById("wTrd").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/tradewith " + w.player }); });
+    document.getElementById("wThk").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " " + (p.thank_you || "t4t, gl!") }); });
+    document.getElementById("wSld").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " sorry, already sold" }); });
+  }
+
+  function renderMessage(mode, p) {
+    lastPayload = p;
+    var box = document.getElementById("content");
+    document.getElementById("leagueChip").style.display = "none";
+    if (mode === "notice") {
+      box.innerHTML = '<div class="notice-box">⚠ ' + esc(p.message || "提示") +
+        (p.url ? '<div style="margin-top:8px;"><button class="btn btn-accent" data-interactive id="btnNoticeOpen">在浏览器打开基础搜索页</button></div>' : "") +
+        '</div>';
+      var nb = document.getElementById("btnNoticeOpen");
+      if (nb) nb.addEventListener("click", function () { send({ action: "open_url", url: p.url }); });
+      return;
+    }
+    if (mode === "cheat_sheet") {
+      var mps = (p.mappins_rewards || []).slice(0, 40);
+      var html = '<div class="section-title"><span class="bar"></span>第 1–6 章永久奖励速查（共 ' + (p.mappins_rewards || []).length + ' 项）</div>';
+      mps.forEach(function (r) {
+        html += '<div class="listing"><span>' + esc(r.zh_cn || r.en) + '</span><span class="tier tier-n">' + esc(r.reward_tag || "") + '</span></div>';
+      });
+      box.innerHTML = html;
+      return;
+    }
+    if (mode === "ledger") {
+      box.innerHTML = '<div class="rarity-banner rar-currency"><img class="rarity-icon" src="' + icon("currency/currency.svg") + '" alt="" />' +
+        '<div class="rarity-text"><div class="rarity-name">连扫记账板</div>' +
+        '<div class="rarity-sub">' + (p.total_items || 0) + ' 项 · 总值 ' + (p.total_divine || 0) + ' D（' + (p.total_exalted || 0) + ' E）</div></div></div>';
+      return;
+    }
+    if (mode === "price_check") { renderPriceCheck(p); return; }
+    if (mode === "whisper_bar") { renderWhisperBar(p); return; }
+    box.innerHTML = '<div class="muted">' + esc(p.message || "等待触发…") + '</div>';
+  }
+
+  document.getElementById("btnPin").addEventListener("click", togglePin);
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+    if (!btn) return;
+    var act = btn.getAttribute("data-act");
+    if (act === "close") { send({ action: "close_overlay" }); }
+    else if (act === "pin") { /* handled above */ }
+    else if (act === "reload") {
+      if (lastMode === "price_check" && lastPayload) {
+        var rq = document.getElementById("btnRequery");
+        if (rq) rq.click();
+      }
+    }
+  });
   window.addEventListener("keydown", function (e) { if (e.key === "Escape") send({ action: "close_overlay" }); });
 
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener("message", function (ev) {
       var msg = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
-      if (!msg || msg.type !== "overlay_render") return;
+      if (!msg || !msg.type) return;
+      if (msg.type === "theme_changed") {
+        document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+        if (typeof msg.pinned === "boolean") { pinned = msg.pinned; updatePinUi(); }
+        return;
+      }
+      if (msg.type !== "overlay_render") return;
       document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
       var panel = document.getElementById("rootPanel");
       if (msg.opacity) panel.style.opacity = String(msg.opacity);
-
-      var mode = msg.mode;
-      var p = msg.payload || {};
-      var box = document.getElementById("content");
-
-      if (mode === "price_check") {
-        var it = p.item || {};
-        var tr = p.trade || {};
-        var html = '<div style="margin-bottom:8px;"><b>' + esc(it.name_cn || it.base_type_cn || it.base_type_en) +
-          '</b> <span class="muted">(' + esc(it.base_type_en) + ' · ' + esc(it.rarity) + ')</span></div>';
-        if (it.total_dps > 0) html += '<div class="muted">总 DPS: <b>' + it.total_dps + '</b> (物理 ' + it.phys_dps + ' / 元素 ' + it.ele_dps + ')</div>';
-        if (it.armour || it.evasion || it.energy_shield) html += '<div class="muted">护甲 ' + it.armour + ' · 闪避 ' + it.evasion + ' · 护盾 ' + it.energy_shield + '</div>';
-        if (tr.local_price) html += '<div style="margin:6px 0;font-size:16px;color:#3fb950;font-weight:700;">本地估价：' + esc(tr.local_price) + ' <span class="muted">(' + esc(tr.source_label) + ')</span></div>';
-        if (tr.warning) html += '<div class="muted" style="color:#f0b429;margin:4px 0;">' + esc(tr.warning) + '</div>';
-
-        var mods = it.mods || [];
-        if (mods.length > 0) {
-          html += '<div style="margin:8px 0;">';
-          mods.forEach(function (m, idx) {
-            var tierBadge = m.tier ? '<span class="tier">T' + m.tier + '</span> ' : '';
-            html += '<div class="mod-row">' +
-              '<input type="checkbox" data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" ' + (m.selected ? 'checked' : '') + ' />' +
-              '<span style="flex:1;">' + tierBadge + esc(m.clean_text) + '</span>' +
-              '<input class="num-in" data-min="' + idx + '" value="' + (m.primary_value > 0 ? Math.floor(m.primary_value * 0.85) : '') + '" placeholder="min" />' +
-              '</div>';
-          });
-          html += '<div class="row" style="margin-top:8px;">' +
-            '<button class="btn btn-accent" id="btnRequery">按勾选词缀重新查价</button>' +
-            '<button class="btn" id="btnOpenTrade">官网打开 (Alt+Q)</button>' +
-            '</div></div>';
-        }
-        var listings = tr.listings || [];
-        if (listings.length > 0) {
-          html += '<div style="margin-top:8px;"><b>实时挂单（前 ' + listings.length + ' 条）：</b>';
-          listings.forEach(function (l) {
-            html += '<div class="listing"><span><b>' + esc(l.amount + " " + l.currency) + '</b> · ' + esc(l.account) + '</span>' +
-              '<button class="btn" data-wh="' + esc(l.whisper) + '">复制密语</button></div>';
-          });
-          html += '</div>';
-        }
-        box.innerHTML = html;
-        var rq = document.getElementById("btnRequery");
-        if (rq) rq.addEventListener("click", function () {
-          var ovs = [];
-          var cbs = box.querySelectorAll("input[data-midx]");
-          for (var i = 0; i < cbs.length; i++) {
-            var idx = cbs[i].getAttribute("data-midx");
-            var minEl = box.querySelector('input[data-min="' + idx + '"]');
-            ovs.push({ id: cbs[i].getAttribute("data-sid"), enabled: cbs[i].checked, min: minEl ? minEl.value : "" });
-          }
-          send({ action: "requery_trade", raw_clipboard: p.raw_clipboard || "", mod_overrides: ovs });
-        });
-        var ot = document.getElementById("btnOpenTrade");
-        if (ot && tr.trade_url) ot.addEventListener("click", function () { send({ action: "open_url", url: tr.trade_url }); });
-        var whs = box.querySelectorAll("button[data-wh]");
-        for (var k = 0; k < whs.length; k++) {
-          whs[k].addEventListener("click", function () { send({ action: "copy_whisper", text: this.getAttribute("data-wh") }); });
-        }
-      } else if (mode === "whisper_bar") {
-        var w = p.whisper || {};
-        var min = Math.floor((p.map_elapsed_sec || 0) / 60);
-        var sec = (p.map_elapsed_sec || 0) % 60;
-        box.innerHTML =
-          '<div><b>交易密语来自 ' + esc(w.player) + '</b> <span class="muted">(' + esc(w.timestamp) + ')</span></div>' +
-          '<div style="margin:4px 0;">求购：<b>' + esc(w.item) + '</b> · 标价 <b>' + esc(w.price) + '</b> ' + esc(w.stash) + '</div>' +
-          '<div class="row" style="margin-top:8px;">' +
-            '<button class="btn btn-accent" id="wInv">邀请</button>' +
-            '<button class="btn" id="wTrd">交易</button>' +
-            '<button class="btn" id="wThk">感谢</button>' +
-            '<button class="btn" id="wSld">已售</button>' +
-            '<span class="muted" style="margin-left:auto;">刷图计时 ' + min + ':' + (sec < 10 ? "0" : "") + sec + '</span>' +
-          '</div>';
-        document.getElementById("wInv").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/invite " + w.player }); });
-        document.getElementById("wTrd").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/tradewith " + w.player }); });
-        document.getElementById("wThk").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " " + (p.thank_you || "t4t, gl!") }); });
-        document.getElementById("wSld").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " sorry, already sold" }); });
-      } else if (mode === "cheat_sheet") {
-        var mps = (p.mappins_rewards || []).slice(0, 40);
-        var html2 = '<div style="margin-bottom:6px;"><b>第 1–6 章永久奖励速查（共 ' + (p.mappins_rewards || []).length + ' 项）</b></div>';
-        mps.forEach(function (r) {
-          html2 += '<div class="listing"><span>' + esc(r.zh_cn || r.en) + '</span><span class="tier">' + esc(r.reward_tag || "") + '</span></div>';
-        });
-        box.innerHTML = html2;
-      } else if (mode === "ledger") {
-        box.innerHTML = '<div><b>连扫记账板：</b>' + (p.total_items || 0) + ' 项 · 总值 <b>' + (p.total_divine || 0) + ' D</b> (' + (p.total_exalted || 0) + ' E)</div>';
-      }
+      if (typeof msg.pinned === "boolean") { pinned = msg.pinned; updatePinUi(); }
+      lastMode = msg.mode || "";
+      renderMessage(lastMode, msg.payload || {});
     });
   }
 })();

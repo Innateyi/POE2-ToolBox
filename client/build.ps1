@@ -138,6 +138,14 @@ $CscArgs = @(
     "/r:$LibDir\Microsoft.Web.WebView2.WinForms.dll"
 ) + $CsFiles
 
+$IconPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'client\app_icon.ico'
+if (Test-Path -LiteralPath $IconPath) {
+    $CscArgs = @("/win32icon:$IconPath") + $CscArgs
+    Write-Host "[Build] Embedding app icon: $IconPath"
+} else {
+    Write-Host "[Build] WARN: client\app_icon.ico not found, building without embedded icon"
+}
+
 Write-Host ("[Build] Compiling {0} C# 5.0 source files -> {1}" -f $CsFiles.Count, $OutExe)
 & $CscExe @CscArgs
 if ($LASTEXITCODE -ne 0) {
