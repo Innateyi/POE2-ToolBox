@@ -1363,10 +1363,11 @@ def run_status(
                 "mappins_1219": mp_1219_ok,
                 "tiny_bundle_present": (resolved_game / "Bundles2" / "Tiny.V0.1.bundle.bin").is_file(),
             }
+            patch_label = str(sarasa_meta.get("game_version") or "最新").strip()
             if patch_is_latest_1219:
-                game_status["patch_status_reason"] = "1219 安全融合补丁 (1.0.0.5.3) 生效中"
+                game_status["patch_status_reason"] = f"安全融合补丁生效中（适配 {patch_label}）"
             elif patch_active:
-                game_status["patch_status_reason"] = "检测到旧版工具箱补丁（非 1219 融合版），建议一键升级至 1.0.0c(1.0.0.5.3)"
+                game_status["patch_status_reason"] = f"检测到旧版工具箱补丁，建议一键升级至最新安全融合补丁（{patch_label}）"
             else:
                 game_status["patch_status_reason"] = "未检测到本助手汉化补丁（可能是首次安装，或已被 Steam 更新/验证文件覆盖，需要重新安装）"
 
@@ -1655,7 +1656,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 核心子命令（M1.6 定稿）
     parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照/过滤器/自改音效综合状态")
-    parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复 1219 融合补丁（自动分流 1.0.0c 覆写 / 跨版本增量）")
+    parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复安全融合补丁（自动分流精确底板覆写 / 跨版本增量）")
     parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=更纱黑体 / original=原版字体）")
     parser.add_argument("--no-prices", action="store_true", help="配合 --apply-patch 仅安装汉化补丁，不叠加实时物价层")
     parser.add_argument("--daily-sync", action="store_true", help="非交互执行每日一键同步（三项实时物价 + 岛屿传言 + 5档过滤与151项音效）")

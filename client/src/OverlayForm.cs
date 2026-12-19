@@ -21,6 +21,7 @@ namespace Poe2AllInOne
     internal sealed class OverlayForm : Form
     {
         private readonly AppSettings _settings;
+        private readonly TradeApiClient _tradeClient;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private WebView2 _webView;
         private uint _browserPid;
@@ -44,10 +45,16 @@ namespace Poe2AllInOne
         public uint WebViewBrowserPid { get { return _browserPid; } }
 
         public event Action<Dictionary<string, object>> OverlayActionRequested;
+        public event Action<bool> LoginStateSynced;
 
-        public OverlayForm(AppSettings settings)
+        public OverlayForm(AppSettings settings) : this(settings, null)
+        {
+        }
+
+        public OverlayForm(AppSettings settings, TradeApiClient tradeClient)
         {
             _settings = settings;
+            _tradeClient = tradeClient;
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.Manual;
             this.TopMost = true;
@@ -244,6 +251,7 @@ namespace Poe2AllInOne
                 _browserPid = createdPid;
                 WebViewProcessReaper.Register(_browserPid);
                 registeredPid = true;
+                _webView = wv;
 
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
                 wv.CoreWebView2.SetVirtualHostNameToFolderMapping("overlay.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
@@ -255,6 +263,34 @@ namespace Poe2AllInOne
                 wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
                 wv.CoreWebView2.WebMessageReceived += OnWebMessage;
+
+                if (_tradeClient != null)
+                {
+                    if (_tradeClient.IsCookiePurgePending)
+                    {
+                        await MainForm.PurgeOfficialCookiesAsync(wv.CoreWebView2);
+                        _tradeClient.ClearCookiePurgePending();
+                    }
+                    else if (!_tradeClient.HasSessionCookie)
+                    {
+                        bool synced = await MainForm.SyncOfficialCookieFromCoreAsync(wv.CoreWebView2, _tradeClient);
+                        if (synced && LoginStateSynced != null)
+                        {
+                            try { LoginStateSynced(true); } catch { }
+                        }
+                    }
+                    if (epoch != _disposeEpoch || this.IsDisposed)
+                    {
+                        if (_webView == wv) _webView = null;
+                        if (_browserPid == createdPid) _browserPid = 0;
+                        if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
+                        registeredPid = false;
+                        SafeDisposeWebView(wv);
+                        wv = null;
+                        if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
+                        return;
+                    }
+                }
 
                 TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
                 wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
@@ -276,6 +312,7 @@ namespace Poe2AllInOne
                 await Task.WhenAny(tcs.Task, Task.Delay(5000));
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
+                    if (_webView == wv) _webView = null;
                     if (_browserPid == createdPid) _browserPid = 0;
                     if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
                     registeredPid = false;
@@ -284,10 +321,9 @@ namespace Poe2AllInOne
                     if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
-                _webView = wv;
                 wv = null;
 
-                if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage))
+                if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage) && _webView != null && _webView.CoreWebView2 != null)
                 {
                     _webView.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
                     _pendingJsonMessage = null;
@@ -296,6 +332,7 @@ namespace Poe2AllInOne
             catch (Exception ex)
             {
                 CrashLogger.Write("OverlayForm.EnsureWebViewAsync", ex);
+                if (wv != null && _webView == wv) _webView = null;
                 if (registeredPid && createdPid != 0)
                 {
                     if (_browserPid == createdPid) _browserPid = 0;

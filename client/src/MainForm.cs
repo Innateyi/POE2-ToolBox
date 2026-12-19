@@ -33,7 +33,9 @@ namespace Poe2AllInOne
         private uint _webViewBrowserPid;
         private readonly SemaphoreSlim _webGate = new SemaphoreSlim(1, 1);
         private int _webEpoch;
-        private bool _pendingCookiePurge;
+        private TaskCompletionSource<bool> _uiReadyTcs;
+        private Panel _loadingCover;
+        private Label _loadingLabel;
         private bool _systemEventsHooked;
         private Icon _formIcon;
         private readonly List<Dictionary<string, object>> _priceHistory = new List<Dictionary<string, object>>();
@@ -75,7 +77,7 @@ namespace Poe2AllInOne
             this.Size = new Size(1220, 790);
             this.MinimumSize = new Size(980, 660);
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.BackColor = _settings.ResolveEffectiveTheme() == "dark" ? Color.FromArgb(18, 22, 30) : Color.FromArgb(245, 247, 251);
+            this.BackColor = ThemeSurface.ResolveBgColor(_settings.ResolveEffectiveTheme());
             try
             {
                 string icoPath = Path.Combine(_settings.RepoRoot, "client", "app_icon.ico");
@@ -105,6 +107,16 @@ namespace Poe2AllInOne
             msg["type"] = "game_state_changed";
             msg["game_running"] = gameRunning;
             msg["window_mode"] = windowMode ?? "not_running";
+            PostToUi(msg);
+        }
+
+        public void PushLoginStateChanged(bool loggedIn, string note)
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            Dictionary<string, object> msg = new Dictionary<string, object>();
+            msg["type"] = "login_state_changed";
+            msg["official_logged_in"] = loggedIn;
+            if (!string.IsNullOrEmpty(note)) msg["msg"] = note;
             PostToUi(msg);
         }
 
@@ -186,8 +198,56 @@ namespace Poe2AllInOne
 
         public void ApplyThemeNow()
         {
-            this.BackColor = _settings.ResolveEffectiveTheme() == "dark" ? Color.FromArgb(18, 22, 30) : Color.FromArgb(245, 247, 251);
+            string resolved = _settings.ResolveEffectiveTheme();
+            Color bg = ThemeSurface.ResolveBgColor(resolved);
+            Color fg = ThemeSurface.ResolveFgColor(resolved);
+            this.BackColor = bg;
+            if (_loadingCover != null && !_loadingCover.IsDisposed)
+            {
+                _loadingCover.BackColor = bg;
+            }
+            if (_loadingLabel != null && !_loadingLabel.IsDisposed)
+            {
+                _loadingLabel.BackColor = bg;
+                _loadingLabel.ForeColor = fg;
+            }
+            if (_webView != null && !_webView.IsDisposed)
+            {
+                try { _webView.DefaultBackgroundColor = bg; } catch { }
+            }
             ApplyTitleBarTheme();
+        }
+
+        private void ShowLoadingCover()
+        {
+            if (this.IsDisposed) return;
+            string resolved = _settings.ResolveEffectiveTheme();
+            Color bg = ThemeSurface.ResolveBgColor(resolved);
+            Color fg = ThemeSurface.ResolveFgColor(resolved);
+            if (_loadingCover == null || _loadingCover.IsDisposed)
+            {
+                _loadingCover = new Panel();
+                _loadingCover.Dock = DockStyle.Fill;
+                _loadingLabel = new Label();
+                _loadingLabel.Dock = DockStyle.Fill;
+                _loadingLabel.TextAlign = ContentAlignment.MiddleCenter;
+                _loadingLabel.Text = "正在唤醒 POE2 全能助手…";
+                _loadingCover.Controls.Add(_loadingLabel);
+                this.Controls.Add(_loadingCover);
+            }
+            _loadingCover.BackColor = bg;
+            _loadingLabel.BackColor = bg;
+            _loadingLabel.ForeColor = fg;
+            _loadingCover.Visible = true;
+            _loadingCover.BringToFront();
+        }
+
+        private void HideLoadingCover()
+        {
+            if (_loadingCover != null && !_loadingCover.IsDisposed)
+            {
+                _loadingCover.Visible = false;
+            }
         }
 
         private void ApplyTitleBarTheme()
@@ -214,16 +274,63 @@ namespace Poe2AllInOne
 
         public async Task ShowAndEnsureWebViewAsync()
         {
+            ApplyThemeNow();
+            if (!this.Visible)
+            {
+                int wakeEpoch = _webEpoch;
+                // Ensure Win32 HWND exists so WebView2 initializes cleanly while the Form stays hidden.
+                IntPtr ensureHandle = this.Handle;
+                if (ensureHandle == IntPtr.Zero) { }
+
+                Task warmTask = EnsureWebViewAndFirstPaintAsync();
+                bool warmedInTime = await WebViewInitCoordinator.WaitForPreWarmAsync(warmTask, WebViewInitCoordinator.DefaultPreWarmTimeoutMs);
+                if (this.IsDisposed || wakeEpoch != _webEpoch) return;
+
+                if (!warmedInTime)
+                {
+                    // Exceeded 1200ms budget (e.g. cold boot): show theme-matched cover instead of flashing pure white.
+                    ShowLoadingCover();
+                    RevealWindowNow();
+                    await warmTask;
+                    if (!this.IsDisposed && wakeEpoch == _webEpoch)
+                    {
+                        HideLoadingCover();
+                    }
+                    return;
+                }
+
+                HideLoadingCover();
+                RevealWindowNow();
+                return;
+            }
+
+            RevealWindowNow();
+            await EnsureWebViewAsync();
+        }
+
+        private void RevealWindowNow()
+        {
+            if (this.IsDisposed) return;
             ApplyTitleBarTheme();
             if (!this.Visible) this.Show();
             if (this.WindowState == FormWindowState.Minimized) this.WindowState = FormWindowState.Normal;
             this.Activate();
             NativeMethods.SetForegroundWindow(this.Handle);
+        }
+
+        private async Task EnsureWebViewAndFirstPaintAsync()
+        {
             await EnsureWebViewAsync();
+            TaskCompletionSource<bool> uiReady = _uiReadyTcs;
+            if (uiReady != null && !uiReady.Task.IsCompleted)
+            {
+                await Task.WhenAny(uiReady.Task, Task.Delay(450));
+            }
         }
 
         public void HideToTrayAndDisposeWebView()
         {
+            HideLoadingCover();
             this.Hide();
             DisposeWebViewNow();
             NativeMethods.TrimWorkingSet();
@@ -243,6 +350,9 @@ namespace Poe2AllInOne
         {
             _webEpoch++;
             _webReady = false;
+            TaskCompletionSource<bool> prevUiReady = _uiReadyTcs;
+            _uiReadyTcs = null;
+            if (prevUiReady != null) prevUiReady.TrySetResult(false);
             uint reapPid = _webViewBrowserPid;
             _webViewBrowserPid = 0;
             if (reapPid != 0) WebViewProcessReaper.Unregister(reapPid);
@@ -250,16 +360,19 @@ namespace Poe2AllInOne
             {
                 try
                 {
-                    // Ask WebView2 browser process to exit promptly before releasing the control (prevents lingering msedgewebview2.exe).
-                    try
+                    // Only send Browser.close when no other live WebView2 (OverlayForm/LoginForm) shares this browser PID.
+                    if (WebViewInitCoordinator.ShouldCloseSharedBrowserProcess(reapPid, WebViewProcessReaper.IsActive(reapPid)))
                     {
-                        if (_webView.CoreWebView2 != null)
+                        try
                         {
-                            var closeTask = _webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Browser.close", "{}");
-                            if (closeTask != null) { closeTask.ContinueWith(delegate(Task t) { var ignored = t.Exception; }); }
+                            if (_webView.CoreWebView2 != null)
+                            {
+                                var closeTask = _webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Browser.close", "{}");
+                                if (closeTask != null) { closeTask.ContinueWith(delegate(Task t) { var ignored = t.Exception; }); }
+                            }
                         }
+                        catch { }
                     }
-                    catch { }
                     this.Controls.Remove(_webView);
                     _webView.Dispose();
                 }
@@ -300,10 +413,17 @@ namespace Poe2AllInOne
                     DisposeWebViewNow();
                 }
                 int epoch = _webEpoch;
+                string resolvedTheme = ThemeSurface.NormalizeTheme(_settings.ResolveEffectiveTheme());
+                Color bgColor = ThemeSurface.ResolveBgColor(resolvedTheme);
 
                 wv = new WebView2();
                 wv.Dock = DockStyle.Fill;
+                wv.DefaultBackgroundColor = bgColor;
                 this.Controls.Add(wv);
+                if (_loadingCover != null && _loadingCover.Visible)
+                {
+                    _loadingCover.BringToFront();
+                }
 
                 CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions();
                 string pArgs = _settings.GetWebView2ProxyArguments();
@@ -329,6 +449,9 @@ namespace Poe2AllInOne
                 WebViewProcessReaper.Register(_webViewBrowserPid);
                 registeredPid = true;
 
+                // Bind _webView immediately once CoreWebView2 is ready (before Navigate) so early init messages never race.
+                _webView = wv;
+
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
                 string sfxDir = Path.Combine(_settings.RepoRoot, "assets", "filter", "AA音效");
                 string iconsDir = Path.Combine(_settings.RepoRoot, "assets", "icons");
@@ -344,23 +467,19 @@ namespace Poe2AllInOne
                 wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
                 wv.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
-                if (_pendingCookiePurge)
+                bool cookieSynced = false;
+                if (_tradeClient.IsCookiePurgePending)
                 {
                     await PurgeOfficialCookiesAsync(wv.CoreWebView2);
-                    _pendingCookiePurge = false;
+                    _tradeClient.ClearCookiePurgePending();
                 }
-
-                TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
-                wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+                else
                 {
-                    if (epoch != _webEpoch || this.IsDisposed) return;
-                    _webReady = args.IsSuccess;
-                    tcs.TrySetResult(args.IsSuccess);
-                };
-                wv.CoreWebView2.Navigate("https://app.poe2helper.local/index.html");
-                await Task.WhenAny(tcs.Task, Task.Delay(8000));
+                    cookieSynced = await SyncOfficialCookieFromCoreAsync(wv.CoreWebView2, _tradeClient);
+                }
                 if (epoch != _webEpoch || this.IsDisposed)
                 {
+                    if (_webView == wv) _webView = null;
                     if (_webViewBrowserPid == createdPid) _webViewBrowserPid = 0;
                     if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
                     registeredPid = false;
@@ -369,12 +488,44 @@ namespace Poe2AllInOne
                     if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
-                _webView = wv;
+
+                TaskCompletionSource<bool> uiReady = new TaskCompletionSource<bool>();
+                _uiReadyTcs = uiReady;
+                TaskCompletionSource<bool> navTcs = new TaskCompletionSource<bool>();
+                wv.CoreWebView2.DOMContentLoaded += delegate(object s, CoreWebView2DOMContentLoadedEventArgs args)
+                {
+                    if (epoch != _webEpoch || this.IsDisposed) return;
+                    _webReady = true;
+                };
+                wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+                {
+                    if (epoch != _webEpoch || this.IsDisposed) return;
+                    _webReady = args.IsSuccess;
+                    navTcs.TrySetResult(args.IsSuccess);
+                };
+                wv.CoreWebView2.Navigate(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", resolvedTheme));
+                await Task.WhenAny(navTcs.Task, Task.Delay(8000));
+                if (epoch != _webEpoch || this.IsDisposed)
+                {
+                    if (_webView == wv) _webView = null;
+                    if (_webViewBrowserPid == createdPid) _webViewBrowserPid = 0;
+                    if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
+                    registeredPid = false;
+                    SafeDisposeWebView(wv);
+                    wv = null;
+                    if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
+                    return;
+                }
                 wv = null;
+                if (cookieSynced && _webReady)
+                {
+                    PushLoginStateChanged(_tradeClient.HasSessionCookie, null);
+                }
             }
             catch (Exception ex)
             {
                 CrashLogger.Write("MainForm.EnsureWebViewAsync", ex);
+                if (wv != null && _webView == wv) _webView = null;
                 if (registeredPid && createdPid != 0)
                 {
                     if (_webViewBrowserPid == createdPid) _webViewBrowserPid = 0;
@@ -389,15 +540,46 @@ namespace Poe2AllInOne
             }
         }
 
-        private static async Task PurgeOfficialCookiesAsync(CoreWebView2 core)
+        internal static async Task<bool> SyncOfficialCookieFromCoreAsync(CoreWebView2 core, TradeApiClient tradeClient)
+        {
+            if (core == null || tradeClient == null || tradeClient.IsCookiePurgePending) return false;
+            try
+            {
+                List<KeyValuePair<string, string>> pairs = new List<KeyValuePair<string, string>>();
+                string[] urls = new string[] { "https://www.pathofexile.com", "https://pathofexile.com" };
+                for (int u = 0; u < urls.Length; u++)
+                {
+                    List<CoreWebView2Cookie> cookies = await core.CookieManager.GetCookiesAsync(urls[u]);
+                    if (cookies == null) continue;
+                    for (int i = 0; i < cookies.Count; i++)
+                    {
+                        pairs.Add(new KeyValuePair<string, string>(cookies[i].Name ?? "", cookies[i].Value ?? ""));
+                    }
+                }
+                bool stateChanged;
+                SessionCookieSync.SyncFromCookiePairs(tradeClient, pairs, out stateChanged);
+                return stateChanged;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        internal static async Task PurgeOfficialCookiesAsync(CoreWebView2 core)
         {
             if (core == null) return;
             try
             {
-                List<CoreWebView2Cookie> cookies = await core.CookieManager.GetCookiesAsync("https://www.pathofexile.com");
-                for (int i = 0; i < cookies.Count; i++)
+                string[] urls = new string[] { "https://www.pathofexile.com", "https://pathofexile.com" };
+                for (int u = 0; u < urls.Length; u++)
                 {
-                    try { core.CookieManager.DeleteCookie(cookies[i]); } catch { }
+                    List<CoreWebView2Cookie> cookies = await core.CookieManager.GetCookiesAsync(urls[u]);
+                    if (cookies == null) continue;
+                    for (int i = 0; i < cookies.Count; i++)
+                    {
+                        try { core.CookieManager.DeleteCookie(cookies[i]); } catch { }
+                    }
                 }
             }
             catch { }
@@ -419,6 +601,12 @@ namespace Poe2AllInOne
         public void PostToUi(Dictionary<string, object> payload)
         {
             if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            PostToCoreWebView(_webView.CoreWebView2, payload);
+        }
+
+        private void PostToCoreWebView(CoreWebView2 core, Dictionary<string, object> payload)
+        {
+            if (!WebViewInitCoordinator.CanDeliverDirectReply(core != null, this.IsDisposed)) return;
             try
             {
                 JavaScriptSerializer ser = new JavaScriptSerializer();
@@ -428,15 +616,15 @@ namespace Poe2AllInOne
                 {
                     this.BeginInvoke(new Action(delegate()
                     {
-                        if (_webReady && _webView != null && _webView.CoreWebView2 != null)
+                        if (!this.IsDisposed)
                         {
-                            _webView.CoreWebView2.PostWebMessageAsJson(json);
+                            try { core.PostWebMessageAsJson(json); } catch { }
                         }
                     }));
                 }
                 else
                 {
-                    _webView.CoreWebView2.PostWebMessageAsJson(json);
+                    core.PostWebMessageAsJson(json);
                 }
             }
             catch { }
@@ -459,15 +647,20 @@ namespace Poe2AllInOne
 
         private async void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
+            CoreWebView2 replyTarget = sender as CoreWebView2;
             try
             {
+                if (replyTarget != null && _webView != null && _webView.CoreWebView2 == replyTarget)
+                {
+                    _webReady = true;
+                }
                 JavaScriptSerializer ser = new JavaScriptSerializer();
                 ser.MaxJsonLength = 16 * 1024 * 1024;
                 Dictionary<string, object> req = ser.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson);
                 if (req == null) return;
                 string cmd = req.ContainsKey("cmd") && req["cmd"] != null ? req["cmd"].ToString() : "";
                 string reqId = req.ContainsKey("req_id") && req["req_id"] != null ? req["req_id"].ToString() : "";
-                await HandleCommandAsync(cmd, reqId, req);
+                await HandleCommandAsync(cmd, reqId, req, replyTarget);
             }
             catch (Exception ex)
             {
@@ -475,12 +668,20 @@ namespace Poe2AllInOne
                 err["type"] = "toast";
                 err["level"] = "error";
                 err["msg"] = "桥接处理异常：" + ex.Message;
-                PostToUi(err);
+                PostToCoreWebView(replyTarget ?? (_webView != null ? _webView.CoreWebView2 : null), err);
             }
         }
 
-        private async Task HandleCommandAsync(string cmd, string reqId, Dictionary<string, object> req)
+        private async Task HandleCommandAsync(string cmd, string reqId, Dictionary<string, object> req, CoreWebView2 replyTarget)
         {
+            if (cmd == "ui_ready")
+            {
+                TaskCompletionSource<bool> t = _uiReadyTcs;
+                if (t != null) t.TrySetResult(true);
+                SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                return;
+            }
+
             if (cmd == "init")
             {
                 Dictionary<string, object> data = new Dictionary<string, object>();
@@ -497,7 +698,7 @@ namespace Poe2AllInOne
                 data["dpi_awareness"] = DpiHelper.Mode;
                 data["price_history"] = _priceHistory;
                 data["ledger"] = _ledger.ToSummaryDto(_getMarket().DivineExalted);
-                SendReply(reqId, true, data);
+                SendReply(reqId, true, data, replyTarget);
                 return;
             }
 
@@ -508,7 +709,7 @@ namespace Poe2AllInOne
                 data["official_logged_in"] = _tradeClient.HasSessionCookie;
                 data["data_dir"] = _settings.DataDir;
                 data["proxy_warning"] = _tradeClient.GetCurrentProxyWarning();
-                SendReply(reqId, true, data);
+                SendReply(reqId, true, data, replyTarget);
                 return;
             }
 
@@ -535,8 +736,9 @@ namespace Poe2AllInOne
                 data["fetched_at"] = mkt.FetchedAt ?? "";
                 data["divine_exalted"] = mkt.DivineExalted;
                 data["chaos_exalted"] = mkt.ChaosExalted;
+                data["has_live_cache"] = mkt.HasLiveCache;
                 data["items"] = mkt.SearchMarketEntries(q, maxEx, limit);
-                SendReply(reqId, true, data);
+                SendReply(reqId, true, data, replyTarget);
                 return;
             }
 
@@ -804,20 +1006,20 @@ namespace Poe2AllInOne
             if (cmd == "logout_official")
             {
                 _tradeClient.ClearSessionCookie();
-                _pendingCookiePurge = true;
-                CoreWebView2 core = _webView != null ? _webView.CoreWebView2 : null;
+                _tradeClient.MarkCookiePurgePending();
+                CoreWebView2 core = replyTarget ?? (_webView != null ? _webView.CoreWebView2 : null);
                 if (core != null)
                 {
                     await PurgeOfficialCookiesAsync(core);
-                    _pendingCookiePurge = false;
+                    _tradeClient.ClearCookiePurgePending();
                 }
                 Dictionary<string, object> loginData = new Dictionary<string, object>();
                 loginData["official_logged_in"] = _tradeClient.HasSessionCookie;
-                SendReply(reqId, true, loginData);
+                SendReply(reqId, true, loginData, replyTarget);
                 Dictionary<string, object> ev = new Dictionary<string, object>();
                 ev["type"] = "login_state_changed";
                 ev["official_logged_in"] = _tradeClient.HasSessionCookie;
-                PostToUi(ev);
+                PostToCoreWebView(core, ev);
                 return;
             }
 
@@ -982,11 +1184,12 @@ namespace Poe2AllInOne
         private void OpenOfficialLoginWindow()
         {
             Form loginForm = new Form();
-            loginForm.Text = "官方市集网页登录（会话 Cookie 仅保存在内存，绝不落盘到 config.json / 日志 / 诊断包）";
+            loginForm.Text = "官方市集网页登录（由 WebView2 系统加密保存，重启自动续期；绝不写入 config.json / 日志 / 诊断包）";
             loginForm.Size = new Size(1060, 760);
             loginForm.StartPosition = FormStartPosition.CenterParent;
             WebView2 wv = new WebView2();
             wv.Dock = DockStyle.Fill;
+            wv.DefaultBackgroundColor = ThemeSurface.ResolveBgColor(_settings.ResolveEffectiveTheme());
             loginForm.Controls.Add(wv);
             System.Windows.Forms.Timer cookieTimer = new System.Windows.Forms.Timer();
             cookieTimer.Interval = 2000;
@@ -1004,6 +1207,7 @@ namespace Poe2AllInOne
                         if (string.Equals(cookies[i].Name, "POESESSID", StringComparison.Ordinal) && !string.IsNullOrEmpty(cookies[i].Value))
                         {
                             string tok = cookies[i].Value;
+                            _tradeClient.ClearCookiePurgePending();
                             _tradeClient.SetSessionCookie("POESESSID", tok); // memory only
                             if (!string.Equals(lastCapturedSession, tok, StringComparison.Ordinal))
                             {
@@ -1011,7 +1215,7 @@ namespace Poe2AllInOne
                                 Dictionary<string, object> ev = new Dictionary<string, object>();
                                 ev["type"] = "login_state_changed";
                                 ev["official_logged_in"] = true;
-                                ev["msg"] = "官网登录态已同步到查价通道（仅内存保存，关闭程序即失效）";
+                                ev["msg"] = "官网登录态已同步到查价通道（重启自动续期，绝不写入配置与日志）";
                                 PostToUi(ev);
                             }
                             return true;
@@ -1149,12 +1353,18 @@ namespace Poe2AllInOne
 
         private void SendReply(string reqId, bool ok, object data)
         {
+            SendReply(reqId, ok, data, null);
+        }
+
+        private void SendReply(string reqId, bool ok, object data, CoreWebView2 replyTarget)
+        {
             Dictionary<string, object> msg = new Dictionary<string, object>();
             msg["type"] = "reply";
             msg["req_id"] = reqId;
             msg["ok"] = ok;
             msg["data"] = data;
-            PostToUi(msg);
+            CoreWebView2 target = replyTarget ?? (_webView != null ? _webView.CoreWebView2 : null);
+            PostToCoreWebView(target, msg);
         }
 
         private static Dictionary<string, object> MakeError(string msg)

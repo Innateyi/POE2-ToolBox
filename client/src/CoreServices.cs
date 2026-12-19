@@ -515,4 +515,107 @@ namespace Poe2AllInOne
             return new System.Drawing.Rectangle(x, y, w, h);
         }
     }
+
+    /// <summary>
+    /// Exact theme surface colors synchronized with client/web/styles.css (--bg0)
+    /// and URL theme bootstrap query parameter (?theme=dark|light) to prevent white flash.
+    /// </summary>
+    internal static class ThemeSurface
+    {
+        public static readonly System.Drawing.Color DarkBgColor = System.Drawing.Color.FromArgb(11, 14, 20);      // #0b0e14
+        public static readonly System.Drawing.Color LightBgColor = System.Drawing.Color.FromArgb(243, 241, 236);  // #f3f1ec
+        public static readonly System.Drawing.Color DarkFgColor = System.Drawing.Color.FromArgb(238, 241, 247);   // #eef1f7
+        public static readonly System.Drawing.Color LightFgColor = System.Drawing.Color.FromArgb(27, 35, 48);     // #1b2330
+
+        public static string NormalizeTheme(string resolvedTheme)
+        {
+            return string.Equals(resolvedTheme, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
+        }
+
+        public static System.Drawing.Color ResolveBgColor(string resolvedTheme)
+        {
+            return NormalizeTheme(resolvedTheme) == "light" ? LightBgColor : DarkBgColor;
+        }
+
+        public static System.Drawing.Color ResolveFgColor(string resolvedTheme)
+        {
+            return NormalizeTheme(resolvedTheme) == "light" ? LightFgColor : DarkFgColor;
+        }
+
+        public static string BuildThemedAppUrl(string baseUrl, string resolvedTheme)
+        {
+            string url = string.IsNullOrEmpty(baseUrl) ? "https://app.poe2helper.local/index.html" : baseUrl;
+            string t = NormalizeTheme(resolvedTheme);
+            char sep = url.IndexOf('?') >= 0 ? '&' : '?';
+            return url + sep + "theme=" + t;
+        }
+    }
+
+    /// <summary>
+    /// Silent memory-only synchronization of POESESSID from WebView2 CookieManager into TradeApiClient.
+    /// Never persists POESESSID to config.json, logs, or diagnostics; honors pending logout cookie purge.
+    /// </summary>
+    internal static class SessionCookieSync
+    {
+        public static string ExtractPoeSessionId(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>> cookies)
+        {
+            if (cookies == null) return "";
+            foreach (System.Collections.Generic.KeyValuePair<string, string> kv in cookies)
+            {
+                if (string.Equals(kv.Key, "POESESSID", StringComparison.Ordinal) &&
+                    !string.IsNullOrEmpty(kv.Value) &&
+                    !string.Equals(kv.Value.Trim(), "deleted", StringComparison.OrdinalIgnoreCase))
+                {
+                    return kv.Value;
+                }
+            }
+            return "";
+        }
+
+        public static bool SyncFromCookiePairs(
+            TradeApiClient client,
+            System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>> cookies,
+            out bool stateChanged)
+        {
+            stateChanged = false;
+            if (client == null || client.IsCookiePurgePending) return false;
+            string tok = ExtractPoeSessionId(cookies);
+            if (string.IsNullOrEmpty(tok)) return client.HasSessionCookie;
+            bool wasLoggedIn = client.HasSessionCookie;
+            client.SetSessionCookie("POESESSID", tok);
+            bool nowLoggedIn = client.HasSessionCookie;
+            stateChanged = !wasLoggedIn && nowLoggedIn;
+            return nowLoggedIn;
+        }
+    }
+
+    /// <summary>
+    /// Coordinates WebView2 message readiness and bounded hidden pre-warm waiting:
+    /// - Direct replies to an active CoreWebView2 request target are NEVER dropped even before NavigationCompleted.
+    /// - Hidden pre-warm awaits completion up to budgetMs so waking from tray renders immediately without white flash,
+    ///   while falling back cleanly to a theme-matched cover if cold startup exceeds budgetMs.
+    /// </summary>
+    internal static class WebViewInitCoordinator
+    {
+        public const int DefaultPreWarmTimeoutMs = 1200;
+
+        public static bool CanDeliverDirectReply(bool hasReplyTarget, bool isDisposed)
+        {
+            return hasReplyTarget && !isDisposed;
+        }
+
+        public static bool ShouldCloseSharedBrowserProcess(uint browserPid, bool isStillActive)
+        {
+            return browserPid != 0 && !isStillActive;
+        }
+
+        public static async Task<bool> WaitForPreWarmAsync(Task warmTask, int budgetMs)
+        {
+            if (warmTask == null) return true;
+            if (warmTask.IsCompleted) return true;
+            int timeout = budgetMs > 0 ? budgetMs : DefaultPreWarmTimeoutMs;
+            Task winner = await Task.WhenAny(warmTask, Task.Delay(timeout));
+            return winner == warmTask;
+        }
+    }
 }

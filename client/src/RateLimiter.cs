@@ -220,6 +220,7 @@ namespace Poe2AllInOne
         public double ChaosExalted;
         public int SnapshotItemCount;
         public int SyntheticCoreCurrencyCount;
+        public bool HasLiveCache;
         public readonly Dictionary<string, string> PriceByMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> PriceByEnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> PriceByCnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -424,6 +425,7 @@ namespace Poe2AllInOne
                 }
             }
             if (bestDir == null) return;
+            HasLiveCache = true;
 
             // cache_meta.json overlays league/fetched_at/exchange rates
             string metaPath = Path.Combine(bestDir, "cache_meta.json");
@@ -739,10 +741,26 @@ namespace Poe2AllInOne
         private HttpClient _sharedHttp;
         private string _sharedProxySignature;
         private string _lastProxyWarning = "";
+        private bool _cookiePurgePending;
 
         public TradeApiClient(AppSettings settings)
         {
             _settings = settings;
+        }
+
+        public bool IsCookiePurgePending
+        {
+            get { lock (_httpLock) { return _cookiePurgePending; } }
+        }
+
+        public void MarkCookiePurgePending()
+        {
+            lock (_httpLock) { _cookiePurgePending = true; }
+        }
+
+        public void ClearCookiePurgePending()
+        {
+            lock (_httpLock) { _cookiePurgePending = false; }
         }
 
         public string LastProxyWarning

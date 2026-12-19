@@ -39,7 +39,7 @@ namespace Poe2AllInOne
             _ledger = new ScanLedger();
             _hotkeys = new HotkeyManager(_settings);
             _logMonitor = new ClientLogMonitor();
-            _overlay = new OverlayForm(_settings);
+            _overlay = new OverlayForm(_settings, _tradeClient);
             _mainForm = new MainForm(
                 _settings,
                 _cli,
@@ -72,6 +72,10 @@ namespace Poe2AllInOne
             _hotkeys.Start();
 
             _overlay.OverlayActionRequested += OnOverlayAction;
+            _overlay.LoginStateSynced += delegate(bool loggedIn)
+            {
+                _mainForm.PushLoginStateChanged(loggedIn, null);
+            };
 
             _logMonitor.WhisperReceived += OnWhisperReceived;
             _logMonitor.ZoneChanged += OnZoneChanged;
@@ -427,6 +431,7 @@ namespace Poe2AllInOne
             string dataDir = null;
             string proxyOverride = null;
             string smokeReportPath = null;
+            string smokeMutexOverride = null;
             bool noProxy = false;
             bool startMinimized = false;
             bool smokeTest = false;
@@ -440,18 +445,30 @@ namespace Poe2AllInOne
                 else if (a == "--config-path" && i + 1 < args.Length) { configPath = args[++i]; }
                 else if (a == "--proxy" && i + 1 < args.Length) { proxyOverride = args[++i]; }
                 else if (a == "--smoke-report" && i + 1 < args.Length) { smokeReportPath = args[++i]; }
+                else if (a == "--smoke-mutex" && i + 1 < args.Length) { smokeMutexOverride = args[++i]; }
                 else if (a == "--no-proxy") { noProxy = true; }
                 else if (a == "--minimized") { startMinimized = true; }
                 else if (a == "--smoke-test") { smokeTest = true; }
                 else if (a == "--check-single-instance") { checkSingleInstanceOnly = true; }
             }
 
+            // Isolate --smoke-test mutex from any live user instance running on the host machine.
+            string activeMutexName = SingleInstanceMutexName;
+            if (!string.IsNullOrEmpty(smokeMutexOverride))
+            {
+                activeMutexName = smokeMutexOverride;
+            }
+            else if (smokeTest)
+            {
+                activeMutexName = @"Local\POE2_AllInOne_Smoke_" + Guid.NewGuid().ToString("N");
+            }
+
             bool createdNew;
-            using (Mutex mutex = new Mutex(true, SingleInstanceMutexName, out createdNew))
+            using (Mutex mutex = new Mutex(true, activeMutexName, out createdNew))
             {
                 if (!createdNew)
                 {
-                    if (!checkSingleInstanceOnly)
+                    if (!checkSingleInstanceOnly && !smokeTest)
                     {
                         NativeMethods.PostMessage(NativeMethods.HWND_BROADCAST, NativeMethods.WM_SHOW_MAIN_WINDOW, IntPtr.Zero, IntPtr.Zero);
                     }
@@ -502,7 +519,7 @@ namespace Poe2AllInOne
 
                 if (smokeTest)
                 {
-                    return RunSmokeTest(settings, smokeReportPath);
+                    return RunSmokeTest(settings, smokeReportPath, activeMutexName);
                 }
 
                 TrayAppContext ctx = new TrayAppContext(settings, startMinimized);
@@ -512,7 +529,7 @@ namespace Poe2AllInOne
             }
         }
 
-        private static int RunSmokeTest(AppSettings settings, string reportPath)
+        private static int RunSmokeTest(AppSettings settings, string reportPath, string smokeMutexName)
         {
             Dictionary<string, object> rep = new Dictionary<string, object>();
             rep["sandbox_cache_root"] = settings.CacheRoot;
@@ -530,7 +547,7 @@ namespace Poe2AllInOne
                 // 1. Verify single-instance mutex blocks a second instance
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = Application.ExecutablePath;
-                psi.Arguments = "--check-single-instance";
+                psi.Arguments = "--check-single-instance --smoke-mutex \"" + smokeMutexName + "\"";
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 using (Process p2 = Process.Start(psi))
@@ -559,7 +576,7 @@ namespace Poe2AllInOne
                     TradeApiClient tc = new TradeApiClient(settings);
                     ScanLedger ledger = new ScanLedger();
                     HotkeyManager hk = new HotkeyManager(settings);
-                    OverlayForm ov = new OverlayForm(settings);
+                    OverlayForm ov = new OverlayForm(settings, tc);
                     MainForm mf = new MainForm(
                         settings,
                         cli,
@@ -593,6 +610,31 @@ namespace Poe2AllInOne
                                 ok = false;
                             }
 
+                            // 4a-2. Verify boot()/init completed cleanly (no stuck topbar/blank palette/missing home currencies)
+                            string uiBootProbe = "";
+                            for (int bTry = 0; bTry < 25; bTry++)
+                            {
+                                uiBootProbe = await mf.ExecuteScriptForSmokeAsync(
+                                    "(function(){var g=document.getElementById('chipGameText');var d=document.getElementById('chipDpiText');var p=document.querySelectorAll('#paletteBar .palette-card').length;var hc=document.querySelectorAll('#homeCoreCurrencies .home-curr-card').length;return JSON.stringify({game:g?g.textContent:'',dpi:d?d.textContent:'',palettes:p,home_curr:hc,gtb:!!document.getElementById('globalTaskBar')});})()");
+                                if (uiBootProbe.IndexOf("\\\"palettes\\\":2", StringComparison.Ordinal) >= 0 &&
+                                    uiBootProbe.IndexOf("\\\"dpi\\\":\\\"…\\\"", StringComparison.Ordinal) < 0 &&
+                                    uiBootProbe.IndexOf("\\\"game\\\":\\\"检测中", StringComparison.Ordinal) < 0 &&
+                                    uiBootProbe.IndexOf("\\\"home_curr\\\":0", StringComparison.Ordinal) < 0)
+                                {
+                                    break;
+                                }
+                                await Task.Delay(150);
+                            }
+                            rep["ui_boot_probe"] = uiBootProbe;
+                            if (uiBootProbe.IndexOf("\\\"palettes\\\":2", StringComparison.Ordinal) < 0 ||
+                                uiBootProbe.IndexOf("\\\"dpi\\\":\\\"…\\\"", StringComparison.Ordinal) >= 0 ||
+                                uiBootProbe.IndexOf("\\\"game\\\":\\\"检测中", StringComparison.Ordinal) >= 0 ||
+                                uiBootProbe.IndexOf("\\\"home_curr\\\":0", StringComparison.Ordinal) >= 0 ||
+                                uiBootProbe.IndexOf("\\\"gtb\\\":true", StringComparison.Ordinal) < 0)
+                            {
+                                ok = false;
+                            }
+
                             // 4b. Verify OverlayForm HideAndScheduleDispose actually disposes its WebView2 cleanly (M2-02 regression)
                             Dictionary<string, object> ovPay = new Dictionary<string, object>();
                             ovPay["message"] = "smoke_check";
@@ -603,6 +645,16 @@ namespace Poe2AllInOne
                             rep["overlay_alive_after_scheduled_dispose"] = ov.IsWebViewAlive;
                             rep["overlay_webview_pid"] = ovPid;
                             if (ov.IsWebViewAlive) ok = false;
+
+                            // 4c. Hide to tray -> pre-warm wake (ShowAndEnsureWebViewAsync) -> hide again -> verify 0 lingering WebView2 & <=30MB
+                            mf.HideToTrayAndDisposeWebView();
+                            await Task.Delay(1200);
+                            await mf.ShowAndEnsureWebViewAsync();
+                            uint wakeBrowserPid = mf.WebViewBrowserPid;
+                            rep["wake_webview_alive"] = mf.IsWebViewAlive;
+                            rep["wake_webview_pid"] = wakeBrowserPid;
+                            if (!mf.IsWebViewAlive) ok = false;
+                            browserPid = wakeBrowserPid != 0 ? wakeBrowserPid : browserPid;
 
                             mf.HideToTrayAndDisposeWebView();
                             await Task.Delay(1800);

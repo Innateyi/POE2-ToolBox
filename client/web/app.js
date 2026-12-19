@@ -16,6 +16,11 @@
     palette: "vivid",
     marketLoaded: false,
     marketItems: [],
+    homeMarket: null,
+    homeHotTab: "hot",
+    globalTaskActive: false,
+    globalTaskPct: 0,
+    globalTaskAutoHideTimer: null,
     gameRunning: false,
     officialLoggedIn: false
   };
@@ -81,16 +86,119 @@
 
   function appendLog(line) {
     var box = document.getElementById("liveLogBox");
-    if (!box) return;
-    box.textContent += (box.textContent ? "\n" : "") + line;
-    box.scrollTop = box.scrollHeight;
+    if (box) {
+      box.textContent += (box.textContent ? "\n" : "") + line;
+      box.scrollTop = box.scrollHeight;
+    }
+    var gtbLog = document.getElementById("gtbLogBox");
+    if (gtbLog && state.globalTaskActive) {
+      gtbLog.textContent += (gtbLog.textContent ? "\n" : "") + line;
+      gtbLog.scrollTop = gtbLog.scrollHeight;
+    }
   }
 
-  function setProgress(pct, msg) {
+  function setProgress(pct, msg, syncGlobalBar) {
+    var clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
     var bar = document.getElementById("globalProgressBar");
     var lbl = document.getElementById("globalProgressMsg");
-    if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    if (bar) bar.style.width = clamped + "%";
     if (lbl && msg) lbl.textContent = msg;
+    if (syncGlobalBar || state.globalTaskActive) {
+      state.globalTaskPct = clamped;
+      var fill = document.getElementById("gtbFill");
+      var pctEl = document.getElementById("gtbPct");
+      var msgEl = document.getElementById("gtbMsg");
+      if (fill) fill.style.width = clamped + "%";
+      if (pctEl) pctEl.textContent = clamped + "%";
+      if (msgEl && msg) msgEl.textContent = msg;
+    }
+  }
+
+  function describeCliTask(args) {
+    var list = Array.isArray(args) ? args : [];
+    var joined = list.join(" ");
+    if (joined.indexOf("--apply-patch") >= 0) {
+      return joined.indexOf("--no-prices") >= 0 ? "安装纯汉化补丁" : "安装 / 修复安全融合补丁";
+    }
+    if (joined.indexOf("--daily-sync") >= 0) return "每日一键同步（物价 + 过滤 + 音效）";
+    if (joined.indexOf("--price-only") >= 0) return "更新三项实时物价";
+    if (joined.indexOf("--clean-price") >= 0) return "清除物价层";
+    if (joined.indexOf("--restore-sfx") >= 0) return "恢复官方音效";
+    if (joined.indexOf("--restore") >= 0) return "还原游戏备份";
+    if (joined.indexOf("--sync-filters") >= 0) return "同步 5 档过滤与 151 项音效";
+    if (joined.indexOf("--uninstall-filters") >= 0) return "安全卸载托管过滤器";
+    if (joined.indexOf("--export-dict") >= 0) return "导出并同步三语词典";
+    if (joined.indexOf("--audit") >= 0) return "执行只读大更新审计";
+    if (joined.indexOf("--net-diag") >= 0) return "并发测速诊断 (5 端点)";
+    if (joined.indexOf("--check-update") >= 0) return "检查版本与补丁更新";
+    return "执行后台任务";
+  }
+
+  function startGlobalTask(title) {
+    if (state.globalTaskAutoHideTimer) {
+      clearTimeout(state.globalTaskAutoHideTimer);
+      state.globalTaskAutoHideTimer = null;
+    }
+    state.globalTaskActive = true;
+    state.globalTaskPct = 5;
+    var bar = document.getElementById("globalTaskBar");
+    var titleEl = document.getElementById("gtbTitle");
+    var dismissBtn = document.getElementById("btnGtbDismiss");
+    var gtbLog = document.getElementById("gtbLogBox");
+    var toggleBtn = document.getElementById("btnGtbToggleLog");
+    if (bar) bar.setAttribute("data-state", "running");
+    if (titleEl) titleEl.textContent = title || "后台任务";
+    if (dismissBtn) dismissBtn.style.display = "none";
+    if (gtbLog) {
+      gtbLog.textContent = "";
+      gtbLog.style.display = "none";
+    }
+    if (toggleBtn) toggleBtn.textContent = "查看实时日志";
+    setProgress(5, "正在启动：" + (title || "后台任务") + "…", true);
+    appendLog("── 开始任务：" + (title || "后台任务") + " ──");
+  }
+
+  function finishGlobalTask(ok, summaryMsg) {
+    var bar = document.getElementById("globalTaskBar");
+    var dismissBtn = document.getElementById("btnGtbDismiss");
+    var gtbLog = document.getElementById("gtbLogBox");
+    var toggleBtn = document.getElementById("btnGtbToggleLog");
+    if (ok) {
+      setProgress(100, summaryMsg || "任务已完成", true);
+      if (bar) bar.setAttribute("data-state", "done");
+      if (dismissBtn) dismissBtn.style.display = "";
+      state.globalTaskActive = false;
+      state.globalTaskAutoHideTimer = setTimeout(function () {
+        var b = document.getElementById("globalTaskBar");
+        var lg = document.getElementById("gtbLogBox");
+        if (b && b.getAttribute("data-state") === "done" && (!lg || lg.style.display === "none")) {
+          b.setAttribute("data-state", "idle");
+        }
+      }, 6500);
+    } else {
+      var errPct = Math.max(10, state.globalTaskPct || 10);
+      setProgress(errPct, summaryMsg || "任务执行失败", true);
+      if (bar) bar.setAttribute("data-state", "error");
+      if (dismissBtn) dismissBtn.style.display = "";
+      if (gtbLog) {
+        if (!gtbLog.textContent) gtbLog.textContent = summaryMsg || "任务失败";
+        gtbLog.style.display = "block";
+        gtbLog.scrollTop = gtbLog.scrollHeight;
+      }
+      if (toggleBtn) toggleBtn.textContent = "收起实时日志";
+      state.globalTaskActive = false;
+    }
+  }
+
+  function dismissGlobalTask() {
+    if (state.globalTaskAutoHideTimer) {
+      clearTimeout(state.globalTaskAutoHideTimer);
+      state.globalTaskAutoHideTimer = null;
+    }
+    var bar = document.getElementById("globalTaskBar");
+    if (bar && bar.getAttribute("data-state") !== "running") {
+      bar.setAttribute("data-state", "idle");
+    }
   }
 
   function callHost(cmd, payload) {
@@ -101,9 +209,50 @@
       if (window.chrome && window.chrome.webview) {
         window.chrome.webview.postMessage(msg);
       } else {
+        delete pending[id];
         resolve({ ok: false, data: { error: "WebView2 bridge unavailable" } });
       }
     });
+  }
+
+  function callHostWithTimeout(cmd, payload, timeoutMs) {
+    return new Promise(function (resolve) {
+      var id = "r_" + (++reqSeq);
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        delete pending[id];
+        resolve({ ok: false, timeout: true, data: { error: "IPC timeout: " + cmd } });
+      }, timeoutMs || 3500);
+      pending[id] = function (res) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(res);
+      };
+      var msg = Object.assign({ cmd: cmd, req_id: id }, payload || {});
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(msg);
+      } else {
+        settled = true;
+        clearTimeout(timer);
+        delete pending[id];
+        resolve({ ok: false, data: { error: "WebView2 bridge unavailable" } });
+      }
+    });
+  }
+
+  async function callHostWithRetry(cmd, payload, timeoutMs, maxAttempts) {
+    var attempts = Math.max(1, maxAttempts || 3);
+    var last = { ok: false, data: { error: "IPC unavailable" } };
+    for (var i = 0; i < attempts; i++) {
+      last = await callHostWithTimeout(cmd, payload, timeoutMs || 3500);
+      if (last && last.ok) return last;
+      if (!last || !last.timeout) break;
+      await new Promise(function (res) { setTimeout(res, 250 * (i + 1)); });
+    }
+    return last;
   }
 
   function runCli(args, onEvent) {
@@ -133,19 +282,31 @@
       return null;
     }
     cliBusy = true;
-    if (btn) btn.disabled = true;
+    var taskTitle = describeCliTask(args);
+    var origHtml = btn ? btn.innerHTML : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "执行中…";
+    }
+    startGlobalTask(taskTitle);
     try {
       var r = await runCli(args);
       if (r && r.ok) {
+        finishGlobalTask(true, okMsg || (taskTitle + " 已完成"));
         if (okMsg) toast(okMsg);
       } else {
-        setProgress(0, failPrefix || "任务失败");
-        toast((failPrefix ? failPrefix + "：" : "") + extractCliError(r));
+        var errMsg = extractCliError(r);
+        appendLog("[FAILED] " + errMsg);
+        finishGlobalTask(false, (failPrefix ? failPrefix + "：" : "") + errMsg);
+        toast((failPrefix ? failPrefix + "：" : "") + errMsg);
       }
       return r;
     } finally {
       cliBusy = false;
-      if (btn) btn.disabled = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
     }
   }
 
@@ -165,6 +326,10 @@
             appendLog("[" + evObj.task + " " + evObj.pct + "%] " + evObj.msg);
           } else if (evObj.type === "log") {
             appendLog("[" + (evObj.level || "info") + "] " + evObj.msg);
+            if (state.globalTaskActive && evObj.msg) {
+              var nextPct = state.globalTaskPct < 88 ? Math.min(88, state.globalTaskPct + 4) : state.globalTaskPct;
+              setProgress(nextPct, String(evObj.msg).trim().slice(0, 120), true);
+            }
           } else if (evObj.type === "error") {
             appendLog("[ERROR " + evObj.code + "] " + evObj.msg);
           }
@@ -201,6 +366,7 @@
       if (msg.type === "login_state_changed") {
         state.officialLoggedIn = !!msg.official_logged_in;
         updateLoginChip();
+        if (msg.msg) toast(msg.msg);
         return;
       }
       if (msg.type === "game_state_changed") {
@@ -213,7 +379,9 @@
   }
 
   function applyTheme(resolvedTheme) {
-    document.documentElement.setAttribute("data-theme", resolvedTheme === "light" ? "light" : "dark");
+    var t = resolvedTheme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.style.backgroundColor = t === "light" ? "#f3f1ec" : "#0b0e14";
   }
 
   // ---------- topbar runtime chips (V2 顶栏运行状态) ----------
@@ -231,7 +399,10 @@
     var btnLogout = document.getElementById("btnTopLogout");
     if (!chip || !txt) return;
     chip.className = "status-chip " + (state.officialLoggedIn ? "on" : "off");
-    txt.textContent = state.officialLoggedIn ? "已登录（仅内存）" : "未登录";
+    txt.textContent = state.officialLoggedIn ? "已登录（重启自动续期）" : "未登录";
+    chip.title = state.officialLoggedIn
+      ? "已通过系统 WebView2 加密会话自动同步 POESESSID 至内存查价通道；重启软件自动免重登，绝不写入 config.json / 日志 / 诊断包；点击「退出」可彻底清除。"
+      : "未登录官网。点击「登录」打开官网后，会话 Cookie 由系统 WebView2 加密保存，重启软件时自动静默续期到查价通道。";
     if (btnLogin) btnLogin.style.display = state.officialLoggedIn ? "none" : "";
     if (btnLogout) btnLogout.style.display = state.officialLoggedIn ? "" : "none";
   }
@@ -318,14 +489,22 @@
     if (cat === "currency") return "game/item-coin.webp";
     return "game/poe2-rarity.webp";
   }
-  function renderMarketResults(data, query) {
+  function cleanMarketLabel(s) {
+    return String(s || "")
+      .replace(/^[♥★☆\s]+/g, "")
+      .replace(/\s*\[L[1-4]\]\s*$/i, "")
+      .trim();
+  }
+  function renderMarketResults(data, query, totalMatched) {
     var items = (data && data.items) || [];
+    var total = typeof totalMatched === "number" ? totalMatched : items.length;
     var tb = document.getElementById("mktBody");
     var sum = document.getElementById("mktSummary");
     var dRate = data && data.divine_exalted ? data.divine_exalted : 250;
     if (sum) {
+      var shownNote = total > items.length ? ("（展示前 " + items.length + " 条）") : "";
       sum.textContent = "联赛：" + (data.league || "—") + " · 快照时间：" + ((data.fetched_at || "").slice(0, 19).replace("T", " ")) +
-        " · 1D = " + dRate + "E · 命中 " + items.length + " 条" + (query ? "（关键词：" + query + "）" : "");
+        " · 1D = " + dRate + "E · 共命中 " + total + " 条" + shownNote + (query ? "（关键词：" + query + "）" : "");
     }
     if (items.length === 0) {
       tb.innerHTML = '<tr><td colspan="5" class="muted">没有符合条件的物品，请放宽预算或关键词。</td></tr>';
@@ -369,8 +548,191 @@
     state.marketLoaded = true;
     state.marketItems = list;
     state.marketMeta = meta;
-    var view = { league: meta.league, fetched_at: meta.fetched_at, divine_exalted: meta.divine_exalted, items: list.slice(0, 200) };
-    renderMarketResults(view, q);
+    var view = { league: meta.league, fetched_at: meta.fetched_at, divine_exalted: meta.divine_exalted, items: list.slice(0, 650) };
+    renderMarketResults(view, q, list.length);
+  }
+
+  // ---------- 首页热门通货与核心行情 (零网络本地快照) ----------
+  var CORE_CURRENCY_SPECS = [
+    { en: "Mirror of Kalandra", cn: "卡兰德的魔镜", icon: "game/poe2-mirror.webp" },
+    { en: "Hinekora's Lock", cn: "辛格拉的发辫", icon: "game/poe2-foreseeing.webp" },
+    { en: "Divine Orb", cn: "神圣石", icon: "game/poe2-divine.webp" },
+    { en: "Fracturing Orb", cn: "破溃宝珠", icon: "game/poe2-fracturing.webp" },
+    { en: "Chaos Orb", cn: "混沌石", icon: "game/poe2-chaos.webp" },
+    { en: "Orb of Annulment", cn: "剥离石", icon: "game/poe2-sanctified.webp" },
+    { en: "Perfect Jeweller's Orb", cn: "完美工匠石", icon: "game/poe2-jeweller.webp" },
+    { en: "Orb of Chance", cn: "机会石", icon: "game/poe2-rarity.webp" },
+    { en: "Vaal Orb", cn: "瓦尔宝珠", icon: "game/poe2-vaal.webp" },
+    { en: "Gemcutter's Prism", cn: "宝石匠的棱镜", icon: "game/poe2-gcp.webp" },
+    { en: "Orb of Alchemy", cn: "点金石", icon: "game/poe2-alchemy.webp" },
+    { en: "Regal Orb", cn: "富豪石", icon: "game/poe2-regal.webp" }
+  ];
+
+  function buildPriceRatesHtml(divE, chaosE, sourceBadge) {
+    var icoStyle = 'width:18px;height:18px;vertical-align:-3px;margin-right:3px;';
+    var dStr = divE ? (Number(divE) % 1 === 0 ? String(Number(divE)) : Number(divE).toFixed(1)) : "?";
+    var cStr = chaosE ? (Number(chaosE) % 1 === 0 ? String(Number(chaosE)) : Number(chaosE).toFixed(1)) : "?";
+    return '<img src="' + iconUrl("game/poe2-divine.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="D" />1D = ' +
+      '<img src="' + iconUrl("game/poe2-exalted.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="E" />' + escapeHtml(dStr) + 'E' +
+      ' &nbsp;|&nbsp; ' +
+      '<img src="' + iconUrl("game/poe2-chaos.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="C" />1C = ' + escapeHtml(cStr) + 'E' +
+      (sourceBadge ? (' ' + sourceBadge) : '');
+  }
+
+  function jumpToMarketItem(queryText, cat) {
+    switchToPage("farm");
+    var qEl = document.getElementById("txtMktQuery");
+    var catEl = document.getElementById("selMktCategory");
+    var sortEl = document.getElementById("selMktSort");
+    var budgetEl = document.getElementById("numMktBudget");
+    if (qEl) qEl.value = queryText || "";
+    if (catEl) catEl.value = cat || "ALL";
+    if (budgetEl) budgetEl.value = "";
+    if (sortEl) sortEl.value = "price_desc";
+    searchMarket(false);
+  }
+
+  function renderHomeHotTab() {
+    var box = document.getElementById("homeHotList");
+    if (!box) return;
+    var m = state.homeMarket;
+    var items = (m && m.items) || [];
+    var tab = state.homeHotTab || "hot";
+    var filtered = [];
+    if (tab === "unique") {
+      filtered = items.filter(function (it) { return marketCategory(it) === "unique"; });
+    } else if (tab === "tablet") {
+      filtered = items.filter(function (it) {
+        var cat = marketCategory(it);
+        var mp = String(it.metadata_path || "").toLowerCase();
+        return cat === "tablet" || mp.indexOf("mapfragments") >= 0 || mp.indexOf("pinnacle") >= 0 || mp.indexOf("expedition") >= 0 || mp.indexOf("ultimatum") >= 0;
+      });
+    } else if (tab === "currency") {
+      filtered = items.filter(function (it) {
+        var mp = String(it.metadata_path || "").toLowerCase();
+        var en = String(it.en || "").toLowerCase();
+        return mp.indexOf("omen") >= 0 || mp.indexOf("essence") >= 0 || mp.indexOf("catalyst") >= 0 || en.indexOf("omen ") >= 0 || en.indexOf("essence ") >= 0;
+      });
+    } else {
+      filtered = items.slice();
+    }
+    filtered.sort(function (a, b) { return Number(b.exalted || 0) - Number(a.exalted || 0); });
+    if (filtered.length === 0) {
+      box.innerHTML = '<div class="banner banner-info" style="margin:4px 0 0;">当前内置快照暂未包含该分类条目；点击上方 <b>「每日一键同步」</b> 即可实时拉取并叠加暗金与先驱碑牌行情。</div>';
+      return;
+    }
+    box.innerHTML = filtered.slice(0, 8).map(function (it) {
+      var cat = marketCategory(it);
+      var ico = marketIconFor(it, cat);
+      var label = cleanMarketLabel(it.cn || it.en || "—");
+      var divVal = Number(it.divine || 0);
+      var divTxt = divVal >= 0.05 ? (divVal.toFixed(divVal >= 10 ? 1 : 2) + " D") : (Number(it.exalted || 0).toFixed(1) + " E");
+      var queryKey = it.en || label;
+      return '<div class="home-hot-row" data-jump-q="' + escapeHtml(queryKey) + '">' +
+        '<div class="home-hot-left">' +
+          '<img class="mkt-icon" src="' + iconUrl(ico) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+          '<span class="home-hot-name">' + escapeHtml(label) + '</span>' +
+        '</div>' +
+        '<div class="home-hot-right">' +
+          '<span class="mkt-price">' + escapeHtml(it.price || "—") + '</span>' +
+          '<span class="muted mono">' + escapeHtml(divTxt) + '</span>' +
+        '</div></div>';
+    }).join("");
+    var rows = box.querySelectorAll(".home-hot-row");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].addEventListener("click", function () {
+        jumpToMarketItem(this.getAttribute("data-jump-q"), "ALL");
+      });
+    }
+  }
+
+  function renderHomeMarket() {
+    var grid = document.getElementById("homeCoreCurrencies");
+    var metaEl = document.getElementById("homeMarketMeta");
+    var m = state.homeMarket;
+    if (!grid || !m) return;
+    var items = m.items || [];
+    var dRate = Number(m.divine_exalted || 250);
+    var cRate = Number(m.chaos_exalted || 14);
+    var byEn = {};
+    for (var i = 0; i < items.length; i++) {
+      var enKey = String(items[i].en || "").trim().toLowerCase();
+      if (enKey && !byEn[enKey]) byEn[enKey] = items[i];
+    }
+    var srcLabel = m.has_live_cache ? "本地实时缓存（已同步）" : "内置赛季快照（零网络 · 可点上方同步更新）";
+    var snapTime = (m.fetched_at || "").slice(0, 19).replace("T", " ");
+    if (metaEl) {
+      metaEl.textContent = "联赛：" + (m.league || "—") + " · 来源：" + srcLabel +
+        (snapTime ? (" · " + snapTime) : "") + " · 共 " + items.length + " 条行情 · 点击卡片可跳转找货工作台";
+    }
+
+    var cards = [];
+    for (var j = 0; j < CORE_CURRENCY_SPECS.length; j++) {
+      var spec = CORE_CURRENCY_SPECS[j];
+      var hit = byEn[spec.en.toLowerCase()];
+      if (!hit) continue;
+      var subText = "";
+      if (spec.en === "Divine Orb") {
+        subText = "≈ " + (dRate % 1 === 0 ? dRate : dRate.toFixed(1)) + " E";
+      } else if (spec.en === "Chaos Orb") {
+        subText = "≈ " + cRate.toFixed(1) + " E";
+      } else {
+        var dVal = Number(hit.divine || 0);
+        subText = dVal >= 0.05 ? ("≈ " + dVal.toFixed(dVal >= 10 ? 1 : 2) + " D") : ("≈ " + Number(hit.exalted || 0).toFixed(1) + " E");
+      }
+      cards.push(
+        '<button type="button" class="home-curr-card" data-jump-q="' + escapeHtml(spec.en) + '" title="点击在找货工作台定位 ' + escapeHtml(spec.cn) + '">' +
+          '<img class="home-curr-ico" src="' + iconUrl(spec.icon) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+          '<div class="home-curr-info">' +
+            '<div class="home-curr-name">' + escapeHtml(cleanMarketLabel(hit.cn || spec.cn)) + '</div>' +
+            '<div class="home-curr-en mono">' + escapeHtml(spec.en) + '</div>' +
+            '<div class="home-curr-price"><span class="home-curr-val">' + escapeHtml(hit.price || "—") + '</span><span class="home-curr-sub">' + escapeHtml(subText) + '</span></div>' +
+          '</div>' +
+        '</button>'
+      );
+    }
+    grid.innerHTML = cards.length > 0 ? cards.join("") : '<div class="muted">暂无行情数据</div>';
+    var cardBtns = grid.querySelectorAll(".home-curr-card");
+    for (var k = 0; k < cardBtns.length; k++) {
+      cardBtns[k].addEventListener("click", function () {
+        jumpToMarketItem(this.getAttribute("data-jump-q"), "ALL");
+      });
+    }
+    renderHomeHotTab();
+
+    // If --status hasn't populated a live price snapshot yet, show built-in snapshot rates immediately on top-right card
+    var pl = (state.status && state.status.price_layer) || {};
+    var rateEl = document.getElementById("cardPriceRates");
+    if (rateEl && !pl.has_snapshot && m.divine_exalted) {
+      var badge = m.has_live_cache ? '<span class="badge badge-ok">实时缓存</span>' : '<span class="badge badge-info">内置快照</span>';
+      rateEl.innerHTML = buildPriceRatesHtml(m.divine_exalted, m.chaos_exalted, badge);
+    }
+  }
+
+  async function loadHomeMarket(forceReload) {
+    var r = await callHost("search_market", { query: "", limit: 2000, reload: !!forceReload });
+    if (!r || !r.ok || !r.data) return;
+    state.homeMarket = r.data;
+    renderHomeMarket();
+  }
+
+  function renderHomeHotkeys(hk) {
+    var box = document.getElementById("homeHotkeysBox");
+    if (!box) return;
+    hk = hk || {};
+    var rows = [
+      ["price_check", "悬浮查价（自动解析三语与 T 级）", "Alt+E"],
+      ["trade_search", "打开官网 Trade2 精确搜索", "Alt+Q"],
+      ["wiki_lookup", "打开 PoE2DB / Wiki 词条", "Alt+W"],
+      ["hideout", "一键回藏身处 (/hideout)", "F5"],
+      ["toggle_main", "显示 / 隐藏主控台（全局）", "F7"],
+      ["cheat_sheet", "地图奖励与星级速查表", "Alt+C"],
+      ["ledger_add", "物品加入连扫记账板", "Alt+Shift+E"]
+    ];
+    box.innerHTML = rows.map(function (r) {
+      var val = hk[r[0]] || r[2];
+      return '<div class="toggle-row"><span>' + escapeHtml(r[1]) + '</span><kbd>' + escapeHtml(val || "未设置") + '</kbd></div>';
+    }).join("");
   }
   // ---------- 找货工作台 (V5)：一键生成精确 trade2 搜索链接 ----------
   function buildTrade2SearchUrl(opts) {
@@ -440,20 +802,26 @@
     await searchMarket();
   }
 
+  function switchToPage(target) {
+    var btns = document.querySelectorAll(".nav-item");
+    for (var j = 0; j < btns.length; j++) {
+      if (btns[j].getAttribute("data-page") === target) btns[j].classList.add("active");
+      else btns[j].classList.remove("active");
+    }
+    var pages = document.querySelectorAll(".page");
+    for (var k = 0; k < pages.length; k++) pages[k].classList.remove("active");
+    var el = document.getElementById("page-" + target);
+    if (el) el.classList.add("active");
+    if (target === "filters" && state.sfxItems.length === 0) loadSfxList();
+    if (target === "farm") ensureMarketLoaded();
+    if (target === "backups") loadBackups();
+  }
+
   function bindNav() {
     var btns = document.querySelectorAll(".nav-item");
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener("click", function () {
-        var target = this.getAttribute("data-page");
-        for (var j = 0; j < btns.length; j++) btns[j].classList.remove("active");
-        this.classList.add("active");
-        var pages = document.querySelectorAll(".page");
-        for (var k = 0; k < pages.length; k++) pages[k].classList.remove("active");
-        var el = document.getElementById("page-" + target);
-        if (el) el.classList.add("active");
-        if (target === "filters" && state.sfxItems.length === 0) loadSfxList();
-        if (target === "farm") ensureMarketLoaded();
-        if (target === "backups") loadBackups();
+        switchToPage(this.getAttribute("data-page"));
       });
     }
   }
@@ -464,10 +832,10 @@
   }
 
   async function refreshStatus() {
-    setProgress(15, "正在读取补丁、物价与过滤状态...");
+    if (!state.globalTaskActive) setProgress(15, "正在读取补丁、物价与过滤状态...");
     var r = await runCli(["--status"]);
     var last = parseLastCliResult(r);
-    setProgress(100, "状态已刷新");
+    if (!state.globalTaskActive) setProgress(100, "状态已刷新");
     if (!last || last.type !== "result") {
       toast("状态刷新失败：" + (last && last.msg ? last.msg : "未知错误"));
       return;
@@ -478,17 +846,18 @@
     var ver = g.version || {};
     document.getElementById("cardGameVer").innerHTML =
       escapeHtml(ver.version_tag || "未探测") + " " +
-      (g.buildid_compatible ? '<span class="badge badge-ok">1.0.0c 精确锁</span>' : '<span class="badge badge-warn">跨版本</span>');
+      (g.buildid_compatible ? '<span class="badge badge-ok">精确版本锁</span>' : '<span class="badge badge-warn">跨版本</span>');
     document.getElementById("cardGamePath").textContent = g.path || g.error || "请在设置或游戏安装后刷新";
 
     var patchEl = document.getElementById("cardPatchState");
     var alertBanner = document.getElementById("patchAlertBanner");
     if (g.patch_is_latest_1219) {
-      patchEl.innerHTML = '<span class="badge badge-ok">1219 融合版生效中</span>';
+      var verSuffix = ver.version_tag ? (' <span class="muted">(' + escapeHtml(ver.version_tag) + ')</span>') : "";
+      patchEl.innerHTML = '<span class="badge badge-ok">安全融合补丁生效中</span>' + verSuffix;
       alertBanner.style.display = "none";
     } else if (g.patch_active) {
       patchEl.innerHTML = '<span class="badge badge-warn">旧版补丁（建议升级）</span>';
-      alertBanner.textContent = g.patch_status_reason || "检测到旧版补丁，建议升级到 1219 融合版。";
+      alertBanner.textContent = g.patch_status_reason || "检测到旧版补丁，建议升级到最新融合补丁。";
       alertBanner.style.display = "block";
     } else {
       patchEl.innerHTML = '<span class="badge badge-err">未生效 / 需要重新安装</span>';
@@ -500,18 +869,20 @@
     var pl = d.price_layer || {};
     var staleBanner = document.getElementById("stalePriceBanner");
     if (pl.has_snapshot) {
-      var icoStyle = 'width:18px;height:18px;vertical-align:-3px;margin-right:3px;';
-      document.getElementById("cardPriceRates").innerHTML =
-        '<img src="' + iconUrl("game/poe2-divine.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="D" />1D = ' +
-        '<img src="' + iconUrl("game/poe2-exalted.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="E" />' + escapeHtml(pl.divine_exalted || "?") + 'E' +
-        ' &nbsp;|&nbsp; ' +
-        '<img src="' + iconUrl("game/poe2-chaos.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="C" />1C = ' + escapeHtml(pl.chaos_exalted || "?") + 'E';
+      document.getElementById("cardPriceRates").innerHTML = buildPriceRatesHtml(pl.divine_exalted, pl.chaos_exalted, '<span class="badge badge-ok">实时缓存</span>');
       if (pl.is_stale_24h) {
         staleBanner.textContent = "物价快照已过期（超过 24 小时，上次更新：" + pl.updated_at + "），建议点击「每日一键同步」刷新最新行情。";
         staleBanner.style.display = "block";
       } else {
         staleBanner.style.display = "none";
       }
+    } else if (state.homeMarket && state.homeMarket.divine_exalted) {
+      document.getElementById("cardPriceRates").innerHTML = buildPriceRatesHtml(
+        state.homeMarket.divine_exalted,
+        state.homeMarket.chaos_exalted,
+        '<span class="badge badge-info">内置快照</span>'
+      );
+      staleBanner.style.display = "none";
     } else {
       document.getElementById("cardPriceRates").textContent = "尚未同步本地物价快照";
       staleBanner.style.display = "none";
@@ -600,6 +971,7 @@
     if (s.proxy_warning !== undefined) applyProxyWarning(s.proxy_warning);
 
     renderHotkeys(s.hotkeys || {}, conflicts || {});
+    renderHomeHotkeys(s.hotkeys || {});
   }
 
   function renderSfxIcon(filename) {
@@ -803,6 +1175,41 @@
     }).join("");
   }
 
+  function renderNetDiagTargetsHtml(targets, errMsg) {
+    if (errMsg) {
+      return '<div class="banner banner-err" style="margin:0;">5 端点连通性测试失败：' + escapeHtml(errMsg) + '</div>';
+    }
+    if (!targets || targets.length === 0) {
+      return '<div class="banner banner-warn" style="margin:0;">未返回任何端点测速结果，请检查网络连接或代理设置。</div>';
+    }
+    var okCount = targets.filter(function (t) { return !!t.ok; }).length;
+    var summaryClass = okCount === targets.length ? "banner-ok" : (okCount > 0 ? "banner-warn" : "banner-err");
+    var summaryHtml = '<div class="banner ' + summaryClass + '" style="margin-bottom:8px;"><b>5 端点连通性测试完成：</b>' +
+      okCount + ' / ' + targets.length + ' 端点可达</div>';
+    var rowsHtml = targets.map(function (t) {
+      var b = t.ok ? '<span class="badge badge-ok">HTTP ' + t.status_code + '</span>' : '<span class="badge badge-err">' + escapeHtml(t.error || ("HTTP " + t.status_code)) + '</span>';
+      return '<div class="toggle-row"><span class="mono">' + escapeHtml(t.host) + '</span><span>' + t.latency_ms + ' ms ' + b + '</span></div>';
+    }).join("");
+    return summaryHtml + rowsHtml;
+  }
+
+  function applyNetDiagResult(r, includeWizard) {
+    var netBox = document.getElementById("netDiagBox");
+    var wizBox = document.getElementById("wizardDiagBox");
+    var modal = document.getElementById("wizardModal");
+    var syncWizard = !!includeWizard || (modal && modal.classList.contains("open"));
+    var html = "";
+    if (!r || !r.ok) {
+      html = renderNetDiagTargetsHtml([], extractCliError(r, "网络测速执行失败"));
+    } else {
+      var last = parseLastCliResult(r);
+      var targets = (last && last.data && last.data.targets) || [];
+      html = renderNetDiagTargetsHtml(targets, null);
+    }
+    if (netBox) netBox.innerHTML = html;
+    if (syncWizard && wizBox) wizBox.innerHTML = html;
+  }
+
   function openWizard() {
     var g = (state.status && state.status.game) || {};
     var ocr = state.ocr || {};
@@ -818,7 +1225,45 @@
   }
 
   function bindEvents() {
-    document.getElementById("btnRefreshStatus").addEventListener("click", refreshStatus);
+    var btnGtbToggleLog = document.getElementById("btnGtbToggleLog");
+    if (btnGtbToggleLog) {
+      btnGtbToggleLog.addEventListener("click", function () {
+        var box = document.getElementById("gtbLogBox");
+        if (!box) return;
+        var open = box.style.display === "none";
+        box.style.display = open ? "block" : "none";
+        this.textContent = open ? "收起实时日志" : "查看实时日志";
+        if (open) box.scrollTop = box.scrollHeight;
+      });
+    }
+    var btnGtbDismiss = document.getElementById("btnGtbDismiss");
+    if (btnGtbDismiss) btnGtbDismiss.addEventListener("click", dismissGlobalTask);
+
+    var btnHomeRefreshMarket = document.getElementById("btnHomeRefreshMarket");
+    if (btnHomeRefreshMarket) {
+      btnHomeRefreshMarket.addEventListener("click", async function () {
+        await loadHomeMarket(true);
+        toast("已刷新首页本地行情快照");
+      });
+    }
+    var btnHomeOpenFarm = document.getElementById("btnHomeOpenFarm");
+    if (btnHomeOpenFarm) btnHomeOpenFarm.addEventListener("click", function () { switchToPage("farm"); });
+    var btnHomeEditHotkeys = document.getElementById("btnHomeEditHotkeys");
+    if (btnHomeEditHotkeys) btnHomeEditHotkeys.addEventListener("click", function () { switchToPage("settings"); });
+    var hotPills = document.querySelectorAll("#homeHotTabs .pill");
+    for (var hp = 0; hp < hotPills.length; hp++) {
+      hotPills[hp].addEventListener("click", function () {
+        for (var j = 0; j < hotPills.length; j++) hotPills[j].classList.remove("active");
+        this.classList.add("active");
+        state.homeHotTab = this.getAttribute("data-hottab") || "hot";
+        renderHomeHotTab();
+      });
+    }
+
+    document.getElementById("btnRefreshStatus").addEventListener("click", function () {
+      refreshStatus();
+      loadHomeMarket(true);
+    });
     document.getElementById("btnShowCheatSheet").addEventListener("click", function () { callHost("show_cheat_sheet"); });
     document.getElementById("btnToggleLog").addEventListener("click", function () {
       var b = document.getElementById("liveLogBox");
@@ -826,12 +1271,12 @@
     });
     document.getElementById("btnDailySync").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--daily-sync"], "每日一键同步完成！", "每日同步失败");
-      if (r) refreshStatus();
+      if (r) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnApplyPatch").addEventListener("click", async function () {
       var fv = document.querySelector('input[name="fontVariant"]:checked').value;
-      var r = await runCliGuarded(this, ["--apply-patch", "--font", fv], "1219 融合补丁安装完成！", "补丁安装失败");
-      if (r) refreshStatus();
+      var r = await runCliGuarded(this, ["--apply-patch", "--font", fv], "安全融合补丁安装完成！", "补丁安装失败");
+      if (r) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnApplyPatchNoPrice").addEventListener("click", async function () {
       var fv = document.querySelector('input[name="fontVariant"]:checked').value;
@@ -840,11 +1285,11 @@
     });
     document.getElementById("btnPriceOnly").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--price-only"], "三项实时物价更新完成！", "物价更新失败");
-      if (r) refreshStatus();
+      if (r) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnCleanPrice").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--clean-price"], "三张表物价层已无损清除！", "清除物价失败");
-      if (r) refreshStatus();
+      if (r) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnRestoreBaseline").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--restore", "baseline"], "已完全还原到首次基线！", "还原失败");
@@ -922,14 +1367,12 @@
       }
     });
     document.getElementById("btnNetDiag").addEventListener("click", async function () {
+      var loadingHtml = '<div class="banner banner-info" style="margin:0;">正在并发测试 5 端点连通性，请稍候…</div>';
+      var netBox = document.getElementById("netDiagBox");
+      if (netBox) netBox.innerHTML = loadingHtml;
       var r = await runCliGuarded(this, ["--net-diag"], null, "网络测速失败");
       if (!r) return;
-      var last = parseLastCliResult(r);
-      var targets = (last && last.data && last.data.targets) || [];
-      document.getElementById("netDiagBox").innerHTML = targets.map(function (t) {
-        var b = t.ok ? '<span class="badge badge-ok">HTTP ' + t.status_code + '</span>' : '<span class="badge badge-err">' + escapeHtml(t.error || ("HTTP " + t.status_code)) + '</span>';
-        return '<div class="toggle-row"><span class="mono">' + escapeHtml(t.host) + '</span><span>' + t.latency_ms + ' ms ' + b + '</span></div>';
-      }).join("");
+      applyNetDiagResult(r, false);
     });
     document.getElementById("btnOfficialLogin").addEventListener("click", function () { callHost("open_official_login"); });
     document.getElementById("btnSaveUiCfg").addEventListener("click", async function () {
@@ -963,6 +1406,7 @@
       var r = await callHost("save_settings", { patch: { hotkeys: hk } });
       if (r.ok) {
         renderHotkeys(r.data.settings.hotkeys, r.data.hotkey_conflicts);
+        renderHomeHotkeys(r.data.settings.hotkeys);
         toast("快捷键已保存并完成冲突检测！");
       }
     });
@@ -985,8 +1429,18 @@
       document.getElementById("wizardModal").classList.remove("open");
       callHost("save_settings", { patch: { first_run_completed: true } });
     });
-    document.getElementById("btnWizardDiag").addEventListener("click", function () {
-      document.getElementById("btnNetDiag").click();
+    document.getElementById("btnWizardDiag").addEventListener("click", async function () {
+      var loadingHtml = '<div class="banner banner-info" style="margin:0;">正在并发测试 5 端点连通性（poe.ninja / poe2scout / pathofexile.com / poe2db / GitHub），请稍候…</div>';
+      var wizBox = document.getElementById("wizardDiagBox");
+      var netBox = document.getElementById("netDiagBox");
+      if (wizBox) wizBox.innerHTML = loadingHtml;
+      if (netBox) netBox.innerHTML = loadingHtml;
+      var r = await runCliGuarded(this, ["--net-diag"], null, "网络测速失败");
+      if (!r) {
+        if (wizBox) wizBox.innerHTML = '<div class="banner banner-warn" style="margin:0;">已有后台任务正在运行，请等待当前任务完成后重试。</div>';
+        return;
+      }
+      applyNetDiagResult(r, true);
     });
 
     document.getElementById("btnParsePrice").addEventListener("click", async function () {
@@ -1032,7 +1486,7 @@
 
     // ---------- V2/V4/V5 additions ----------
     var topLogin = document.getElementById("btnTopLogin");
-    if (topLogin) topLogin.addEventListener("click", function () { callHost("open_official_login"); toast("已打开官网登录窗口；登录完成后自动捕获会话（仅内存保存）"); });
+    if (topLogin) topLogin.addEventListener("click", function () { callHost("open_official_login"); toast("已打开官网登录窗口；登录后由系统 WebView2 加密保存，重启自动续期"); });
     var topLogout = document.getElementById("btnTopLogout");
     if (topLogout) topLogout.addEventListener("click", async function () {
       var r = await callHost("logout_official");
@@ -1101,25 +1555,37 @@
   async function boot() {
     bindNav();
     bindEvents();
-    await loadIconManifest();
-    var init = await callHost("init");
-    if (init.ok && init.data) {
-      state.extensionDir = init.data.extension_dir || "";
-      state.windowMode = init.data.window_mode || "not_running";
-      state.gameRunning = !!init.data.game_running;
-      state.officialLoggedIn = !!init.data.official_logged_in;
-      populateSettingsUi(init.data.settings || {}, init.data.hotkey_conflicts || {});
-      updateGameChip();
-      updateLoginChip();
-      renderOcr(init.data.ocr);
-      renderBrowsers(init.data.browsers);
-      renderHistory(init.data.price_history || []);
-      renderLedger(init.data.ledger);
-      await refreshStatus();
-      if (!state.settings.first_run_completed) {
-        openWizard();
+    renderPalettes();
+    renderHomeHotkeys({});
+    try {
+      await loadIconManifest();
+      var init = await callHostWithRetry("init", {}, 3500, 3);
+      if (init && init.ok && init.data) {
+        state.extensionDir = init.data.extension_dir || "";
+        state.windowMode = init.data.window_mode || "not_running";
+        state.gameRunning = !!init.data.game_running;
+        state.officialLoggedIn = !!init.data.official_logged_in;
+        populateSettingsUi(init.data.settings || {}, init.data.hotkey_conflicts || {});
+        updateGameChip();
+        updateLoginChip();
+        renderOcr(init.data.ocr);
+        renderBrowsers(init.data.browsers);
+        renderHistory(init.data.price_history || []);
+        renderLedger(init.data.ledger);
+        await loadHomeMarket(false);
+        callHost("ui_ready");
+        await refreshStatus();
+        if (!state.settings.first_run_completed) {
+          openWizard();
+        }
+        setInterval(pollRuntimeState, 15000);
+      } else {
+        callHost("ui_ready");
+        toast("初始化通信超时，正在尝试重新连接…");
+        setTimeout(pollRuntimeState, 1500);
       }
-      setInterval(pollRuntimeState, 15000);
+    } catch (e) {
+      callHost("ui_ready");
     }
   }
 

@@ -866,6 +866,177 @@ namespace ClientTests
                 Console.WriteLine("       -> LoginCaptureCoordinator (in-flight coalescing, stale->fresh fallback, timeout, owner-exit) & WebProxy auth credentials verified");
             });
 
+            RunTest("22. [RealTest] Behavioral WebViewInitCoordinator, SessionCookieSync Auto-Renew, ThemeSurface & HasLiveCache", delegate()
+            {
+                // 22A. Direct reply allowed before NavigationCompleted; Browser.close never kills shared browser PID
+                Assert(WebViewInitCoordinator.CanDeliverDirectReply(true, false), "Direct reply must be allowed whenever request core exists and form is not disposed");
+                Assert(!WebViewInitCoordinator.CanDeliverDirectReply(false, false), "Null target must not deliver");
+                Assert(!WebViewInitCoordinator.CanDeliverDirectReply(true, true), "Disposed form must not deliver");
+                Assert(!WebViewInitCoordinator.ShouldCloseSharedBrowserProcess(1234, true), "Shared active WebView2 PID must NOT receive Browser.close");
+                Assert(!WebViewInitCoordinator.ShouldCloseSharedBrowserProcess(0, false), "Zero PID must NOT receive Browser.close");
+                Assert(WebViewInitCoordinator.ShouldCloseSharedBrowserProcess(1234, false), "Last unshared WebView2 PID should allow Browser.close");
+
+                // 22B. Bounded hidden pre-warm wait: fast completes true, hung times out false within budget
+                TaskCompletionSource<bool> fastTcs = new TaskCompletionSource<bool>();
+                fastTcs.TrySetResult(true);
+                Assert(WebViewInitCoordinator.WaitForPreWarmAsync(fastTcs.Task, 300).Result, "Completed pre-warm task must return true");
+                TaskCompletionSource<bool> slowTcs = new TaskCompletionSource<bool>();
+                Stopwatch sw = Stopwatch.StartNew();
+                bool slowOk = WebViewInitCoordinator.WaitForPreWarmAsync(slowTcs.Task, 90).Result;
+                sw.Stop();
+                Assert(!slowOk, "Hung pre-warm task must time out returning false");
+                Assert(sw.ElapsedMilliseconds >= 60 && sw.ElapsedMilliseconds < 800, "Pre-warm timeout out of range: " + sw.ElapsedMilliseconds + "ms");
+
+                // 22C. ThemeSurface matches styles.css --bg0 exactly and builds ?theme= URLs
+                Assert(ThemeSurface.DarkBgColor.R == 11 && ThemeSurface.DarkBgColor.G == 14 && ThemeSurface.DarkBgColor.B == 20, "DarkBgColor must match #0b0e14");
+                Assert(ThemeSurface.LightBgColor.R == 243 && ThemeSurface.LightBgColor.G == 241 && ThemeSurface.LightBgColor.B == 236, "LightBgColor must match #f3f1ec");
+                Assert(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", "light") == "https://app.poe2helper.local/index.html?theme=light", "Light themed URL mismatch");
+                Assert(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", "dark") == "https://app.poe2helper.local/index.html?theme=dark", "Dark themed URL mismatch");
+
+                // 22D. SessionCookieSync extracts POESESSID, ignores deleted/unrelated, respects logout purge pending, never leaks to config.json
+                Assert(SessionCookieSync.ExtractPoeSessionId(new List<KeyValuePair<string, string>> {
+                    new KeyValuePair<string, string>("cf_clearance", "xyz"),
+                    new KeyValuePair<string, string>("POESESSID", "deleted")
+                }) == "", "deleted POESESSID must be ignored");
+                Assert(SessionCookieSync.ExtractPoeSessionId(new List<KeyValuePair<string, string>> {
+                    new KeyValuePair<string, string>("POESESSID", "real_tok_987")
+                }) == "real_tok_987", "valid POESESSID must be extracted");
+
+                string tmpDir = Path.Combine(Path.GetTempPath(), "poe2_r5_test_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(tmpDir);
+                    AppSettings st = new AppSettings(repoRoot, null, null, tmpDir);
+                    using (TradeApiClient tc = new TradeApiClient(st))
+                    {
+                        List<KeyValuePair<string, string>> validCookies = new List<KeyValuePair<string, string>> {
+                            new KeyValuePair<string, string>("POESESSID", "auto_renew_secret_token")
+                        };
+                        bool changed;
+                        Assert(SessionCookieSync.SyncFromCookiePairs(tc, validCookies, out changed) && changed && tc.HasSessionCookie,
+                            "First silent cookie sync must activate session in memory");
+                        Assert(SessionCookieSync.SyncFromCookiePairs(tc, validCookies, out changed) && !changed,
+                            "Repeat sync must report stateChanged=false");
+
+                        // Logout marks purge pending -> silent sync MUST refuse to re-authenticate until purge completes
+                        tc.ClearSessionCookie();
+                        tc.MarkCookiePurgePending();
+                        Assert(!SessionCookieSync.SyncFromCookiePairs(tc, validCookies, out changed) && !tc.HasSessionCookie,
+                            "Cookie sync must NOT re-authenticate while IsCookiePurgePending is true");
+                        tc.ClearCookiePurgePending();
+                        Assert(SessionCookieSync.SyncFromCookiePairs(tc, validCookies, out changed) && changed && tc.HasSessionCookie,
+                            "After purge completes, fresh login cookie can sync again");
+
+                        // Security redline: config.json must never contain POESESSID
+                        st.Save();
+                        string cfgRaw = File.ReadAllText(st.ConfigPath, Encoding.UTF8);
+                        Assert(cfgRaw.IndexOf("POESESSID", StringComparison.OrdinalIgnoreCase) < 0 &&
+                               cfgRaw.IndexOf("auto_renew_secret_token", StringComparison.Ordinal) < 0,
+                            "POESESSID leaked into config.json!");
+                    }
+
+                    // 22E. LocalMarketIndex.HasLiveCache distinguishes built-in snapshot vs live synced cache
+                    LocalMarketIndex snapOnly = LocalMarketIndex.Load(repoRoot, Path.Combine(tmpDir, "empty_cache"));
+                    Assert(!snapOnly.HasLiveCache && snapOnly.SnapshotItemCount >= 600, "Empty cache should report HasLiveCache=false with >=600 built-in items");
+                    string liveDir = Path.Combine(tmpDir, "live_cache", "price_cache", "test_league");
+                    Directory.CreateDirectory(liveDir);
+                    File.WriteAllText(Path.Combine(liveDir, "prices.csv"), "metadata_path,name,price,new_name\nMetadata/Items/Currency/CurrencyDuplicate,卡兰德的魔镜,1250D,\n", new UTF8Encoding(false));
+                    LocalMarketIndex liveMkt = LocalMarketIndex.Load(repoRoot, Path.Combine(tmpDir, "live_cache"));
+                    Assert(liveMkt.HasLiveCache, "Overlaid prices.csv must report HasLiveCache=true");
+                }
+                finally
+                {
+                    try { if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true); } catch { }
+                }
+                Console.WriteLine("       -> WebViewInitCoordinator, SessionCookieSync (auto-renew/logout-purge/0-leak), ThemeSurface (#0b0e14/#f3f1ec) & HasLiveCache verified");
+            });
+
+            RunTest("23. [RealTest] Desktop UI & Host Regression Gates (Wizard Diag, Auto-Renew, Responsive Layout, Home Market, Init Race, Zero-White-Flash, No-1219 UI, Global Task Bar)", delegate()
+            {
+                string mainCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), Encoding.UTF8);
+                string ovCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), Encoding.UTF8);
+                string indexHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                string stylesCss = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "styles.css"), Encoding.UTF8);
+                string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                string cliPy = File.ReadAllText(Path.Combine(repoRoot, "core", "cli.py"), Encoding.UTF8);
+
+                // Item 1: Wizard inline 5-endpoint test shows loading & results directly in modal and syncs #netDiagBox
+                Assert(indexHtml.IndexOf("id=\"wizardDiagBox\"", StringComparison.Ordinal) >= 0, "index.html missing #wizardDiagBox");
+                Assert(appJs.IndexOf("applyNetDiagResult(r, true)", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("btnNetDiag\").click()", StringComparison.Ordinal) < 0,
+                    "btnWizardDiag must render inline results in #wizardDiagBox instead of clicking hidden #btnNetDiag");
+
+                // Item 2: MainForm & OverlayForm silent cookie auto-renew + clear topbar text
+                Assert(mainCs.IndexOf("SyncOfficialCookieFromCoreAsync", StringComparison.Ordinal) >= 0 &&
+                       ovCs.IndexOf("SyncOfficialCookieFromCoreAsync", StringComparison.Ordinal) >= 0,
+                    "MainForm and OverlayForm must silently sync POESESSID from WebView2 CookieManager");
+                Assert(appJs.IndexOf("已登录（重启自动续期）", StringComparison.Ordinal) >= 0, "Topbar login text must reflect auto-renew");
+
+                // Item 3: Responsive layout width/height + light-mode sidebar contrast + solid sticky thead
+                Assert(stylesCss.IndexOf("max-width: 1280px", StringComparison.Ordinal) < 0 &&
+                       stylesCss.IndexOf("max-height: 360px", StringComparison.Ordinal) < 0,
+                    "styles.css must remove hardcoded 1280px page width and 360px market table height");
+                Assert(indexHtml.IndexOf("max-height:430px", StringComparison.Ordinal) < 0,
+                    "index.html must remove hardcoded 430px SFX table height");
+                Assert(stylesCss.IndexOf("html[data-theme=\"light\"] .sidebar", StringComparison.Ordinal) >= 0 &&
+                       stylesCss.IndexOf("border-collapse: separate", StringComparison.Ordinal) >= 0 &&
+                       stylesCss.IndexOf("var(--table-head-bg)", StringComparison.Ordinal) >= 0,
+                    "styles.css must fix light-mode sidebar contrast and solidify sticky table headers");
+
+                // Item 4: Home hot currency dashboard + built-in snapshot fallback
+                Assert(indexHtml.IndexOf("id=\"homeCoreCurrencies\"", StringComparison.Ordinal) >= 0 &&
+                       indexHtml.IndexOf("id=\"homeHotList\"", StringComparison.Ordinal) >= 0 &&
+                       indexHtml.IndexOf("id=\"homeHotkeysBox\"", StringComparison.Ordinal) >= 0,
+                    "index.html missing home market dashboard elements");
+                Assert(appJs.IndexOf("CORE_CURRENCY_SPECS", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("jumpToMarketItem", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("内置快照", StringComparison.Ordinal) >= 0,
+                    "app.js missing home hot currencies, farm jump, or built-in snapshot fallback");
+
+                // Item 5: init race fixed (_webView bound before Navigate, direct reply, conditional Browser.close, boot retry)
+                int idxBind = mainCs.IndexOf("_webView = wv;", StringComparison.Ordinal);
+                int idxNav = mainCs.IndexOf("wv.CoreWebView2.Navigate(", StringComparison.Ordinal);
+                Assert(idxBind > 0 && idxNav > 0 && idxBind < idxNav, "_webView must be assigned BEFORE Navigate to prevent init race");
+                Assert(mainCs.IndexOf("PostToCoreWebView", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("ShouldCloseSharedBrowserProcess(reapPid, WebViewProcessReaper.IsActive(reapPid))", StringComparison.Ordinal) >= 0,
+                    "MainForm must reply directly to source CoreWebView2 and guard Browser.close on shared browser PID");
+                Assert(appJs.IndexOf("callHostWithRetry(\"init\"", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("callHost(\"ui_ready\")", StringComparison.Ordinal) >= 0,
+                    "app.js boot() must retry init defensively and signal ui_ready");
+
+                // Item 6: Zero-white-flash wake (inline theme script, DefaultBackgroundColor, hidden pre-warm)
+                Assert(indexHtml.IndexOf("[?&]theme=(light|dark)", StringComparison.Ordinal) >= 0 &&
+                       indexHtml.IndexOf("#f3f1ec", StringComparison.Ordinal) >= 0 &&
+                       indexHtml.IndexOf("#0b0e14", StringComparison.Ordinal) >= 0,
+                    "index.html must synchronously bootstrap data-theme and backgroundColor before first paint");
+                Assert(mainCs.IndexOf("wv.DefaultBackgroundColor = bgColor;", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("BuildThemedAppUrl", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("WaitForPreWarmAsync", StringComparison.Ordinal) >= 0,
+                    "MainForm must set theme-matched DefaultBackgroundColor, pass ?theme=, and pre-warm while hidden");
+
+                // Item 8: Zero hardcoded "1219" in user-facing UI (while preserving backend protocol key patch_is_latest_1219)
+                Assert(indexHtml.IndexOf("1219", StringComparison.Ordinal) < 0, "index.html must not contain hardcoded 1219");
+                Assert(appJs.IndexOf("patch_is_latest_1219", StringComparison.Ordinal) >= 0, "app.js must keep patch_is_latest_1219 protocol key");
+                string appJsWithoutProtoKey = appJs.Replace("patch_is_latest_1219", "");
+                Assert(appJsWithoutProtoKey.IndexOf("1219", StringComparison.Ordinal) < 0, "app.js must not show hardcoded 1219 in UI text/toasts");
+                Assert(cliPy.IndexOf("1219 安全融合补丁", StringComparison.Ordinal) < 0 &&
+                       cliPy.IndexOf("非 1219 融合版", StringComparison.Ordinal) < 0,
+                    "core/cli.py patch_status_reason must not hardcode 1219");
+
+                // Item 9: Global task progress bar visible across all 8 pages
+                int idxTopbarEnd = indexHtml.IndexOf("</header>", StringComparison.Ordinal);
+                int idxGtb = indexHtml.IndexOf("id=\"globalTaskBar\"", StringComparison.Ordinal);
+                int idxContent = indexHtml.IndexOf("<div class=\"content\">", StringComparison.Ordinal);
+                Assert(idxTopbarEnd > 0 && idxGtb > idxTopbarEnd && idxContent > idxGtb,
+                    "#globalTaskBar must sit directly below </header> and above .content so it stays visible across all 8 pages");
+                Assert(appJs.IndexOf("startGlobalTask(", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("finishGlobalTask(", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("执行中…", StringComparison.Ordinal) >= 0,
+                    "app.js runCliGuarded must drive #globalTaskBar and button busy state");
+
+                Console.WriteLine("       -> All 9 desktop/UI regression gates verified (wizard diag, auto-renew, adaptive layout, home market, init race, zero-white-flash, no-1219 UI, global task bar)");
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;

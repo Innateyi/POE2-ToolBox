@@ -4,6 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>POE2 全能助手 v3.0.0</title>
+  <script>
+    (function () {
+      try {
+        var m = /[?&]theme=(light|dark)/i.exec(window.location.search || "");
+        var t = m ? m[1].toLowerCase() : "dark";
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.style.backgroundColor = t === "light" ? "#f3f1ec" : "#0b0e14";
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -35,7 +45,7 @@
       <span class="status-chip off" id="chipGame"><span class="dot"></span>游戏进程：<b id="chipGameText">检测中…</b></span>
       <span class="status-chip off" id="chipLogin"><span class="dot"></span>官网登录：<b id="chipLoginText">未登录</b>
         <button id="btnTopLogin" title="打开 WebView2 官网登录窗口">登录</button>
-        <button id="btnTopLogout" style="display:none;" title="清除内存中的 POESESSID">退出</button>
+        <button id="btnTopLogout" style="display:none;" title="退出官网登录并彻底清除内存与 WebView2 会话 Cookie">退出</button>
       </span>
       <span class="status-chip" id="chipDataDir">数据目录：<span class="mono" id="chipDataDirText">…</span><button id="btnTopOpenDataDir">打开</button></span>
       <span class="status-chip warn" id="chipProxyWarn" style="display:none;"></span>
@@ -43,6 +53,21 @@
       <span class="status-chip" id="chipDpi" title="DPI 感知模式">DPI：<b id="chipDpiText">…</b></span>
       <span class="status-chip" id="chipVersion">v3.0.0</span>
     </header>
+
+    <div class="global-task-bar" id="globalTaskBar" data-state="idle">
+      <div class="gtb-head">
+        <span class="gtb-dot" id="gtbDot"></span>
+        <strong class="gtb-title" id="gtbTitle">后台任务</strong>
+        <span class="gtb-msg" id="gtbMsg">就绪</span>
+        <span class="gtb-pct mono" id="gtbPct">0%</span>
+        <button class="btn btn-sm" id="btnGtbToggleLog" type="button">查看实时日志</button>
+        <button class="btn btn-sm" id="btnGtbDismiss" type="button" style="display:none;" title="收起任务栏">收起</button>
+      </div>
+      <div class="gtb-track">
+        <div class="gtb-fill" id="gtbFill"></div>
+      </div>
+      <pre class="log-box gtb-log" id="gtbLogBox" style="display:none;"></pre>
+    </div>
 
     <div class="content">
     <!-- 1. 概览与一键同步 -->
@@ -66,7 +91,7 @@
           <div id="cardGamePath" class="muted mono" style="word-break:break-all;"></div>
         </div>
         <div class="card">
-          <div class="muted">1219 安全融合补丁</div>
+          <div class="muted">安全融合补丁</div>
           <div id="cardPatchState" style="font-size:17px;font-weight:700;margin:4px 0;">检测中...</div>
           <div id="cardFontState" class="muted"></div>
         </div>
@@ -91,6 +116,43 @@
           <button class="btn btn-sm" id="btnToggleLog">展开/折叠实时日志</button>
         </div>
         <div id="liveLogBox" class="log-box" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card" id="homeMarketCard">
+        <div class="between" style="margin-bottom:10px;">
+          <div>
+            <h3 style="margin-bottom:2px;">热门通货与核心行情</h3>
+            <div class="muted" id="homeMarketMeta">正在读取本地行情快照（零网络请求）…</div>
+          </div>
+          <div class="row">
+            <button class="btn btn-sm" id="btnHomeRefreshMarket"><img src="https://icons.poe2helper.local/ui/refresh.svg" alt="" onerror="this.remove()" />刷新快照</button>
+            <button class="btn btn-sm btn-primary" id="btnHomeOpenFarm"><img src="https://icons.poe2helper.local/ui/search.svg" alt="" onerror="this.remove()" />打开找货工作台</button>
+          </div>
+        </div>
+        <div class="home-curr-grid" id="homeCoreCurrencies"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="between" style="margin-bottom:8px;">
+            <h3 style="margin-bottom:0;">高价值行情速览</h3>
+            <div class="pill-bar" id="homeHotTabs">
+              <span class="pill active" data-hottab="hot">高价热榜</span>
+              <span class="pill" data-hottab="currency">精华 / 预兆</span>
+              <span class="pill" data-hottab="unique">高价暗金</span>
+              <span class="pill" data-hottab="tablet">碑牌 / 碎片</span>
+            </div>
+          </div>
+          <div id="homeHotList" class="home-hot-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="between" style="margin-bottom:8px;">
+            <h3 style="margin-bottom:0;">游戏内常用热键速查</h3>
+            <button class="btn btn-sm" id="btnHomeEditHotkeys">修改热键</button>
+          </div>
+          <div id="homeHotkeysBox" class="home-hotkeys-list"></div>
+        </div>
       </div>
     </section>
 
@@ -134,7 +196,7 @@
     </section>
 
     <!-- 3. 找货工作台 (V5) -->
-    <section class="page" id="page-farm">
+    <section class="page page-fill" id="page-farm">
       <div class="between" style="margin-bottom:14px;">
         <h2>找货工作台（本地行情快照翻查 · 零网络请求）</h2>
         <button class="btn" id="btnMktReload"><img src="https://icons.poe2helper.local/ui/refresh.svg" alt="" onerror="this.remove()" />重新加载行情</button>
@@ -176,7 +238,7 @@
         <div id="trade2LinkOut" class="muted mono" style="margin-top:8px;word-break:break-all;">预算沿用上方「最高可接受价」与 D/E 单位；生成的链接带在线状态、底材、符文孔下限与价格上限，按价格升序排列。</div>
         <div id="trade2Warn" class="muted" style="margin-top:4px;"></div>
       </div>
-      <div class="card">
+      <div class="card card-fill">
         <div class="mkt-table-wrap">
           <table>
             <thead><tr><th>物品</th><th>英文名</th><th>分类</th><th>价格</th><th>约合（D）</th></tr></thead>
@@ -188,15 +250,15 @@
 
     <!-- 4. 补丁与三项物价 -->
     <section class="page" id="page-patch">
-      <h2>1219 安全融合补丁与三项物价</h2>
+      <h2>安全融合补丁与三项物价</h2>
       <div class="card">
         <h3>字体版本选择与安装 / 修复</h3>
         <div class="row" style="margin-bottom:12px;">
           <label><input type="radio" name="fontVariant" value="sarasa" checked /> <b>更纱黑体版（推荐）</b> — 高清双字重 Sarasa UI SC</label>
-          <label><input type="radio" name="fontVariant" value="original" /> <b>原版字体版</b> — 保留游戏原生字体，仍含全部 1219 融合修复</label>
+          <label><input type="radio" name="fontVariant" value="original" /> <b>原版字体版</b> — 保留游戏原生字体，仍含全部融合汉化与修复</label>
         </div>
         <div class="row">
-          <button class="btn btn-primary" id="btnApplyPatch">安装 / 修复 1219 融合补丁</button>
+          <button class="btn btn-primary" id="btnApplyPatch">安装 / 修复安全融合补丁</button>
           <button class="btn" id="btnApplyPatchNoPrice">仅安装汉化（不贴物价）</button>
           <button class="btn" id="btnPriceOnly">仅更新三项物价</button>
           <button class="btn btn-danger" id="btnCleanPrice">仅清除物价层（三表无损）</button>
@@ -241,7 +303,7 @@
     </section>
 
     <!-- 5. 过滤与 151 项音效 -->
-    <section class="page" id="page-filters">
+    <section class="page page-fill" id="page-filters">
       <div class="between" style="margin-bottom:14px;">
         <h2>5 档 AA 混合过滤器与 151 项四源语音</h2>
         <div class="row">
@@ -252,7 +314,7 @@
       <div class="card">
         <div class="row" style="justify-content:space-between;">
           <div>
-            <b>5 档说明：</b>AA_1 剧情开荒 · AA_2 异界起步 · AA_3 异界进阶 · AA_4 高效速刷 · AA_5 终局打宝（含剑心 1219 优化：6 词条出 RestEx、22 项 82+ 顶底、1–4 档静音武圣手套、0 条 A大语音）
+            <b>5 档说明：</b>AA_1 剧情开荒 · AA_2 异界起步 · AA_3 异界进阶 · AA_4 高效速刷 · AA_5 终局打宝（含剑心规则优化：6 词条出 RestEx、22 项 82+ 顶底、1–4 档静音武圣手套、0 条 A大语音）
           </div>
           <label><input type="checkbox" id="chkAutoSyncFilter" checked /> 每日同步自动联动过滤</label>
         </div>
@@ -270,7 +332,7 @@
         <div class="muted" id="paletteHint" style="margin-top:8px;"></div>
       </div>
 
-      <div class="card">
+      <div class="card card-fill">
         <div class="between" style="margin-bottom:10px;">
           <div class="pill-bar" id="sfxSourcePills">
             <span class="pill active" data-src="ALL">全部 (151)</span>
@@ -283,7 +345,7 @@
           <input type="text" id="txtSfxSearch" placeholder="搜索音效名（如 神圣石 / 崇高）..." style="width:230px;" />
         </div>
         <audio id="sfxPreviewPlayer" style="display:none;"></audio>
-        <div style="max-height:430px;overflow-y:auto;">
+        <div class="sfx-table-wrap">
           <table>
             <thead><tr><th>槽位文件</th><th>音源</th><th>音量</th><th>状态</th><th>试听 / 拖拽替换 / 恢复</th></tr></thead>
             <tbody id="sfxTableBody"></tbody>
@@ -460,6 +522,7 @@
   <div class="modal">
     <h2 style="margin-bottom:8px;">欢迎使用《POE2 全能助手 v3》首次运行向导</h2>
     <div id="wizardBody" style="margin:12px 0;"></div>
+    <div id="wizardDiagBox" class="wizard-diag-box" style="margin-top:12px;"></div>
     <div class="between" style="margin-top:16px;">
       <button class="btn" id="btnWizardDiag">测试 5 端点连通性</button>
       <button class="btn btn-primary" id="btnWizardDone">开始使用</button>

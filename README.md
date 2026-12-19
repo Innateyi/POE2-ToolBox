@@ -1,7 +1,7 @@
 # POE2 全能助手 v3.0.0（POE2-ToolBox）
 
 面向 **Path of Exile 2 国际服（Steam / Epic `Bundles2` 架构）** 的一体化、零封号风险、轻量化安全套件：
-**1219 双字体融合汉化 + 三项实时物价 + 5 档混合过滤器 & 151 项四源语音 + 原生桌面客户端 `POE2全能助手.exe` + 合体防崩 MV3 浏览器扩展**。
+**双字体安全融合汉化 + 三项实时物价 + 5 档混合过滤器 & 151 项四源语音 + 原生桌面客户端 `POE2全能助手.exe` + 合体防崩 MV3 浏览器扩展**。
 
 ---
 
@@ -117,7 +117,7 @@ POE2全能补丁工具箱/
 
 ## 快速上手与命令行
 
-- **桌面端推荐**：直接双击根目录 **`POE2全能助手.exe`**，按首次运行向导确认游戏目录、代理与热键后，即可在界面中一键安装 1219 双字体补丁、每日同步物价/过滤/151 音效，以及按 3 步引导加载 `extension/dist/` 浏览器扩展。
+- **桌面端推荐**：直接双击根目录 **`POE2全能助手.exe`**，按首次运行向导确认游戏目录、代理与热键后，即可在界面中一键安装安全融合双字体补丁、每日同步物价/过滤/151 音效，以及按 3 步引导加载 `extension/dist/` 浏览器扩展。
 - **命令行保底入口**：双击 `POE2补丁工具箱.bat`，或通过 `core/cli.py --json` 调用任意子命令（完整协议见 [docs/cli_protocol.md](docs/cli_protocol.md)）：
   - `--status` / `--self-check` / `--net-diag`
   - `--apply-patch [--font sarasa|original] [--no-prices]`
@@ -178,7 +178,7 @@ npx vitest run tests\unified-allinone-m3.test.ts tests\bookmark-transfer.test.ts
 .\runtime\python\poe_python.exe tests\run_unit_tests.py             # 20/20 PASS
 .\runtime\python\poe_python.exe core\filter_vendor\validate_filters.py  # 5/5 vivid 0 错 0 警
 powershell -ExecutionPolicy Bypass -File .\client\build.ps1 -OfflineOnly
-powershell -ExecutionPolicy Bypass -File .\client\tests\run_client_tests.ps1  # 21/21 PASS
+powershell -ExecutionPolicy Bypass -File .\client\tests\run_client_tests.ps1  # 23/23 PASS
 cd extension; npx vue-tsc --noEmit; node scripts\build-dist.mjs; npx vitest run
 powershell -ExecutionPolicy Bypass -File .\installer\build_installer.ps1
 ```
