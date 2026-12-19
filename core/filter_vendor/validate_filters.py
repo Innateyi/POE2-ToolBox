@@ -60,6 +60,7 @@ PRICED_CLASS_SUBSTRINGS: tuple[str, ...] = (
     "Map Fragment",
     "Breachstone",
     "Expedition Logbook",
+    "Tablet",
     "Support Gem",
     "Uncut Skill Gem",
     "Uncut Spirit Gem",
@@ -268,15 +269,20 @@ def simulate_drop_visual(blocks: list[Block], item: dict[str, Any]) -> tuple[str
 
 
 def _block_targets_priced_item(b: Block) -> bool:
-    """Return True if this Show block matches an item class that receives toolbox `[价格]` tags."""
+    """Return True if this Show block matches an item class/rarity that receives toolbox `[价格]` tags."""
     class_tokens: list[str] = []
     basetype_exact_tokens: list[str] = []
+    is_unique_rarity = False
     for c in b.conds:
         if c.startswith("Class "):
             class_tokens.extend(re.findall(r'"([^"]+)"', c))
         elif c.startswith("BaseType =="):
             basetype_exact_tokens.extend(re.findall(r'"([^"]+)"', c))
+        elif c.startswith("Rarity ") and "Unique" in c.split():
+            is_unique_rarity = True
 
+    if is_unique_rarity:
+        return True
     if not class_tokens:
         return False
     # Exclude explicit unpriced Stackable Currency items (Gold, Lab Keys, Wisdom Scrolls)

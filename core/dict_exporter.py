@@ -476,6 +476,7 @@ def export_trilingual_dictionary(
     extension_output_path: Path = DEFAULT_EXTENSION_DICT_OUTPUT,
     offline_trade_stats_en: Path | None = None,
     offline_trade_stats_tw: Path | None = None,
+    config_path: Path = config.CONFIG_PATH,
     proxy: str | None = None,
     no_proxy: bool = False,
 ) -> dict[str, Any]:
@@ -483,7 +484,11 @@ def export_trilingual_dictionary(
     Build the complete EN / zh-CN (1.0.0.5.3) / zh-TW (vanilla) trilingual dictionary
     and align CSD stat templates with official api/trade2/data/stats.
     """
-    gdir = Path(game_dir).resolve() if game_dir else config.resolve_or_detect_game_dir()
+    gdir = (
+        Path(game_dir).resolve()
+        if game_dir
+        else config.resolve_or_detect_game_dir(config_path=config_path, persist=False)
+    )
     if not gdir or not config.is_valid_poe2_bundles2_dir(gdir):
         raise FileNotFoundError(f"未找到有效 POE2 游戏目录（缺少 Bundles2\\_.index.bin）：{gdir}")
 

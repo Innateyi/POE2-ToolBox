@@ -313,7 +313,7 @@ def run_self_check(
             resolved_game = None
             explicit_game_invalid = True
     else:
-        resolved_game = config.resolve_or_detect_game_dir(config_path=config_path)
+        resolved_game = config.resolve_or_detect_game_dir(config_path=config_path, persist=False)
 
     game_check: dict[str, Any] = {"detected": False, "path": str(resolved_game) if resolved_game else None}
     if explicit_game_invalid:
@@ -338,7 +338,7 @@ def run_self_check(
         and (not explicit_game_invalid)
     )
     local_ver = updater.load_local_version()
-    upd_settings = updater.get_update_settings()
+    upd_settings = updater.get_update_settings(config_path=config_path)
     checks["toolbox"] = {
         "version": local_ver.get("toolbox_version"),
         "release_date": local_ver.get("release_date"),
@@ -1268,7 +1268,7 @@ def run_status(
         else:
             game_error = f"指定的游戏目录无效（未找到 Bundles2\\_.index.bin）：{game_dir}"
     else:
-        resolved_game = config.resolve_or_detect_game_dir(config_path=config_path)
+        resolved_game = config.resolve_or_detect_game_dir(config_path=config_path, persist=False)
 
     game_status: dict[str, Any] = {
         "detected": resolved_game is not None,
@@ -1391,6 +1391,7 @@ def run_status(
     local_ver = updater.load_local_version()
     dict_main = _inspect_dict_meta(config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json")
     dict_ext = _inspect_dict_meta(config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json")
+    dict_ext_runtime = _inspect_dict_meta(config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_runtime_i18n.json")
 
     return {
         "ok": game_error is None,
@@ -1406,6 +1407,7 @@ def run_status(
         "dictionary": {
             "assets": dict_main,
             "extension": dict_ext,
+            "extension_runtime": dict_ext_runtime,
         },
         "config": {
             "font_variant": cfg.get("font_variant", "sarasa"),
@@ -1416,6 +1418,8 @@ def run_status(
             "unique_min_listing_count": int(cfg.get("unique_min_listing_count", 3)),
             "unique_low_confidence_mode": str(cfg.get("unique_low_confidence_mode", "tilde")),
             "filter_auto_sync": bool(cfg.get("filter_auto_sync", True)),
+            "filter_palette": str(cfg.get("filter_palette", "vivid")),
+            "extension_sites": str(cfg.get("extension_sites", "trade2,poe_ninja,pobbin,poe2scout")),
             "proxy_mode": str(cfg.get("proxy_mode", "system")),
             "custom_proxy": str(cfg.get("custom_proxy", "")),
             "clipboard_sample_capture": bool(cfg.get("clipboard_sample_capture", False)),
@@ -1750,7 +1754,7 @@ def main(argv: list[str] | None = None) -> int:
                         cache_root=cache_root,
                         config_path=config_path,
                         apply_prices=apply_prices,
-                        install_system_font=(font_variant == "sarasa" and args.cache_root is None),
+                        install_system_font=(font_variant == "sarasa" and args.cache_root is None and args.data_dir is None),
                         version_info=ver,
                         proxy=args.proxy,
                         no_proxy=args.no_proxy,
@@ -1766,7 +1770,7 @@ def main(argv: list[str] | None = None) -> int:
                         reports_dir=reports_dir,
                         config_path=config_path,
                         apply_prices=apply_prices,
-                        install_system_font=(font_variant == "sarasa" and args.cache_root is None),
+                        install_system_font=(font_variant == "sarasa" and args.cache_root is None and args.data_dir is None),
                         proxy=args.proxy,
                         no_proxy=args.no_proxy,
                     )
@@ -1873,13 +1877,16 @@ def main(argv: list[str] | None = None) -> int:
         with _NdjsonEmitter(as_json=args.json, task="export_dict") as em:
             try:
                 em.progress(15, "正在从融合补丁与原版基线导出简/繁/英三语词典...")
-                out_dir = (cache_root / "i18n") if args.cache_root is not None else config.ASSETS_I18N_DIR
+                is_sandbox_dict = (args.cache_root is not None or args.data_dir is not None)
+                if not is_sandbox_dict and not updater.is_install_dir_writable(config.TOOLBOX_ROOT):
+                    raise PermissionError(f"无法将词典写入只读安装目录：{updater.INSTALL_DIR_READONLY_HINT}")
+                out_dir = (cache_root / "i18n") if is_sandbox_dict else config.ASSETS_I18N_DIR
                 out_path = out_dir / "poe2_trilingual_dict.json"
                 schema_path = out_dir / "poe2_trilingual_dict.schema.json"
                 match_path = reports_dir / "dict_stat_match.json"
                 ext_out = (
                     (cache_root / "extension_data" / "poe2_trilingual_dict.json")
-                    if args.cache_root is not None
+                    if is_sandbox_dict
                     else (config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json")
                 )
                 res = dict_exporter.export_trilingual_dictionary(
@@ -1889,6 +1896,7 @@ def main(argv: list[str] | None = None) -> int:
                     match_report_path=match_path,
                     sync_extension=bool(args.sync_extension),
                     extension_output_path=ext_out,
+                    config_path=config_path,
                     proxy=args.proxy,
                     no_proxy=args.no_proxy,
                 )
@@ -2144,6 +2152,7 @@ def main(argv: list[str] | None = None) -> int:
                     em.progress(75, "正在同步 GitHub Release 补丁底板并校验 SHA256...")
                     out["patch_bins_update"] = updater.apply_release_patch_bins_update(
                         chk,
+                        config_path=config_path,
                         repo_override=args.repo,
                         mirror_override=args.mirror,
                         proxy_override=eff_proxy,

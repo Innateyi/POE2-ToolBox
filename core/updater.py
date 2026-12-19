@@ -217,13 +217,21 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
     if len(parts) == 2 and parts[0].lower() == "docs" and low.endswith(".md"):
         return clean
 
-    if parts[0].lower() == "client" and len(parts) >= 3 and parts[1].lower() == "web":
-        if low.endswith((".html", ".css", ".js", ".json", ".svg", ".png")):
+    if parts[0].lower() == "client":
+        if len(parts) == 2 and parts[1].lower() in ("app_icon.ico", "app_icon_256.png"):
             return clean
+        if len(parts) >= 3 and parts[1].lower() == "web":
+            if low.endswith((".html", ".css", ".js", ".json", ".svg", ".png", ".webp")):
+                return clean
         return None
 
     if parts[0].lower() == "extension" and len(parts) >= 3 and parts[1].lower() == "dist":
-        if low.endswith((".json", ".js", ".css", ".html", ".png", ".svg", ".txt", ".md")):
+        if low.endswith((".json", ".js", ".css", ".html", ".png", ".svg", ".webp", ".txt", ".md")):
+            return clean
+        return None
+
+    if parts[0].lower() == "assets" and len(parts) >= 3 and parts[1].lower() == "icons":
+        if low.endswith((".svg", ".webp", ".png", ".json")):
             return clean
         return None
 
@@ -1073,6 +1081,8 @@ def rollback_last_self_update(
 ) -> dict[str, Any]:
     """将工具箱源码与规则库一键回滚到上一次自更新前的完整快照，并同步重置 updater_state。"""
     toolbox_root = Path(toolbox_root).resolve()
+    if not is_install_dir_writable(toolbox_root):
+        raise PermissionError(INSTALL_DIR_READONLY_HINT)
     rb_dir = _resolve_update_rollback_dir(cache_root, backup_root)
     meta_path = rb_dir / SELF_UPDATE_ROLLBACK_META
     if not meta_path.is_file():
@@ -1417,6 +1427,8 @@ def apply_release_patch_bins_update(
     严格校验文件大小与完整 SHA256 与 patch_meta.json 100% 一致后才原子落盘。
     """
     toolbox_root = Path(toolbox_root).resolve()
+    if not is_install_dir_writable(toolbox_root):
+        raise PermissionError(INSTALL_DIR_READONLY_HINT)
     release = check_result.get("release")
     remote_meta = check_result.get("remote_patch_meta")
     if not release or not remote_meta:

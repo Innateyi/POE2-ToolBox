@@ -41,9 +41,24 @@ def _env_path(key: str, default: Path | None = None) -> Path | None:
     return default
 
 
-REAL_GAME_DIR = _env_path("POE2_TEST_REAL_GAME_DIR")
-VANILLA_1217_DIR = _env_path("POE2_TEST_VANILLA_DIR", TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_0c")
-ADA_1_0_0C_DIR = _env_path("POE2_TEST_ADA_DIR", TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_0c")
+def _first_existing_dir(candidates: list[Path]) -> Path | None:
+    for cand in candidates:
+        if cand is not None and cand.is_dir():
+            return cand
+    return None
+
+
+REAL_GAME_DIR = _env_path("POE2_TEST_REAL_GAME_DIR") or _first_existing_dir([
+    Path(r"E:\Program Files\steam\steamapps\common\Path of Exile 2"),
+])
+VANILLA_1217_DIR = _env_path("POE2_TEST_VANILLA_DIR") or _first_existing_dir([
+    TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_0c",
+    TOOLBOX_ROOT / "backups" / "2026-12-17_182302_v1.0.0c_b27464856_首次基线",
+]) or (TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_0c")
+ADA_1_0_0C_DIR = _env_path("POE2_TEST_ADA_DIR") or _first_existing_dir([
+    TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_0c",
+    TOOLBOX_ROOT.parent / "补丁" / "1218" / "PathOfExile2" / "Bundles2",
+]) or (TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_0c")
 ORIG_FILES_DIR = _env_path("POE2_TEST_ORIG_FILES_DIR", TOOLBOX_ROOT / "tests" / "fixtures" / "orig_files")
 
 
@@ -142,6 +157,8 @@ def test_1_zero_env_dependency(sandbox_root: Path) -> str:
     assert bat_path.is_file(), f"缺少主入口：{bat_path}"
 
     # 剥离 PATH，只保留 Windows 系统核心目录（无任何外部 Python / .NET / PowerShell 工具）
+    # 隔离 POE2_DATA_DIR 到沙箱内部，确保绝不触碰真实 %LOCALAPPDATA%\POE2-ToolBox
+    t1_data = sandbox_root / "t1_data"
     stripped_env = {
         "SystemRoot": os.environ.get("SystemRoot", r"C:\Windows"),
         "COMSPEC": os.environ.get("COMSPEC", r"C:\Windows\System32\cmd.exe"),
@@ -150,6 +167,7 @@ def test_1_zero_env_dependency(sandbox_root: Path) -> str:
         "TMP": str(sandbox_root),
         "LOCALAPPDATA": os.environ.get("LOCALAPPDATA", ""),
         "USERPROFILE": os.environ.get("USERPROFILE", ""),
+        "POE2_DATA_DIR": str(t1_data),
         "PATH": r"C:\Windows\System32;C:\Windows",
     }
 

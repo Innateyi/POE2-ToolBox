@@ -1268,10 +1268,126 @@ def test_18_installed_layout_and_installer_assets(tmp: Path) -> str:
     return "默认数据目录 %LOCALAPPDATA%/POE2-ToolBox 布局、--data-dir 沙箱解析、updater 回滚目录 cache/update_rollback 与只读安装目录提示、ISS 默认 E:\\Program Files\\POE2-ToolBox + 卸载保留数据 + UTF-8 BOM 中文语言 + 白名单自检脚本全通过"
 
 
+# =============================================================================
+# 19. [Audit] M1 沙箱隔离 / 只读不写盘 / Updater 预检与白名单 / 暗金碑牌价格配色可读性
+# =============================================================================
+def test_19_deep_audit_m1_and_palette_regressions(tmp: Path) -> str:
+    import inspect
+    from core import dict_exporter
+    from core.filter_vendor import validate_filters
+
+    # 19A. M1-03: read-only --status & --self-check MUST NOT create config.json inside sandbox
+    ro_data = tmp / "ro_status_data"
+    st = cli.run_status(
+        game_dir=None,
+        filter_dir=tmp / "ro_filters",
+        cache_root=ro_data / "cache",
+        backup_root=ro_data / "backups",
+        config_path=ro_data / "config.json",
+    )
+    assert not (ro_data / "config.json").exists(), "只读 run_status 不应自动创建 config.json"
+    assert "filter_palette" in (st.get("config") or {}), "run_status.config 缺少 filter_palette"
+    assert "extension_sites" in (st.get("config") or {}), "run_status.config 缺少 extension_sites"
+    assert "extension_runtime" in (st.get("dictionary") or {}), "run_status.dictionary 缺少 extension_runtime"
+
+    sc_data = tmp / "ro_sc_data"
+    sc = cli.run_self_check(
+        game_dir=None,
+        filter_dir=tmp / "ro_sc_filters",
+        cache_root=sc_data / "cache",
+        config_path=sc_data / "config.json",
+        auto_fix_system_font=False,
+    )
+    assert sc["ok"] is True, f"run_self_check 异常: {sc}"
+    assert not (sc_data / "config.json").exists(), "只读 run_self_check 不应自动创建 config.json"
+
+    # config.detect_legacy_config accepts config_path
+    sig_legacy = inspect.signature(config.detect_legacy_config)
+    assert "config_path" in sig_legacy.parameters, "detect_legacy_config 必须支持 config_path 参数"
+    sig_resolve = inspect.signature(config.resolve_or_detect_game_dir)
+    assert "persist" in sig_resolve.parameters, "resolve_or_detect_game_dir 必须支持 persist 参数"
+
+    # 19B. M1-01 & M1-02: --data-dir isolation in cli.py + config_path in dict_exporter
+    sig_dict = inspect.signature(dict_exporter.export_trilingual_dictionary)
+    assert "config_path" in sig_dict.parameters, "export_trilingual_dictionary 必须接受 config_path"
+    cli_src = (TOOLBOX_ROOT / "core" / "cli.py").read_text(encoding="utf-8")
+    assert "args.cache_root is None and args.data_dir is None" in cli_src, "cli.py --apply-patch 必须对 --data-dir 禁用系统字体写入"
+    assert "args.cache_root is not None or args.data_dir is not None" in cli_src, "cli.py --export-dict 必须对 --data-dir 隔离输出目录"
+
+    # 19C. M1-04: updater whitelist (.webp / assets/icons / client/app_icon) & read-only precheck
+    for ok_path in (
+        "assets/icons/icon_manifest.json",
+        "assets/icons/game/poe2-divine.webp",
+        "assets/icons/nav/overview.svg",
+        "assets/icons/brand/logo.svg",
+        "extension/dist/json/game-icons/poe2-divine.webp",
+        "client/app_icon.ico",
+        "client/app_icon_256.png",
+    ):
+        assert updater.normalize_allowed_update_path(ok_path) == ok_path, f"自更新白名单误拒合法路径: {ok_path}"
+    for bad_path in (
+        "config.json",
+        "metadata/items/currency/divine.it",
+        "shaders/post.hlsl",
+        "assets/icons/../../evil.py",
+    ):
+        try:
+            res = updater.normalize_allowed_update_path(bad_path)
+            assert res is None, f"自更新白名单误放行危险路径: {bad_path} -> {res}"
+        except updater.UpdateValidationError:
+            pass
+
+    # rollback_last_self_update & apply_release_patch_bins_update must reject non-writable toolbox_root
+    ro_tb = tmp / "nonexistent_ro_toolbox"
+    try:
+        updater.rollback_last_self_update(toolbox_root=ro_tb, cache_root=tmp / "u_cache")
+        raise AssertionError("rollback_last_self_update 应对不可写安装目录抛 PermissionError")
+    except PermissionError as exc:
+        assert "管理员" in str(exc), str(exc)
+
+    try:
+        updater.apply_release_patch_bins_update(
+            {"release": {"assets": {}}, "remote_patch_meta": {"game_version": "1.0.0c", "files": {}}},
+            toolbox_root=ro_tb,
+            config_path=tmp / "u_cfg.json",
+        )
+        raise AssertionError("apply_release_patch_bins_update 应对不可写安装目录抛 PermissionError")
+    except PermissionError as exc:
+        assert "管理员" in str(exc), str(exc)
+
+    # 19D. M4-01: Uniques & Tablets receive `[价格]` tags and MUST be high-contrast in vivid & velvet
+    cfg_f = json.loads((config.ASSETS_FILTER_DIR / "filter_config.json").read_text(encoding="utf-8"))
+    for pname in ("vivid", "velvet"):
+        pal = cfg_f["palettes"][pname]
+        for sk in ("t0_unique", "t1_unique_high", "t2_unique_mid", "t3_unique", "t1_tablet_unique", "t2_tablet"):
+            st_obj = pal[sk]
+            assert st_obj.get("priced_safe") is True, f"{pname}.{sk} 必须标记 priced_safe=True"
+            bg = tuple(int(x) for x in str(st_obj["bg"]).split()[:3])
+            wcr = validate_filters.wcag_contrast((255, 255, 255), bg)
+            rcr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["rare"], bg)
+            assert wcr >= 4.5, f"{pname}.{sk} 白字对比度不足: {wcr:.2f} (bg={bg})"
+            assert rcr >= 4.5, f"{pname}.{sk} 亮黄[价格]对比度不足: {rcr:.2f} (bg={bg})"
+            pt = str(st_obj.get("price_tier") or "")
+            if pt == "t1":
+                ccr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["cold"], bg)
+                pcr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["prophecy"], bg)
+                assert ccr >= 4.0 and pcr >= 2.2, f"{pname}.{sk} T1 价格对比度不足: cold={ccr:.2f}, proph={pcr:.2f}"
+            elif pt == "t2":
+                ccr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["cold"], bg)
+                assert ccr >= 3.5, f"{pname}.{sk} T2 冰蓝[价格]对比度不足: cold={ccr:.2f}"
+
+    blk_u = validate_filters.Block(line_no=1, action="Show", title="T0 Unique", conds=["Rarity Unique"])
+    blk_t = validate_filters.Block(line_no=2, action="Show", title="Tablet", conds=['Class "Tablet"'])
+    assert validate_filters._block_targets_priced_item(blk_u), "validate_filters 必须将 Rarity Unique 纳入可定价校验"
+    assert validate_filters._block_targets_priced_item(blk_t), "validate_filters 必须将 Tablet 纳入可定价校验"
+
+    return "只读 status/self-check 零写盘、--data-dir 全沙箱隔离、updater 只读预检与 webp/icons 白名单、暗金/碑牌 5 色价格标签对比度全达标"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (18 项)")
+    print("POE2 全能助手 —— 单元测试套件 (19 项)")
     print("=" * 78)
 
     tests = [
@@ -1293,6 +1409,7 @@ def main() -> int:
         ("16. 三语词典 JSON Schema 与 >=95% stats 对齐门禁", test_16_trilingual_dict_schema_and_stat_gate),
         ("17. [V3] vivid 鲜艳高亮 v4.0 / velvet 双调色板对比度边框审计与双方案生成校验", test_17_vivid_v4_palettes_and_dual_build),
         ("18. [V4] 纯安装版数据目录分离 / 自更新回滚目录 / Inno Setup 安装工程与白名单脚本", test_18_installed_layout_and_installer_assets),
+        ("19. [Audit] M1 沙箱隔离 / 只读不写盘 / Updater 预检白名单 / 暗金碑牌价格对比度", test_19_deep_audit_m1_and_palette_regressions),
     ]
 
     passed = 0

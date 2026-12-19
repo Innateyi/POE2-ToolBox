@@ -99,10 +99,10 @@ CONFIG_PATH: Path = DATA_DIR / "config.json"
 LEGACY_PORTABLE_CONFIG_PATH: Path = TOOLBOX_ROOT / "config.json"
 
 
-def detect_legacy_config() -> Path | None:
-    """探测程序安装目录中是否残留旧便携版 config.json（仅只读探测，不自动写入）。"""
+def detect_legacy_config(config_path: Path = CONFIG_PATH) -> Path | None:
+    """探测程序安装目录中是否残留旧安装 config.json（仅只读探测，不自动写入）。"""
     legacy = LEGACY_PORTABLE_CONFIG_PATH
-    if legacy.is_file() and not CONFIG_PATH.is_file():
+    if legacy.is_file() and not Path(config_path).is_file():
         return legacy
     return None
 
@@ -434,7 +434,7 @@ def detect_game_directories(saved_path: str | None = None) -> list[dict[str, str
     return candidates
 
 
-def resolve_or_detect_game_dir(config_path: Path = CONFIG_PATH) -> Path | None:
+def resolve_or_detect_game_dir(config_path: Path = CONFIG_PATH, *, persist: bool = True) -> Path | None:
     cfg = load_config(config_path)
     saved = cfg.get("game_dir")
     if is_valid_poe2_bundles2_dir(saved):
@@ -442,8 +442,9 @@ def resolve_or_detect_game_dir(config_path: Path = CONFIG_PATH) -> Path | None:
     cands = detect_game_directories()
     if cands:
         found = Path(cands[0]["path"]).resolve()
-        cfg["game_dir"] = str(found)
-        save_config(cfg, config_path)
+        if persist:
+            cfg["game_dir"] = str(found)
+            save_config(cfg, config_path)
         return found
     return None
 
