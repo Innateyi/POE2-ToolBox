@@ -19,7 +19,7 @@ import {
   type SidebarModuleId,
   type SidebarPaneTabId,
 } from '@/utils/sidebar-modules';
-import type { SidebarNavTab } from './layout/SidebarNavRail.vue';
+import type { SidebarNavTab } from './layout/sidebar-nav-tab';
 
 interface SidebarModulePresentation {
   readonly icon: Component;

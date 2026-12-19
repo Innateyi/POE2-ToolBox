@@ -11,6 +11,7 @@ import {
 } from '@/src/i18n/translator-core';
 import { attachTrade2ChineseSearchHelper } from '@/src/i18n/trade2-search-helper';
 import { attachPoeNinjaEnhancer } from '@/src/i18n/poe-ninja-enhancer';
+import { extensionMessaging } from '@/utils/extension-protocol';
 
 const RUNTIME_DICT_PATH = 'data/poe2_runtime_i18n.json';
 const RUNTIME_DICT_MAX_BYTES = 3 * 1024 * 1024;
@@ -35,21 +36,15 @@ function mergeSettings(raw: unknown): UnifiedI18nSettings {
   };
 }
 
-/** Legacy fallback: ask background to return the full dictionary (kept for backward compatibility with old dist builds). */
+/** Typed messenger fallback: ask background to return the local runtime dictionary if fetch is blocked. */
 async function fetchDictFromBackground(): Promise<TrilingualDictRaw | null> {
-  return new Promise((resolve) => {
-    try {
-      chrome.runtime.sendMessage({ type: 'poe2AllInOne:getTrilingualDict' }, (resp: { ok?: boolean; dict?: unknown } | undefined) => {
-        if (chrome.runtime.lastError || !resp || !resp.ok || !resp.dict) {
-          resolve(null);
-          return;
-        }
-        resolve(resp.dict as TrilingualDictRaw);
-      });
-    } catch {
-      resolve(null);
-    }
-  });
+  try {
+    const resp = await extensionMessaging.sendMessage('poe2AllInOne:getTrilingualDict', undefined);
+    if (!resp || !resp.ok || !resp.dict) return null;
+    return resp.dict as TrilingualDictRaw;
+  } catch {
+    return null;
+  }
 }
 
 /** In-memory singleton: compact runtime dictionary is fetched directly via extension URL (no 9.2 MB IPC message). */
@@ -130,7 +125,7 @@ export default defineContentScript({
     'https://*.pathofexile2.com/trade*',
     'https://*.pathofexile2.com/*/trade*',
     'https://*.pathofexile.tw/trade2*',
-    'https://poe.ninja/poe2*',
+    'https://poe.ninja/*',
     'https://pobb.in/*',
     'https://poe2scout.com/*',
     'https://maxroll.gg/poe2*',

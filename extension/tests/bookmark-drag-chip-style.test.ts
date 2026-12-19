@@ -39,20 +39,13 @@ describe('folder drag chip styles', () => {
   });
 });
 
-describe('offscreen folder card skipping', () => {
+describe('offscreen folder card skipping (anti-Blink-crash policy)', () => {
   const compiled = compileStyles('components/sidebar/BookmarkFolderNode.vue');
 
-  it('skips offscreen cards only while dragging or armed so their real heights are remembered first', () => {
-    // 平時不跳過：從未排版過的卡片只能用 120px 估計值，捲動高度和位置會失準
-    const rules = [...compiled.matchAll(/([^{}]+)\{([^}]*content-visibility:[^}]*)\}/g)];
-    expect(rules.length).toBeGreaterThan(0);
-    for (const [, selector] of rules) {
-      expect(selector.replace(/\s+/g, ' ')).toContain(
-        '.bookmark-pane:is(.is-dragging, .is-drag-armed) .group-container',
-      );
-    }
-    expect(compiled).toMatch(
-      /\.group-container\[data-v-test\]\s*\{\s*contain-intrinsic-size: auto 120px;/,
-    );
+  it('forbids content-visibility: auto and contain-intrinsic-* to prevent Chromium compositor OOM/crashes', () => {
+    // POE2 All-In-One anti-crash gate: zero content-visibility: auto and zero contain-intrinsic-* in active CSS rules
+    const activeCss = compiled.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(activeCss).not.toMatch(/content-visibility\s*:\s*auto/i);
+    expect(activeCss).not.toMatch(/contain-intrinsic-/i);
   });
 });

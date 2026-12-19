@@ -206,41 +206,49 @@ export default defineBackground(() => {
     void liveSearchCoordinator.handleTabUpdated(tabId, changeInfo, tab);
   });
 
-  // Unified Single-Engine Trilingual Dictionary cache (loaded once from local dist/data/poe2_trilingual_dict.json)
+  // Unified Single-Engine Trilingual Dictionary cache (prefer compact <=3MB runtime dict, fallback to full dict)
+  // Registered strictly via typed extensionMessaging (no raw runtime message listeners).
   let cachedTrilingualDict: any = null;
   const loadLocalTrilingualDict = async () => {
     if (cachedTrilingualDict) return cachedTrilingualDict;
-    const url = chrome.runtime.getURL('data/poe2_trilingual_dict.json');
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    cachedTrilingualDict = await resp.json();
-    return cachedTrilingualDict;
+    for (const rel of ['data/poe2_runtime_i18n.json', 'data/poe2_trilingual_dict.json']) {
+      try {
+        const resp = await fetch(chrome.runtime.getURL(rel));
+        if (resp.ok) {
+          cachedTrilingualDict = await resp.json();
+          return cachedTrilingualDict;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+    throw new Error('Missing local trilingual dictionary in extension/dist/data/');
   };
 
-  chrome.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: (res: any) => void) => {
-    if (!message || typeof message !== 'object') return false;
-    if (message.type === 'poe2AllInOne:getTrilingualDict') {
-      void loadLocalTrilingualDict()
-        .then((dict) => sendResponse({ ok: true, dict }))
-        .catch((err) => sendResponse({ ok: false, error: String(err) }));
-      return true;
+  extensionMessaging.onMessage('poe2AllInOne:getTrilingualDict', async () => {
+    try {
+      const dict = await loadLocalTrilingualDict();
+      return { ok: true, dict };
+    } catch (err) {
+      return { ok: false, error: String(err) };
     }
-    if (message.type === 'poe2AllInOne:getTrilingualDictMeta') {
-      void loadLocalTrilingualDict()
-        .then((dict) =>
-          sendResponse({
-            ok: true,
-            meta: {
-              schema_version: dict.schema_version,
-              game_version: dict.game_version,
-              buildid: dict.buildid,
-              generated_at: dict.generated_at,
-            },
-          }),
-        )
-        .catch((err) => sendResponse({ ok: false, error: String(err) }));
-      return true;
+  });
+
+  extensionMessaging.onMessage('poe2AllInOne:getTrilingualDictMeta', async () => {
+    try {
+      const dict = await loadLocalTrilingualDict();
+      return {
+        ok: true,
+        meta: {
+          schema_version: dict.schema_version,
+          game_version: dict.game_version,
+          buildid: dict.buildid,
+          generated_at: dict.generated_at,
+          runtime_compact: Boolean(dict.runtime_compact),
+        },
+      };
+    } catch (err) {
+      return { ok: false, error: String(err) };
     }
-    return false;
   });
 });

@@ -5,6 +5,7 @@ import {
   type TranslationMode,
   type UnifiedI18nSettings,
 } from '@/src/i18n/translator-core';
+import { extensionMessaging } from '@/utils/extension-protocol';
 
 const SITE_IDS: SiteId[] = [
   'trade2',
@@ -32,15 +33,19 @@ async function init() {
   const cnInp = document.getElementById('chkTrade2CnInput') as HTMLInputElement | null;
   if (cnInp) cnInp.checked = raw.trade2ChineseInput !== false;
 
-  chrome.runtime.sendMessage({ type: 'poe2AllInOne:getTrilingualDictMeta' }, (resp: { ok?: boolean; meta?: { game_version?: string; buildid?: string; generated_at?: string } } | undefined) => {
-    const metaEl = document.getElementById('dictMeta');
-    if (!metaEl) return;
-    if (resp && resp.ok && resp.meta) {
-      metaEl.textContent = `已加载本地三语词典：game=${resp.meta.game_version || '1.0.0c'} | buildid=${resp.meta.buildid || ''} | 更新时间=${resp.meta.generated_at || ''}`;
-    } else {
+  const metaEl = document.getElementById('dictMeta');
+  if (metaEl) {
+    try {
+      const resp = await extensionMessaging.sendMessage('poe2AllInOne:getTrilingualDictMeta', undefined);
+      if (resp && resp.ok && resp.meta) {
+        metaEl.textContent = `已加载本地三语词典：game=${resp.meta.game_version || '1.0.0c'} | buildid=${resp.meta.buildid || ''} | 更新时间=${resp.meta.generated_at || ''}`;
+      } else {
+        metaEl.textContent = '尚未加载词库，请在桌面客户端「浏览器扩展中心」点击「导出并同步词库到扩展」后刷新扩展。';
+      }
+    } catch {
       metaEl.textContent = '尚未加载词库，请在桌面客户端「浏览器扩展中心」点击「导出并同步词库到扩展」后刷新扩展。';
     }
-  });
+  }
 
   const btn = document.getElementById('btnSave');
   btn?.addEventListener('click', async () => {

@@ -119,6 +119,24 @@ export interface ExtensionProtocolMap {
   'marketAnalytics:change': (change: MarketAnalyticsChange) => void;
   /** 開啟或切換到市集統計頁 */
   'marketAnalytics:openPage': () => boolean;
+  /** POE2 全能助手统一三语词典元信息 */
+  'poe2AllInOne:getTrilingualDictMeta': () => {
+    ok: boolean;
+    meta?: {
+      schema_version?: number;
+      game_version?: string;
+      buildid?: string;
+      generated_at?: string;
+      runtime_compact?: boolean;
+    };
+    error?: string;
+  };
+  /** POE2 全能助手统一三语运行词典（轻量版优先） */
+  'poe2AllInOne:getTrilingualDict': () => {
+    ok: boolean;
+    dict?: unknown;
+    error?: string;
+  };
 }
 
 export const extensionMessaging = defineExtensionMessaging<ExtensionProtocolMap>();

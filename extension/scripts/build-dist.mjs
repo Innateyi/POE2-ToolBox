@@ -164,7 +164,92 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-const manifest = JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'manifest.json'), 'utf8'));
+// Post-process extension/dist/manifest.json:
+// 1. Strip unrelated regional domains (qq.com / kakaogames.com) from content_scripts & web_accessible_resources
+// 2. Deduplicate repeated matches (e.g. WXT's repeated *://*.pathofexile2.com/* in content-scripts/content.css)
+// 3. Enforce closed-loop MV3 manifest audit: web_accessible_resources <-> content_scripts <-> host_permissions
+const manifestPath = path.join(DIST_DIR, 'manifest.json');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const BANNED_DOMAIN_RE = /(?:poe\.game\.qq\.com|kakaogames\.com)/i;
+
+const cleanMatchList = (arr) => {
+  const seen = new Set();
+  const out = [];
+  for (const item of Array.isArray(arr) ? arr : []) {
+    if (typeof item !== 'string' || BANNED_DOMAIN_RE.test(item)) continue;
+    if (!seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+};
+
+if (Array.isArray(manifest.host_permissions)) {
+  manifest.host_permissions = cleanMatchList(manifest.host_permissions);
+}
+if (Array.isArray(manifest.content_scripts)) {
+  manifest.content_scripts = manifest.content_scripts
+    .map((cs) => {
+      const next = { ...cs, matches: cleanMatchList(cs.matches) };
+      if (Array.isArray(cs.exclude_matches)) {
+        next.exclude_matches = cleanMatchList(cs.exclude_matches);
+      }
+      return next;
+    })
+    .filter((cs) => cs.matches.length > 0);
+}
+if (Array.isArray(manifest.web_accessible_resources)) {
+  manifest.web_accessible_resources = manifest.web_accessible_resources
+    .map((war) => ({
+      ...war,
+      resources: Array.from(new Set(Array.isArray(war.resources) ? war.resources : [])),
+      matches: cleanMatchList(war.matches),
+    }))
+    .filter((war) => war.resources.length > 0 && war.matches.length > 0);
+}
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+// Closed-loop manifest gate
+const rawManifestText = fs.readFileSync(manifestPath, 'utf8');
+if (BANNED_DOMAIN_RE.test(rawManifestText)) {
+  throw new Error('[M3 Build FAIL] Unrelated domain (qq.com/kakaogames.com) still present in dist/manifest.json');
+}
+const warList = Array.isArray(manifest.web_accessible_resources) ? manifest.web_accessible_resources : [];
+const runtimeWar = warList.find(
+  (w) => Array.isArray(w.resources) && w.resources.includes('data/poe2_runtime_i18n.json'),
+);
+if (!runtimeWar) {
+  throw new Error('[M3 Build FAIL] dist/manifest.json web_accessible_resources missing data/poe2_runtime_i18n.json');
+}
+const unifiedCs = (manifest.content_scripts || []).find(
+  (cs) => Array.isArray(cs.js) && cs.js.some((j) => j.includes('unified-i18n')),
+);
+if (!unifiedCs) {
+  throw new Error('[M3 Build FAIL] dist/manifest.json missing unified-i18n content script');
+}
+const extractHost = (pattern) => {
+  const m = String(pattern || '').match(/^(?:\*|https?):\/\/(?:\*\.)?([^/*]+)/i);
+  return m ? m[1].toLowerCase() : '';
+};
+const hostPermSet = new Set((manifest.host_permissions || []).map(extractHost));
+const warHostSet = new Set((runtimeWar.matches || []).map(extractHost));
+for (const pat of unifiedCs.matches || []) {
+  const h = extractHost(pat);
+  if (!h) continue;
+  if (!hostPermSet.has(h)) {
+    throw new Error(`[M3 Build FAIL] unified-i18n match host "${h}" (${pat}) missing from host_permissions`);
+  }
+  if (!warHostSet.has(h)) {
+    throw new Error(`[M3 Build FAIL] unified-i18n match host "${h}" (${pat}) missing from data/poe2_runtime_i18n.json web_accessible_resources.matches`);
+  }
+}
+for (const w of warList) {
+  if (new Set(w.matches || []).size !== (w.matches || []).length) {
+    throw new Error(`[M3 Build FAIL] Duplicate matches in web_accessible_resources for ${JSON.stringify(w.resources)}`);
+  }
+}
+
 console.log(
-  `[M3 Build OK] MV${manifest.manifest_version} built to extension/dist/ (${distFiles.length} code/style files scanned, 0 content-visibility:auto hits).`,
+  `[M3 Build OK] MV${manifest.manifest_version} built to extension/dist/ (${distFiles.length} code/style files scanned, 0 content-visibility:auto hits, WAR/host_permissions/content_scripts 100% closed-loop).`,
 );

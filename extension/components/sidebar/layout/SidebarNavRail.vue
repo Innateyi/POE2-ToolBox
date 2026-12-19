@@ -1,13 +1,5 @@
 <script lang="ts">
-import type { Component } from 'vue';
-
-export interface SidebarNavTab {
-  id: string;
-  readonly name: string;
-  icon: Component;
-}
-
-export type LiveSearchPrimaryTab = 'connections' | 'pinned-items' | 'console-settings';
+export type { LiveSearchPrimaryTab, SidebarNavTab } from './sidebar-nav-tab';
 </script>
 
 <script setup lang="ts">
@@ -25,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { t } from '@/utils/i18n';
 import type { TradePageRole } from '@/utils/live-search-contract';
+import type { LiveSearchPrimaryTab, SidebarNavTab } from './sidebar-nav-tab';
 import { computeVisibleUpperCount } from './nav-rail-overflow';
 
 const props = withDefaults(

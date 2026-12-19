@@ -644,22 +644,14 @@ describe('useSidebarGeometry drag token deferral', () => {
   });
 });
 
-describe('injectCustomStyles offscreen result virtualization', () => {
-  it('injects offscreen content-visibility virtualization for official result rows excluding page-guide mock', () => {
+describe('injectCustomStyles offscreen result safety (anti-Blink-crash policy)', () => {
+  it('avoids content-visibility: auto and contain-intrinsic-* on official result rows', () => {
     document.getElementById('poexd-custom-style')?.remove();
     injectCustomStyles();
     const customStyle = document.getElementById('poexd-custom-style') as HTMLStyleElement;
     expect(customStyle).not.toBeNull();
-    expect(customStyle.textContent).toContain(
-      `${TRADE_ROOT_SELECTOR} .results:not([data-poexd-guide-mock]) .resultset > .row`,
-    );
-    expect(customStyle.textContent).toContain('content-visibility: auto !important;');
-    expect(customStyle.textContent).toContain(
-      'contain-intrinsic-block-size: auto 280px !important;',
-    );
-    expect(customStyle.textContent).toContain(
-      'contain-intrinsic-block-size: auto 81px !important;',
-    );
+    expect(customStyle.textContent).not.toMatch(/content-visibility\s*:\s*auto/i);
+    expect(customStyle.textContent).not.toMatch(/contain-intrinsic-/i);
     customStyle.remove();
   });
 });

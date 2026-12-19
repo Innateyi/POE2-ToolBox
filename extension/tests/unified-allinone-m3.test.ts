@@ -313,4 +313,81 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     root.remove();
     engine.skipFormsAndCode = false;
   });
+
+  it('7. [Audit] MV3 manifest closed-loop WAR/host_permissions/content_scripts, compact runtime i18n completeness, and MAIN-world PoE2 yield', () => {
+    const manifestPath = path.join(DIST_DIR, 'manifest.json');
+    const rawManifest = fs.readFileSync(manifestPath, 'utf8');
+    const m = JSON.parse(rawManifest) as {
+      manifest_version: number;
+      host_permissions?: string[];
+      content_scripts?: Array<{ js?: string[]; matches?: string[] }>;
+      web_accessible_resources?: Array<{ resources?: string[]; matches?: string[] }>;
+      content_security_policy?: unknown;
+    };
+
+    expect(m.manifest_version).toBe(3);
+    // No unrelated CN/KR regional domains anywhere in manifest.json
+    expect(rawManifest).not.toMatch(/poe\.game\.qq\.com|kakaogames\.com/i);
+    // CSP never relaxed with unsafe-eval
+    expect(JSON.stringify(m.content_security_policy || {})).not.toContain('unsafe-eval');
+
+    const warList = m.web_accessible_resources || [];
+    // No duplicate matches inside any WAR entry (fixes 11x duplicate pathofexile2.com)
+    for (const w of warList) {
+      const matches = w.matches || [];
+      expect(new Set(matches).size).toBe(matches.length);
+    }
+
+    // data/poe2_runtime_i18n.json & data/poe2_trilingual_dict.json MUST be declared in WAR and exist on disk
+    const dataWar = warList.find((w) => (w.resources || []).includes('data/poe2_runtime_i18n.json'));
+    expect(dataWar).toBeTruthy();
+    expect(dataWar?.resources).toContain('data/poe2_trilingual_dict.json');
+    const runtimePath = path.join(DIST_DIR, 'data', 'poe2_runtime_i18n.json');
+    expect(fs.existsSync(runtimePath)).toBe(true);
+    const runtimeBuf = fs.readFileSync(runtimePath);
+    expect(runtimeBuf.byteLength).toBeGreaterThan(500_000);
+    expect(runtimeBuf.byteLength).toBeLessThanOrEqual(3 * 1024 * 1024);
+
+    // Closed-loop check: every host in unified-i18n content_scripts.matches is covered by BOTH host_permissions AND dataWar.matches
+    const unifiedCs = (m.content_scripts || []).find((cs) => (cs.js || []).some((j) => j.includes('unified-i18n')));
+    expect(unifiedCs).toBeTruthy();
+    const extractHost = (pat: string): string => {
+      const mm = pat.match(/^(?:\*|https?):\/\/(?:\*\.)?([^/*]+)/i);
+      return mm ? mm[1].toLowerCase() : '';
+    };
+    const hostPerms = new Set((m.host_permissions || []).map(extractHost));
+    const warHosts = new Set((dataWar?.matches || []).map(extractHost));
+    for (const pat of unifiedCs?.matches || []) {
+      const h = extractHost(pat);
+      expect(hostPerms.has(h), `host_permissions missing ${h}`).toBe(true);
+      expect(warHosts.has(h), `data WAR matches missing ${h}`).toBe(true);
+    }
+    // SPA support for poe.ninja: match https://poe.ninja/* so root -> /poe2 navigation mounts without reload
+    expect(unifiedCs?.matches).toContain('https://poe.ninja/*');
+
+    // Compact runtime i18n dictionary preserves all categories & translates CN/TW/EN/stats/pinyin losslessly
+    const runtimeRaw = JSON.parse(runtimeBuf.toString('utf8')) as TrilingualDictRaw & {
+      runtime_compact?: boolean;
+      counts?: Record<string, number>;
+    };
+    expect(runtimeRaw.runtime_compact).toBe(true);
+    expect((runtimeRaw.counts?.base_items || 0)).toBeGreaterThan(1000);
+    expect((runtimeRaw.counts?.uniques || 0)).toBeGreaterThan(300);
+    expect((runtimeRaw.counts?.skills || 0)).toBeGreaterThan(200);
+    expect((runtimeRaw.counts?.trade_stats_compact || 0)).toBeGreaterThan(5000);
+    const runtimeEngine = new UnifiedTranslatorEngine(runtimeRaw);
+    expect(runtimeEngine.translateText('Divine Orb', 'zh_cn')).toBe('神圣石');
+    expect(runtimeEngine.translateText('Divine Orb', 'zh_tw')).toBe('神聖石');
+    expect(runtimeEngine.translateText('Headhunter', 'zh_cn')).toBe('猎首');
+    expect(runtimeEngine.translateText('+110 to maximum Life', 'zh_cn')).toContain('生命上限');
+    expect(runtimeEngine.search('ls', 10).some((c) => c.en === 'Headhunter')).toBe(true);
+
+    // M3-02: MAIN-world market-translation-main.content.ts MUST yield on PoE2 /trade2 & pathofexile2.com
+    const mainScriptSrc = fs.readFileSync(
+      path.join(EXT_ROOT, 'entrypoints', 'market-translation-main.content.ts'),
+      'utf8',
+    );
+    expect(mainScriptSrc).toContain('/trade2');
+    expect(mainScriptSrc).toContain('pathofexile2.com');
+  });
 });

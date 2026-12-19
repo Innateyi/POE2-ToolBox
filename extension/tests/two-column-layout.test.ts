@@ -220,13 +220,12 @@ describe('createTwoColumnLayoutController', () => {
     // Host-native controls do NOT follow PoeXD light/dark sidebar themes
     expect(css).not.toContain('var(--card');
     expect(css).not.toContain('var(--primary');
-    // Scroll performance invariants: no backdrop-filter blur, no container-type, no will-change layer spikes, and offscreen row virtualization
+    // Scroll performance & anti-Blink-crash invariants: no backdrop-filter, container-type, will-change, content-visibility:auto, or contain-intrinsic-*
     expect(css).not.toContain('backdrop-filter');
     expect(css).not.toContain('container-type');
     expect(css).not.toContain('will-change: scroll-position');
-    expect(css).toContain('content-visibility: auto !important;');
-    expect(css).toContain('contain-intrinsic-block-size: auto 280px !important;');
-    expect(css).toContain('contain-intrinsic-block-size: auto 81px !important;');
+    expect(css).not.toMatch(/content-visibility\s*:\s*auto/i);
+    expect(css).not.toMatch(/contain-intrinsic-/i);
     expect(css).toContain('scroll-margin-top: 52px !important;');
     expect(css).toContain('overscroll-behavior: contain !important;');
     expect(css).toContain('contain: paint !important;');

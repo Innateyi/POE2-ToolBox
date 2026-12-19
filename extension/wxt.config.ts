@@ -44,9 +44,21 @@ const TRADE_SITE_MATCHES = [
   '*://*.pathofexile.com/*',
   '*://*.pathofexile2.com/*',
   '*://*.pathofexile.tw/*',
-  '*://poe.game.qq.com/*',
-  '*://poe.kakaogames.com/*',
-  '*://poe2.kakaogames.com/*',
+];
+
+const UNIFIED_I18N_WAR_MATCHES = [
+  '*://*.pathofexile.com/*',
+  '*://*.pathofexile2.com/*',
+  '*://*.pathofexile.tw/*',
+  '*://poe.ninja/*',
+  '*://pobb.in/*',
+  '*://*.pobb.in/*',
+  '*://poe2scout.com/*',
+  '*://*.poe2scout.com/*',
+  '*://maxroll.gg/*',
+  '*://mobalytics.gg/*',
+  '*://*.filterblade.xyz/*',
+  '*://*.craftofexile.com/*',
 ];
 
 export default defineConfig({
@@ -176,6 +188,11 @@ export default defineConfig({
           ],
           // pobb.in 翻譯腳本的資料改經 background 傳回，不列入這裡，網站便無法藉此偵測擴充
           matches: TRADE_SITE_MATCHES,
+        },
+        {
+          // Unified Single-Engine compact runtime i18n dictionary (<=3 MB) & full fallback
+          resources: ['data/poe2_runtime_i18n.json', 'data/poe2_trilingual_dict.json'],
+          matches: UNIFIED_I18N_WAR_MATCHES,
         },
       ],
       ...(isFirefox
