@@ -73,7 +73,11 @@ function Copy-TreeFiltered {
     $exDirs = @{}
     foreach ($d in $ExcludeDirs) { $exDirs[$d.ToLowerInvariant()] = $true }
     $exFiles = @{}
-    foreach ($f in $ExcludeFiles) { $exFiles[$f.ToLowerInvariant()] = $true }
+    $exFileGlobs = @()
+    foreach ($f in $ExcludeFiles) {
+        if ($f -match '[\*\?]') { $exFileGlobs += $f.ToLowerInvariant() }
+        else { $exFiles[$f.ToLowerInvariant()] = $true }
+    }
 
     $files = Get-ChildItem -LiteralPath $srcFull -Recurse -File -Force
     $copied = 0
@@ -84,7 +88,13 @@ function Copy-TreeFiltered {
         for ($i = 0; $i -lt ($parts.Length - 1); $i++) {
             if ($exDirs.ContainsKey($parts[$i].ToLowerInvariant())) { $skip = $true; break }
         }
-        if (-not $skip -and $exFiles.ContainsKey($f.Name.ToLowerInvariant())) { $skip = $true }
+        $fnameLower = $f.Name.ToLowerInvariant()
+        if (-not $skip -and $exFiles.ContainsKey($fnameLower)) { $skip = $true }
+        if (-not $skip -and $exFileGlobs.Count -gt 0) {
+            foreach ($g in $exFileGlobs) {
+                if ($fnameLower -like $g) { $skip = $true; break }
+            }
+        }
         if ($skip) { continue }
         $dst = Join-Path $dstFull $rel
         $dstParent = Split-Path -Parent $dst

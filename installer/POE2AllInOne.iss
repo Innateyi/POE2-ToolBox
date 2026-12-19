@@ -133,7 +133,7 @@ var
   ErrorCode: Integer;
 begin
   Result := True;
-  if not IsWebView2RuntimeInstalled() then
+  if (not WizardSilent) and (not IsWebView2RuntimeInstalled()) then
   begin
     if MsgBox('未检测到 Microsoft Edge WebView2 Runtime。' + #13#10 +
       'POE2 全能助手 依赖 WebView2 显示主控台与查价悬浮窗；缺少时程序无法启动。' + #13#10#13#10 +

@@ -87,7 +87,7 @@ POE2全能补丁工具箱/
 │   ├── lib/                        # 本地化固定版本 WebView2 SDK（1.0.4402.50，SHA256 锁定）
 │   ├── src/                        # 13 份 C# 5.0 源码（托盘/悬浮窗/热键/三语查价/限流/Client.txt/OCR）
 │   ├── web/                        # 4 份原生双主题 Web UI（index.html/styles.css/app.js/overlay.html）
-│   └── tests/                      # C# 客户端自动化单测（18 项，覆盖 112 份三语剪贴板夹具与全量 IPC 契约）
+│   └── tests/                      # C# 客户端自动化单测（20 项，覆盖 112 份三语剪贴板夹具与全量 IPC 契约）
 ├── extension/                      # M3 合体 MV3 浏览器扩展工程（MIT PoeXD + 统一翻译单引擎）
 │   ├── LICENSE / NOTICE.md         # MIT 许可与第三方来源/权限审计说明
 │   ├── scripts/build-dist.mjs      # 一键构建 MV3 至 extension/dist/ 并执行 0 崩溃 + WAR 闭环门禁扫描
@@ -106,7 +106,7 @@ POE2全能补丁工具箱/
 │   └── 1.0.0c_original/            # 1219 融合安全版（原版字体，18 项校验）
 ├── installer/                      # Inno Setup 6 纯安装版工程（默认 E:\Program Files\POE2-ToolBox + 简体中文向导）
 ├── tests/
-│   ├── run_unit_tests.py           # M1 单元测试套件（19 项）
+│   ├── run_unit_tests.py           # M1 单元测试套件（20 项）
 │   ├── run_sandbox_tests.py        # M1 沙箱全流程验收套件（10 项，零触碰真实游戏与真实 %LOCALAPPDATA%）
 │   ├── generate_clipboard_fixtures.py # 112 份三语双格式剪贴板样本生成器
 │   └── fixtures/clipboard/         # en / zh_tw / zh_cn 112 份真实词典驱动测试夹具
@@ -175,7 +175,7 @@ npx vitest run tests\unified-allinone-m3.test.ts tests\bookmark-transfer.test.ts
 
 ### 终极验收速查
 ```powershell
-.\runtime\python\poe_python.exe tests\run_unit_tests.py             # 18/18 PASS
+.\runtime\python\poe_python.exe tests\run_unit_tests.py             # 20/20 PASS
 .\runtime\python\poe_python.exe core\filter_vendor\validate_filters.py  # 5/5 vivid 0 错 0 警
 powershell -ExecutionPolicy Bypass -File .\client\build.ps1 -OfflineOnly
 powershell -ExecutionPolicy Bypass -File .\client\tests\run_client_tests.ps1  # 14/14 PASS
