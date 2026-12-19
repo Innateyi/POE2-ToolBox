@@ -490,12 +490,83 @@ def save_verified_season_price_cache(
     matched_items: int = 0,
     source_label: str = "poe-ninja+poe2scout",
     cache_root: Path = config.CACHE_DIR,
+    unique_words_csv_path: Path | None = None,
+    whole_tablets: dict[str, Any] | None = None,
 ) -> Path:
+    import io
+
     cdir = _season_cache_dir(league, cache_root)
     cdir.mkdir(parents=True, exist_ok=True)
     csv_bytes = Path(prices_csv_path).read_bytes()
     dst_csv = cdir / "prices.csv"
     config.atomic_write_bytes(dst_csv, csv_bytes)
+
+    unique_cached = 0
+    if unique_words_csv_path is not None and Path(unique_words_csv_path).is_file():
+        try:
+            u_rows: list[dict[str, str]] = []
+            with Path(unique_words_csv_path).open("r", encoding="utf-8-sig", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    if str(row.get("status") or "").strip().lower() != "patched":
+                        continue
+                    en_nm = str(row.get("en_name") or "").strip()
+                    pr = str(row.get("price") or "").strip()
+                    if not en_nm or not pr:
+                        continue
+                    u_rows.append({
+                        "en_name": en_nm,
+                        "name": str(row.get("old_name") or "").strip(),
+                        "price": pr,
+                    })
+            if u_rows:
+                buf = io.StringIO()
+                w = csv.DictWriter(buf, fieldnames=["en_name", "name", "price"], lineterminator="\n")
+                w.writeheader()
+                w.writerows(u_rows)
+                config.atomic_write_text(cdir / "unique_prices.csv", buf.getvalue(), encoding="utf-8", newline="\n")
+                unique_cached = len(u_rows)
+        except Exception:
+            unique_cached = 0
+
+    tablet_cached = 0
+    if isinstance(whole_tablets, dict):
+        try:
+            t_rows: list[dict[str, str]] = []
+            seen_t: set[tuple[str, str]] = set()
+            for bucket_key in ("base_names", "unique_names"):
+                for item in (whole_tablets.get(bucket_key) or []):
+                    if not isinstance(item, dict):
+                        continue
+                    mp = str(item.get("metadata_path") or "").strip()
+                    en_nm = str(item.get("en_name") or item.get("en") or "").strip()
+                    cn_nm = str(item.get("old_name") or item.get("name") or "").strip()
+                    pr = str(item.get("price") or "").strip()
+                    if not pr or (not mp and not en_nm and not cn_nm):
+                        continue
+                    dedup = (mp.lower(), en_nm.lower())
+                    if dedup in seen_t:
+                        continue
+                    seen_t.add(dedup)
+                    t_rows.append({
+                        "metadata_path": mp,
+                        "en_name": en_nm,
+                        "name": cn_nm,
+                        "price": pr,
+                    })
+            if t_rows:
+                buf_t = io.StringIO()
+                wt = csv.DictWriter(
+                    buf_t,
+                    fieldnames=["metadata_path", "en_name", "name", "price"],
+                    lineterminator="\n",
+                )
+                wt.writeheader()
+                wt.writerows(t_rows)
+                config.atomic_write_text(cdir / "tablet_prices.csv", buf_t.getvalue(), encoding="utf-8", newline="\n")
+                tablet_cached = len(t_rows)
+        except Exception:
+            tablet_cached = 0
+
     meta = {
         "schema_version": 1,
         "league": league,
@@ -504,6 +575,8 @@ def save_verified_season_price_cache(
         "divine_exalted": _normalize_rate_str(divine_exalted),
         "chaos_exalted": _normalize_rate_str(chaos_exalted),
         "matched_items": int(matched_items),
+        "unique_cached_items": int(unique_cached),
+        "tablet_cached_items": int(tablet_cached),
         "source": source_label,
         "prices_csv_sha256": bundles.sha256_bytes(csv_bytes),
     }
@@ -852,6 +925,7 @@ def fetch_live_market_prices(
             patched_words_bytes = patched_words.read_bytes()
 
         if enable_currency and prices_csv.is_file() and matched > 0:
+            unique_detail_csv = out_dir / "unique_word_prices_detail.csv"
             save_verified_season_price_cache(
                 league=resolved_ninja_league,
                 scout_league=resolved_scout_league,
@@ -861,6 +935,8 @@ def fetch_live_market_prices(
                 matched_items=matched,
                 source_label="poe-ninja+poe2scout",
                 cache_root=cache_root,
+                unique_words_csv_path=unique_detail_csv if unique_detail_csv.is_file() else None,
+                whole_tablets=whole_tablets,
             )
 
         return {

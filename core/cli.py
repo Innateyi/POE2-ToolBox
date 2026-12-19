@@ -1211,7 +1211,12 @@ def _resolve_sandbox_paths(
     else:
         backup_root = config.BACKUPS_DIR
     reports_dir = (cache_root / "reports") if args.cache_root is not None else config.REPORTS_DIR
-    config_path = args.config_path.resolve() if args.config_path is not None else config.CONFIG_PATH
+    if args.config_path is not None:
+        config_path = args.config_path.resolve()
+    elif args.cache_root is not None:
+        config_path = cache_root / "config.json"
+    else:
+        config_path = config.CONFIG_PATH
     return cache_root, backup_root, reports_dir, config_path
 
 
@@ -1219,13 +1224,14 @@ def _resolve_game_dir_strict(
     game_dir_arg: Path | None,
     *,
     config_path: Path = config.CONFIG_PATH,
+    persist: bool = True,
 ) -> tuple[Path | None, str | None]:
     """严格解析游戏目录：若显式传入无效 --game-dir 则立即报错，绝不静默回退到其他目录。"""
     if game_dir_arg is not None:
         if not config.is_valid_poe2_bundles2_dir(game_dir_arg):
             return None, f"指定的游戏目录无效（未找到 Bundles2\\_.index.bin）：{game_dir_arg}"
         return game_dir_arg.resolve(), None
-    detected = config.resolve_or_detect_game_dir(config_path=config_path)
+    detected = config.resolve_or_detect_game_dir(config_path=config_path, persist=persist)
     if not detected:
         return None, "未检测到 POE2 游戏目录，请通过 --game-dir 指定。"
     return detected, None
@@ -1904,7 +1910,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.json:
                     print(
                         f"[完成] 三语词典已导出至 {res['output_path']} | "
-                        f"stats 对齐率={res['stat_match_rate']:.2%}"
+                        f"stats 对齐率={float(res.get('stat_match_rate_pct', 0.0)):.2f}%"
                     )
                     return 0
                 return em.result(res, ok=True)
@@ -2062,7 +2068,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.audit:
         with _NdjsonEmitter(as_json=args.json, task="audit") as em:
             try:
-                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path, persist=False)
                 if not gdir:
                     return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="审计失败")
                 em.progress(20, "正在执行大更新只读差异与漏译审计...")

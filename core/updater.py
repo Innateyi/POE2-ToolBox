@@ -95,9 +95,9 @@ def _resolve_update_rollback_dir(cache_root: Path | str, backup_root: Path | str
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _BRANCH_RE = re.compile(r"^[A-Za-z0-9_./-]+$")
 _SAFE_GAME_VER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-_MAX_ZIP_ENTRIES = 2000
+_MAX_ZIP_ENTRIES = 12000
 _MAX_ZIP_SINGLE_FILE_BYTES = 16 * 1024 * 1024
-_MAX_ZIP_TOTAL_BYTES = 80 * 1024 * 1024
+_MAX_ZIP_TOTAL_BYTES = 200 * 1024 * 1024
 _ALLOWED_TOP_FILES = {
     "poe2补丁工具箱.bat": "POE2补丁工具箱.bat",
     "poe2全能助手.exe": "POE2全能助手.exe",

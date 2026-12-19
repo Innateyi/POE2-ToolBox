@@ -1384,10 +1384,79 @@ def test_19_deep_audit_m1_and_palette_regressions(tmp: Path) -> str:
     return "只读 status/self-check 零写盘、--data-dir 全沙箱隔离、updater 只读预检与 webp/icons 白名单、暗金/碑牌 5 色价格标签对比度全达标"
 
 
+def test_20_review_m1_updater_scale_cli_cache_and_price_overlay(tmp: Path) -> str:
+    """Round-2 Review Regressions:
+    - updater._stage_and_validate_code_zip accepts realistic >2500-entry repo archive (>2000 old cap) and >80MB ceiling;
+    - cli._resolve_sandbox_paths isolates config_path inside cache_root when --cache-root is passed alone;
+    - cli.py --export-dict human mode uses stat_match_rate_pct (no KeyError) and --audit passes persist=False;
+    - price_engine.save_verified_season_price_cache persists unique_prices.csv & tablet_prices.csv alongside prices.csv.
+    """
+    import argparse
+
+    # 20A. Realistic >2500-entry GitHub archive passes _stage_and_validate_code_zip
+    assert updater._MAX_ZIP_ENTRIES >= 10000, f"_MAX_ZIP_ENTRIES 太小: {updater._MAX_ZIP_ENTRIES}"
+    assert updater._MAX_ZIP_TOTAL_BYTES >= 150 * 1024 * 1024, f"_MAX_ZIP_TOTAL_BYTES 太小: {updater._MAX_ZIP_TOTAL_BYTES}"
+    big_zip = tmp / "big_repo_archive.zip"
+    with zipfile.ZipFile(big_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for req in ("core/cli.py", "core/config.py", "core/safety.py", "core/updater.py"):
+            zf.write(config.TOOLBOX_ROOT / req, f"POE2-ToolBox-main/{req}")
+        # Add 2600 non-whitelisted repo entries (simulating extension/ + tests/ in GitHub archive)
+        for idx in range(2600):
+            zf.writestr(f"POE2-ToolBox-main/extension/tests/dummy_{idx:04d}.ts", "// dummy\n")
+    staged = updater._stage_and_validate_code_zip(big_zip, tmp / "big_stage")
+    assert "core/safety.py" in staged and len(staged) == 4, f"staged 异常: {list(staged.keys())}"
+
+    # 20B. --cache-root alone isolates config_path inside cache_root (matches AppConfig.cs, zero %LOCALAPPDATA% leak)
+    sb_cache = (tmp / "only_cache_root").resolve()
+    ns = argparse.Namespace(data_dir=None, cache_root=sb_cache, backup_root=None, config_path=None)
+    cr, br, rd, cp = cli._resolve_sandbox_paths(ns)
+    assert cr == sb_cache and br == sb_cache / "backups" and rd == sb_cache / "reports"
+    assert cp == sb_cache / "config.json", f"--cache-root 单独传入时 config_path 泄漏到 {cp}"
+
+    # 20C. cli.py --export-dict human output uses stat_match_rate_pct (no KeyError) and --audit is persist=False
+    cli_src = (config.CORE_DIR / "cli.py").read_text(encoding="utf-8")
+    assert "res['stat_match_rate']" not in cli_src, "cli.py --export-dict 非 JSON 模式残留错误键名 stat_match_rate"
+    assert "stat_match_rate_pct" in cli_src, "cli.py --export-dict 应格式化 stat_match_rate_pct"
+    assert "_resolve_game_dir_strict(args.game_dir, config_path=config_path, persist=False)" in cli_src, "--audit 应传 persist=False"
+
+    # 20D. save_verified_season_price_cache writes unique_prices.csv and tablet_prices.csv for C# LocalMarketIndex
+    p_csv = tmp / "prices.csv"
+    p_csv.write_text("metadata_path,name,price,new_name\nMetadata/Items/Currency/CurrencyDuplicate,卡兰德的魔镜,1248D,\"卡兰德的魔镜 [<currency>{1248D}]\"\n", encoding="utf-8-sig")
+    u_csv = tmp / "unique_word_prices_detail.csv"
+    u_csv.write_text(
+        "words_row_index,en_name,old_name,new_name,price,api_id,price_exalted,source_pair,status,reason\n"
+        "10,Headhunter,猎首,\"猎首 [<rare>{85D}]\",85D,headhunter,21250,poe.ninja,patched,\n"
+        "11,IgnoredItem,忽略,\"忽略\",1E,ignored,1,poe.ninja,skipped,low\n",
+        encoding="utf-8-sig",
+    )
+    wt = {
+        "base_names": [{"metadata_path": "Metadata/Items/TowerAugment/Breach", "en_name": "Breach Precursor Tablet", "old_name": "裂隙先驱碑牌", "price": "3C"}],
+        "unique_names": [{"en_name": "Visions of Paradise", "old_name": "乐园幻象", "price": "5D"}],
+    }
+    cdir = price_engine.save_verified_season_price_cache(
+        league="Conquerors of Wraeclast",
+        scout_league="Conquerors of Wraeclast",
+        prices_csv_path=p_csv,
+        divine_exalted="250",
+        chaos_exalted="14",
+        matched_items=1,
+        cache_root=tmp / "pc_cache",
+        unique_words_csv_path=u_csv,
+        whole_tablets=wt,
+    )
+    up = (cdir / "unique_prices.csv").read_text(encoding="utf-8")
+    tp = (cdir / "tablet_prices.csv").read_text(encoding="utf-8")
+    cm = json.loads((cdir / "cache_meta.json").read_text(encoding="utf-8"))
+    assert "Headhunter,猎首,85D" in up and "IgnoredItem" not in up, f"unique_prices.csv 内容异常:\n{up}"
+    assert "Breach Precursor Tablet,裂隙先驱碑牌,3C" in tp and "Visions of Paradise,乐园幻象,5D" in tp, f"tablet_prices.csv 内容异常:\n{tp}"
+    assert cm.get("unique_cached_items") == 1 and cm.get("tablet_cached_items") == 2, f"cache_meta 统计异常: {cm}"
+    return "自更新大归档(>2600条目)放行、--cache-root配置全隔离、--export-dict无KeyError、暗金/碑牌CSV落盘供客户端叠加全通过"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (19 项)")
+    print("POE2 全能助手 —— 单元测试套件 (20 项)")
     print("=" * 78)
 
     tests = [
@@ -1410,6 +1479,7 @@ def main() -> int:
         ("17. [V3] vivid 鲜艳高亮 v4.0 / velvet 双调色板对比度边框审计与双方案生成校验", test_17_vivid_v4_palettes_and_dual_build),
         ("18. [V4] 纯安装版数据目录分离 / 自更新回滚目录 / Inno Setup 安装工程与白名单脚本", test_18_installed_layout_and_installer_assets),
         ("19. [Audit] M1 沙箱隔离 / 只读不写盘 / Updater 预检白名单 / 暗金碑牌价格对比度", test_19_deep_audit_m1_and_palette_regressions),
+        ("20. [Review] 自更新大归档上限 / --cache-root配置隔离 / --export-dict修复 / 暗金碑牌缓存CSV", test_20_review_m1_updater_scale_cli_cache_and_price_overlay),
     ]
 
     passed = 0
