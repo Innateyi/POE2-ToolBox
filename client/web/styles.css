@@ -334,7 +334,8 @@ kbd {
   flex: 1 1 0; min-height: 220px; max-height: none; overflow: auto;
   border: 1px solid var(--line-soft); border-radius: 10px; background: var(--bg1);
 }
-.mkt-icon { width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; border-radius: 6px; }
+.mkt-icon { width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; border-radius: 5px; object-fit: contain; flex: 0 0 22px; }
+.mkt-icon.flask-crop { object-fit: cover; object-position: left center; }
 .mkt-price { color: var(--gold-bright); font-weight: 800; }
 .wizard-diag-box:empty { display: none; }
 

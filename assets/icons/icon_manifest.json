@@ -32,10 +32,10 @@
       "color": "#59d6d0"
     },
     "annulment": {
-      "file": "game/poe2-sanctified.webp",
+      "file": "game/poe2-annulment.webp",
       "zh_cn": "剥离石",
       "en": "Orb of Annulment",
-      "color": "#b98cf0"
+      "color": "#c89eff"
     },
     "vaal": {
       "file": "game/poe2-vaal.webp",
@@ -62,10 +62,10 @@
       "color": "#c0c7d1"
     },
     "chance": {
-      "file": "game/poe2-rarity.webp",
+      "file": "game/poe2-chance.webp",
       "zh_cn": "机会石",
       "en": "Orb of Chance",
-      "color": "#7fd6ff"
+      "color": "#f5c25b"
     },
     "fracturing": {
       "file": "game/poe2-fracturing.webp",
@@ -168,6 +168,30 @@
       "zh_cn": "通货",
       "en": "Currency",
       "color": "#e8b45a"
+    },
+    "annul": {
+      "file": "game/poe2-annulment.webp",
+      "zh_cn": "剥离石",
+      "en": "Orb of Annulment",
+      "color": "#c89eff"
+    },
+    "hinekora_lock": {
+      "file": "game/poe2-hinekora-lock.webp",
+      "zh_cn": "辛格拉的发辫",
+      "en": "Hinekora's Lock",
+      "color": "#74e8ff"
+    },
+    "perfect_jeweller": {
+      "file": "game/poe2-perfect-jeweller.webp",
+      "zh_cn": "完美工匠石",
+      "en": "Perfect Jeweller's Orb",
+      "color": "#ffd966"
+    },
+    "greater_jeweller": {
+      "file": "game/poe2-greater-jeweller.webp",
+      "zh_cn": "高等工匠石",
+      "en": "Greater Jeweller's Orb",
+      "color": "#c9d6e8"
     }
   },
   "nav": {
@@ -450,7 +474,7 @@
       "color": "#63c7ff"
     },
     "剥离石.mp3": {
-      "icon": "game/poe2-sanctified.webp",
+      "icon": "game/poe2-annulment.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
@@ -565,7 +589,7 @@
       "color": "#f2c14e"
     },
     "完美工匠石.mp3": {
-      "icon": "game/poe2-jeweller.webp",
+      "icon": "game/poe2-perfect-jeweller.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
@@ -655,17 +679,17 @@
       "color": "#b8c4d6"
     },
     "机会石.mp3": {
-      "icon": "game/poe2-rarity.webp",
+      "icon": "game/poe2-chance.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "机会石底材.mp3": {
-      "icon": "game/poe2-rarity.webp",
+      "icon": "game/poe2-chance.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "机会石碎片.mp3": {
-      "icon": "game/poe2-rarity.webp",
+      "icon": "game/poe2-chance.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
@@ -1000,7 +1024,7 @@
       "color": "#59d6d0"
     },
     "辛格拉的发辫.mp3": {
-      "icon": "game/item-coin.webp",
+      "icon": "game/poe2-hinekora-lock.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
@@ -1065,7 +1089,7 @@
       "color": "#b8c4d6"
     },
     "高等工匠石.mp3": {
-      "icon": "game/poe2-jeweller.webp",
+      "icon": "game/poe2-greater-jeweller.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
@@ -1141,8 +1165,8 @@
     }
   },
   "stats": {
-    "official_webp_count": 103,
-    "currency": 27,
+    "official_webp_count": 108,
+    "currency": 31,
     "nav": 9,
     "ui": 23,
     "rarity": 8,

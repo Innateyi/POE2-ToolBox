@@ -260,6 +260,11 @@ namespace Poe2AllInOne
                 {
                     wv.CoreWebView2.SetVirtualHostNameToFolderMapping("icons.poe2helper.local", iconsDir, CoreWebView2HostResourceAccessKind.Allow);
                 }
+                string artDir = Path.Combine(_settings.RepoRoot, "extension", "dist", "json", "poe2");
+                if (Directory.Exists(artDir))
+                {
+                    wv.CoreWebView2.SetVirtualHostNameToFolderMapping("art.poe2helper.local", artDir, CoreWebView2HostResourceAccessKind.Allow);
+                }
                 wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
                 wv.CoreWebView2.WebMessageReceived += OnWebMessage;

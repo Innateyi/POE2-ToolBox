@@ -970,7 +970,8 @@ namespace ClientTests
                 Assert(mainCs.IndexOf("SyncOfficialCookieFromCoreAsync", StringComparison.Ordinal) >= 0 &&
                        ovCs.IndexOf("SyncOfficialCookieFromCoreAsync", StringComparison.Ordinal) >= 0,
                     "MainForm and OverlayForm must silently sync POESESSID from WebView2 CookieManager");
-                Assert(appJs.IndexOf("已登录（重启自动续期）", StringComparison.Ordinal) >= 0, "Topbar login text must reflect auto-renew");
+                Assert(appJs.IndexOf("重启自动续期", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("\"已登录\"", StringComparison.Ordinal) >= 0, "Topbar login text/tooltip must reflect auto-renew");
 
                 // Item 3: Responsive layout width/height + light-mode sidebar contrast + solid sticky thead
                 Assert(stylesCss.IndexOf("max-width: 1280px", StringComparison.Ordinal) < 0 &&
@@ -1035,6 +1036,116 @@ namespace ClientTests
                     "app.js runCliGuarded must drive #globalTaskBar and button busy state");
 
                 Console.WriteLine("       -> All 9 desktop/UI regression gates verified (wizard diag, auto-renew, adaptive layout, home market, init race, zero-white-flash, no-1219 UI, global task bar)");
+            });
+
+            RunTest("24. [Round 6] Rich-Text Name Cleanup, HostUpdateHelper Security, Genuine PoE2 Currency & Art Icons, Update Center & Decluttered Copy", delegate()
+            {
+                // 24A. LocalMarketIndex.CleanMarketName strips all PoE2 rich-text price tags & leading heart decos
+                Assert(LocalMarketIndex.CleanMarketName("时空之肌 [<fire>{<gradient:rare>{~1440D}}]") == "时空之肌", "Temporalis rich markup not stripped");
+                Assert(LocalMarketIndex.CleanMarketName("猎首 [<fire>{<gradient:rare>{400D}}]") == "猎首", "Headhunter rich markup not stripped");
+                Assert(LocalMarketIndex.CleanMarketName("未完成 [<rare>{~9.79D}]") == "未完成", "Rare tag markup not stripped");
+                Assert(LocalMarketIndex.CleanMarketName("信念的自由 [<cold>{3.91C}]") == "信念的自由", "Cold tag markup not stripped");
+                Assert(LocalMarketIndex.CleanMarketName("笼中猛犸 [1.2E]") == "笼中猛犸", "Plain bracket price not stripped");
+                Assert(LocalMarketIndex.CleanMarketName("♥♥♥卡兰德的魔镜 [<fire>{<gradient:rare>{1299D}}]") == "卡兰德的魔镜", "Leading hearts + rich price not stripped");
+
+                string tmpDir = Path.Combine(Path.GetTempPath(), "poe2_r6_test_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    // Dirty existing user unique_prices.csv on disk MUST come out clean in LocalMarketIndex.SearchMarketEntries
+                    string ldir = Path.Combine(tmpDir, "cache", "price_cache", "conquerors_of_wraeclast");
+                    Directory.CreateDirectory(ldir);
+                    File.WriteAllText(Path.Combine(ldir, "prices.csv"), "metadata_path,name,price,new_name\nMetadata/Items/Currency/CurrencyDuplicate,\"♥♥♥卡兰德的魔镜 [<fire>{<gradient:rare>{1299D}}]\",1299D,\n", new UTF8Encoding(false));
+                    File.WriteAllText(Path.Combine(ldir, "unique_prices.csv"), "en_name,name,price\nTemporalis,\"时空之肌 [<fire>{<gradient:rare>{~1440D}}]\",~1440D\n", new UTF8Encoding(false));
+                    LocalMarketIndex lm = LocalMarketIndex.Load(repoRoot, Path.Combine(tmpDir, "cache"));
+                    List<Dictionary<string, object>> hits = lm.SearchMarketEntries("Temporalis", 0, 10);
+                    Assert(hits.Count > 0 && hits[0]["cn"].ToString() == "时空之肌", "Dirty unique_prices.csv cn not cleaned: " + (hits.Count > 0 ? hits[0]["cn"].ToString() : "none"));
+                    Assert(hits[0]["cn"].ToString().IndexOf("<fire>", StringComparison.Ordinal) < 0, "Residual <fire> in cn");
+
+                    // 24B. HostUpdateHelper manifest validation (valid, tampered SHA256, non-whitelist, path traversal, wrong root)
+                    string fakeRoot = Path.Combine(tmpDir, "install_root");
+                    string stageDir = Path.Combine(tmpDir, "stage");
+                    Directory.CreateDirectory(fakeRoot);
+                    Directory.CreateDirectory(stageDir);
+                    string stagedExe = Path.Combine(stageDir, "POE2全能助手.exe");
+                    File.WriteAllBytes(stagedExe, Encoding.UTF8.GetBytes("FAKE_EXE_PAYLOAD_V2"));
+                    string sha = HostUpdateHelper.ComputeSha256(stagedExe);
+                    JavaScriptSerializer ser = new JavaScriptSerializer();
+
+                    Func<string, string, string, string, string> writeManifest = delegate(string name, string rootVal, string relVal, string shaVal)
+                    {
+                        Dictionary<string, object> f = new Dictionary<string, object>();
+                        f["rel"] = relVal;
+                        f["staged"] = stagedExe;
+                        f["sha256"] = shaVal;
+                        Dictionary<string, object> doc = new Dictionary<string, object>();
+                        doc["toolbox_root"] = rootVal;
+                        doc["files"] = new object[] { f };
+                        string mp = Path.Combine(tmpDir, name);
+                        File.WriteAllText(mp, ser.Serialize(doc), new UTF8Encoding(false));
+                        return mp;
+                    };
+
+                    string vErr;
+                    string okM = writeManifest("ok.json", fakeRoot, "POE2全能助手.exe", sha);
+                    Assert(HostUpdateHelper.ValidatePendingManifest(okM, fakeRoot, out vErr), "Valid staged manifest rejected: " + vErr);
+                    Assert(!HostUpdateHelper.ValidatePendingManifest(writeManifest("bad_sha.json", fakeRoot, "POE2全能助手.exe", new string('0', 64)), fakeRoot, out vErr), "Tampered SHA256 must fail");
+                    Assert(!HostUpdateHelper.ValidatePendingManifest(writeManifest("bad_wl.json", fakeRoot, "core/cli.py", sha), fakeRoot, out vErr), "Non-whitelisted target must fail");
+                    Assert(!HostUpdateHelper.ValidatePendingManifest(writeManifest("bad_trav.json", fakeRoot, "..\\evil.exe", sha), fakeRoot, out vErr), "Path traversal must fail");
+                    Assert(!HostUpdateHelper.ValidatePendingManifest(writeManifest("bad_root.json", Path.Combine(tmpDir, "other_root"), "POE2全能助手.exe", sha), fakeRoot, out vErr), "Wrong toolbox_root must fail");
+
+                    string swapArgs = HostUpdateHelper.BuildStagedSwapArguments(Path.Combine(fakeRoot, "core", "cli.py"), okM, 12345, true);
+                    Assert(swapArgs.IndexOf("--apply-staged-host-update", StringComparison.Ordinal) >= 0 &&
+                           swapArgs.IndexOf("--wait-pid 12345", StringComparison.Ordinal) >= 0 &&
+                           swapArgs.IndexOf("--relaunch", StringComparison.Ordinal) >= 0,
+                        "BuildStagedSwapArguments missing required flags: " + swapArgs);
+                }
+                finally
+                {
+                    try { if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true); } catch { }
+                }
+
+                // 24C. Genuine 5 new PoE2 currency .webp icons + art.poe2helper.local + item-art.json
+                foreach (string fn in new string[] {
+                    "poe2-hinekora-lock.webp", "poe2-annulment.webp", "poe2-chance.webp",
+                    "poe2-perfect-jeweller.webp", "poe2-greater-jeweller.webp"
+                })
+                {
+                    string fp = Path.Combine(repoRoot, "assets", "icons", "game", fn);
+                    Assert(File.Exists(fp), "Missing genuine PoE2 currency icon: " + fn);
+                    byte[] hdr = File.ReadAllBytes(fp);
+                    Assert(hdr.Length > 500 && hdr[0] == 'R' && hdr[1] == 'I' && hdr[2] == 'F' && hdr[3] == 'F' &&
+                           hdr[8] == 'W' && hdr[9] == 'E' && hdr[10] == 'B' && hdr[11] == 'P',
+                        "Invalid RIFF/WEBP header for: " + fn);
+                }
+                Assert(File.Exists(Path.Combine(repoRoot, "extension", "dist", "json", "poe2", "item-art.json")), "Missing extension/dist/json/poe2/item-art.json");
+
+                string mainCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), Encoding.UTF8);
+                string ovCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), Encoding.UTF8);
+                string indexHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                string ovHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+
+                Assert(mainCs.IndexOf("art.poe2helper.local", StringComparison.Ordinal) >= 0 &&
+                       ovCs.IndexOf("art.poe2helper.local", StringComparison.Ordinal) >= 0,
+                    "MainForm and OverlayForm must map art.poe2helper.local virtual host");
+                Assert(ovHtml.IndexOf("game/poe2-annulment.webp", StringComparison.Ordinal) >= 0 &&
+                       ovHtml.IndexOf("game/poe2-chance.webp", StringComparison.Ordinal) >= 0 &&
+                       ovHtml.IndexOf("game/poe2-hinekora-lock.webp", StringComparison.Ordinal) >= 0,
+                    "overlay.html must use genuine annulment/chance/hinekora icons");
+
+                // 24D. In-app Update Center & decluttered non-AI copy in index.html
+                foreach (string uid in new string[] { "btnCheckUpdate", "btnApplyUpdate", "btnRestartForUpdate", "btnRollbackUpdate", "pendingRestartBanner" })
+                {
+                    Assert(indexHtml.IndexOf("id=\"" + uid + "\"", StringComparison.Ordinal) >= 0, "index.html missing update center element: " + uid);
+                }
+                Assert(appJs.IndexOf("apply_pending_host_update", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("reload_ui", StringComparison.Ordinal) >= 0,
+                    "app.js must wire apply_pending_host_update and reload_ui");
+                foreach (string jargon in new string[] { "WCAG AA", "短生命周期 Python 子进程", "baseitemtypes.datc64", "poe2_runtime_i18n.json", "严禁写入 metadata/items/", "≤30MB" })
+                {
+                    Assert(indexHtml.IndexOf(jargon, StringComparison.Ordinal) < 0, "Decluttered index.html must not contain dev/AI jargon: " + jargon);
+                }
+                Console.WriteLine("       -> CleanMarketName (6 cases + live CSV), HostUpdateHelper (SHA256/whitelist/traversal/root), 5 new RIFF/WEBP currency icons, art.poe2helper.local, Update Center & clean non-AI copy verified");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

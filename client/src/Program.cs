@@ -102,6 +102,10 @@ namespace Poe2AllInOne
             {
                 _market = null;
             };
+            _mainForm.RestartForUpdateRequested += delegate()
+            {
+                ExitAll();
+            };
 
             _lastGameRunning = NativeMethods.IsPoe2Running();
             _stateTimer = new System.Windows.Forms.Timer();

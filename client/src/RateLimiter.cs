@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -297,8 +298,29 @@ namespace Poe2AllInOne
             return "other";
         }
 
+        private static readonly Regex RichBracketPriceRe = new Regex(@"\s*\[[^\]]*(?:<[^>]+>|~?\d+(?:\.\d+)?[DECdec])\][^\[]*$", RegexOptions.Compiled);
+        private static readonly Regex RichMarkupTailRe = new Regex(@"\s*<[^>]+>\{.*$", RegexOptions.Compiled);
+        private static readonly Regex LeadingDecoRe = new Regex(@"^[♥★☆\s]+", RegexOptions.Compiled);
+
+        internal static string CleanMarketName(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string s = TrilingualDict.StripToolboxAnnotations(raw);
+            // Strip any residual PoE2 rich-text price suffix like "时空之肌 [<fire>{<gradient:rare>{~1440D}}]" or "乌尔尼多催化剂 [6.06E]"
+            for (int pass = 0; pass < 4; pass++)
+            {
+                string next = RichBracketPriceRe.Replace(s, "").Trim();
+                next = RichMarkupTailRe.Replace(next, "").Trim();
+                if (next == s) break;
+                s = next;
+            }
+            s = LeadingDecoRe.Replace(s, "").Trim();
+            return s;
+        }
+
         private void UpsertSnapshotEntry(string metaPath, string en, string cn, string price, string categoryHint)
         {
+            cn = CleanMarketName(cn);
             string key = !string.IsNullOrEmpty(metaPath) ? ("m:" + metaPath) : (!string.IsNullOrEmpty(en) ? ("e:" + en) : ("c:" + cn));
             if (key.Length <= 2) return;
             string cat = InferCategory(metaPath, categoryHint);
@@ -509,7 +531,7 @@ namespace Poe2AllInOne
                 }
                 if (iName >= 0 && iName < cols.Length)
                 {
-                    nm = cols[iName].Trim();
+                    nm = CleanMarketName(cols[iName].Trim());
                     if (nm.Length > 0) PriceByCnName[nm] = price;
                 }
                 UpsertSnapshotEntry(mp, en, nm, price, fileCatHint);

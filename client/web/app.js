@@ -13,11 +13,15 @@
     ocr: null,
     windowMode: "not_running",
     iconManifest: null,
+    itemArt: { bases: {}, uniques: {} },
     palette: "vivid",
     marketLoaded: false,
     marketItems: [],
     homeMarket: null,
     homeHotTab: "hot",
+    pendingHostManifest: "",
+    lastUpdateCheck: null,
+    rollbackAvailable: false,
     globalTaskActive: false,
     globalTaskPct: 0,
     globalTaskAutoHideTimer: null,
@@ -26,6 +30,8 @@
   };
 
   var ICON_BASE = "https://icons.poe2helper.local/";
+  var ART_BASE = "https://art.poe2helper.local/";
+  var ART_CDN_PREFIX = "https://yehshune.github.io/poexd-art/poe2/";
   var cliBusy = false;
   var SITE_CHECKBOX_MAP = {
     chkSiteTrade2: "trade2",
@@ -37,11 +43,10 @@
     chkSiteFilterBlade: "filterblade",
     chkSiteCraftOfExile: "craftofexile"
   };
-  // Mirrors real assets/filter/filter_config.json vivid & velvet [bg, text, border, priceTagColor] pills
   var PALETTES = {
     vivid: {
-      title: "vivid · 鲜艳高亮 v4.0（默认）",
-      desc: "高饱和鲜艳实底 + 亮色粗边框（全部 78 组边框色距 ≥ 48），暗金/碑牌/通货 5 色 [价格] 后缀对比度全达标。",
+      title: "鲜艳高亮（默认）",
+      desc: "高饱和鲜艳底色配亮边框，明暗地图背景与价格后缀均清晰醒目。",
       swatches: ["rgb(224,14,38)", "rgb(212,8,104)", "rgb(184,22,10)", "rgb(96,18,188)", "rgb(168,54,8)", "rgb(154,18,92)", "rgb(16,104,200)", "rgb(110,245,148)"],
       lines: [
         ["T0 卡兰德的魔镜 [12D]", "rgb(224,14,38)", "rgb(255,252,220)", "rgb(255,236,60)"],
@@ -54,8 +59,8 @@
       ]
     },
     velvet: {
-      title: "velvet · 经典丝绒（备选）",
-      desc: "经典 AA 丝绒色板：低饱和沉稳深底质感，长时间刷图护眼，同样通过暗金/碑牌/通货 5 色 [价格] 可读性校验。",
+      title: "经典丝绒",
+      desc: "沉稳深底质感，适合长时间刷图。",
       swatches: ["rgb(142,24,42)", "rgb(122,22,68)", "rgb(132,22,14)", "rgb(74,34,118)", "rgb(118,52,18)", "rgb(108,20,68)", "rgb(32,76,124)", "rgb(56,110,74)"],
       lines: [
         ["T0 卡兰德的魔镜 [12D]", "rgb(142,24,42)", "rgb(255,246,216)", "rgb(235,196,92)"],
@@ -128,9 +133,11 @@
     if (joined.indexOf("--sync-filters") >= 0) return "同步 5 档过滤与 151 项音效";
     if (joined.indexOf("--uninstall-filters") >= 0) return "安全卸载托管过滤器";
     if (joined.indexOf("--export-dict") >= 0) return "导出并同步三语词典";
-    if (joined.indexOf("--audit") >= 0) return "执行只读大更新审计";
-    if (joined.indexOf("--net-diag") >= 0) return "并发测速诊断 (5 端点)";
-    if (joined.indexOf("--check-update") >= 0) return "检查版本与补丁更新";
+    if (joined.indexOf("--audit") >= 0) return "检测补丁状态";
+    if (joined.indexOf("--net-diag") >= 0) return "网络测速";
+    if (joined.indexOf("--check-update") >= 0) return "检查更新";
+    if (joined.indexOf("--rollback-update") >= 0) return "回滚上次更新";
+    if (joined.indexOf("--update") >= 0) return "在线更新";
     return "执行后台任务";
   }
 
@@ -153,8 +160,8 @@
       gtbLog.textContent = "";
       gtbLog.style.display = "none";
     }
-    if (toggleBtn) toggleBtn.textContent = "查看实时日志";
-    setProgress(5, "正在启动：" + (title || "后台任务") + "…", true);
+    if (toggleBtn) toggleBtn.textContent = "查看日志";
+    setProgress(5, "正在执行：" + (title || "后台任务") + "…", true);
     appendLog("── 开始任务：" + (title || "后台任务") + " ──");
   }
 
@@ -185,7 +192,7 @@
         gtbLog.style.display = "block";
         gtbLog.scrollTop = gtbLog.scrollHeight;
       }
-      if (toggleBtn) toggleBtn.textContent = "收起实时日志";
+      if (toggleBtn) toggleBtn.textContent = "收起日志";
       state.globalTaskActive = false;
     }
   }
@@ -399,10 +406,10 @@
     var btnLogout = document.getElementById("btnTopLogout");
     if (!chip || !txt) return;
     chip.className = "status-chip " + (state.officialLoggedIn ? "on" : "off");
-    txt.textContent = state.officialLoggedIn ? "已登录（重启自动续期）" : "未登录";
+    txt.textContent = state.officialLoggedIn ? "已登录" : "未登录";
     chip.title = state.officialLoggedIn
-      ? "已通过系统 WebView2 加密会话自动同步 POESESSID 至内存查价通道；重启软件自动免重登，绝不写入 config.json / 日志 / 诊断包；点击「退出」可彻底清除。"
-      : "未登录官网。点击「登录」打开官网后，会话 Cookie 由系统 WebView2 加密保存，重启软件时自动静默续期到查价通道。";
+      ? "官网账号已登录（重启自动续期，绝不写入配置与日志；点击退出可清除会话）"
+      : "未登录官网，点击登录可在查价时获得更高频次额度（重启自动续期）";
     if (btnLogin) btnLogin.style.display = state.officialLoggedIn ? "none" : "";
     if (btnLogout) btnLogout.style.display = state.officialLoggedIn ? "" : "none";
   }
@@ -456,7 +463,7 @@
       });
     }
     var hint = document.getElementById("paletteHint");
-    if (hint) hint.textContent = "当前选择：" + PALETTES[state.palette].title + "（点击卡片切换预览；点击右侧按钮保存并重新生成过滤器生效）";
+    if (hint) hint.textContent = "已选：" + PALETTES[state.palette].title + "，点击右上角「应用配色」生效";
   }
 
   // ---------- 找货工作台 (V5) ----------
@@ -469,28 +476,116 @@
     if (mp.indexOf("waystone") >= 0 || mp.indexOf("tablet") >= 0 || mp.indexOf("toweraugment") >= 0) return "tablet";
     return "other";
   }
-  function marketIconFor(it, cat) {
-    var hay = [it.metadata_path, it.en, it.cn].join(" ").toLowerCase();
-    if (hay.indexOf("mirror") >= 0 || hay.indexOf("魔镜") >= 0) return "game/poe2-mirror.webp";
-    if (hay.indexOf("divine") >= 0 || hay.indexOf("神圣") >= 0) return "game/poe2-divine.webp";
-    if (hay.indexOf("exalted") >= 0 || hay.indexOf("崇高") >= 0) return "game/poe2-exalted.webp";
-    if (hay.indexOf("chaos") >= 0 || hay.indexOf("混沌") >= 0) return "game/poe2-chaos.webp";
-    if (hay.indexOf("vaal") >= 0 || hay.indexOf("瓦尔") >= 0) return "game/poe2-vaal.webp";
-    if (hay.indexOf("regal") >= 0 || hay.indexOf("富豪") >= 0) return "game/poe2-regal.webp";
-    if (hay.indexOf("alchemy") >= 0 || hay.indexOf("点金") >= 0) return "game/poe2-alchemy.webp";
-    if (hay.indexOf("fractur") >= 0 || hay.indexOf("破溃") >= 0) return "game/poe2-fracturing.webp";
-    if (hay.indexOf("essence") >= 0 || hay.indexOf("精华") >= 0) return "game/poe2-essence.webp";
-    if (hay.indexOf("breach") >= 0 || hay.indexOf("裂隙") >= 0) return "game/atlas-breach.webp";
-    if (hay.indexOf("omen") >= 0 || hay.indexOf("预兆") >= 0 || hay.indexOf("ritual") >= 0) return "game/atlas-ritual.webp";
-    if (hay.indexOf("delirium") >= 0 || hay.indexOf("emotion") >= 0 || hay.indexOf("精炼") >= 0) return "game/atlas-delirium.webp";
-    if (hay.indexOf("waystone") >= 0 || hay.indexOf("引路石") >= 0) return "game/poe2-waystone.webp";
+  function fallbackIconForArtPath(artPath, cat) {
+    var p = String(artPath || "").toLowerCase();
+    if (p.indexOf("belts/") === 0) return "game/poe2-belt.webp";
+    if (p.indexOf("jewels/") === 0) return "game/poe2-jewel.webp";
+    if (p.indexOf("rings/") === 0) return "game/poe2-ring.webp";
+    if (p.indexOf("amulets/") === 0) return "game/poe2-amulet.webp";
+    if (p.indexOf("armours/helmets/") === 0) return "game/poe2-helmet.webp";
+    if (p.indexOf("armours/boots/") === 0) return "game/poe2-boots.webp";
+    if (p.indexOf("armours/gloves/") === 0) return "game/poe2-gloves.webp";
+    if (p.indexOf("armours/shields/") === 0) return "game/poe2-shield.webp";
+    if (p.indexOf("armours/") === 0) return "game/poe2-armour.webp";
+    if (p.indexOf("weapons/") === 0 || p.indexOf("quivers/") === 0) return "game/poe2-weapon.webp";
+    if (p.indexOf("gems/") === 0) return "game/poe2-gem.webp";
+    if (cat === "unique") return "game/poe2-rarity.webp";
     if (cat === "tablet") return "game/atlas-boss.webp";
-    if (cat === "unique") return "game/atlas-unique-map.webp";
     if (cat === "currency") return "game/item-coin.webp";
     return "game/poe2-rarity.webp";
   }
+  function marketIconFor(it, cat) {
+    var hay = [it.metadata_path, it.en, it.cn].join(" ").toLowerCase();
+    if (hay.indexOf("mirror") >= 0 || hay.indexOf("魔镜") >= 0) return "game/poe2-mirror.webp";
+    if (hay.indexOf("hinekora") >= 0 || hay.indexOf("辛格拉") >= 0 || hay.indexOf("发辫") >= 0) return "game/poe2-hinekora-lock.webp";
+    if (hay.indexOf("divine") >= 0 || hay.indexOf("神圣") >= 0) return "game/poe2-divine.webp";
+    if (hay.indexOf("exalted") >= 0 || hay.indexOf("崇高") >= 0) return "game/poe2-exalted.webp";
+    if (hay.indexOf("chaos") >= 0 || hay.indexOf("混沌") >= 0) return "game/poe2-chaos.webp";
+    if (hay.indexOf("annul") >= 0 || hay.indexOf("剥离") >= 0) return "game/poe2-annulment.webp";
+    if (hay.indexOf("perfect jeweller") >= 0 || hay.indexOf("完美工匠") >= 0) return "game/poe2-perfect-jeweller.webp";
+    if (hay.indexOf("greater jeweller") >= 0 || hay.indexOf("高等工匠") >= 0) return "game/poe2-greater-jeweller.webp";
+    if (hay.indexOf("jeweller") >= 0 || hay.indexOf("工匠石") >= 0) return "game/poe2-jeweller.webp";
+    if (hay.indexOf("chance") >= 0 || hay.indexOf("机会石") >= 0) return "game/poe2-chance.webp";
+    if (hay.indexOf("vaal") >= 0 || hay.indexOf("瓦尔") >= 0) return "game/poe2-vaal.webp";
+    if (hay.indexOf("regal") >= 0 || hay.indexOf("富豪") >= 0) return "game/poe2-regal.webp";
+    if (hay.indexOf("alchemy") >= 0 || hay.indexOf("点金") >= 0) return "game/poe2-alchemy.webp";
+    if (hay.indexOf("gemcutter") >= 0 || hay.indexOf("棱镜") >= 0) return "game/poe2-gcp.webp";
+    if (hay.indexOf("fractur") >= 0 || hay.indexOf("破溃") >= 0) return "game/poe2-fracturing.webp";
+    if (hay.indexOf("essence") >= 0 || hay.indexOf("精华") >= 0) return "game/poe2-essence.webp";
+    if (hay.indexOf("breach") >= 0 || hay.indexOf("catalyst") >= 0 || hay.indexOf("裂隙") >= 0 || hay.indexOf("催化剂") >= 0) return "game/atlas-breach.webp";
+    if (hay.indexOf("omen") >= 0 || hay.indexOf("预兆") >= 0 || hay.indexOf("ritual") >= 0) return "game/atlas-ritual.webp";
+    if (hay.indexOf("delirium") >= 0 || hay.indexOf("emotion") >= 0 || hay.indexOf("精炼") >= 0) return "game/atlas-delirium.webp";
+    if (hay.indexOf("waystone") >= 0 || hay.indexOf("引路石") >= 0) return "game/poe2-waystone.webp";
+    if (hay.indexOf("supportgem") >= 0 || hay.indexOf("/gem/") >= 0) return "game/poe2-gem.webp";
+    if (hay.indexOf("expedition") >= 0 || hay.indexOf("logbook") >= 0 || hay.indexOf("日志") >= 0) return "game/atlas-expedition.webp";
+    if (cat === "tablet") return "game/atlas-boss.webp";
+    if (cat === "unique") return "game/poe2-rarity.webp";
+    if (cat === "currency") return "game/item-coin.webp";
+    return "game/poe2-rarity.webp";
+  }
+  function resolveMarketIcon(it, cat) {
+    var enKey = String(it.en || "").trim().toLowerCase();
+    var localDirect = marketIconFor(it, cat);
+    // Exact local core currency icons load instantly offline with 100% accuracy
+    var exactLocalCurrencies = {
+      "mirror of kalandra": "game/poe2-mirror.webp",
+      "hinekora's lock": "game/poe2-hinekora-lock.webp",
+      "divine orb": "game/poe2-divine.webp",
+      "exalted orb": "game/poe2-exalted.webp",
+      "fracturing orb": "game/poe2-fracturing.webp",
+      "chaos orb": "game/poe2-chaos.webp",
+      "orb of annulment": "game/poe2-annulment.webp",
+      "perfect jeweller's orb": "game/poe2-perfect-jeweller.webp",
+      "greater jeweller's orb": "game/poe2-greater-jeweller.webp",
+      "orb of chance": "game/poe2-chance.webp",
+      "vaal orb": "game/poe2-vaal.webp",
+      "gemcutter's prism": "game/poe2-gcp.webp",
+      "orb of alchemy": "game/poe2-alchemy.webp",
+      "regal orb": "game/poe2-regal.webp"
+    };
+    if (enKey && exactLocalCurrencies[enKey]) {
+      var u = iconUrl(exactLocalCurrencies[enKey]);
+      return { src: u, fallback: u };
+    }
+    var art = state.itemArt || { bases: {}, uniques: {} };
+    var relicOverrides = {
+      "the last flame": "Relics/RelicBase4x1",
+      "the desperate alliance": "Relics/RelicBase1x4",
+      "the burden of leadership": "Relics/RelicBase1x2",
+      "the changing seasons": "Relics/RelicBase1x3",
+      "the peacemaker's draught": "Relics/RelicBase2x1"
+    };
+    var artPath = "";
+    if (enKey) {
+      if (cat === "unique") artPath = art.uniques[enKey] || art.bases[enKey] || relicOverrides[enKey] || "";
+      else artPath = art.bases[enKey] || art.uniques[enKey] || relicOverrides[enKey] || "";
+    }
+    if (artPath && /^[A-Za-z0-9_' -]+(?:\/[A-Za-z0-9_' -]+)*$/.test(artPath)) {
+      var fb = iconUrl(fallbackIconForArtPath(artPath, cat));
+      return { src: ART_CDN_PREFIX + artPath + ".webp", fallback: fb, isFlask: artPath.indexOf("Flasks/") === 0 };
+    }
+    var localUrl = iconUrl(localDirect);
+    return { src: localUrl, fallback: localUrl, isFlask: false };
+  }
+  function renderMarketImgTag(cls, it, cat) {
+    var ico = resolveMarketIcon(it, cat);
+    var fullCls = ico.isFlask ? (cls + " flask-crop") : cls;
+    if (ico.src === ico.fallback) {
+      return '<img class="' + fullCls + '" src="' + escapeHtml(ico.src) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />';
+    }
+    return '<img class="' + fullCls + '" src="' + escapeHtml(ico.src) + '" data-fb="' + escapeHtml(ico.fallback) + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.dataset.fb;}else{this.onerror=null;this.style.display=\'none\';}" alt="" />';
+  }
   function cleanMarketLabel(s) {
-    return String(s || "")
+    var out = String(s || "");
+    for (var p = 0; p < 4; p++) {
+      var next = out
+        .replace(/\s*\[[^\]]*(?:<[^>]+>|~?\d+(?:\.\d+)?[DECdec])\][^\[]*$/g, "")
+        .replace(/\s*<[^>]+>\{.*$/g, "")
+        .trim();
+      if (next === out) break;
+      out = next;
+    }
+    return out
       .replace(/^[♥★☆\s]+/g, "")
       .replace(/\s*\[L[1-4]\]\s*$/i, "")
       .trim();
@@ -519,9 +614,9 @@
           : cat === "tablet"
             ? '<span class="badge badge-info">碑牌/引路石</span>'
             : '<span class="badge badge-ok">其他</span>';
-      var ico = marketIconFor(it, cat);
+      var label = cleanMarketLabel(it.cn || it.en || "—");
       var div = it.divine != null ? Number(it.divine).toFixed(2) + " D" : "—";
-      return '<tr><td><img class="mkt-icon" src="' + iconUrl(ico) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + escapeHtml(it.cn || it.en || "—") + '</td>' +
+      return '<tr><td>' + renderMarketImgTag("mkt-icon", it, cat) + escapeHtml(label) + '</td>' +
         '<td class="mono">' + escapeHtml(it.en || "—") + '</td><td>' + catLabel + '</td>' +
         '<td class="mkt-price">' + escapeHtml(it.price || "—") + '</td><td>' + escapeHtml(div) + '</td></tr>';
     }).join("");
@@ -555,13 +650,13 @@
   // ---------- 首页热门通货与核心行情 (零网络本地快照) ----------
   var CORE_CURRENCY_SPECS = [
     { en: "Mirror of Kalandra", cn: "卡兰德的魔镜", icon: "game/poe2-mirror.webp" },
-    { en: "Hinekora's Lock", cn: "辛格拉的发辫", icon: "game/poe2-foreseeing.webp" },
+    { en: "Hinekora's Lock", cn: "辛格拉的发辫", icon: "game/poe2-hinekora-lock.webp" },
     { en: "Divine Orb", cn: "神圣石", icon: "game/poe2-divine.webp" },
     { en: "Fracturing Orb", cn: "破溃宝珠", icon: "game/poe2-fracturing.webp" },
     { en: "Chaos Orb", cn: "混沌石", icon: "game/poe2-chaos.webp" },
-    { en: "Orb of Annulment", cn: "剥离石", icon: "game/poe2-sanctified.webp" },
-    { en: "Perfect Jeweller's Orb", cn: "完美工匠石", icon: "game/poe2-jeweller.webp" },
-    { en: "Orb of Chance", cn: "机会石", icon: "game/poe2-rarity.webp" },
+    { en: "Orb of Annulment", cn: "剥离石", icon: "game/poe2-annulment.webp" },
+    { en: "Perfect Jeweller's Orb", cn: "完美工匠石", icon: "game/poe2-perfect-jeweller.webp" },
+    { en: "Orb of Chance", cn: "机会石", icon: "game/poe2-chance.webp" },
     { en: "Vaal Orb", cn: "瓦尔宝珠", icon: "game/poe2-vaal.webp" },
     { en: "Gemcutter's Prism", cn: "宝石匠的棱镜", icon: "game/poe2-gcp.webp" },
     { en: "Orb of Alchemy", cn: "点金石", icon: "game/poe2-alchemy.webp" },
@@ -623,14 +718,13 @@
     }
     box.innerHTML = filtered.slice(0, 8).map(function (it) {
       var cat = marketCategory(it);
-      var ico = marketIconFor(it, cat);
       var label = cleanMarketLabel(it.cn || it.en || "—");
       var divVal = Number(it.divine || 0);
       var divTxt = divVal >= 0.05 ? (divVal.toFixed(divVal >= 10 ? 1 : 2) + " D") : (Number(it.exalted || 0).toFixed(1) + " E");
       var queryKey = it.en || label;
       return '<div class="home-hot-row" data-jump-q="' + escapeHtml(queryKey) + '">' +
         '<div class="home-hot-left">' +
-          '<img class="mkt-icon" src="' + iconUrl(ico) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+          renderMarketImgTag("mkt-icon", it, cat) +
           '<span class="home-hot-name">' + escapeHtml(label) + '</span>' +
         '</div>' +
         '<div class="home-hot-right">' +
@@ -659,11 +753,11 @@
       var enKey = String(items[i].en || "").trim().toLowerCase();
       if (enKey && !byEn[enKey]) byEn[enKey] = items[i];
     }
-    var srcLabel = m.has_live_cache ? "本地实时缓存（已同步）" : "内置赛季快照（零网络 · 可点上方同步更新）";
-    var snapTime = (m.fetched_at || "").slice(0, 19).replace("T", " ");
+    var snapTime = (m.fetched_at || "").slice(5, 16).replace("T", " ");
     if (metaEl) {
-      metaEl.textContent = "联赛：" + (m.league || "—") + " · 来源：" + srcLabel +
-        (snapTime ? (" · " + snapTime) : "") + " · 共 " + items.length + " 条行情 · 点击卡片可跳转找货工作台";
+      metaEl.textContent = (m.league || "—") +
+        (snapTime ? (" · 更新于 " + snapTime) : "") +
+        " · " + (m.has_live_cache ? "实时物价" : "内置快照") + " (" + items.length + " 项)";
     }
 
     var cards = [];
@@ -721,13 +815,13 @@
     if (!box) return;
     hk = hk || {};
     var rows = [
-      ["price_check", "悬浮查价（自动解析三语与 T 级）", "Alt+E"],
-      ["trade_search", "打开官网 Trade2 精确搜索", "Alt+Q"],
-      ["wiki_lookup", "打开 PoE2DB / Wiki 词条", "Alt+W"],
-      ["hideout", "一键回藏身处 (/hideout)", "F5"],
-      ["toggle_main", "显示 / 隐藏主控台（全局）", "F7"],
-      ["cheat_sheet", "地图奖励与星级速查表", "Alt+C"],
-      ["ledger_add", "物品加入连扫记账板", "Alt+Shift+E"]
+      ["price_check", "悬浮查价", "Alt+E"],
+      ["trade_search", "官网精确搜索", "Alt+Q"],
+      ["wiki_lookup", "查看百科", "Alt+W"],
+      ["hideout", "回藏身处", "F5"],
+      ["toggle_main", "显示 / 隐藏窗口", "F7"],
+      ["cheat_sheet", "奖励与地图速查", "Alt+C"],
+      ["ledger_add", "加入拾取记账", "Alt+Shift+E"]
     ];
     box.innerHTML = rows.map(function (r) {
       var val = hk[r[0]] || r[2];
@@ -845,33 +939,32 @@
     var g = d.game || {};
     var ver = g.version || {};
     document.getElementById("cardGameVer").innerHTML =
-      escapeHtml(ver.version_tag || "未探测") + " " +
-      (g.buildid_compatible ? '<span class="badge badge-ok">精确版本锁</span>' : '<span class="badge badge-warn">跨版本</span>');
-    document.getElementById("cardGamePath").textContent = g.path || g.error || "请在设置或游戏安装后刷新";
+      escapeHtml(ver.version_tag || "未检测到游戏") + " " +
+      (g.buildid_compatible ? '<span class="badge badge-ok">已适配</span>' : '<span class="badge badge-warn">跨版本</span>');
+    document.getElementById("cardGamePath").textContent = g.path || g.error || "请确认游戏已安装后刷新";
 
     var patchEl = document.getElementById("cardPatchState");
     var alertBanner = document.getElementById("patchAlertBanner");
     if (g.patch_is_latest_1219) {
-      var verSuffix = ver.version_tag ? (' <span class="muted">(' + escapeHtml(ver.version_tag) + ')</span>') : "";
-      patchEl.innerHTML = '<span class="badge badge-ok">安全融合补丁生效中</span>' + verSuffix;
+      patchEl.innerHTML = '<span class="badge badge-ok">已生效</span>';
       alertBanner.style.display = "none";
     } else if (g.patch_active) {
-      patchEl.innerHTML = '<span class="badge badge-warn">旧版补丁（建议升级）</span>';
-      alertBanner.textContent = g.patch_status_reason || "检测到旧版补丁，建议升级到最新融合补丁。";
+      patchEl.innerHTML = '<span class="badge badge-warn">有新版补丁</span>';
+      alertBanner.textContent = g.patch_status_reason || "检测到旧版补丁，建议前往「汉化与物价」更新。";
       alertBanner.style.display = "block";
     } else {
-      patchEl.innerHTML = '<span class="badge badge-err">未生效 / 需要重新安装</span>';
-      alertBanner.textContent = g.patch_status_reason || "检测到补丁未生效（Steam 更新或验证文件后需要重新安装）。";
+      patchEl.innerHTML = '<span class="badge badge-err">未安装</span>';
+      alertBanner.textContent = g.patch_status_reason || "游戏未安装汉化补丁，或已被游戏更新覆盖，可前往「汉化与物价」一键安装。";
       alertBanner.style.display = "block";
     }
-    document.getElementById("cardFontState").textContent = "当前字体：" + (g.active_font_variant === "original" ? "原版字体" : (g.active_font_variant === "sarasa" ? "更纱黑体" : "未知"));
+    document.getElementById("cardFontState").textContent = "字体：" + (g.active_font_variant === "original" ? "游戏原版" : (g.active_font_variant === "sarasa" ? "更纱黑体" : "未知"));
 
     var pl = d.price_layer || {};
     var staleBanner = document.getElementById("stalePriceBanner");
     if (pl.has_snapshot) {
-      document.getElementById("cardPriceRates").innerHTML = buildPriceRatesHtml(pl.divine_exalted, pl.chaos_exalted, '<span class="badge badge-ok">实时缓存</span>');
+      document.getElementById("cardPriceRates").innerHTML = buildPriceRatesHtml(pl.divine_exalted, pl.chaos_exalted, "");
       if (pl.is_stale_24h) {
-        staleBanner.textContent = "物价快照已过期（超过 24 小时，上次更新：" + pl.updated_at + "），建议点击「每日一键同步」刷新最新行情。";
+        staleBanner.textContent = "本地物价已超过 24 小时未更新（上次：" + pl.updated_at + "），建议点「每日一键同步」。";
         staleBanner.style.display = "block";
       } else {
         staleBanner.style.display = "none";
@@ -884,25 +977,29 @@
       );
       staleBanner.style.display = "none";
     } else {
-      document.getElementById("cardPriceRates").textContent = "尚未同步本地物价快照";
+      document.getElementById("cardPriceRates").textContent = "暂无物价快照";
       staleBanner.style.display = "none";
     }
 
     var fl = d.filters || {};
     document.getElementById("cardFilterSummary").textContent =
       "过滤 " + (fl.installed_filters || 0) + "/" + (fl.expected_filters || 5) + " 档 · 音效 " +
-      (fl.installed_sfx || 0) + "/" + (fl.expected_sfx || 151) + " 项 · 自改 " + ((d.custom_sfx || []).length) + " 项";
+      (fl.installed_sfx || 0) + "/" + (fl.expected_sfx || 151) +
+      (((d.custom_sfx || []).length > 0) ? (" · 自定义 " + d.custom_sfx.length) : "");
 
     // Update extension dict box
     var dictInfo = d.dictionary || {};
-    var assetsD = dictInfo.assets || {};
     var extD = dictInfo.extension || {};
     var extRt = dictInfo.extension_runtime || {};
+    var dictReady = extD.exists && extRt.exists;
     document.getElementById("extStatusBox").innerHTML =
-      "<div><b>仓库三语词典：</b>" + (assetsD.exists ? escapeHtml("v" + assetsD.schema_version + " · " + assetsD.game_version + " (" + assetsD.generated_at + ")") : "未导出") + "</div>" +
-      "<div style='margin-top:4px;'><b>扩展全量词典：</b>" + (extD.exists ? escapeHtml("已同步 (" + extD.generated_at + ")") : "尚未同步到 extension/dist/data/") + "</div>" +
-      "<div style='margin-top:4px;'><b>扩展运行轻量词典：</b>" + (extRt.exists ? escapeHtml("已同步 (" + (extRt.generated_at || "OK") + ", " + Math.round((extRt.size_bytes || 0) / 1024) + " KB)") : "缺失 poe2_runtime_i18n.json") + "</div>" +
-      "<div style='margin-top:4px;' class='mono'>目录：" + escapeHtml(state.extensionDir) + "</div>";
+      "<div><b>词典状态：</b>" + (dictReady ? ('<span class="badge badge-ok">已同步</span> ' + escapeHtml((extD.generated_at || "").slice(0, 16).replace("T", " "))) : '<span class="badge badge-warn">待同步</span>') + "</div>" +
+      "<div style='margin-top:6px;' class='mono muted'>" + escapeHtml(state.extensionDir) + "</div>";
+
+    // Sync update center state
+    if (d.update_state) {
+      syncUpdateStateUi(d.update_state);
+    }
   }
 
   function escapeHtml(s) {
@@ -958,7 +1055,7 @@
     var legacy = document.getElementById("legacyConfigBanner");
     if (legacy) {
       if (s.legacy_config_found) {
-        legacy.textContent = "检测到旧版程序目录 config.json（%程序目录%\\config.json）。已启用纯安装版数据目录，旧配置仅作只读参考，不会写入新数据目录。";
+        legacy.textContent = "检测到旧版配置文件，当前已改用独立数据目录保存设置，旧配置不会覆盖当前设置。";
         legacy.style.display = "block";
       } else {
         legacy.style.display = "none";
@@ -1077,7 +1174,7 @@
     });
     var tb = document.getElementById("sfxTableBody");
     tb.innerHTML = rows.map(function (it) {
-      var badge = it.is_custom ? '<span class="badge badge-warn">用户自改 (SHA保护)</span>' : '<span class="badge badge-ok">官方四源</span>';
+      var badge = it.is_custom ? '<span class="badge badge-warn">自定义</span>' : '<span class="badge badge-ok">官方</span>';
       return '<tr>' +
         '<td><span class="sfx-name"><img class="sfx-ico" src="' + escapeHtml(renderSfxIcon(it.filename)) + '" onerror="this.style.display=\'none\'" alt="" /><span class="mono">' + escapeHtml(it.filename) + '</span></span></td>' +
         '<td>' + escapeHtml(it.source_pack) + '</td>' +
@@ -1085,8 +1182,8 @@
         '<td>' + badge + '</td>' +
         '<td>' +
           '<button class="btn btn-sm" data-play="' + escapeHtml(it.preview_url) + '">试听</button> ' +
-          '<span class="dropzone" data-drop="' + escapeHtml(it.filename) + '">拖入MP3替换</span> ' +
-          '<button class="btn btn-sm" data-restore="' + escapeHtml(it.filename) + '">恢复官方</button>' +
+          '<span class="dropzone" data-drop="' + escapeHtml(it.filename) + '">拖入替换</span> ' +
+          '<button class="btn btn-sm" data-restore="' + escapeHtml(it.filename) + '">恢复</button>' +
         '</td></tr>';
     }).join("");
 
@@ -1177,15 +1274,15 @@
 
   function renderNetDiagTargetsHtml(targets, errMsg) {
     if (errMsg) {
-      return '<div class="banner banner-err" style="margin:0;">5 端点连通性测试失败：' + escapeHtml(errMsg) + '</div>';
+      return '<div class="banner banner-err" style="margin:0;">网络连通性测试失败：' + escapeHtml(errMsg) + '</div>';
     }
     if (!targets || targets.length === 0) {
-      return '<div class="banner banner-warn" style="margin:0;">未返回任何端点测速结果，请检查网络连接或代理设置。</div>';
+      return '<div class="banner banner-warn" style="margin:0;">未返回测速结果，请检查网络连接或代理设置。</div>';
     }
     var okCount = targets.filter(function (t) { return !!t.ok; }).length;
     var summaryClass = okCount === targets.length ? "banner-ok" : (okCount > 0 ? "banner-warn" : "banner-err");
-    var summaryHtml = '<div class="banner ' + summaryClass + '" style="margin-bottom:8px;"><b>5 端点连通性测试完成：</b>' +
-      okCount + ' / ' + targets.length + ' 端点可达</div>';
+    var summaryHtml = '<div class="banner ' + summaryClass + '" style="margin-bottom:8px;"><b>网络测速完成：</b>' +
+      okCount + ' / ' + targets.length + ' 项可达</div>';
     var rowsHtml = targets.map(function (t) {
       var b = t.ok ? '<span class="badge badge-ok">HTTP ' + t.status_code + '</span>' : '<span class="badge badge-err">' + escapeHtml(t.error || ("HTTP " + t.status_code)) + '</span>';
       return '<div class="toggle-row"><span class="mono">' + escapeHtml(t.host) + '</span><span>' + t.latency_ms + ' ms ' + b + '</span></div>';
@@ -1210,17 +1307,108 @@
     if (syncWizard && wizBox) wizBox.innerHTML = html;
   }
 
+  function syncUpdateStateUi(u) {
+    if (!u) return;
+    if (u.version) {
+      var vc = document.getElementById("chipVersion");
+      var vl = document.getElementById("verLabel");
+      var ucv = document.getElementById("updateCurrentVer");
+      if (vc) vc.textContent = "v" + u.version;
+      if (vl) vl.textContent = "v" + u.version;
+      if (ucv) ucv.textContent = "当前版本：v" + u.version + " · 支持在线更新查价器、汉化补丁、物价引擎、过滤器与扩展";
+    }
+    state.rollbackAvailable = !!u.rollback_available;
+    var rbBtn = document.getElementById("btnRollbackUpdate");
+    if (rbBtn) {
+      rbBtn.style.display = state.rollbackAvailable ? "" : "none";
+      if (u.rollback_from_version) rbBtn.title = "回滚至 v" + u.rollback_from_version;
+    }
+    var pm = (u.pending_host_update && u.pending_host_update.manifest_path) || u.pending_host_manifest || "";
+    if (pm) setPendingHostManifest(pm);
+  }
+
+  function setPendingHostManifest(manifestPath) {
+    state.pendingHostManifest = manifestPath || "";
+    var hasPending = !!state.pendingHostManifest;
+    var btnR = document.getElementById("btnRestartForUpdate");
+    var banR = document.getElementById("pendingRestartBanner");
+    var chipU = document.getElementById("chipUpdateAvail");
+    if (btnR) btnR.style.display = hasPending ? "" : "none";
+    if (banR) banR.style.display = hasPending ? "block" : "none";
+    if (chipU && hasPending) {
+      chipU.textContent = "待重启更新";
+      chipU.style.display = "";
+    }
+  }
+
+  function renderUpdateCheckSummary(chk) {
+    var box = document.getElementById("updateStatusBox");
+    var chipU = document.getElementById("chipUpdateAvail");
+    if (!box || !chk) return;
+    state.lastUpdateCheck = chk;
+    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.0.0";
+    var rv = (chk.remote_version && chk.remote_version.toolbox_version) || lv;
+    var hasCode = !!chk.code_update_available;
+    var hasBins = !!chk.patch_bins_update_available;
+    var hasAny = hasCode || hasBins;
+    if (chipU) {
+      if (state.pendingHostManifest) {
+        chipU.textContent = "待重启更新";
+        chipU.style.display = "";
+      } else if (hasAny) {
+        chipU.textContent = "发现新版本 v" + rv;
+        chipU.style.display = "";
+      } else {
+        chipU.style.display = "none";
+      }
+    }
+    if (typeof chk.rollback_available === "boolean") {
+      state.rollbackAvailable = chk.rollback_available;
+      var rbBtn = document.getElementById("btnRollbackUpdate");
+      if (rbBtn) rbBtn.style.display = state.rollbackAvailable ? "" : "none";
+    }
+    if (chk.pending_host_update && chk.pending_host_update.manifest_path) {
+      setPendingHostManifest(chk.pending_host_update.manifest_path);
+    }
+    var lines = [];
+    if (hasAny) {
+      lines.push('<div class="banner banner-ok" style="margin:0;"><b>发现可用更新：</b>v' + escapeHtml(lv) + ' → v' + escapeHtml(rv) +
+        (chk.code_update_reason ? ('（' + escapeHtml(chk.code_update_reason) + '）') : '') +
+        (hasBins ? ' · 包含新版游戏补丁底板' : '') + '</div>');
+    } else {
+      lines.push('<div class="banner banner-info" style="margin:0;">当前已是最新版本（v' + escapeHtml(lv) + '）' +
+        (chk.code_update_reason ? (' · ' + escapeHtml(chk.code_update_reason)) : '') + '</div>');
+    }
+    if (chk.install_dir_writable === false) {
+      lines.push('<div class="muted" style="margin-top:6px;">提示：当前安装目录为系统保护路径，应用更新时将自动请求管理员权限。</div>');
+    }
+    box.innerHTML = lines.join("");
+  }
+
+  async function triggerRestartForHostUpdate() {
+    if (!state.pendingHostManifest) {
+      toast("当前没有待重启应用的程序更新");
+      return;
+    }
+    var r = await callHost("apply_pending_host_update", { manifest_path: state.pendingHostManifest });
+    if (!r || !r.ok) {
+      toast("启动更新重启失败：" + ((r && r.data && r.data.error) || "请重试"));
+      return;
+    }
+    toast("正在关闭并替换为新版本，客户端将在几秒后自动重新打开…");
+  }
+
   function openWizard() {
     var g = (state.status && state.status.game) || {};
     var ocr = state.ocr || {};
     var wmText = state.windowMode === "exclusive_fullscreen"
       ? '<span class="badge badge-err">检测到独占全屏，请改为「无边框窗口」以便显示悬浮窗</span>'
-      : (state.windowMode === "borderless_windowed" ? '<span class="badge badge-ok">无边框窗口（最佳）</span>' : '<span class="badge badge-info">游戏当前未运行或窗口化</span>');
+      : (state.windowMode === "borderless_windowed" ? '<span class="badge badge-ok">无边框窗口</span>' : '<span class="badge badge-info">游戏未运行或窗口化</span>');
     document.getElementById("wizardBody").innerHTML =
-      '<div class="toggle-row"><span>1. 游戏目录探测</span><span class="mono">' + escapeHtml(g.path || "自动探测中") + '</span></div>' +
-      '<div class="toggle-row"><span>2. 游戏窗口模式检测</span>' + wmText + '</div>' +
-      '<div class="toggle-row"><span>3. WinRT OCR 语言包</span><span>' + escapeHtml((ocr.available_languages || []).join(", ") || "无") + '</span></div>' +
-      '<div class="toggle-row"><span>4. 代理模式</span><span>' + escapeHtml(state.settings.proxy_mode || "system") + '</span></div>';
+      '<div class="toggle-row"><span>1. 游戏目录</span><span class="mono">' + escapeHtml(g.path || "自动检测中") + '</span></div>' +
+      '<div class="toggle-row"><span>2. 窗口模式</span>' + wmText + '</div>' +
+      '<div class="toggle-row"><span>3. 文字识别 (OCR)</span><span>' + escapeHtml((ocr.available_languages || []).join(", ") || "未安装") + '</span></div>' +
+      '<div class="toggle-row"><span>4. 网络代理</span><span>' + escapeHtml(state.settings.proxy_mode || "system") + '</span></div>';
     document.getElementById("wizardModal").classList.add("open");
   }
 
@@ -1232,7 +1420,7 @@
         if (!box) return;
         var open = box.style.display === "none";
         box.style.display = open ? "block" : "none";
-        this.textContent = open ? "收起实时日志" : "查看实时日志";
+        this.textContent = open ? "收起日志" : "查看日志";
         if (open) box.scrollTop = box.scrollHeight;
       });
     }
@@ -1265,10 +1453,21 @@
       loadHomeMarket(true);
     });
     document.getElementById("btnShowCheatSheet").addEventListener("click", function () { callHost("show_cheat_sheet"); });
-    document.getElementById("btnToggleLog").addEventListener("click", function () {
-      var b = document.getElementById("liveLogBox");
-      b.style.display = b.style.display === "none" ? "block" : "none";
-    });
+    var btnToggleLog = document.getElementById("btnToggleLog");
+    if (btnToggleLog) {
+      btnToggleLog.addEventListener("click", function () {
+        var b = document.getElementById("liveLogBox");
+        if (b) b.style.display = b.style.display === "none" ? "block" : "none";
+      });
+    }
+    var chipVer = document.getElementById("chipVersion");
+    if (chipVer) chipVer.addEventListener("click", function () { switchToPage("settings"); });
+    var chipUp = document.getElementById("chipUpdateAvail");
+    if (chipUp) chipUp.addEventListener("click", function () { switchToPage("settings"); });
+    var btnBannerRestart = document.getElementById("btnBannerRestart");
+    if (btnBannerRestart) btnBannerRestart.addEventListener("click", triggerRestartForHostUpdate);
+    var btnRestartForUpdate = document.getElementById("btnRestartForUpdate");
+    if (btnRestartForUpdate) btnRestartForUpdate.addEventListener("click", triggerRestartForHostUpdate);
     document.getElementById("btnDailySync").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--daily-sync"], "每日一键同步完成！", "每日同步失败");
       if (r) { await loadHomeMarket(true); refreshStatus(); }
@@ -1367,7 +1566,7 @@
       }
     });
     document.getElementById("btnNetDiag").addEventListener("click", async function () {
-      var loadingHtml = '<div class="banner banner-info" style="margin:0;">正在并发测试 5 端点连通性，请稍候…</div>';
+      var loadingHtml = '<div class="banner banner-info" style="margin:0;">正在测试网络连通性，请稍候…</div>';
       var netBox = document.getElementById("netDiagBox");
       if (netBox) netBox.innerHTML = loadingHtml;
       var r = await runCliGuarded(this, ["--net-diag"], null, "网络测速失败");
@@ -1414,12 +1613,78 @@
       var r = await runCliGuarded(this, ["--check-update"], null, "检查更新失败");
       if (!r || !r.ok) return;
       var last = parseLastCliResult(r);
-      if (last && last.data && (last.data.code_update_available || last.data.patch_bins_update_available)) {
-        toast("发现新版本，请在主控台或 CLI 执行更新！");
-      } else {
-        toast("当前已是最新版本");
+      if (last && last.data) {
+        renderUpdateCheckSummary(last.data);
+        if (last.data.code_update_available || last.data.patch_bins_update_available) {
+          toast("发现新版本，可点击「立即更新」升级");
+        } else {
+          toast("当前已是最新版本");
+        }
       }
     });
+    var btnApplyUpdate = document.getElementById("btnApplyUpdate");
+    if (btnApplyUpdate) {
+      btnApplyUpdate.addEventListener("click", async function () {
+        var args = ["--update", "--defer-host-binaries"];
+        var chkBins = document.getElementById("chkUpdateBins");
+        var chkMirror = document.getElementById("chkAllowMirror");
+        if (chkBins && !chkBins.checked) args.push("--code-only");
+        if (chkMirror && chkMirror.checked) args.push("--allow-mirror-code");
+        var r = await runCliGuarded(this, args, null, "更新失败");
+        if (!r || !r.ok) return;
+        var last = parseLastCliResult(r);
+        var data = (last && last.data) || {};
+        var cu = data.code_update || {};
+        var pb = data.patch_bins_update || null;
+        var box = document.getElementById("updateStatusBox");
+        if (cu.restart_required && cu.pending_host_manifest) {
+          setPendingHostManifest(cu.pending_host_manifest);
+          if (box) {
+            box.innerHTML = '<div class="banner banner-ok" style="margin:0;"><b>更新已下载：</b>程序与查价器已准备就绪，请点击上方 <b>「重启完成更新」</b> 自动替换并重启。</div>';
+          }
+          toast("更新已下载，点击「重启完成更新」即可生效");
+          await refreshStatus();
+          return;
+        }
+        var updatedCnt = (cu.updated_files || []).length + (cu.added_files || []).length;
+        var binsCnt = (pb && pb.downloaded) ? pb.downloaded.length : 0;
+        if (updatedCnt > 0 || binsCnt > 0) {
+          if (box) {
+            box.innerHTML = '<div class="banner banner-ok" style="margin:0;"><b>更新完成：</b>已更新 ' + updatedCnt + ' 项文件' +
+              (binsCnt > 0 ? ('，同步 ' + binsCnt + ' 份游戏底板') : '') + '。</div>';
+          }
+          toast("更新完成！");
+          if (cu.web_changed) {
+            await callHost("reload_ui");
+            return;
+          }
+          await loadHomeMarket(true);
+          await refreshStatus();
+        } else {
+          if (box) box.innerHTML = '<div class="banner banner-info" style="margin:0;">当前已是最新版本，无需更新。</div>';
+          toast("当前已是最新版本");
+        }
+      });
+    }
+    var btnRollbackUpdate = document.getElementById("btnRollbackUpdate");
+    if (btnRollbackUpdate) {
+      btnRollbackUpdate.addEventListener("click", async function () {
+        var r = await runCliGuarded(this, ["--rollback-update", "--defer-host-binaries"], null, "回滚失败");
+        if (!r || !r.ok) return;
+        var last = parseLastCliResult(r);
+        var rb = (last && last.data) || {};
+        var box = document.getElementById("updateStatusBox");
+        if (rb.restart_required && rb.pending_host_manifest) {
+          setPendingHostManifest(rb.pending_host_manifest);
+          if (box) box.innerHTML = '<div class="banner banner-warn" style="margin:0;">已恢复程序文件，点击「重启完成更新」即可完成回滚。</div>';
+          toast("回滚已就绪，请点击「重启完成更新」");
+          return;
+        }
+        if (box) box.innerHTML = '<div class="banner banner-ok" style="margin:0;">已回滚至上一版本（v' + escapeHtml(rb.restored_version || "") + '）。</div>';
+        toast("已回滚到上一版本");
+        await refreshStatus();
+      });
+    }
     document.getElementById("btnExportDiag").addEventListener("click", async function () {
       var r = await callHost("export_diagnostics");
       toast(r.ok ? ("已导出诊断包：" + r.data.path) : "导出失败");
@@ -1430,7 +1695,7 @@
       callHost("save_settings", { patch: { first_run_completed: true } });
     });
     document.getElementById("btnWizardDiag").addEventListener("click", async function () {
-      var loadingHtml = '<div class="banner banner-info" style="margin:0;">正在并发测试 5 端点连通性（poe.ninja / poe2scout / pathofexile.com / poe2db / GitHub），请稍候…</div>';
+      var loadingHtml = '<div class="banner banner-info" style="margin:0;">正在测试网络连通性，请稍候…</div>';
       var wizBox = document.getElementById("wizardDiagBox");
       var netBox = document.getElementById("netDiagBox");
       if (wizBox) wizBox.innerHTML = loadingHtml;
@@ -1486,7 +1751,7 @@
 
     // ---------- V2/V4/V5 additions ----------
     var topLogin = document.getElementById("btnTopLogin");
-    if (topLogin) topLogin.addEventListener("click", function () { callHost("open_official_login"); toast("已打开官网登录窗口；登录后由系统 WebView2 加密保存，重启自动续期"); });
+    if (topLogin) topLogin.addEventListener("click", function () { callHost("open_official_login"); toast("已打开官网登录窗口，登录后重启自动保持登录"); });
     var topLogout = document.getElementById("btnTopLogout");
     if (topLogout) topLogout.addEventListener("click", async function () {
       var r = await callHost("logout_official");
@@ -1552,19 +1817,40 @@
     }
   }
 
+  async function loadItemArtIndex() {
+    try {
+      var resp = await fetch(ART_BASE + "item-art.json", { cache: "no-store" });
+      if (!resp || !resp.ok) return;
+      var doc = await resp.json();
+      if (!doc || typeof doc !== "object") return;
+      var bases = {}, uniques = {};
+      var bs = doc.bases || {}, us = doc.uniques || {};
+      Object.keys(bs).forEach(function (k) {
+        if (Array.isArray(bs[k]) && bs[k][0]) bases[k.toLowerCase()] = String(bs[k][0]);
+      });
+      Object.keys(us).forEach(function (k) {
+        if (Array.isArray(us[k]) && us[k][0]) uniques[k.toLowerCase()] = String(us[k][0]);
+      });
+      state.itemArt = { bases: bases, uniques: uniques };
+    } catch (e) {
+      state.itemArt = { bases: {}, uniques: {} };
+    }
+  }
+
   async function boot() {
     bindNav();
     bindEvents();
     renderPalettes();
     renderHomeHotkeys({});
     try {
-      await loadIconManifest();
+      await Promise.all([loadIconManifest(), loadItemArtIndex()]);
       var init = await callHostWithRetry("init", {}, 3500, 3);
       if (init && init.ok && init.data) {
         state.extensionDir = init.data.extension_dir || "";
         state.windowMode = init.data.window_mode || "not_running";
         state.gameRunning = !!init.data.game_running;
         state.officialLoggedIn = !!init.data.official_logged_in;
+        if (init.data.pending_host_manifest) setPendingHostManifest(init.data.pending_host_manifest);
         populateSettingsUi(init.data.settings || {}, init.data.hotkey_conflicts || {});
         updateGameChip();
         updateLoginChip();

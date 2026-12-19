@@ -618,4 +618,136 @@ namespace Poe2AllInOne
             return winner == warmTask;
         }
     }
+
+    /// <summary>
+    /// Validates and launches two-phase staged desktop host updates (POE2全能助手.exe &amp; WebView2 DLLs).
+    /// Strictly enforces whitelist, path containment, and SHA256 integrity before exiting for swap + relaunch.
+    /// </summary>
+    internal static class HostUpdateHelper
+    {
+        private static readonly System.Collections.Generic.HashSet<string> AllowedHostBinaries =
+            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "poe2全能助手.exe",
+                "microsoft.web.webview2.core.dll",
+                "microsoft.web.webview2.winforms.dll",
+                "webview2loader.dll"
+            };
+
+        public static string GetPendingManifestPath(string cacheRoot)
+        {
+            if (string.IsNullOrEmpty(cacheRoot)) return "";
+            string p = Path.Combine(cacheRoot, "pending_host_update", "pending_host_update.json");
+            return File.Exists(p) ? Path.GetFullPath(p) : "";
+        }
+
+        public static bool IsDirectoryWritable(string dir)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
+            string probe = Path.Combine(dir, ".poe2_wprobe_" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                File.WriteAllText(probe, "1", Encoding.ASCII);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                try { if (File.Exists(probe)) File.Delete(probe); } catch { }
+            }
+        }
+
+        public static string ComputeSha256(string filePath)
+        {
+            using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+            using (FileStream fs = File.OpenRead(filePath))
+            {
+                byte[] hash = sha.ComputeHash(fs);
+                StringBuilder sb = new StringBuilder(hash.Length * 2);
+                for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        public static bool ValidatePendingManifest(string manifestPath, string expectedRepoRoot, out string error)
+        {
+            error = "";
+            if (string.IsNullOrEmpty(manifestPath) || !File.Exists(manifestPath))
+            {
+                error = "未找到待替换更新清单";
+                return false;
+            }
+            if (string.IsNullOrEmpty(expectedRepoRoot))
+            {
+                error = "安装目录无效";
+                return false;
+            }
+            try
+            {
+                string normRoot = Path.GetFullPath(expectedRepoRoot).TrimEnd('\\', '/');
+                string raw = File.ReadAllText(manifestPath, Encoding.UTF8);
+                System.Web.Script.Serialization.JavaScriptSerializer ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                System.Collections.Generic.Dictionary<string, object> doc = ser.Deserialize<System.Collections.Generic.Dictionary<string, object>>(raw);
+                if (doc == null) { error = "更新清单解析失败"; return false; }
+
+                string rootStr = doc.ContainsKey("toolbox_root") && doc["toolbox_root"] != null ? doc["toolbox_root"].ToString() : "";
+                if (string.IsNullOrEmpty(rootStr)) { error = "清单缺少目标目录"; return false; }
+                string docRoot = Path.GetFullPath(rootStr).TrimEnd('\\', '/');
+                if (!string.Equals(docRoot, normRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "更新清单目标目录不匹配";
+                    return false;
+                }
+
+                System.Collections.ArrayList files = doc.ContainsKey("files") ? doc["files"] as System.Collections.ArrayList : null;
+                if (files == null || files.Count == 0) { error = "待替换文件列表为空"; return false; }
+
+                for (int i = 0; i < files.Count; i++)
+                {
+                    System.Collections.Generic.Dictionary<string, object> f = files[i] as System.Collections.Generic.Dictionary<string, object>;
+                    if (f == null) { error = "清单文件条目无效"; return false; }
+                    string rel = f.ContainsKey("rel") && f["rel"] != null ? f["rel"].ToString().Trim() : "";
+                    string staged = f.ContainsKey("staged") && f["staged"] != null ? f["staged"].ToString().Trim() : "";
+                    string sha = f.ContainsKey("sha256") && f["sha256"] != null ? f["sha256"].ToString().Trim() : "";
+                    if (string.IsNullOrEmpty(rel) || rel.Contains("..") || rel.Contains("/") || rel.Contains("\\") || !AllowedHostBinaries.Contains(rel))
+                    {
+                        error = "检测到非法替换目标：" + rel;
+                        return false;
+                    }
+                    string target = Path.GetFullPath(Path.Combine(normRoot, rel));
+                    if (!string.Equals(Path.GetDirectoryName(target).TrimEnd('\\', '/'), normRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "目标路径越界：" + rel;
+                        return false;
+                    }
+                    if (string.IsNullOrEmpty(staged) || !File.Exists(staged))
+                    {
+                        error = "暂存更新文件缺失：" + rel;
+                        return false;
+                    }
+                    if (string.IsNullOrEmpty(sha) || !string.Equals(ComputeSha256(staged), sha, StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "暂存文件校验失败：" + rel;
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "更新清单异常：" + ex.Message;
+                return false;
+            }
+        }
+
+        public static string BuildStagedSwapArguments(string cliPyPath, string manifestPath, int parentPid, bool relaunch)
+        {
+            string args = "-B \"" + cliPyPath + "\" --apply-staged-host-update \"" + manifestPath + "\" --wait-pid " + parentPid;
+            if (relaunch) args += " --relaunch";
+            return args;
+        }
+    }
 }

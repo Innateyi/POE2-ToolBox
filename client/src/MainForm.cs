@@ -43,6 +43,7 @@ namespace Poe2AllInOne
         public event Action ProxySettingsChanged;
         public event Action CliTaskCompleted;
         public event Action MarketReloadRequested;
+        public event Action RestartForUpdateRequested;
 
         public uint WebViewBrowserPid
         {
@@ -464,6 +465,11 @@ namespace Poe2AllInOne
                 {
                     wv.CoreWebView2.SetVirtualHostNameToFolderMapping("icons.poe2helper.local", iconsDir, CoreWebView2HostResourceAccessKind.Allow);
                 }
+                string artDir = Path.Combine(_settings.RepoRoot, "extension", "dist", "json", "poe2");
+                if (Directory.Exists(artDir))
+                {
+                    wv.CoreWebView2.SetVirtualHostNameToFolderMapping("art.poe2helper.local", artDir, CoreWebView2HostResourceAccessKind.Allow);
+                }
                 wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
                 wv.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
@@ -696,6 +702,8 @@ namespace Poe2AllInOne
                 data["official_logged_in"] = _tradeClient.HasSessionCookie;
                 data["data_dir"] = _settings.DataDir;
                 data["dpi_awareness"] = DpiHelper.Mode;
+                data["install_dir_writable"] = HostUpdateHelper.IsDirectoryWritable(_settings.RepoRoot);
+                data["pending_host_manifest"] = HostUpdateHelper.GetPendingManifestPath(_settings.CacheRoot);
                 data["price_history"] = _priceHistory;
                 data["ledger"] = _ledger.ToSummaryDto(_getMarket().DivineExalted);
                 SendReply(reqId, true, data, replyTarget);
@@ -1073,11 +1081,82 @@ namespace Poe2AllInOne
                 payload["mappins_rewards"] = dict.MappinsRewards;
                 payload["world_areas"] = dict.WorldAreas;
                 await _overlay.ShowOverlayPayloadAsync("cheat_sheet", payload, null);
-                SendReply(reqId, true, new Dictionary<string, object>());
+                SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
                 return;
             }
 
-            SendReply(reqId, false, MakeError("未知命令：" + cmd));
+            if (cmd == "reload_ui")
+            {
+                SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                await HotRebuildWebViewAsync();
+                return;
+            }
+
+            if (cmd == "apply_pending_host_update")
+            {
+                string reqManifest = req.ContainsKey("manifest_path") && req["manifest_path"] != null ? req["manifest_path"].ToString().Trim() : "";
+                if (string.IsNullOrEmpty(reqManifest))
+                {
+                    reqManifest = HostUpdateHelper.GetPendingManifestPath(_settings.CacheRoot);
+                }
+                string vErr;
+                if (!HostUpdateHelper.ValidatePendingManifest(reqManifest, _settings.RepoRoot, out vErr))
+                {
+                    SendReply(reqId, false, MakeError(vErr), replyTarget);
+                    return;
+                }
+                string pyExe = Path.Combine(_settings.RepoRoot, "runtime", "python", "poe_python.exe");
+                string cliPy = Path.Combine(_settings.RepoRoot, "core", "cli.py");
+                if (!File.Exists(pyExe) || !File.Exists(cliPy))
+                {
+                    SendReply(reqId, false, MakeError("内置更新器缺失，请重新安装"), replyTarget);
+                    return;
+                }
+                bool needElevate = !HostUpdateHelper.IsDirectoryWritable(_settings.RepoRoot);
+                try
+                {
+                    ProcessStartInfo psi = new ProcessStartInfo();
+                    psi.FileName = pyExe;
+                    psi.Arguments = HostUpdateHelper.BuildStagedSwapArguments(cliPy, reqManifest, Process.GetCurrentProcess().Id, true);
+                    psi.WorkingDirectory = _settings.RepoRoot;
+                    if (needElevate)
+                    {
+                        psi.UseShellExecute = true;
+                        psi.Verb = "runas";
+                        psi.WindowStyle = ProcessWindowStyle.Hidden;
+                    }
+                    else
+                    {
+                        psi.UseShellExecute = false;
+                        psi.CreateNoWindow = true;
+                    }
+                    Process.Start(psi);
+                }
+                catch (Exception ex)
+                {
+                    SendReply(reqId, false, MakeError("启动更新替换失败：" + ex.Message), replyTarget);
+                    return;
+                }
+
+                Dictionary<string, object> okData = new Dictionary<string, object>();
+                okData["restarting"] = true;
+                okData["elevated"] = needElevate;
+                SendReply(reqId, true, okData, replyTarget);
+
+                await Task.Delay(180);
+                if (RestartForUpdateRequested != null)
+                {
+                    RestartForUpdateRequested();
+                }
+                else
+                {
+                    AllowExit();
+                    this.Close();
+                }
+                return;
+            }
+
+            SendReply(reqId, false, MakeError("未知命令：" + cmd), replyTarget);
         }
 
         private void ApplySettingsPatch(Dictionary<string, object> p, out bool hotkeysChanged)

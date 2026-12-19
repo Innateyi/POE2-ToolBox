@@ -47,7 +47,7 @@
 
 ### 3. 轻量原生桌面客户端 `POE2全能助手.exe`（`client/`）
 - **纯安装版架构与低内存待机**：纯 .NET Framework 4.8（C# 5.0，`csc.exe` 离线 0 警告编译，内置 9 帧多尺寸 Win32 应用图标）+ 本地化 WebView2 + 原生 HTML/CSS/JS 双主题 UI；程序安装目录严格只读（默认 `E:\Program Files\POE2-ToolBox`，无 E 盘自动回退 `{autopf}\POE2-ToolBox`），全部用户配置/缓存/首次基线备份/日志隔离存放在 `%LOCALAPPDATA%\POE2-ToolBox\`；**关闭主窗或隐藏悬浮窗后立即回收 `msedgewebview2.exe`，托盘待机工作集 ≤ 30 MB 且 0 残留**；所有重任务经 `core/cli.py --json` NDJSON 子进程执行并纳入 Win32 Job Object（`KILL_ON_JOB_CLOSE`）。保留 `POE2补丁工具箱.bat` 作为命令行保底入口。
-- **8 大导航分区与官方风图标库**：概览与一键同步（含补丁失效/24h 过期提醒、官方通货图标汇率卡）、查价与剪贴板连扫记账板、找货工作台（本地 620+ 行情快照翻查 + 一键生成 trade2 精确搜索链接）、双字体补丁与三项物价开关、5 档过滤（vivid 鲜艳高亮 v4.0 默认 + velvet 经典丝绒）与 151 项四源音效（5 源筛选/HTML5 试听/拖拽替换/单条恢复/SHA 自改标记）、浏览器扩展中心（探测已安装浏览器 + 3 步加载引导 + 8 站点开关 + 同步词库）、备份恢复与大更新审计、网络代理/热键冲突检测/OCR 诊断/一键导出脱敏诊断包与首次运行向导。`assets/icons/` 集成 103 枚官方风 PoE2/Atlas `.webp` 图标（SVG 仅用于导航栏与纯 UI 控件），全站 0 破图。
+- **8 大导航分区与官方风图标库**：概览（热门通货、行情速览、常用快捷键与一键同步）、查价工具（文本查价与拾取记账）、行情与找货（本地行情检索 + 一键生成 trade2 搜索链接）、汉化与物价、过滤与音效（vivid 鲜艳高亮 v4.0 默认 + velvet 经典丝绒，5 源筛选/试听/拖拽替换/恢复）、浏览器扩展、备份与恢复、设置与更新（应用内检查/一键更新全模块、两阶段 `.exe`/DLL 原子自替换与回滚、网络代理、热键与路径诊断）。`assets/icons/` 集成 108 枚官方 PoE2/Atlas `.webp` 图标，并通过 `art.poe2helper.local` 复用 5,525 项官方物品原画（SVG 仅用于导航栏与纯 UI 控件），全站 0 破图。
 - **三语查价器与游戏内辅助**：
   - 仅在 `PathOfExile*.exe` 前台时激活热键（支持 PoE Overlay II 默认与 EE2 一键预设）；遵守 GGG "一次按键 = 一个服务器动作"规则；
   - 查价优先发送 `Ctrl+Alt+C`（失败回退 `Ctrl+C`）并还原原剪贴板，自动剥离全部工具箱标注，解析简/繁/英物品、计算物理/元素/总 DPS、护甲/闪避/护盾、伪词缀与 T 级徽章并生成 trade2 查询体；
@@ -87,7 +87,7 @@ POE2全能补丁工具箱/
 │   ├── lib/                        # 本地化固定版本 WebView2 SDK（1.0.4402.50，SHA256 锁定）
 │   ├── src/                        # 13 份 C# 5.0 源码（托盘/悬浮窗/热键/三语查价/限流/Client.txt/OCR）
 │   ├── web/                        # 4 份原生双主题 Web UI（index.html/styles.css/app.js/overlay.html）
-│   └── tests/                      # C# 客户端自动化单测（23 项，覆盖 112 份三语剪贴板夹具、全量 IPC 契约与异步竞态）
+│   └── tests/                      # C# 客户端自动化单测（24 项，覆盖 112 份三语剪贴板夹具、全量 IPC 契约、两阶段更新与富文本清洗）
 ├── extension/                      # M3 合体 MV3 浏览器扩展工程（MIT PoeXD + 统一翻译单引擎）
 │   ├── LICENSE / NOTICE.md         # MIT 许可与第三方来源/权限审计说明
 │   ├── scripts/build-dist.mjs      # 一键构建 MV3 至 extension/dist/ 并执行 0 崩溃 + WAR 闭环门禁扫描
@@ -96,7 +96,7 @@ POE2全能补丁工具箱/
 │   ├── tests/                      # Vitest 门禁测试（453 套件全通过：MV3/防崩/5份书签/8站点翻译/WAR闭环）
 │   └── dist/                       # 已构建可直接在 Chrome/Edge 加载的 MV3 扩展包（含 2.5MB 轻量运行词库）
 ├── assets/
-│   ├── icons/                      # 103 枚官方风 PoE2/Atlas .webp 游戏图标 + 33 枚导航/UI SVG + icon_manifest.json
+│   ├── icons/                      # 108 枚官方 PoE2/Atlas .webp 游戏图标 + 33 枚导航/UI SVG + icon_manifest.json
 │   ├── i18n/                       # poe2_trilingual_dict.json (9.20 MB) + JSON Schema
 │   ├── rules/                      # 跨版本汉化/地图钉/CSD 规则库
 │   ├── filter/                     # filter_config.json (4.0-vivid/velvet) / sound_manifest.json / 151 项 AA音效/
@@ -106,7 +106,7 @@ POE2全能补丁工具箱/
 │   └── 1.0.0c_original/            # 1219 融合安全版（原版字体，18 项校验）
 ├── installer/                      # Inno Setup 6 纯安装版工程（默认 E:\Program Files\POE2-ToolBox + 简体中文向导）
 ├── tests/
-│   ├── run_unit_tests.py           # M1 单元测试套件（20 项）
+│   ├── run_unit_tests.py           # M1 单元测试套件（21 项）
 │   ├── run_sandbox_tests.py        # M1 沙箱全流程验收套件（10 项，零触碰真实游戏与真实 %LOCALAPPDATA%）
 │   ├── generate_clipboard_fixtures.py # 112 份三语双格式剪贴板样本生成器
 │   └── fixtures/clipboard/         # en / zh_tw / zh_cn 112 份真实词典驱动测试夹具

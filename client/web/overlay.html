@@ -87,7 +87,7 @@
     .rarity-banner.rar-unique { --rar-color: var(--unique); border-color: rgba(224, 138, 46, 0.65); }
     .rarity-banner.rar-gem { --rar-color: var(--gem); border-color: rgba(79, 214, 200, 0.55); }
     .rarity-banner.rar-currency { --rar-color: var(--currency); border-color: rgba(232, 180, 90, 0.65); }
-    .rarity-icon { width: 30px; height: 30px; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+    .rarity-icon { width: 30px; height: 30px; flex: 0 0 auto; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
     .rarity-text { min-width: 0; position: relative; z-index: 1; }
     .rarity-name { font-size: 15px; font-weight: 800; color: var(--rar-color, var(--text)); line-height: 1.2; word-break: break-word; }
     .rarity-sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
@@ -308,16 +308,19 @@
   // ---------- helpers (official PoE2/Atlas .webp icons) ----------
   var CURRENCY_KEYWORDS = [
     ["CurrencyDuplicate", "game/poe2-mirror.webp"], ["Mirror of Kalandra", "game/poe2-mirror.webp"], ["卡兰德的魔镜", "game/poe2-mirror.webp"],
+    ["HinekorasLock", "game/poe2-hinekora-lock.webp"], ["Hinekora's Lock", "game/poe2-hinekora-lock.webp"], ["辛格拉的发辫", "game/poe2-hinekora-lock.webp"],
     ["CurrencyModValues", "game/poe2-divine.webp"], ["Divine Orb", "game/poe2-divine.webp"], ["神圣石", "game/poe2-divine.webp"],
     ["CurrencyAddModToRare", "game/poe2-exalted.webp"], ["Exalted Orb", "game/poe2-exalted.webp"], ["崇高石", "game/poe2-exalted.webp"],
     ["CurrencyRerollRare", "game/poe2-chaos.webp"], ["Chaos Orb", "game/poe2-chaos.webp"], ["混沌石", "game/poe2-chaos.webp"],
-    ["CurrencyRemoveMod", "game/poe2-sanctified.webp"], ["Orb of Annulment", "game/poe2-sanctified.webp"], ["剥离石", "game/poe2-sanctified.webp"],
+    ["CurrencyRemoveMod", "game/poe2-annulment.webp"], ["Orb of Annulment", "game/poe2-annulment.webp"], ["剥离石", "game/poe2-annulment.webp"],
     ["CurrencyCorrupt", "game/poe2-vaal.webp"], ["Vaal Orb", "game/poe2-vaal.webp"], ["瓦尔宝珠", "game/poe2-vaal.webp"],
     ["CurrencyUpgradeMagicToRare", "game/poe2-regal.webp"], ["Regal Orb", "game/poe2-regal.webp"], ["富豪石", "game/poe2-regal.webp"],
     ["CurrencyUpgradeToRare", "game/poe2-alchemy.webp"], ["Orb of Alchemy", "game/poe2-alchemy.webp"], ["点金石", "game/poe2-alchemy.webp"],
-    ["CurrencyUpgradeToMagic", "game/poe2-rarity.webp"], ["Orb of Chance", "game/poe2-rarity.webp"], ["机会石", "game/poe2-rarity.webp"],
+    ["CurrencyUpgradeToMagic", "game/poe2-chance.webp"], ["CurrencyUpgradeRandomly", "game/poe2-chance.webp"], ["Orb of Chance", "game/poe2-chance.webp"], ["机会石", "game/poe2-chance.webp"],
     ["CurrencyFractureRare", "game/poe2-fracturing.webp"], ["Fracturing Orb", "game/poe2-fracturing.webp"], ["破溃宝珠", "game/poe2-fracturing.webp"],
     ["CurrencyEssence", "game/poe2-essence.webp"], ["Essence", "game/poe2-essence.webp"], ["精华", "game/poe2-essence.webp"],
+    ["Perfect Jeweller", "game/poe2-perfect-jeweller.webp"], ["完美工匠石", "game/poe2-perfect-jeweller.webp"],
+    ["Greater Jeweller", "game/poe2-greater-jeweller.webp"], ["高等工匠石", "game/poe2-greater-jeweller.webp"],
     ["Jeweller", "game/poe2-jeweller.webp"], ["Artificer", "game/poe2-artificer.webp"],
     ["Gemcutter", "game/poe2-gcp.webp"], ["Whetstone", "game/poe2-whetstone.webp"], ["Wisdom", "game/poe2-wisdom.webp"],
     ["Catalyst", "game/atlas-breach.webp"], ["催化剂", "game/atlas-breach.webp"],
@@ -326,6 +329,29 @@
     ["Waystone", "game/poe2-waystone.webp"], ["引路石", "game/poe2-waystone.webp"],
     ["Tablet", "game/atlas-boss.webp"], ["石板", "game/atlas-boss.webp"]
   ];
+  var ART_CDN_PREFIX = "https://yehshune.github.io/poexd-art/poe2/";
+  var itemArtIndex = { bases: {}, uniques: {} };
+  (function loadOverlayItemArt() {
+    try {
+      fetch("https://art.poe2helper.local/item-art.json").then(function (r) { return r && r.ok ? r.json() : null; }).then(function (doc) {
+        if (!doc) return;
+        var bs = doc.bases || {}, us = doc.uniques || {};
+        Object.keys(bs).forEach(function (k) { if (Array.isArray(bs[k]) && bs[k][0]) itemArtIndex.bases[k.toLowerCase()] = bs[k][0]; });
+        Object.keys(us).forEach(function (k) { if (Array.isArray(us[k]) && us[k][0]) itemArtIndex.uniques[k.toLowerCase()] = us[k][0]; });
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+  function resolveOverlayArtUrl(it) {
+    var localCur = currencyIconFor(it);
+    if (localCur && localCur !== "game/item-coin.webp" && localCur !== "game/poe2-gem.webp") return icon(localCur);
+    var uKey = String(it.name_en || "").trim().toLowerCase();
+    var bKey = String(it.base_type_en || "").trim().toLowerCase();
+    var artPath = (uKey && itemArtIndex.uniques[uKey]) || (bKey && itemArtIndex.bases[bKey]) || (uKey && itemArtIndex.bases[uKey]) || "";
+    if (artPath && /^[A-Za-z0-9_' -]+(?:\/[A-Za-z0-9_' -]+)*$/.test(artPath)) {
+      return ART_CDN_PREFIX + artPath + ".webp";
+    }
+    return icon(localCur || rarityIcon(it.rarity));
+  }
   function currencyIconFor(it) {
     var hay = [it.metadata_path, it.name_en, it.base_type_en, it.name_cn, it.base_type_cn].join(" | ");
     for (var i = 0; i < CURRENCY_KEYWORDS.length; i++) {
@@ -357,11 +383,12 @@
     if (c === "exalted" || c === "exalt" || c === "e" || c === "崇高石") return "game/poe2-exalted.webp";
     if (c === "chaos" || c === "c" || c === "混沌石") return "game/poe2-chaos.webp";
     if (c === "mirror" || c === "魔镜" || c === "卡兰德的魔镜") return "game/poe2-mirror.webp";
-    if (c === "annul" || c === "annulment" || c === "剥离石") return "game/poe2-sanctified.webp";
+    if (c === "hinekora" || c === "辛格拉" || c === "辛格拉的发辫") return "game/poe2-hinekora-lock.webp";
+    if (c === "annul" || c === "annulment" || c === "剥离石") return "game/poe2-annulment.webp";
     if (c === "vaal" || c === "瓦尔宝珠") return "game/poe2-vaal.webp";
     if (c === "regal" || c === "富豪石") return "game/poe2-regal.webp";
     if (c === "alch" || c === "alchemy" || c === "点金石") return "game/poe2-alchemy.webp";
-    if (c === "chance" || c === "机会石") return "game/poe2-rarity.webp";
+    if (c === "chance" || c === "机会石") return "game/poe2-chance.webp";
     if (c === "gcp" || c === "gemcutter") return "game/poe2-gcp.webp";
     return "game/item-coin.webp";
   }
@@ -483,8 +510,10 @@
     var html = "";
 
     // 1) rarity title banner
+    var bannerSrc = resolveOverlayArtUrl(it);
+    var bannerFallback = icon(curIcon || rarityIcon(it.rarity));
     html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
-      '<img class="rarity-icon" src="' + icon(curIcon || rarityIcon(it.rarity)) + '" onerror="this.onerror=null;this.src=\'' + icon(rarityIcon(it.rarity)) + '\'" alt="" />' +
+      '<img class="rarity-icon" src="' + esc(bannerSrc) + '" onerror="this.onerror=null;this.src=\'' + esc(bannerFallback) + '\'" alt="" />' +
       '<div class="rarity-text">' +
         '<div class="rarity-name">' + esc(it.name_cn || it.name_en || it.name_raw || it.base_type_cn || it.base_type_en || "未知物品") + '</div>' +
         '<div class="rarity-sub">' + esc([it.name_en, it.base_type_cn || it.base_type_en, it.item_class].filter(Boolean).join(" · ")) + '</div>' +
