@@ -1399,12 +1399,25 @@ def run_status(
     dict_main = _inspect_dict_meta(config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json")
     dict_ext = _inspect_dict_meta(config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json")
     dict_ext_runtime = _inspect_dict_meta(config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_runtime_i18n.json")
+    rb_info = updater.get_self_update_rollback_info(cache_root=cache_root, backup_root=backup_root)
+    pending_host = updater.get_pending_host_update_info(cache_root=cache_root)
 
     return {
         "ok": game_error is None,
         "toolbox": {
             "version": local_ver.get("toolbox_version"),
             "release_date": local_ver.get("release_date"),
+        },
+        "update_state": {
+            "version": local_ver.get("toolbox_version"),
+            "game_version": local_ver.get("game_version"),
+            "github_repo": local_ver.get("github_repo"),
+            "github_branch": local_ver.get("github_branch"),
+            "install_dir_writable": updater.is_install_dir_writable(config.TOOLBOX_ROOT),
+            "rollback_available": rb_info is not None,
+            "rollback_from_version": (rb_info or {}).get("from_version"),
+            "rollback_created_at": (rb_info or {}).get("created_at"),
+            "pending_host_update": pending_host,
         },
         "game": game_status,
         "price_layer": price_status,
@@ -1683,7 +1696,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="配合 --update 强制重下源码，或配合 --restore 允许跨版本强制还原")
     parser.add_argument("--code-only", action="store_true", help="配合 --update 仅更新主分支源码、规则与过滤资源，跳过 Release 底板 .bin 同步")
     parser.add_argument("--allow-mirror-code", action="store_true", help="配合 --update 允许在 GitHub 直连失败时通过第三方镜像下载可执行源码包")
+    parser.add_argument("--defer-host-binaries", action="store_true", help="配合 --update/--rollback-update 将运行中宿主 .exe/DLL 暂存待重启替换")
     parser.add_argument("--rollback-update", action="store_true", help="非交互回滚上一次工具箱自更新")
+    parser.add_argument("--apply-staged-host-update", type=Path, default=None, metavar="MANIFEST", help="等待主进程退出并原子替换暂存的桌面宿主二进制")
+    parser.add_argument("--wait-pid", type=int, default=0, help="配合 --apply-staged-host-update 等待退出的主进程 PID")
+    parser.add_argument("--relaunch", action="store_true", help="配合 --apply-staged-host-update 在替换完成后重新拉起客户端")
     parser.add_argument("--export-release-dir", type=Path, default=None, help="作者发布辅助：导出并校验 GitHub Release 附件到指定目录")
     parser.add_argument("--repo", type=str, default=None, help="临时覆盖 GitHub 仓库 (owner/repo)")
     parser.add_argument("--branch", type=str, default=None, help="临时覆盖 GitHub 分支名")
@@ -2099,12 +2116,34 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:
                 return em.error("EXPORT_RELEASE_FAILED", str(exc), prefix="导出 Release 附件失败")
 
+    # ---- 16.5 --apply-staged-host-update ----
+    if args.apply_staged_host_update is not None:
+        with _NdjsonEmitter(as_json=args.json, task="apply_staged_host_update") as em:
+            try:
+                em.progress(20, "正在校验待替换的客户端程序...")
+                res = updater.apply_staged_host_update(
+                    args.apply_staged_host_update,
+                    wait_pid=int(args.wait_pid or 0) or None,
+                    relaunch=bool(args.relaunch),
+                )
+                em.progress(100, "客户端程序替换完成")
+                if not args.json:
+                    print(f"[完成] 已替换宿主文件：{', '.join(res.get('applied_files') or [])}")
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("APPLY_HOST_UPDATE_FAILED", str(exc), prefix="宿主程序替换失败")
+
     # ---- 17. --rollback-update ----
     if args.rollback_update:
         with _NdjsonEmitter(as_json=args.json, task="rollback_update") as em:
             try:
                 em.progress(20, "正在回滚上一次自更新快照...")
-                rb = updater.rollback_last_self_update(cache_root=cache_root, backup_root=backup_root)
+                rb = updater.rollback_last_self_update(
+                    cache_root=cache_root,
+                    backup_root=backup_root,
+                    defer_host_binaries=bool(args.defer_host_binaries),
+                )
                 em.progress(100, "自更新回滚完成")
                 if not args.json:
                     print(f"[完成] 已回滚到 {rb['restored_version']}（恢复 {len(rb['restored_files'])} 项，移除新增 {len(rb['removed_files'])} 项）")
@@ -2137,7 +2176,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 out: dict[str, Any] = {"check": chk}
                 if args.force or chk.get("code_update_available"):
-                    em.progress(45, "正在下载并校验源码/规则/过滤音效更新包...")
+                    em.progress(45, "正在下载并校验程序、规则与过滤更新...")
                     out["code_update"] = updater.apply_code_and_rules_update(
                         chk,
                         config_path=config_path,
@@ -2148,15 +2187,19 @@ def main(argv: list[str] | None = None) -> int:
                         mirror_override=args.mirror,
                         proxy_override=eff_proxy,
                         allow_mirror_code=bool(args.allow_mirror_code),
+                        defer_host_binaries=bool(args.defer_host_binaries),
                     )
                 else:
                     out["code_update"] = {
                         "status": "already_up_to_date",
                         "updated_files": [],
                         "added_files": [],
+                        "pending_host_files": [],
+                        "pending_host_manifest": "",
+                        "restart_required": False,
                     }
                 if (not args.code_only) and chk.get("patch_bins_update_available"):
-                    em.progress(75, "正在同步 GitHub Release 补丁底板并校验 SHA256...")
+                    em.progress(75, "正在下载并校验新版游戏补丁底板...")
                     out["patch_bins_update"] = updater.apply_release_patch_bins_update(
                         chk,
                         config_path=config_path,
@@ -2164,7 +2207,7 @@ def main(argv: list[str] | None = None) -> int:
                         mirror_override=args.mirror,
                         proxy_override=eff_proxy,
                     )
-                em.progress(100, "更新任务完成")
+                em.progress(100, "更新完成")
                 if not args.json:
                     _print_update_check_result(chk)
                     cu = out["code_update"]

@@ -513,9 +513,11 @@ def save_verified_season_price_cache(
                     pr = str(row.get("price") or "").strip()
                     if not en_nm or not pr:
                         continue
+                    raw_cn = str(row.get("old_name") or "").strip()
+                    clean_cn = price_labels_mod.strip_existing_price(raw_cn).strip()
                     u_rows.append({
                         "en_name": en_nm,
-                        "name": str(row.get("old_name") or "").strip(),
+                        "name": clean_cn or raw_cn,
                         "price": pr,
                     })
             if u_rows:
@@ -539,7 +541,8 @@ def save_verified_season_price_cache(
                         continue
                     mp = str(item.get("metadata_path") or "").strip()
                     en_nm = str(item.get("en_name") or item.get("en") or "").strip()
-                    cn_nm = str(item.get("old_name") or item.get("name") or "").strip()
+                    raw_cn = str(item.get("old_name") or item.get("name") or "").strip()
+                    cn_nm = price_labels_mod.strip_existing_price(raw_cn).strip() or raw_cn
                     pr = str(item.get("price") or "").strip()
                     if not pr or (not mp and not en_nm and not cn_nm):
                         continue

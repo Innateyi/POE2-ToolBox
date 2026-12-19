@@ -1453,10 +1453,180 @@ def test_20_review_m1_updater_scale_cli_cache_and_price_overlay(tmp: Path) -> st
     return "自更新大归档(>2600条目)放行、--cache-root配置全隔离、--export-dict无KeyError、暗金/碑牌CSV落盘供客户端叠加全通过"
 
 
+# =============================================================================
+# 21. [Round 6] 两阶段安全自更新宿主替换(.exe/DLL) + 延后回滚 + 暗金/碑牌富文本标签清洗
+# =============================================================================
+def test_21_staged_host_update_and_rich_price_strip(tmp: Path) -> str:
+    import hashlib
+    import http.server
+    import socketserver
+    import threading
+
+    fake_tb = tmp / "fake_tb"
+    fake_cache = tmp / "fake_cache"
+    fake_bkp = tmp / "fake_bkp"
+    fake_cfg = tmp / "fake_cfg.json"
+    (fake_tb / "core").mkdir(parents=True, exist_ok=True)
+    (fake_tb / "client" / "web").mkdir(parents=True, exist_ok=True)
+    for req in ("core/cli.py", "core/config.py", "core/safety.py", "core/updater.py"):
+        (fake_tb / req).write_text((config.TOOLBOX_ROOT / req).read_text(encoding="utf-8"), encoding="utf-8")
+    (fake_tb / "client" / "web" / "index.html").write_text("<html>v1</html>\n", encoding="utf-8")
+    (fake_tb / "POE2全能助手.exe").write_bytes(b"OLD_HOST_EXE_V1")
+    (fake_tb / "version.json").write_text(
+        json.dumps({"toolbox_version": "3.0.0", "game_version": "1.0.0c", "github_repo": "Innateyi/POE2-ToolBox", "github_branch": "main"}),
+        encoding="utf-8",
+    )
+
+    zip_buf = tmp / "update_v2.zip"
+    with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for req in ("core/cli.py", "core/config.py", "core/safety.py", "core/updater.py"):
+            zf.write(config.TOOLBOX_ROOT / req, f"POE2-ToolBox-main/{req}")
+        zf.writestr("POE2-ToolBox-main/client/web/index.html", "<html>v2</html>\n")
+        zf.writestr("POE2-ToolBox-main/POE2全能助手.exe", b"NEW_HOST_EXE_V2")
+        zf.writestr(
+            "POE2-ToolBox-main/version.json",
+            json.dumps({"toolbox_version": "3.0.1", "game_version": "1.0.0c", "github_repo": "Innateyi/POE2-ToolBox", "github_branch": "main"}),
+        )
+    zip_bytes = zip_buf.read_bytes()
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, fmt: str, *args: object) -> None:
+            return
+
+        def do_GET(self) -> None:
+            if self.path.endswith(".zip"):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Length", str(len(zip_bytes)))
+                self.end_headers()
+                self.wfile.write(zip_bytes)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+    srv = socketserver.TCPServer(("127.0.0.1", 0), _Handler)
+    port = srv.server_address[1]
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    orig_cands_fn = updater._candidate_urls_for_download
+    try:
+        direct_url = f"http://127.0.0.1:{port}/archive.zip"
+        updater._candidate_urls_for_download = lambda _url, _s: [("直连", direct_url)]
+        chk_stub = {
+            "repo": "Innateyi/POE2-ToolBox",
+            "branch": "main",
+            "mirror_mode": "auto",
+            "local_version": {"toolbox_version": "3.0.0"},
+            "remote_version": {"toolbox_version": "3.0.1"},
+            "branch_commit": {"sha": "deadbeef1234567", "short_sha": "deadbee"},
+            "code_update_available": True,
+            "code_archive_url": direct_url,
+            "local_patch_bins": {"available": False, "needs_download": False},
+        }
+
+        # 21A. Deferred update updates web immediately and stages locked .exe
+        upd = updater.apply_code_and_rules_update(
+            chk_stub,
+            toolbox_root=fake_tb,
+            config_path=fake_cfg,
+            backup_root=fake_bkp,
+            cache_root=fake_cache,
+            defer_host_binaries=True,
+        )
+        assert upd["status"] == "updated" and upd["web_changed"] is True and upd["restart_required"] is True, upd
+        assert "POE2全能助手.exe" in upd["pending_host_files"], upd
+        assert (fake_tb / "client" / "web" / "index.html").read_text(encoding="utf-8") == "<html>v2</html>\n"
+        assert (fake_tb / "POE2全能助手.exe").read_bytes() == b"OLD_HOST_EXE_V1", "defer_host_binaries=True 不得直接覆盖运行中 .exe"
+        manifest_path = Path(upd["pending_host_manifest"])
+        assert manifest_path.is_file(), f"缺少暂存清单: {manifest_path}"
+        info = updater.get_pending_host_update_info(cache_root=fake_cache)
+        assert info is not None and info["manifest_path"] == str(manifest_path.resolve()), info
+
+        # 21B. Security guards: reject tampered SHA256 and non-whitelist target
+        orig_doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+        bad_sha_manifest = tmp / "bad_sha.json"
+        bad_doc = json.loads(json.dumps(orig_doc))
+        bad_doc["files"][0]["sha256"] = "0" * 64
+        bad_sha_manifest.write_text(json.dumps(bad_doc), encoding="utf-8")
+        try:
+            updater.apply_staged_host_update(bad_sha_manifest, wait_pid=None, relaunch=False)
+            raise AssertionError("篡改 SHA256 未被拦截")
+        except updater.UpdateValidationError:
+            pass
+        assert (fake_tb / "POE2全能助手.exe").read_bytes() == b"OLD_HOST_EXE_V1"
+
+        bad_wl_manifest = tmp / "bad_wl.json"
+        bad_wl_doc = json.loads(json.dumps(orig_doc))
+        bad_wl_doc["files"][0]["rel"] = "core/cli.py"
+        bad_wl_manifest.write_text(json.dumps(bad_wl_doc), encoding="utf-8")
+        try:
+            updater.apply_staged_host_update(bad_wl_manifest, wait_pid=None, relaunch=False)
+            raise AssertionError("非白名单宿主替换路径未被拦截")
+        except updater.UpdateValidationError:
+            pass
+
+        # 21C. Valid staged host swap replaces .exe atomically and cleans staging dir
+        sw = updater.apply_staged_host_update(manifest_path, wait_pid=None, relaunch=False)
+        assert sw["status"] == "applied" and "POE2全能助手.exe" in sw["applied_files"], sw
+        assert (fake_tb / "POE2全能助手.exe").read_bytes() == b"NEW_HOST_EXE_V2"
+        assert updater.get_pending_host_update_info(cache_root=fake_cache) is None
+
+        # 21D. Deferred rollback restores web immediately and stages old .exe back
+        rb = updater.rollback_last_self_update(
+            toolbox_root=fake_tb,
+            backup_root=fake_bkp,
+            cache_root=fake_cache,
+            defer_host_binaries=True,
+        )
+        assert rb["restart_required"] is True and "POE2全能助手.exe" in rb["pending_host_files"], rb
+        assert (fake_tb / "client" / "web" / "index.html").read_text(encoding="utf-8") == "<html>v1</html>\n"
+        assert (fake_tb / "POE2全能助手.exe").read_bytes() == b"NEW_HOST_EXE_V2"
+        rb_sw = updater.apply_staged_host_update(Path(rb["pending_host_manifest"]), wait_pid=None, relaunch=False)
+        assert rb_sw["status"] == "applied" and (fake_tb / "POE2全能助手.exe").read_bytes() == b"OLD_HOST_EXE_V1"
+    finally:
+        updater._candidate_urls_for_download = orig_cands_fn
+        srv.shutdown()
+        srv.server_close()
+
+    # 21E. price_engine.save_verified_season_price_cache strips PoE2 rich-text tags from unique & tablet CSVs
+    p_csv = tmp / "prices.csv"
+    p_csv.write_text("metadata_path,name,price,new_name\nMetadata/Items/Currency/CurrencyDuplicate,卡兰德的魔镜,1299D,\n", encoding="utf-8-sig")
+    u_csv = tmp / "unique_word_prices_detail.csv"
+    u_csv.write_text(
+        "words_row_index,en_name,old_name,new_name,price,api_id,price_exalted,source_pair,status,reason\n"
+        "1,Temporalis,\"时空之肌 [<fire>{<gradient:rare>{~1440D}}]\",\"时空之肌 [<fire>{<gradient:rare>{~1440D}}]\",~1440D,temporalis,360000,poe.ninja,patched,\n"
+        "2,Headhunter,\"猎首 [<fire>{<gradient:rare>{400D}}]\",\"猎首 [<fire>{<gradient:rare>{400D}}]\",400D,headhunter,100000,poe.ninja,patched,\n",
+        encoding="utf-8-sig",
+    )
+    wt = {
+        "base_names": [{"metadata_path": "Metadata/Items/TowerAugment/Breach", "en_name": "Breach Precursor Tablet", "old_name": "裂隙先驱碑牌 [<cold>{3C}]", "price": "3C"}],
+        "unique_names": [{"en_name": "The Grand Project", "old_name": "宏伟计划 [<rare>{6.08D}]", "price": "6.08D"}],
+    }
+    cdir = price_engine.save_verified_season_price_cache(
+        league="Conquerors of Wraeclast",
+        scout_league="Conquerors of Wraeclast",
+        prices_csv_path=p_csv,
+        divine_exalted="275",
+        chaos_exalted="14",
+        matched_items=1,
+        cache_root=tmp / "clean_pc_cache",
+        unique_words_csv_path=u_csv,
+        whole_tablets=wt,
+    )
+    up_txt = (cdir / "unique_prices.csv").read_text(encoding="utf-8")
+    tp_txt = (cdir / "tablet_prices.csv").read_text(encoding="utf-8")
+    assert "Temporalis,时空之肌,~1440D" in up_txt and "Headhunter,猎首,400D" in up_txt, up_txt
+    assert "<fire>" not in up_txt and "<gradient:" not in up_txt, f"unique_prices.csv 残留富文本标签:\n{up_txt}"
+    assert "Breach Precursor Tablet,裂隙先驱碑牌,3C" in tp_txt and "The Grand Project,宏伟计划,6.08D" in tp_txt, tp_txt
+    assert "<cold>" not in tp_txt and "<rare>" not in tp_txt, f"tablet_prices.csv 残留富文本标签:\n{tp_txt}"
+    assert hashlib.sha256(b"NEW_HOST_EXE_V2").hexdigest() != ""
+    return "两阶段宿主.exe暂存/SHA256与白名单防篡改/原子替换+清理/延后回滚、以及暗金/碑牌CSV富文本标签清洗全通过"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (20 项)")
+    print("POE2 全能助手 —— 单元测试套件 (21 项)")
     print("=" * 78)
 
     tests = [
@@ -1480,6 +1650,7 @@ def main() -> int:
         ("18. [V4] 纯安装版数据目录分离 / 自更新回滚目录 / Inno Setup 安装工程与白名单脚本", test_18_installed_layout_and_installer_assets),
         ("19. [Audit] M1 沙箱隔离 / 只读不写盘 / Updater 预检白名单 / 暗金碑牌价格对比度", test_19_deep_audit_m1_and_palette_regressions),
         ("20. [Review] 自更新大归档上限 / --cache-root配置隔离 / --export-dict修复 / 暗金碑牌缓存CSV", test_20_review_m1_updater_scale_cli_cache_and_price_overlay),
+        ("21. [Round 6] 两阶段宿主二进制替换(.exe/DLL) + SHA256/白名单防护 + 延后回滚 + 富文本物价标签清洗", test_21_staged_host_update_and_rich_price_strip),
     ]
 
     passed = 0

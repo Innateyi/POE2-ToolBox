@@ -18,13 +18,16 @@ GitHub 实时自更新引擎（零外部依赖，纯内置 Python 标准库）�
 """
 from __future__ import annotations
 
+import ctypes
 from datetime import datetime
 import hashlib
 import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -51,8 +54,22 @@ RESTART_EXIT_CODE = 42
 
 SELF_UPDATE_BACKUP_DIRNAME = "_toolbox_self_update_prev"  # 旧便携版快照目录名（仅作回滚兼容探测）
 UPDATE_ROLLBACK_DIRNAME = "update_rollback"                # 安装版：<数据目录>/cache/update_rollback/
+PENDING_HOST_UPDATE_DIRNAME = "pending_host_update"        # 运行中宿主 .exe/DLL 待重启原子替换暂存目录
+PENDING_HOST_MANIFEST_NAME = "pending_host_update.json"
 SELF_UPDATE_ROLLBACK_META = "self_update_rollback.json"
 UPDATER_STATE_FILENAME = "updater_state.json"
+
+_LOCKED_HOST_BINARIES: frozenset[str] = frozenset({
+    "poe2全能助手.exe",
+    "microsoft.web.webview2.core.dll",
+    "microsoft.web.webview2.winforms.dll",
+    "webview2loader.dll",
+})
+
+
+def is_locked_host_binary(rel_posix: str) -> bool:
+    """判断相对路径是否属于运行期会被 Windows 锁定的桌面宿主二进制（.exe / WebView2 DLL）。"""
+    return (rel_posix or "").replace("\\", "/").strip().lower() in _LOCKED_HOST_BINARIES
 
 INSTALL_DIR_READONLY_HINT = (
     "程序安装目录没有写入权限（安装版安装目录默认为只读）。\n"
@@ -916,6 +933,9 @@ def check_for_updates(
 
     archive_url = f"{settings['web_base']}/{repo}/archive/refs/heads/{urllib.parse.quote(branch)}.zip"
 
+    rollback_info = get_self_update_rollback_info(cache_root=cache_root)
+    pending_host = get_pending_host_update_info(cache_root=cache_root)
+
     return {
         "checked_at": datetime.now().isoformat(timespec="seconds"),
         "repo": repo,
@@ -933,6 +953,10 @@ def check_for_updates(
         "local_patch_bins": local_bins_status,
         "release_has_patch_bins": release_has_bins,
         "patch_bins_update_available": patch_bins_update_available,
+        "install_dir_writable": is_install_dir_writable(toolbox_root),
+        "rollback_available": rollback_info is not None,
+        "rollback_info": rollback_info,
+        "pending_host_update": pending_host,
         "api_warnings": api_warnings,
     }
 
@@ -1054,6 +1078,219 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
     return staged
 
 
+def get_pending_host_update_info(cache_root: Path = config.CACHE_DIR) -> dict[str, Any] | None:
+    """读取待重启应用的桌面宿主（.exe/WebView2 DLL）更新清单；若文件不完整则视为无效。"""
+    p_dir = Path(cache_root).resolve() / PENDING_HOST_UPDATE_DIRNAME
+    manifest_path = p_dir / PENDING_HOST_MANIFEST_NAME
+    if not manifest_path.is_file():
+        return None
+    try:
+        doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict):
+            return None
+        files = doc.get("files") or []
+        if not isinstance(files, list) or not files:
+            return None
+        for item in files:
+            if not isinstance(item, dict):
+                return None
+            if not is_locked_host_binary(str(item.get("rel") or "")):
+                return None
+            if not Path(str(item.get("staged") or "")).is_file():
+                return None
+        doc["manifest_path"] = str(manifest_path)
+        return doc
+    except Exception:
+        return None
+
+
+def clear_pending_host_update(cache_root: Path = config.CACHE_DIR) -> None:
+    p_dir = Path(cache_root).resolve() / PENDING_HOST_UPDATE_DIRNAME
+    if p_dir.exists():
+        shutil.rmtree(p_dir, ignore_errors=True)
+
+
+def _stage_pending_host_files(
+    pending_items: list[tuple[str, Path]],
+    toolbox_root: Path,
+    cache_root: Path,
+    *,
+    action: str = "update",
+) -> dict[str, Any]:
+    """将运行中被锁定的宿主二进制暂存到 <cache_root>/pending_host_update/ 并写入 SHA256 清单。"""
+    toolbox_root = Path(toolbox_root).resolve()
+    cache_root = Path(cache_root).resolve()
+    p_dir = cache_root / PENDING_HOST_UPDATE_DIRNAME
+    staging_dir = cache_root / f".staging_{PENDING_HOST_UPDATE_DIRNAME}_{os.getpid()}"
+    if staging_dir.exists():
+        shutil.rmtree(staging_dir, ignore_errors=True)
+    files_dir = staging_dir / "files"
+    files_dir.mkdir(parents=True, exist_ok=True)
+
+    entries: list[dict[str, Any]] = []
+    for rel, src_path in pending_items:
+        clean_rel = _validate_archive_member_safe(rel)
+        if not is_locked_host_binary(clean_rel):
+            raise UpdateValidationError(f"非宿主二进制不允许进入延迟替换清单：{rel}")
+        canonical_rel = _ALLOWED_TOP_FILES.get(clean_rel.lower(), clean_rel)
+        dst_staged = files_dir / canonical_rel
+        dst_staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_path, dst_staged)
+        target_path = (toolbox_root / canonical_rel).resolve()
+        if target_path.parent != toolbox_root:
+            raise UpdateValidationError(f"延迟替换目标越界：{canonical_rel}")
+        entries.append({
+            "rel": canonical_rel,
+            "staged": str((p_dir / "files" / canonical_rel).resolve()),
+            "target": str(target_path),
+            "sha256": bundles.sha256_file(dst_staged),
+            "size": dst_staged.stat().st_size,
+        })
+
+    manifest = {
+        "schema_version": 1,
+        "action": action,
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "toolbox_root": str(toolbox_root),
+        "relaunch_exe": str((toolbox_root / "POE2全能助手.exe").resolve()),
+        "files": entries,
+    }
+    config.atomic_write_json(staging_dir / PENDING_HOST_MANIFEST_NAME, manifest)
+    if p_dir.exists():
+        shutil.rmtree(p_dir, ignore_errors=True)
+    staging_dir.rename(p_dir)
+    manifest["manifest_path"] = str((p_dir / PENDING_HOST_MANIFEST_NAME).resolve())
+    return manifest
+
+
+def _wait_for_pid_exit(pid: int, timeout_sec: float = 20.0) -> bool:
+    """等待指定 Windows 进程退出（超时返回 False）。"""
+    if pid <= 0 or pid == os.getpid():
+        return True
+    if os.name == "nt":
+        SYNCHRONIZE = 0x00100000
+        WAIT_OBJECT_0 = 0x00000000
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(SYNCHRONIZE, False, int(pid))
+        if not handle:
+            return True
+        try:
+            ms = max(100, int(timeout_sec * 1000))
+            res = kernel32.WaitForSingleObject(handle, ms)
+            return res == WAIT_OBJECT_0
+        finally:
+            kernel32.CloseHandle(handle)
+    deadline = time.monotonic() + max(0.2, timeout_sec)
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def apply_staged_host_update(
+    manifest_path: Path | str,
+    *,
+    wait_pid: int | None = None,
+    wait_timeout_sec: float = 20.0,
+    relaunch: bool = False,
+) -> dict[str, Any]:
+    """
+    两阶段完成桌面宿主（POE2全能助手.exe / WebView2 DLL）原子替换：
+    1. 严格校验清单白名单、路径防穿越与全部暂存文件 SHA256；
+    2. 等待主进程 PID 退出释放文件锁；
+    3. 带重试原子替换全部宿主二进制，若中途失败立即回滚已替换文件；
+    4. 清理暂存目录，并按需重新拉起新版 POE2全能助手.exe。
+    """
+    mpath = Path(manifest_path).resolve()
+    if not mpath.is_file():
+        raise FileNotFoundError(f"待替换宿主更新清单不存在：{mpath}")
+    doc = json.loads(mpath.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or not isinstance(doc.get("files"), list) or not doc["files"]:
+        raise UpdateValidationError("宿主更新清单格式无效或为空")
+
+    toolbox_root = Path(str(doc.get("toolbox_root") or "")).resolve()
+    if not toolbox_root.is_dir():
+        raise FileNotFoundError(f"目标安装目录不存在：{toolbox_root}")
+    if not is_install_dir_writable(toolbox_root):
+        raise PermissionError(INSTALL_DIR_READONLY_HINT)
+
+    validated: list[tuple[str, Path, Path, str]] = []
+    for item in doc["files"]:
+        if not isinstance(item, dict):
+            raise UpdateValidationError("清单条目格式错误")
+        rel = _validate_archive_member_safe(str(item.get("rel") or ""))
+        if not is_locked_host_binary(rel):
+            raise UpdateValidationError(f"禁止替换非宿主白名单文件：{rel}")
+        canonical_rel = _ALLOWED_TOP_FILES.get(rel.lower(), rel)
+        staged_fp = Path(str(item.get("staged") or "")).resolve()
+        target_fp = (toolbox_root / canonical_rel).resolve()
+        if target_fp.parent != toolbox_root:
+            raise UpdateValidationError(f"目标路径越界：{target_fp}")
+        if not staged_fp.is_file():
+            raise FileNotFoundError(f"暂存文件缺失：{staged_fp}")
+        expected_sha = str(item.get("sha256") or "").strip().lower()
+        actual_sha = bundles.sha256_file(staged_fp).lower()
+        if not expected_sha or actual_sha != expected_sha:
+            raise UpdateValidationError(f"暂存文件 SHA256 校验失败：{canonical_rel}")
+        validated.append((canonical_rel, staged_fp, target_fp, expected_sha))
+
+    if wait_pid and wait_pid > 0:
+        _wait_for_pid_exit(int(wait_pid), timeout_sec=wait_timeout_sec)
+
+    applied: list[str] = []
+    backups_in_mem: list[tuple[Path, bytes | None]] = []
+    try:
+        for canonical_rel, staged_fp, target_fp, _sha in validated:
+            prev_bytes = target_fp.read_bytes() if target_fp.is_file() else None
+            last_exc: Exception | None = None
+            for attempt in range(15):
+                try:
+                    _atomic_copy_file(staged_fp, target_fp)
+                    last_exc = None
+                    break
+                except OSError as exc:
+                    last_exc = exc
+                    time.sleep(0.25)
+            if last_exc is not None:
+                raise last_exc
+            backups_in_mem.append((target_fp, prev_bytes))
+            applied.append(canonical_rel)
+    except Exception as exc:
+        for target_fp, prev_bytes in reversed(backups_in_mem):
+            try:
+                if prev_bytes is None:
+                    target_fp.unlink(missing_ok=True)
+                else:
+                    target_fp.write_bytes(prev_bytes)
+            except OSError:
+                pass
+        raise UpdateError(f"宿主程序替换失败（已回滚）：{exc}") from exc
+
+    # 清理暂存目录
+    pending_dir = mpath.parent
+    if pending_dir.name == PENDING_HOST_UPDATE_DIRNAME and pending_dir.exists():
+        shutil.rmtree(pending_dir, ignore_errors=True)
+
+    relaunched = False
+    relaunch_exe = (toolbox_root / "POE2全能助手.exe").resolve()
+    if relaunch and relaunch_exe.is_file() and relaunch_exe.parent == toolbox_root:
+        creationflags = 0
+        if os.name == "nt":
+            creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen([str(relaunch_exe)], cwd=str(toolbox_root), creationflags=creationflags)
+        relaunched = True
+
+    return {
+        "status": "applied",
+        "applied_files": applied,
+        "toolbox_root": str(toolbox_root),
+        "relaunched": relaunched,
+    }
+
+
 def get_self_update_rollback_info(
     backup_root: Path | None = None,
     *,
@@ -1078,6 +1315,7 @@ def rollback_last_self_update(
     toolbox_root: Path = config.TOOLBOX_ROOT,
     backup_root: Path | None = None,
     cache_root: Path = config.CACHE_DIR,
+    defer_host_binaries: bool = False,
 ) -> dict[str, Any]:
     """将工具箱源码与规则库一键回滚到上一次自更新前的完整快照，并同步重置 updater_state。"""
     toolbox_root = Path(toolbox_root).resolve()
@@ -1103,10 +1341,21 @@ def rollback_last_self_update(
             raise UpdateValidationError(f"回滚备份文件 SHA256 异常：{rel}")
 
     restored_files: list[str] = []
+    pending_host_items: list[tuple[str, Path]] = []
     for rel in sorted(overwritten.keys()):
         clean_rel = _validate_archive_member_safe(rel)
         src = rb_dir / "files" / clean_rel.replace("/", os.sep)
         dst = toolbox_root / clean_rel.replace("/", os.sep)
+        if is_locked_host_binary(clean_rel):
+            if defer_host_binaries:
+                pending_host_items.append((clean_rel, src))
+                continue
+            try:
+                _atomic_copy_file(src, dst)
+                restored_files.append(clean_rel)
+            except OSError:
+                pending_host_items.append((clean_rel, src))
+            continue
         _atomic_copy_file(src, dst)
         restored_files.append(clean_rel)
 
@@ -1116,8 +1365,19 @@ def rollback_last_self_update(
             continue
         fp = toolbox_root / rel.replace("/", os.sep)
         if fp.is_file():
-            fp.unlink()
-            removed_files.append(rel)
+            try:
+                fp.unlink()
+                removed_files.append(rel)
+            except OSError:
+                if not is_locked_host_binary(rel):
+                    raise
+
+    pending_manifest_path = ""
+    if pending_host_items:
+        p_doc = _stage_pending_host_files(pending_host_items, toolbox_root, cache_root, action="rollback")
+        pending_manifest_path = str(p_doc.get("manifest_path") or "")
+    else:
+        clear_pending_host_update(cache_root)
 
     try:
         state = load_updater_state(cache_root)
@@ -1129,12 +1389,16 @@ def rollback_last_self_update(
         pass
 
     bat_changed = any(r.lower() == "poe2补丁工具箱.bat" for r in restored_files + removed_files)
+    pending_host_files = [r for r, _ in pending_host_items]
     return {
         "status": "rolled_back",
         "from_version": meta.get("to_version"),
         "restored_version": meta.get("from_version"),
         "restored_files": restored_files,
         "removed_files": removed_files,
+        "pending_host_files": pending_host_files,
+        "pending_host_manifest": pending_manifest_path,
+        "restart_required": bool(pending_host_files),
         "bat_changed": bat_changed,
     }
 
@@ -1154,6 +1418,7 @@ def apply_code_and_rules_update(
     raw_base: str | None = None,
     web_base: str | None = None,
     allow_mirror_code: bool = False,
+    defer_host_binaries: bool = False,
     confirm_mirror_callback: Callable[[str, str], bool] | None = None,
     progress_callback: Callable[[int, int | None, str], None] | None = None,
     force_write_failure_for_test: bool = False,
@@ -1352,9 +1617,20 @@ def apply_code_and_rules_update(
             shutil.rmtree(rb_staging, ignore_errors=True)
             raise
 
+        pending_host_items: list[tuple[str, Path]] = []
         try:
             for rel in to_update + to_add:
-                _atomic_copy_file(staged[rel], toolbox_root / rel.replace("/", os.sep))
+                dst_fp = toolbox_root / rel.replace("/", os.sep)
+                if is_locked_host_binary(rel):
+                    if defer_host_binaries:
+                        pending_host_items.append((rel, staged[rel]))
+                        continue
+                    try:
+                        _atomic_copy_file(staged[rel], dst_fp)
+                    except OSError:
+                        pending_host_items.append((rel, staged[rel]))
+                    continue
+                _atomic_copy_file(staged[rel], dst_fp)
             for rel in to_delete:
                 fp = toolbox_root / rel.replace("/", os.sep)
                 if fp.is_file():
@@ -1362,8 +1638,20 @@ def apply_code_and_rules_update(
             if force_write_failure_for_test:
                 raise RuntimeError("模拟自更新中途写入故障（验证自动回滚）")
         except Exception as exc:
-            rollback_last_self_update(toolbox_root=toolbox_root, backup_root=backup_root, cache_root=cache_root)
+            rollback_last_self_update(
+                toolbox_root=toolbox_root,
+                backup_root=backup_root,
+                cache_root=cache_root,
+                defer_host_binaries=defer_host_binaries,
+            )
             raise UpdateError(f"工具箱自更新应用失败（已自动回滚到更新前快照）：{exc}") from exc
+
+        pending_manifest_path = ""
+        if pending_host_items:
+            p_doc = _stage_pending_host_files(pending_host_items, toolbox_root, cache_root, action="update")
+            pending_manifest_path = str(p_doc.get("manifest_path") or "")
+        else:
+            clear_pending_host_update(cache_root)
 
         legacy_sfx_dir = toolbox_root / "assets" / "filter" / "mix_sfx"
         if legacy_sfx_dir.is_dir():
@@ -1392,6 +1680,8 @@ def apply_code_and_rules_update(
 
         bat_changed = any(r.lower() == "poe2补丁工具箱.bat" for r in to_update + to_add)
         py_changed = any(r.lower().endswith(".py") for r in to_update + to_add + to_delete)
+        web_changed = any(r.lower().startswith("client/web/") for r in to_update + to_add + to_delete)
+        pending_host_files = [r for r, _ in pending_host_items]
 
         return {
             "status": "updated",
@@ -1401,11 +1691,15 @@ def apply_code_and_rules_update(
             "updated_files": to_update,
             "added_files": to_add,
             "removed_files": to_delete,
+            "pending_host_files": pending_host_files,
+            "pending_host_manifest": pending_manifest_path,
             "deferred_patch_metas": deferred_patch_metas,
             "unchanged_count": len(unchanged),
             "rollback_dir": str(rb_dir),
             "bat_changed": bat_changed,
-            "restart_recommended": py_changed or bat_changed,
+            "web_changed": web_changed,
+            "restart_required": bool(pending_host_files),
+            "restart_recommended": bool(pending_host_files) or py_changed or bat_changed,
         }
 
 
