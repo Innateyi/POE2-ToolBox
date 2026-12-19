@@ -1190,7 +1190,19 @@ class _NdjsonEmitter:
 def _resolve_sandbox_paths(
     args: argparse.Namespace,
 ) -> tuple[Path, Path, Path, Path]:
-    """解析沙箱隔离路径：(cache_root, backup_root, reports_dir, config_path)。"""
+    """解析数据/沙箱隔离路径：(cache_root, backup_root, reports_dir, config_path)。
+
+    优先级：显式路径参数 > --data-dir 派生布局 > --cache-root 沙箱隔离 > config 默认数据目录
+    （%LOCALAPPDATA%\\POE2-ToolBox）。
+    """
+    data_dir_arg = getattr(args, "data_dir", None)
+    if data_dir_arg is not None:
+        layout = config.data_dir_layout(Path(data_dir_arg).resolve())
+        cache_root = args.cache_root.resolve() if args.cache_root is not None else layout["cache_root"]
+        backup_root = args.backup_root.resolve() if args.backup_root is not None else layout["backup_root"]
+        config_path = args.config_path.resolve() if args.config_path is not None else layout["config_path"]
+        reports_dir = layout["reports_dir"]
+        return cache_root, backup_root, reports_dir, config_path
     cache_root = args.cache_root.resolve() if args.cache_root is not None else config.CACHE_DIR
     if args.backup_root is not None:
         backup_root = args.backup_root.resolve()
@@ -1626,9 +1638,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="POE2 国际服全能补丁工具箱 / POE2 全能助手后端 CLI")
     parser.add_argument("--game-dir", type=Path, default=None, help="指定游戏目录（覆盖 config.json）")
     parser.add_argument("--filter-dir", type=Path, default=None, help="指定本地过滤器目录（覆盖 config.json）")
-    parser.add_argument("--cache-root", type=Path, default=None, help="指定缓存目录（沙箱测试隔离用，默认 cache/）")
-    parser.add_argument("--backup-root", type=Path, default=None, help="指定备份目录（默认 backups/，传入 --cache-root 时默认隔离在 cache_root/backups）")
-    parser.add_argument("--config-path", type=Path, default=None, help="指定配置文件路径（沙箱测试隔离用，默认 config.json）")
+    parser.add_argument("--data-dir", type=Path, default=None, help="指定用户数据目录（安装版默认 %%LOCALAPPDATA%%\\POE2-ToolBox；沙箱测试请指向仓库内临时目录）")
+    parser.add_argument("--cache-root", type=Path, default=None, help="指定缓存目录（沙箱测试隔离用，默认 <数据目录>/cache）")
+    parser.add_argument("--backup-root", type=Path, default=None, help="指定备份目录（默认 <数据目录>/backups，传入 --cache-root 时默认隔离在 cache_root/backups）")
+    parser.add_argument("--config-path", type=Path, default=None, help="指定配置文件路径（沙箱测试隔离用，默认 <数据目录>/config.json）")
 
     # 核心子命令（M1.6 定稿）
     parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照/过滤器/自改音效综合状态")
@@ -2076,7 +2089,7 @@ def main(argv: list[str] | None = None) -> int:
         with _NdjsonEmitter(as_json=args.json, task="rollback_update") as em:
             try:
                 em.progress(20, "正在回滚上一次自更新快照...")
-                rb = updater.rollback_last_self_update()
+                rb = updater.rollback_last_self_update(cache_root=cache_root, backup_root=backup_root)
                 em.progress(100, "自更新回滚完成")
                 if not args.json:
                     print(f"[完成] 已回滚到 {rb['restored_version']}（恢复 {len(rb['restored_files'])} 项，移除新增 {len(rb['removed_files'])} 项）")
@@ -2112,6 +2125,9 @@ def main(argv: list[str] | None = None) -> int:
                     em.progress(45, "正在下载并校验源码/规则/过滤音效更新包...")
                     out["code_update"] = updater.apply_code_and_rules_update(
                         chk,
+                        config_path=config_path,
+                        cache_root=cache_root,
+                        backup_root=backup_root,
                         repo_override=args.repo,
                         branch_override=args.branch,
                         mirror_override=args.mirror,

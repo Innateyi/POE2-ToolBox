@@ -5,9 +5,99 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace Poe2AllInOne
 {
+    /// <summary>
+    /// Ensures WebView2 browser processes really exit shortly after their last controller is disposed,
+    /// while never killing a browser process that is still shared by another live WebView2 controller.
+    /// </summary>
+    internal static class WebViewProcessReaper
+    {
+        private static readonly object _lock = new object();
+        private static readonly System.Collections.Generic.Dictionary<uint, int> _active = new System.Collections.Generic.Dictionary<uint, int>();
+
+        public static void Register(uint pid)
+        {
+            if (pid == 0) return;
+            lock (_lock)
+            {
+                int n;
+                _active.TryGetValue(pid, out n);
+                _active[pid] = n + 1;
+            }
+        }
+
+        public static void Unregister(uint pid)
+        {
+            if (pid == 0) return;
+            lock (_lock)
+            {
+                int n;
+                if (_active.TryGetValue(pid, out n))
+                {
+                    if (n <= 1) _active.Remove(pid);
+                    else _active[pid] = n - 1;
+                }
+            }
+        }
+
+        public static bool IsActive(uint pid)
+        {
+            lock (_lock)
+            {
+                return _active.ContainsKey(pid);
+            }
+        }
+
+        public static void ScheduleReap(uint pid, int graceMs)
+        {
+            if (pid == 0) return;
+            Task.Run(async delegate
+            {
+                try
+                {
+                    await Task.Delay(graceMs);
+                }
+                catch { return; }
+                ForceKillIfOrphaned(pid);
+            });
+        }
+
+        public static void ForceKillIfOrphaned(uint pid)
+        {
+            if (pid == 0 || IsActive(pid)) return;
+            try
+            {
+                using (Process p = Process.GetProcessById((int)pid))
+                {
+                    if (p.HasExited) return;
+                    if (!string.Equals(p.ProcessName, "msedgewebview2", StringComparison.OrdinalIgnoreCase)) return;
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo("taskkill", "/PID " + pid + " /T /F");
+                        psi.UseShellExecute = false;
+                        psi.CreateNoWindow = true;
+                        psi.RedirectStandardOutput = true;
+                        psi.RedirectStandardError = true;
+                        using (Process tk = Process.Start(psi))
+                        {
+                            if (tk != null) tk.WaitForExit(2000);
+                        }
+                    }
+                    catch { }
+                    try
+                    {
+                        if (!p.HasExited) p.Kill();
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+    }
+
     /// <summary>
     /// Per-Monitor V2 DPI awareness bootstrap. Must run before any window is created.
     /// </summary>

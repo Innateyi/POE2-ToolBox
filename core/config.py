@@ -25,7 +25,13 @@ except ImportError:  # pragma: no cover
 
 
 # =============================================================================
-# 便携目录常量（全部相对于工具箱根目录定位，随目录拷贝即用）
+# 安装版目录模型（v4.0）：
+#   - 程序安装目录（只读）：TOOLBOX_ROOT（POE2全能助手.exe / core / client\web / assets / patches / extension\dist / runtime）
+#   - 用户数据目录（可写）：默认固定为 %LOCALAPPDATA%\POE2-ToolBox
+#       内含 config.json / cache / backups / reports / logs / webview2_profile
+#     - 开发与自动化测试一律通过环境变量 POE2_DATA_DIR 或 CLI 参数
+#       --data-dir / --cache-root / --config-path / --backup-root 指向仓库内沙箱目录，
+#       绝不写入真实 %LOCALAPPDATA%\POE2-ToolBox。
 # =============================================================================
 TOOLBOX_ROOT: Path = Path(__file__).resolve().parent.parent
 CORE_DIR: Path = TOOLBOX_ROOT / "core"
@@ -50,11 +56,55 @@ ASSETS_FONTS_DIR: Path = TOOLBOX_ROOT / "assets" / "fonts"
 ASSETS_RULES_DIR: Path = TOOLBOX_ROOT / "assets" / "rules"
 ASSETS_FILTER_DIR: Path = TOOLBOX_ROOT / "assets" / "filter"
 ASSETS_I18N_DIR: Path = TOOLBOX_ROOT / "assets" / "i18n"
-BACKUPS_DIR: Path = TOOLBOX_ROOT / "backups"
-CACHE_DIR: Path = TOOLBOX_ROOT / "cache"
-REPORTS_DIR: Path = TOOLBOX_ROOT / "reports"
-CONFIG_PATH: Path = TOOLBOX_ROOT / "config.json"
+ASSETS_ICONS_DIR: Path = TOOLBOX_ROOT / "assets" / "icons"
+PATCHES_DIR: Path = TOOLBOX_ROOT / "patches"
+EXTENSION_DIST_DIR: Path = TOOLBOX_ROOT / "extension" / "dist"
 VERSION_PATH: Path = TOOLBOX_ROOT / "version.json"
+# 兼容：部分只读参考资料仍位于仓库 reports\（如 dict_stat_match.json）
+REPO_REPORTS_DIR: Path = TOOLBOX_ROOT / "reports"
+
+
+def default_data_dir() -> Path:
+    """用户数据目录：优先 POE2_DATA_DIR（开发/沙箱隔离），否则 %LOCALAPPDATA%\\POE2-ToolBox。"""
+    env_override = (os.environ.get("POE2_DATA_DIR") or "").strip()
+    if env_override:
+        return Path(env_override)
+    local_app = (os.environ.get("LOCALAPPDATA") or "").strip()
+    if not local_app:
+        local_app = str(Path.home() / "AppData" / "Local")
+    return Path(local_app) / "POE2-ToolBox"
+
+
+def data_dir_layout(data_dir: Path | str | None = None) -> dict[str, Path]:
+    """返回指定（或默认）数据目录下的标准子目录布局。"""
+    base = Path(data_dir).expanduser() if data_dir else default_data_dir()
+    return {
+        "data_dir": base,
+        "config_path": base / "config.json",
+        "cache_root": base / "cache",
+        "backup_root": base / "backups",
+        "reports_dir": base / "reports",
+        "logs_dir": base / "logs",
+        "webview2_profile": base / "webview2_profile",
+    }
+
+
+DATA_DIR: Path = default_data_dir()
+BACKUPS_DIR: Path = DATA_DIR / "backups"
+CACHE_DIR: Path = DATA_DIR / "cache"
+REPORTS_DIR: Path = DATA_DIR / "reports"
+LOGS_DIR: Path = DATA_DIR / "logs"
+WEBVIEW2_PROFILE_DIR: Path = DATA_DIR / "webview2_profile"
+CONFIG_PATH: Path = DATA_DIR / "config.json"
+LEGACY_PORTABLE_CONFIG_PATH: Path = TOOLBOX_ROOT / "config.json"
+
+
+def detect_legacy_config() -> Path | None:
+    """探测程序安装目录中是否残留旧便携版 config.json（仅只读探测，不自动写入）。"""
+    legacy = LEGACY_PORTABLE_CONFIG_PATH
+    if legacy.is_file() and not CONFIG_PATH.is_file():
+        return legacy
+    return None
 
 VALID_FONT_VARIANTS: tuple[str, ...] = ("sarasa", "original")
 
@@ -67,6 +117,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "unique_min_listing_count": 3,
     "unique_low_confidence_mode": "tilde",
     "filter_auto_sync": True,
+    "filter_palette": "vivid",
+    "extension_sites": "trade2,poe_ninja,pobbin,poe2scout",
     "proxy_mode": "system",
     "custom_proxy": "",
     "clipboard_sample_capture": False,

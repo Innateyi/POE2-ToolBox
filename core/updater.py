@@ -49,9 +49,48 @@ DEFAULT_FALLBACK_MIRRORS: tuple[str, ...] = (
 USER_AGENT = "POE2-Portable-Toolbox-Updater/1.0"
 RESTART_EXIT_CODE = 42
 
-SELF_UPDATE_BACKUP_DIRNAME = "_toolbox_self_update_prev"
+SELF_UPDATE_BACKUP_DIRNAME = "_toolbox_self_update_prev"  # 旧便携版快照目录名（仅作回滚兼容探测）
+UPDATE_ROLLBACK_DIRNAME = "update_rollback"                # 安装版：<数据目录>/cache/update_rollback/
 SELF_UPDATE_ROLLBACK_META = "self_update_rollback.json"
 UPDATER_STATE_FILENAME = "updater_state.json"
+
+INSTALL_DIR_READONLY_HINT = (
+    "程序安装目录没有写入权限（安装版安装目录默认为只读）。\n"
+    "请以管理员身份运行 POE2 全能助手 后重试更新，或直接下载新版安装包覆盖升级；\n"
+    "覆盖升级会自动保留 %LOCALAPPDATA%\\POE2-ToolBox\\ 下的全部配置、缓存与首次基线备份。"
+)
+
+
+def is_install_dir_writable(toolbox_root: Path = config.TOOLBOX_ROOT) -> bool:
+    """检测程序安装目录是否可写（安装版默认位于 Program Files，普通用户可能无写权限）。"""
+    root = Path(toolbox_root)
+    probe = None
+    try:
+        if not root.is_dir():
+            return False
+        fd, name = tempfile.mkstemp(prefix=".poe2_write_probe_", suffix=".tmp", dir=str(root))
+        os.close(fd)
+        probe = Path(name)
+        return True
+    except OSError:
+        return False
+    finally:
+        if probe is not None:
+            try:
+                probe.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _resolve_update_rollback_dir(cache_root: Path | str, backup_root: Path | str | None = None) -> Path:
+    """自更新回滚快照目录：<cache_root>/update_rollback；若旧版备份目录存在则兼容读取旧快照。"""
+    primary = Path(cache_root).resolve() / UPDATE_ROLLBACK_DIRNAME
+    if primary.exists() or backup_root is None:
+        return primary
+    legacy = Path(backup_root).resolve() / SELF_UPDATE_BACKUP_DIRNAME
+    if legacy.exists():
+        return legacy
+    return primary
 
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _BRANCH_RE = re.compile(r"^[A-Za-z0-9_./-]+$")
@@ -1007,8 +1046,12 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
     return staged
 
 
-def get_self_update_rollback_info(backup_root: Path = config.BACKUPS_DIR) -> dict[str, Any] | None:
-    rb_dir = Path(backup_root) / SELF_UPDATE_BACKUP_DIRNAME
+def get_self_update_rollback_info(
+    backup_root: Path | None = None,
+    *,
+    cache_root: Path = config.CACHE_DIR,
+) -> dict[str, Any] | None:
+    rb_dir = _resolve_update_rollback_dir(cache_root, backup_root)
     meta_path = rb_dir / SELF_UPDATE_ROLLBACK_META
     if not meta_path.is_file():
         return None
@@ -1025,12 +1068,12 @@ def get_self_update_rollback_info(backup_root: Path = config.BACKUPS_DIR) -> dic
 def rollback_last_self_update(
     *,
     toolbox_root: Path = config.TOOLBOX_ROOT,
-    backup_root: Path = config.BACKUPS_DIR,
+    backup_root: Path | None = None,
     cache_root: Path = config.CACHE_DIR,
 ) -> dict[str, Any]:
     """将工具箱源码与规则库一键回滚到上一次自更新前的完整快照，并同步重置 updater_state。"""
     toolbox_root = Path(toolbox_root).resolve()
-    rb_dir = Path(backup_root).resolve() / SELF_UPDATE_BACKUP_DIRNAME
+    rb_dir = _resolve_update_rollback_dir(cache_root, backup_root)
     meta_path = rb_dir / SELF_UPDATE_ROLLBACK_META
     if not meta_path.is_file():
         raise FileNotFoundError("未找到工具箱自更新回滚快照（尚未执行过自更新）。")
@@ -1091,7 +1134,7 @@ def apply_code_and_rules_update(
     *,
     toolbox_root: Path = config.TOOLBOX_ROOT,
     config_path: Path = config.CONFIG_PATH,
-    backup_root: Path = config.BACKUPS_DIR,
+    backup_root: Path | None = None,
     cache_root: Path = config.CACHE_DIR,
     repo_override: str | None = None,
     branch_override: str | None = None,
@@ -1112,8 +1155,11 @@ def apply_code_and_rules_update(
     - 写前原子生成回滚快照到 backups/_toolbox_self_update_prev/，任何故障立即自动回滚
     """
     toolbox_root = Path(toolbox_root).resolve()
-    backup_root = Path(backup_root).resolve()
+    backup_root = Path(backup_root).resolve() if backup_root is not None else None
     cache_root = Path(cache_root).resolve()
+
+    if not is_install_dir_writable(toolbox_root):
+        raise UpdateError(INSTALL_DIR_READONLY_HINT)
 
     if check_result is None:
         check_result = check_for_updates(
@@ -1247,10 +1293,11 @@ def apply_code_and_rules_update(
                 "restart_recommended": False,
             }
 
-        backup_root.mkdir(parents=True, exist_ok=True)
-        rb_dir = backup_root / SELF_UPDATE_BACKUP_DIRNAME
-        rb_staging = backup_root / f".staging_{SELF_UPDATE_BACKUP_DIRNAME}_{os.getpid()}"
-        rb_old = backup_root / f".prev_{SELF_UPDATE_BACKUP_DIRNAME}_{os.getpid()}"
+        rb_dir = cache_root / UPDATE_ROLLBACK_DIRNAME
+        rb_parent = rb_dir.parent  # <cache_root>
+        cache_root.mkdir(parents=True, exist_ok=True)
+        rb_staging = rb_parent / f".staging_{UPDATE_ROLLBACK_DIRNAME}_{os.getpid()}"
+        rb_old = rb_parent / f".prev_{UPDATE_ROLLBACK_DIRNAME}_{os.getpid()}"
         for p_clean in (rb_staging, rb_old):
             if p_clean.exists():
                 shutil.rmtree(p_clean, ignore_errors=True)

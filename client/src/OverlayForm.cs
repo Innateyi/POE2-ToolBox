@@ -23,6 +23,7 @@ namespace Poe2AllInOne
         private readonly AppSettings _settings;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private WebView2 _webView;
+        private uint _browserPid;
         private bool _webReady;
         private int _disposeEpoch;
         private bool _interactive;
@@ -202,6 +203,9 @@ namespace Poe2AllInOne
                     return;
                 }
 
+                _browserPid = wv.CoreWebView2.BrowserProcessId;
+                WebViewProcessReaper.Register(_browserPid);
+
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
                 wv.CoreWebView2.SetVirtualHostNameToFolderMapping("overlay.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
                 string iconsDir = Path.Combine(_settings.RepoRoot, "assets", "icons");
@@ -378,12 +382,16 @@ namespace Poe2AllInOne
         {
             _disposeEpoch++;
             _webReady = false;
+            uint reapPid = _browserPid;
+            _browserPid = 0;
+            if (reapPid != 0) WebViewProcessReaper.Unregister(reapPid);
             WebView2 wv = _webView;
             _webView = null;
             if (wv != null)
             {
                 SafeDisposeWebView(wv);
             }
+            if (reapPid != 0) WebViewProcessReaper.ScheduleReap(reapPid, 600);
         }
 
         protected override void Dispose(bool disposing)

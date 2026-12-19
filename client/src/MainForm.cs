@@ -203,6 +203,9 @@ namespace Poe2AllInOne
         {
             _webEpoch++;
             _webReady = false;
+            uint reapPid = _webViewBrowserPid;
+            _webViewBrowserPid = 0;
+            if (reapPid != 0) WebViewProcessReaper.Unregister(reapPid);
             if (_webView != null)
             {
                 try
@@ -223,6 +226,7 @@ namespace Poe2AllInOne
                 catch (Exception ex) { CrashLogger.Write("DisposeWebViewNow", ex); }
                 _webView = null;
             }
+            if (reapPid != 0) WebViewProcessReaper.ScheduleReap(reapPid, 600);
         }
 
         private static void SafeDisposeWebView(WebView2 wv)
@@ -271,6 +275,7 @@ namespace Poe2AllInOne
                     return;
                 }
                 _webViewBrowserPid = wv.CoreWebView2.BrowserProcessId;
+                WebViewProcessReaper.Register(_webViewBrowserPid);
 
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
                 string sfxDir = Path.Combine(_settings.RepoRoot, "assets", "filter", "AA音效");

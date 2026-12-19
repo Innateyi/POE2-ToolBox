@@ -38,3 +38,6 @@ extension/.wxt/
 extension/.output/
 extension/coverage/
 extension/dist/data/poe2_trilingual_dict.json
+
+# V4 安装包产物（仅本地发布，不进仓库）
+dist_release/

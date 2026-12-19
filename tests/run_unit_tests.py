@@ -37,6 +37,7 @@ from core import (  # noqa: E402
     audit,
     backup,
     bundles,
+    cli,
     config,
     csd,
     datc64,
@@ -1091,7 +1092,7 @@ def test_15_retired_sfx_upgrade_and_custom_protection(tmp: Path) -> str:
 def test_16_trilingual_dict_schema_and_stat_gate(tmp: Path) -> str:
     dict_path = config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json"
     schema_path = config.ASSETS_I18N_DIR / "poe2_trilingual_dict.schema.json"
-    match_path = config.REPORTS_DIR / "dict_stat_match.json"
+    match_path = config.REPO_REPORTS_DIR / "dict_stat_match.json"
     assert dict_path.is_file(), f"缺少三语词典: {dict_path}"
     assert schema_path.is_file(), f"缺少词典 Schema: {schema_path}"
     assert match_path.is_file(), f"缺少词缀匹配报告: {match_path}"
@@ -1170,10 +1171,107 @@ def test_17_vivid_v4_palettes_and_dual_build(tmp: Path) -> str:
     return "vivid 78/78 对比度>=4.2 且边框色距>=48；" + "；".join(details) + "；预览页已生成"
 
 
+# =============================================================================
+# 18. [V4] Pure-Installed Architecture: Data Dir Separation, Updater Rollback & Inno Installer
+# =============================================================================
+def test_18_installed_layout_and_installer_assets(tmp: Path) -> str:
+    import argparse
+
+    # 18A. Default user data dir must be %LOCALAPPDATA%\POE2-ToolBox with standard layout
+    local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    if not os.environ.get("POE2_DATA_DIR"):
+        assert config.DATA_DIR == Path(local_app) / "POE2-ToolBox", f"默认数据目录错误: {config.DATA_DIR}"
+        assert config.CONFIG_PATH == config.DATA_DIR / "config.json"
+        assert config.CACHE_DIR == config.DATA_DIR / "cache"
+        assert config.BACKUPS_DIR == config.DATA_DIR / "backups"
+        assert config.REPORTS_DIR == config.DATA_DIR / "reports"
+        assert config.WEBVIEW2_PROFILE_DIR == config.DATA_DIR / "webview2_profile"
+        assert config.LOGS_DIR == config.DATA_DIR / "logs"
+    lay = config.data_dir_layout(tmp / "custom_data")
+    for key in ("config_path", "cache_root", "backup_root", "reports_dir", "logs_dir", "webview2_profile"):
+        assert str(lay[key]).startswith(str(tmp / "custom_data")), (key, lay[key])
+    assert lay["data_dir"] == tmp / "custom_data"
+
+    # 18B. Program install assets stay under TOOLBOX_ROOT (read-only) and are separate from data dir
+    assert config.TOOLBOX_ROOT != config.DATA_DIR
+    assert config.ASSETS_FILTER_DIR == config.TOOLBOX_ROOT / "assets" / "filter"
+    assert config.PATCHES_DIR == config.TOOLBOX_ROOT / "patches"
+    assert config.EXTENSION_DIST_DIR == config.TOOLBOX_ROOT / "extension" / "dist"
+    assert (config.TOOLBOX_ROOT / "version.json").is_file()
+
+    # 18C. CLI path resolution: --data-dir derives cache/backups/reports/config inside the sandbox only
+    ns = argparse.Namespace(data_dir=tmp / "cli_data", cache_root=None, backup_root=None, config_path=None)
+    cache_root, backup_root, reports_dir, config_path = cli._resolve_sandbox_paths(ns)
+    base = (tmp / "cli_data").resolve()
+    assert cache_root == base / "cache" and backup_root == base / "backups"
+    assert reports_dir == base / "reports" and config_path == base / "config.json"
+    # explicit overrides win
+    ns2 = argparse.Namespace(data_dir=tmp / "cli_data", cache_root=tmp / "x_cache", backup_root=tmp / "x_bkp", config_path=tmp / "x.json")
+    c2, b2, r2, p2 = cli._resolve_sandbox_paths(ns2)
+    assert c2 == (tmp / "x_cache").resolve() and b2 == (tmp / "x_bkp").resolve() and p2 == (tmp / "x.json").resolve() and r2 == base / "reports"
+    # --cache-root sandbox isolation (without --data-dir) keeps reports/backups inside cache root
+    ns3 = argparse.Namespace(data_dir=None, cache_root=tmp / "sbx_cache", backup_root=None, config_path=tmp / "sbx_cfg.json")
+    c3, b3, r3, p3 = cli._resolve_sandbox_paths(ns3)
+    assert c3 == (tmp / "sbx_cache").resolve() and b3 == c3 / "backups" and r3 == c3 / "reports"
+
+    # 18D. CLI argparse exposes --data-dir / --cache-root / --config-path / --backup-root
+    src_cli = (TOOLBOX_ROOT / "core" / "cli.py").read_text(encoding="utf-8")
+    for flag in ('"--data-dir"', '"--cache-root"', '"--backup-root"', '"--config-path"'):
+        assert flag in src_cli, f"CLI 缺少参数 {flag}"
+    assert "PORTABLE" not in (TOOLBOX_ROOT / "core" / "config.py").read_text(encoding="utf-8").upper().replace("LEGACY_PORTABLE_CONFIG_PATH", "")
+
+    # 18E. Updater rollback snapshot dir = <cache_root>/update_rollback + read-only install dir guidance
+    rb_dir = updater._resolve_update_rollback_dir(tmp / "upd_cache", None)
+    assert rb_dir == (tmp / "upd_cache").resolve() / "update_rollback", rb_dir
+    assert updater.is_install_dir_writable(tmp) is True
+    assert updater.is_install_dir_writable(tmp / "not_exists_dir") is False
+    assert "管理员" in updater.INSTALL_DIR_READONLY_HINT and "LOCALAPPDATA" in updater.INSTALL_DIR_READONLY_HINT
+    upd_src = (TOOLBOX_ROOT / "core" / "updater.py").read_text(encoding="utf-8")
+    assert "is_install_dir_writable(toolbox_root)" in upd_src and "UPDATE_ROLLBACK_DIRNAME" in upd_src
+
+    # 18F. Inno Setup project & build script (static integrity + required directives)
+    iss = TOOLBOX_ROOT / "installer" / "POE2AllInOne.iss"
+    bld = TOOLBOX_ROOT / "installer" / "build_installer.ps1"
+    isl = TOOLBOX_ROOT / "installer" / "ChineseSimplified.isl"
+    for p in (iss, bld, isl):
+        assert p.is_file(), f"缺少安装程序文件: {p}"
+    iss_text = iss.read_text(encoding="utf-8-sig")
+    for needle in (
+        "DisableDirPage=no",
+        "PrivilegesRequired=lowest",
+        "PrivilegesRequiredOverridesAllowed=dialog",
+        "Compression=lzma2/ultra64",
+        "SolidCompression=yes",
+        "GetDefaultInstallDir",
+        "E:\\Program Files\\POE2-ToolBox",
+        "{autopf}\\POE2-ToolBox",
+        "CurUninstallStepChanged",
+        "IsWebView2RuntimeInstalled",
+        "F3017226-FE2A-4295-8BDF-00C3A9A7E4C5",
+        "--minimized",
+        "AppIcon",
+    ):
+        if needle == "AppIcon":
+            continue
+        assert needle in iss_text, f"ISS 缺少关键配置: {needle}"
+    assert "SetupIconFile={#RepoDir}\\client\\app_icon.ico" in iss_text
+    assert "DefaultDirName={code:GetDefaultInstallDir}" in iss_text
+    assert "MB_DEFBUTTON2" in iss_text and "localappdata" in iss_text.lower()
+    bld_text = bld.read_text(encoding="utf-8-sig")
+    for needle in ("151", "manifest.json", "icon_manifest.json", "1.0.0c_original", "backups", "node_modules", "__pycache__", "SHA256SUMS.txt", "POE2全能助手_Setup_v"):
+        assert needle in bld_text, f"build_installer.ps1 缺少白名单校验/产物逻辑: {needle}"
+    isl_bytes = isl.read_bytes()
+    assert isl_bytes.startswith(b"\xef\xbb\xbf"), "ChineseSimplified.isl 必须为 UTF-8 BOM"
+    assert "LanguageName=简体中文" in isl_bytes.decode("utf-8-sig")
+    gi = (TOOLBOX_ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "dist_release/" in gi, ".gitignore 必须忽略 dist_release/"
+    return "默认数据目录 %LOCALAPPDATA%/POE2-ToolBox 布局、--data-dir 沙箱解析、updater 回滚目录 cache/update_rollback 与只读安装目录提示、ISS 默认 E:\\Program Files\\POE2-ToolBox + 卸载保留数据 + UTF-8 BOM 中文语言 + 白名单自检脚本全通过"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (17 项)")
+    print("POE2 全能助手 —— 单元测试套件 (18 项)")
     print("=" * 78)
 
     tests = [
@@ -1194,6 +1292,7 @@ def main() -> int:
         ("15. retired_official_sha256s 旧官方替换与自改音频保护", test_15_retired_sfx_upgrade_and_custom_protection),
         ("16. 三语词典 JSON Schema 与 >=95% stats 对齐门禁", test_16_trilingual_dict_schema_and_stat_gate),
         ("17. [V3] vivid 鲜艳高亮 v4.0 / velvet 双调色板对比度边框审计与双方案生成校验", test_17_vivid_v4_palettes_and_dual_build),
+        ("18. [V4] 纯安装版数据目录分离 / 自更新回滚目录 / Inno Setup 安装工程与白名单脚本", test_18_installed_layout_and_installer_assets),
     ]
 
     passed = 0

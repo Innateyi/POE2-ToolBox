@@ -366,7 +366,7 @@ namespace Poe2AllInOne
 
         public string GetWebView2UserDataFolder()
         {
-            string dir = Path.Combine(CacheRoot, "webview2_profile");
+            string dir = Path.Combine(DataDir, "webview2_profile");
             if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
             return dir;
         }
