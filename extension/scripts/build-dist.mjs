@@ -26,8 +26,17 @@ if (!fs.existsSync(path.join(WXT_OUT, 'manifest.json'))) {
 }
 
 // Mirror WXT output cleanly into extension/dist/
+function mirrorDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, ent.name);
+    const d = path.join(dst, ent.name);
+    if (ent.isDirectory()) mirrorDir(s, d);
+    else if (ent.isFile()) fs.copyFileSync(s, d);
+  }
+}
 fs.rmSync(DIST_DIR, { recursive: true, force: true });
-fs.cpSync(WXT_OUT, DIST_DIR, { recursive: true });
+mirrorDir(WXT_OUT, DIST_DIR);
 
 // Copy LICENSE and NOTICE.md into extension/dist/ for open-source compliance
 for (const metaFile of ['LICENSE', 'NOTICE.md']) {
@@ -44,6 +53,72 @@ fs.mkdirSync(dstDictDir, { recursive: true });
 if (fs.existsSync(srcDict)) {
   fs.copyFileSync(srcDict, path.join(dstDictDir, 'poe2_trilingual_dict.json'));
   console.log('[M3 Build] Synced poe2_trilingual_dict.json into extension/dist/data/');
+}
+
+// Build compact runtime i18n dictionary (<= 3 MB) for content scripts — eliminates 9.2 MB IPC serialization.
+const RUNTIME_MAX_BYTES = 3 * 1024 * 1024;
+const runtimeOut = path.join(dstDictDir, 'poe2_runtime_i18n.json');
+let runtimeBytes = 0;
+if (fs.existsSync(srcDict)) {
+  const raw = JSON.parse(fs.readFileSync(srcDict, 'utf8'));
+  const trimTail = (row) => {
+    while (row.length > 0 && (row[row.length - 1] === '' || row[row.length - 1] == null)) row.pop();
+    return row;
+  };
+  const compact3 = (rows) =>
+    (Array.isArray(rows) ? rows : [])
+      .filter((r) => r && typeof r === 'object' && r.en)
+      .map((r) => trimTail([String(r.en || ''), String(r.zh_cn || ''), String(r.zh_tw || '')]));
+  const baseItems = (Array.isArray(raw.base_items) ? raw.base_items : [])
+    .filter((r) => r && typeof r === 'object' && r.en)
+    .map((r) => trimTail([String(r.metadata_path || ''), String(r.en || ''), String(r.zh_cn || ''), String(r.zh_tw || '')]));
+  const tsiSrc = raw.trade_stats_index && typeof raw.trade_stats_index === 'object' ? raw.trade_stats_index : {};
+  const tsiArr = [];
+  for (const [sid, st] of Object.entries(tsiSrc)) {
+    if (!st || typeof st !== 'object' || !st.en) continue;
+    tsiArr.push(trimTail([String(sid), String(st.type || '') === 'explicit' ? 1 : 0, String(st.en || ''), String(st.zh_cn || ''), String(st.zh_tw || '')]));
+  }
+  const uniques = compact3(raw.uniques);
+  const skills = compact3(raw.skills);
+  const supports = compact3(raw.supports);
+  const passives = compact3(raw.passives);
+  const keywords = compact3(raw.keywords);
+  const worldAreas = compact3(raw.world_areas);
+  const runtimeDoc = {
+    schema_version: 2,
+    runtime_compact: true,
+    game_version: raw.game_version || '1.0.0c',
+    localization_version: raw.localization_version || '',
+    buildid: raw.buildid || '',
+    generated_at: raw.generated_at || '',
+    counts: {
+      base_items: baseItems.length,
+      uniques: uniques.length,
+      skills: skills.length,
+      supports: supports.length,
+      passives: passives.length,
+      keywords: keywords.length,
+      world_areas: worldAreas.length,
+      trade_stats_compact: tsiArr.length,
+    },
+    base_items: baseItems,
+    uniques,
+    skills,
+    supports,
+    passives,
+    keywords,
+    world_areas: worldAreas,
+    trade_stats_compact: tsiArr,
+  };
+  const payload = Buffer.from(JSON.stringify(runtimeDoc), 'utf8');
+  runtimeBytes = payload.length;
+  if (runtimeBytes > RUNTIME_MAX_BYTES) {
+    throw new Error(`poe2_runtime_i18n.json exceeds 3 MB gate: ${runtimeBytes} bytes`);
+  }
+  fs.writeFileSync(runtimeOut, payload);
+  console.log(`[M3 Build] Generated compact poe2_runtime_i18n.json (${runtimeBytes} bytes <= ${RUNTIME_MAX_BYTES}).`);
+} else {
+  console.warn('[M3 Build] WARN: assets/i18n/poe2_trilingual_dict.json missing, runtime i18n not generated.');
 }
 
 // Post-build gate: scan EVERY .css, .js, .html in extension/dist/ for content-visibility: auto or contain-intrinsic-*

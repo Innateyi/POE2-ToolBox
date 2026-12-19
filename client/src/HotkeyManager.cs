@@ -56,6 +56,9 @@ namespace Poe2AllInOne
         private IntPtr _mouseHook = IntPtr.Zero;
         private bool _registered;
         private bool _poeForeground;
+        private const int GlobalHotkeyId = 1;
+        private bool _globalRegistered;
+        private string _globalConflict = "";
 
         public event Action<string> ActionTriggered;
         public event Action ShowMainWindowRequested;
@@ -92,13 +95,42 @@ namespace Poe2AllInOne
                     0,
                     NativeMethods.WINEVENT_OUTOFCONTEXT);
             }
+            RegisterGlobalToggle();
             EvaluateForegroundNow();
             UpdateMouseWheelHook();
         }
 
+        private void RegisterGlobalToggle()
+        {
+            if (_globalRegistered)
+            {
+                NativeMethods.UnregisterHotKey(_sink.Handle, GlobalHotkeyId);
+                _globalRegistered = false;
+            }
+            _globalConflict = "";
+            string spec = "";
+            if (_settings.Hotkeys != null && _settings.Hotkeys.ContainsKey("toggle_main")) spec = (_settings.Hotkeys["toggle_main"] ?? "").Trim();
+            if (spec.Length == 0) return;
+            uint mods, vk;
+            if (!TryParseHotkey(spec, out mods, out vk))
+            {
+                _globalConflict = "无效快捷键：" + spec;
+                return;
+            }
+            if (NativeMethods.RegisterHotKey(_sink.Handle, GlobalHotkeyId, mods | NativeMethods.MOD_NOREPEAT, vk))
+            {
+                _globalRegistered = true;
+            }
+            else
+            {
+                _globalConflict = "全局热键注册失败（可能被其他程序占用）：" + spec;
+            }
+        }
+
         public void ReloadHotkeys()
         {
-            UnregisterAll();
+            UnregisterGameHotkeys();
+            RegisterGlobalToggle();
             EvaluateForegroundNow();
             UpdateMouseWheelHook();
         }
@@ -106,8 +138,12 @@ namespace Poe2AllInOne
         public Dictionary<string, string> ProbeConflicts(Dictionary<string, string> candidateHotkeys)
         {
             Dictionary<string, string> res = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            bool wasReg = _registered;
-            UnregisterAll();
+            UnregisterGameHotkeys();
+            if (_globalRegistered)
+            {
+                NativeMethods.UnregisterHotKey(_sink.Handle, GlobalHotkeyId);
+                _globalRegistered = false;
+            }
 
             // Check duplicate bindings first
             Dictionary<string, string> seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -139,10 +175,9 @@ namespace Poe2AllInOne
                 }
             }
 
-            if (wasReg && _poeForeground)
-            {
-                RegisterAllForGame();
-            }
+            // Restore live registrations (global toggle_main + game-only hotkeys when PoE2 is foreground)
+            RegisterGlobalToggle();
+            EvaluateForegroundNow();
             return res;
         }
 
@@ -170,17 +205,20 @@ namespace Poe2AllInOne
             }
             else
             {
-                if (_registered) UnregisterAll();
+                if (_registered) UnregisterGameHotkeys();
             }
         }
 
         private void RegisterAllForGame()
         {
-            UnregisterAll();
+            UnregisterGameHotkeys();
             _conflicts.Clear();
+            if (!string.IsNullOrEmpty(_globalConflict)) _conflicts["toggle_main"] = _globalConflict;
             int nextId = 100;
             foreach (KeyValuePair<string, string> kv in _settings.Hotkeys)
             {
+                // toggle_main is a GLOBAL hotkey (works on desktop/browser too), never tied to PoE2 foreground.
+                if (string.Equals(kv.Key, "toggle_main", StringComparison.OrdinalIgnoreCase)) continue;
                 string spec = (kv.Value ?? "").Trim();
                 if (spec.Length == 0) continue;
                 uint mods, vk;
@@ -203,7 +241,7 @@ namespace Poe2AllInOne
             if (ConflictsChanged != null) ConflictsChanged(CurrentConflicts);
         }
 
-        private void UnregisterAll()
+        private void UnregisterGameHotkeys()
         {
             foreach (int id in _idToAction.Keys)
             {
@@ -215,6 +253,11 @@ namespace Poe2AllInOne
 
         private void OnHotkeyPressed(int id)
         {
+            if (id == GlobalHotkeyId)
+            {
+                if (_globalRegistered && ActionTriggered != null) ActionTriggered("toggle_main");
+                return;
+            }
             string action;
             if (_idToAction.TryGetValue(id, out action) && ActionTriggered != null)
             {
@@ -291,24 +334,94 @@ namespace Poe2AllInOne
         }
 
         /// <summary>
-        /// Captures PoE2 item text via single Ctrl+Alt+C (advanced descriptions with Tiers),
-        /// falling back once to Ctrl+C if empty, and restores the user's prior clipboard text.
+        /// Snapshot of the user's original clipboard BEFORE we temporarily write the probe sentinel.
+        /// Non-text payloads (screenshots / copied files) are preserved and restored as-is; they are NEVER cleared.
         /// </summary>
-        public static async Task<string> CaptureItemClipboardAsync(Control uiInvoker)
+        internal sealed class ClipboardBackup
         {
-            string savedText = "";
-            bool hadText = false;
-            string sentinel = "__POE2_HELPER_CLIP_PROBE_" + Guid.NewGuid().ToString("N") + "__";
+            public object DataObject;
+            public string Text = "";
+            public bool HadText;
+            public bool HadNonText;
+            public bool HadData;
 
-            uiInvoker.Invoke(new Action(delegate()
+            public static ClipboardBackup Capture()
             {
+                ClipboardBackup b = new ClipboardBackup();
                 try
                 {
                     if (Clipboard.ContainsText())
                     {
-                        savedText = Clipboard.GetText();
-                        hadText = true;
+                        b.Text = Clipboard.GetText();
+                        b.HadText = true;
                     }
+                    IDataObject obj = Clipboard.GetDataObject();
+                    if (obj != null)
+                    {
+                        string[] formats = obj.GetFormats(false);
+                        if (formats != null && formats.Length > 0)
+                        {
+                            b.DataObject = obj;
+                            b.HadData = true;
+                            if (!b.HadText) b.HadNonText = true;
+                        }
+                    }
+                }
+                catch
+                {
+                }
+                return b;
+            }
+
+            public void Restore()
+            {
+                try
+                {
+                    if (HadText && DataObject != null)
+                    {
+                        // Restores text plus any companion formats (HTML/RTF etc.)
+                        try { Clipboard.SetDataObject(DataObject, true); return; } catch { }
+                        Clipboard.SetText(Text);
+                        return;
+                    }
+                    if (HadNonText && DataObject != null)
+                    {
+                        // Screenshot / file list: restore full data object; if it fails, leave clipboard untouched (never Clear).
+                        try { Clipboard.SetDataObject(DataObject, true); } catch { }
+                        return;
+                    }
+                    if (HadText)
+                    {
+                        Clipboard.SetText(Text);
+                        return;
+                    }
+                    if (!HadData)
+                    {
+                        // Clipboard was genuinely empty before probing -> safe to clear the probe/captured text.
+                        Clipboard.Clear();
+                    }
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        public static bool ShouldClearClipboardOnRestore(bool hadText, bool hadNonText, bool hadData)
+        {
+            return !hadText && !hadNonText && !hadData;
+        }
+
+        public static async Task<string> CaptureItemClipboardAsync(Control uiInvoker)
+        {
+            ClipboardBackup backup = new ClipboardBackup();
+            string sentinel = "__POE2_HELPER_CLIP_PROBE_" + Guid.NewGuid().ToString("N") + "__";
+
+            uiInvoker.Invoke(new Action(delegate()
+            {
+                backup = ClipboardBackup.Capture();
+                try
+                {
                     Clipboard.SetText(sentinel);
                 }
                 catch { }
@@ -327,15 +440,10 @@ namespace Poe2AllInOne
                 captured = await PollClipboardChangedAsync(uiInvoker, sentinel, 220);
             }
 
-            // Restore user's prior clipboard text cleanly
+            // Restore the user's prior clipboard payload (text OR image/files) cleanly
             uiInvoker.Invoke(new Action(delegate()
             {
-                try
-                {
-                    if (hadText) Clipboard.SetText(savedText);
-                    else Clipboard.Clear();
-                }
-                catch { }
+                backup.Restore();
             }));
 
             return captured ?? "";
@@ -367,13 +475,12 @@ namespace Poe2AllInOne
         public static async Task SendSingleChatCommandAsync(Control uiInvoker, string command)
         {
             if (string.IsNullOrWhiteSpace(command)) return;
-            string savedText = "";
-            bool hadText = false;
+            ClipboardBackup backup = new ClipboardBackup();
             uiInvoker.Invoke(new Action(delegate()
             {
+                backup = ClipboardBackup.Capture();
                 try
                 {
-                    if (Clipboard.ContainsText()) { savedText = Clipboard.GetText(); hadText = true; }
                     Clipboard.SetText(command.Trim());
                 }
                 catch { }
@@ -387,18 +494,18 @@ namespace Poe2AllInOne
             await Task.Delay(50);
             uiInvoker.Invoke(new Action(delegate()
             {
-                try
-                {
-                    if (hadText) Clipboard.SetText(savedText);
-                    else Clipboard.Clear();
-                }
-                catch { }
+                backup.Restore();
             }));
         }
 
         public void Dispose()
         {
-            UnregisterAll();
+            UnregisterGameHotkeys();
+            if (_globalRegistered)
+            {
+                try { NativeMethods.UnregisterHotKey(_sink.Handle, GlobalHotkeyId); } catch { }
+                _globalRegistered = false;
+            }
             if (_fgHook != IntPtr.Zero)
             {
                 NativeMethods.UnhookWinEvent(_fgHook);

@@ -218,8 +218,12 @@ namespace Poe2AllInOne
         public string FetchedAt;
         public double DivineExalted;
         public double ChaosExalted;
+        public int SnapshotItemCount;
+        public int SyntheticCoreCurrencyCount;
         public readonly Dictionary<string, string> PriceByMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> PriceByEnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, string> PriceByCnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _enByMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static LocalMarketIndex Load(string repoRoot, string cacheRoot)
         {
@@ -228,84 +232,231 @@ namespace Poe2AllInOne
             idx.DivineExalted = 250.0;
             idx.ChaosExalted = 14.0;
 
-            // 1. Load built-in price_snapshot.json first as guaranteed offline baseline
+            // 1. Built-in price_snapshot.json: {"meta": {...}, "items": [{metadata_path,en,cn,price}, ...]}
             string snapPath = Path.Combine(repoRoot, "assets", "filter", "price_snapshot.json");
             if (File.Exists(snapPath))
             {
                 try
                 {
-                    JavaScriptSerializer ser = new JavaScriptSerializer();
-                    ser.MaxJsonLength = 16 * 1024 * 1024;
-                    Dictionary<string, object> root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(snapPath, Encoding.UTF8));
-                    if (root != null)
-                    {
-                        if (root.ContainsKey("league") && root["league"] != null) idx.League = root["league"].ToString();
-                        if (root.ContainsKey("fetched_at") && root["fetched_at"] != null) idx.FetchedAt = root["fetched_at"].ToString();
-                        if (root.ContainsKey("divine_exalted")) double.TryParse(root["divine_exalted"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out idx.DivineExalted);
-                        if (root.ContainsKey("chaos_exalted")) double.TryParse(root["chaos_exalted"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out idx.ChaosExalted);
-                        Dictionary<string, object> items = root.ContainsKey("items") ? root["items"] as Dictionary<string, object> : null;
-                        if (items != null)
-                        {
-                            foreach (KeyValuePair<string, object> kv in items)
-                            {
-                                Dictionary<string, object> im = kv.Value as Dictionary<string, object>;
-                                if (im == null) continue;
-                                string pr = im.ContainsKey("price") && im["price"] != null ? im["price"].ToString() : "";
-                                string en = im.ContainsKey("en_name") && im["en_name"] != null ? im["en_name"].ToString() : "";
-                                if (!string.IsNullOrEmpty(pr))
-                                {
-                                    idx.PriceByMetadata[kv.Key] = pr;
-                                    if (!string.IsNullOrEmpty(en)) idx.PriceByEnName[en] = pr;
-                                }
-                            }
-                        }
-                    }
+                    idx.LoadSnapshotFile(snapPath);
                 }
                 catch
                 {
                 }
             }
 
-            // 2. Overlay freshest live price_cache/<league>/prices.csv if available
+            // 2. Overlay freshest live cache/price_cache/<league>/ (prices.csv + optional unique/tablet csv + cache_meta.json)
             try
             {
-                string pcRoot = Path.Combine(cacheRoot, "price_cache");
-                if (Directory.Exists(pcRoot))
-                {
-                    string[] dirs = Directory.GetDirectories(pcRoot);
-                    string bestCsv = null;
-                    DateTime bestTime = DateTime.MinValue;
-                    for (int i = 0; i < dirs.Length; i++)
-                    {
-                        string csv = Path.Combine(dirs[i], "prices.csv");
-                        if (File.Exists(csv))
-                        {
-                            DateTime wt = File.GetLastWriteTimeUtc(csv);
-                            if (wt > bestTime)
-                            {
-                                bestTime = wt;
-                                bestCsv = csv;
-                            }
-                        }
-                    }
-                    if (!string.IsNullOrEmpty(bestCsv))
-                    {
-                        string[] lines = File.ReadAllLines(bestCsv, Encoding.UTF8);
-                        for (int i = 1; i < lines.Length; i++)
-                        {
-                            string[] cols = SplitCsvLine(lines[i]);
-                            if (cols.Length >= 3 && !string.IsNullOrEmpty(cols[0]) && !string.IsNullOrEmpty(cols[2]))
-                            {
-                                idx.PriceByMetadata[cols[0].Trim()] = cols[2].Trim();
-                            }
-                        }
-                    }
-                }
+                idx.OverlayPriceCache(cacheRoot);
             }
             catch
             {
             }
+            // 3. Synthesize the three exchange-base currencies from meta rates (not listed inside items[]):
+            //    1 Divine = DivineExalted E, 1 Exalted = 1E, 1 Chaos = 1C (ChaosExalted E each)
+            idx.SyntheticCoreCurrencyCount = 0;
+            if (idx.DivineExalted > 0)
+            {
+                idx.PriceByMetadata["Metadata/Items/Currency/CurrencyModValues"] = "1D";
+                idx.PriceByEnName["Divine Orb"] = "1D";
+                idx.SyntheticCoreCurrencyCount++;
+            }
+            if (idx.DivineExalted > 0)
+            {
+                idx.PriceByMetadata["Metadata/Items/Currency/CurrencyAddModToRare"] = "1E";
+                idx.PriceByEnName["Exalted Orb"] = "1E";
+                idx.SyntheticCoreCurrencyCount++;
+            }
+            if (idx.ChaosExalted > 0)
+            {
+                idx.PriceByMetadata["Metadata/Items/Currency/CurrencyRerollRare"] = "1C";
+                idx.PriceByEnName["Chaos Orb"] = "1C";
+                idx.SyntheticCoreCurrencyCount++;
+            }
             return idx;
+        }
+
+        private void LoadSnapshotFile(string snapPath)
+        {
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            ser.MaxJsonLength = 32 * 1024 * 1024;
+            Dictionary<string, object> root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(snapPath, Encoding.UTF8));
+            if (root == null) return;
+
+            Dictionary<string, object> meta = root.ContainsKey("meta") ? root["meta"] as Dictionary<string, object> : null;
+            ApplyMetaMap(meta);
+            if (meta == null) ApplyMetaMap(root); // legacy flat format
+
+            object itemsObj = root.ContainsKey("items") ? root["items"] : null;
+            System.Collections.ArrayList arr = itemsObj as System.Collections.ArrayList;
+            if (arr != null)
+            {
+                int loaded = 0;
+                for (int i = 0; i < arr.Count; i++)
+                {
+                    Dictionary<string, object> im = arr[i] as Dictionary<string, object>;
+                    if (im == null) continue;
+                    string metaPath = GetStr(im, "metadata_path");
+                    string en = GetStr(im, "en");
+                    if (en.Length == 0) en = GetStr(im, "en_name");
+                    string cn = GetStr(im, "cn");
+                    string price = GetStr(im, "price");
+                    if (price.Length == 0) continue;
+                    if (metaPath.Length > 0) PriceByMetadata[metaPath] = price;
+                    if (en.Length > 0) PriceByEnName[en] = price;
+                    if (metaPath.Length > 0 && en.Length > 0) _enByMetadata[metaPath] = en;
+                    if (cn.Length > 0) PriceByCnName[cn] = price;
+                    loaded++;
+                }
+                SnapshotItemCount = loaded;
+                return;
+            }
+
+            // Backward compatible legacy dict format: {"items": {"metadata/path": {"price": "..", "en_name": ".."}}}
+            Dictionary<string, object> dict = itemsObj as Dictionary<string, object>;
+            if (dict != null)
+            {
+                int loaded = 0;
+                foreach (KeyValuePair<string, object> kv in dict)
+                {
+                    string price = "";
+                    string en = "";
+                    string cn = "";
+                    Dictionary<string, object> im = kv.Value as Dictionary<string, object>;
+                    if (im != null)
+                    {
+                        price = GetStr(im, "price");
+                        en = GetStr(im, "en");
+                        if (en.Length == 0) en = GetStr(im, "en_name");
+                        cn = GetStr(im, "cn");
+                    }
+                    else if (kv.Value != null)
+                    {
+                        price = kv.Value.ToString();
+                    }
+                    if (price.Length == 0) continue;
+                    PriceByMetadata[kv.Key] = price;
+                    if (en.Length > 0) { PriceByEnName[en] = price; _enByMetadata[kv.Key] = en; }
+                    if (cn.Length > 0) PriceByCnName[cn] = price;
+                    loaded++;
+                }
+                SnapshotItemCount = loaded;
+            }
+        }
+
+        private void ApplyMetaMap(Dictionary<string, object> meta)
+        {
+            if (meta == null) return;
+            string league = GetStr(meta, "league");
+            if (league.Length > 0) League = league;
+            string fetched = GetStr(meta, "fetched_at");
+            if (fetched.Length > 0) FetchedAt = fetched;
+            double d;
+            string div = GetStr(meta, "divine_exalted");
+            if (div.Length > 0 && double.TryParse(div, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0) DivineExalted = d;
+            string chaos = GetStr(meta, "chaos_exalted");
+            if (chaos.Length > 0 && double.TryParse(chaos, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0) ChaosExalted = d;
+        }
+
+        private void OverlayPriceCache(string cacheRoot)
+        {
+            if (string.IsNullOrEmpty(cacheRoot)) return;
+            string pcRoot = Path.Combine(cacheRoot, "price_cache");
+            if (!Directory.Exists(pcRoot)) return;
+            string[] dirs = Directory.GetDirectories(pcRoot);
+            // Pick the league directory holding the most recently updated prices.csv
+            string bestDir = null;
+            DateTime bestTime = DateTime.MinValue;
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                string csv = Path.Combine(dirs[i], "prices.csv");
+                if (File.Exists(csv))
+                {
+                    DateTime wt = File.GetLastWriteTimeUtc(csv);
+                    if (wt > bestTime) { bestTime = wt; bestDir = dirs[i]; }
+                }
+            }
+            if (bestDir == null) return;
+
+            // cache_meta.json overlays league/fetched_at/exchange rates
+            string metaPath = Path.Combine(bestDir, "cache_meta.json");
+            if (File.Exists(metaPath))
+            {
+                try
+                {
+                    JavaScriptSerializer ser = new JavaScriptSerializer();
+                    Dictionary<string, object> m = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(metaPath, Encoding.UTF8));
+                    ApplyMetaMap(m);
+                }
+                catch
+                {
+                }
+            }
+
+            string[] csvFiles = Directory.GetFiles(bestDir, "*.csv");
+            for (int i = 0; i < csvFiles.Length; i++)
+            {
+                try
+                {
+                    OverlayCsvFile(csvFiles[i]);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private void OverlayCsvFile(string csvPath)
+        {
+            string[] lines = File.ReadAllLines(csvPath, Encoding.UTF8);
+            if (lines.Length < 2) return;
+            string[] header = SplitCsvLine(lines[0]);
+            int iMeta = -1, iPrice = -1, iEn = -1, iName = -1;
+            for (int c = 0; c < header.Length; c++)
+            {
+                string h = header[c].Trim().TrimStart('\uFEFF').ToLowerInvariant();
+                if (h == "metadata_path" || h == "metadata") iMeta = c;
+                else if (h == "price") iPrice = c;
+                else if (h == "en" || h == "en_name" || h == "english" || h == "new_name") iEn = c;
+                else if (h == "name") iName = c;
+            }
+            if (iPrice < 0) return;
+            for (int i = 1; i < lines.Length; i++)
+            {
+                string[] cols = SplitCsvLine(lines[i]);
+                if (cols.Length <= iPrice) continue;
+                string price = cols[iPrice].Trim();
+                if (price.Length == 0) continue;
+                if (iMeta >= 0 && iMeta < cols.Length)
+                {
+                    string mp = cols[iMeta].Trim();
+                    if (mp.Length > 0)
+                    {
+                        PriceByMetadata[mp] = price;
+                        string mappedEn;
+                        if (_enByMetadata.TryGetValue(mp, out mappedEn)) PriceByEnName[mappedEn] = price;
+                    }
+                }
+                if (iEn >= 0 && iEn < cols.Length)
+                {
+                    string en = cols[iEn].Trim();
+                    if (en.Length > 0) PriceByEnName[en] = price;
+                }
+                if (iName >= 0 && iName < cols.Length)
+                {
+                    string nm = cols[iName].Trim();
+                    if (nm.Length > 0) PriceByCnName[nm] = price;
+                }
+            }
+        }
+
+        private static string GetStr(Dictionary<string, object> m, string k)
+        {
+            if (m == null) return "";
+            object v;
+            if (m.TryGetValue(k, out v) && v != null) return v.ToString();
+            return "";
         }
 
         public bool TryLookupLocalPrice(ParsedItem item, out string priceText, out string sourceLabel)
@@ -326,6 +477,16 @@ namespace Poe2AllInOne
             if (!string.IsNullOrEmpty(item.BaseTypeEn) && PriceByEnName.TryGetValue(item.BaseTypeEn, out priceText))
             {
                 sourceLabel = "本地底材/通货行情缓存";
+                return true;
+            }
+            if (!string.IsNullOrEmpty(item.NameCn) && PriceByCnName.TryGetValue(item.NameCn, out priceText))
+            {
+                sourceLabel = "本地中文名行情缓存";
+                return true;
+            }
+            if (!string.IsNullOrEmpty(item.BaseTypeCn) && PriceByCnName.TryGetValue(item.BaseTypeCn, out priceText))
+            {
+                sourceLabel = "本地中文底材行情缓存";
                 return true;
             }
             return false;
@@ -465,34 +626,206 @@ namespace Poe2AllInOne
     {
         public readonly TradeRateLimiter RateLimiter = new TradeRateLimiter();
         private readonly AppSettings _settings;
+        private readonly object _httpLock = new object();
+        private readonly CookieContainer _cookieJar = new CookieContainer();
+        private HttpClient _sharedHttp;
+        private string _sharedProxySignature;
+        private string _lastProxyWarning = "";
 
         public TradeApiClient(AppSettings settings)
         {
             _settings = settings;
         }
 
-        private HttpClient BuildClient()
+        public string LastProxyWarning
         {
-            HttpClientHandler handler = new HttpClientHandler();
-            string mode = (_settings.ProxyMode ?? "system").Trim().ToLowerInvariant();
-            if (mode == "direct")
+            get { lock (_httpLock) { return _lastProxyWarning; } }
+        }
+
+        public bool HasSessionCookie
+        {
+            get
             {
-                handler.UseProxy = false;
+                lock (_httpLock)
+                {
+                    try
+                    {
+                        CookieCollection cc = _cookieJar.GetCookies(new Uri("https://www.pathofexile.com"));
+                        foreach (Cookie c in cc)
+                        {
+                            if (string.Equals(c.Name, "POESESSID", StringComparison.Ordinal) && !string.IsNullOrEmpty(c.Value) && c.Value != "deleted") return true;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    return false;
+                }
             }
-            else if (mode == "custom" && !string.IsNullOrEmpty(_settings.CustomProxy))
+        }
+
+        /// <summary>In-memory only: inject the official session cookie captured from the WebView2 login window. Never persisted.</summary>
+        public void SetSessionCookie(string name, string value)
+        {
+            if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value)) return;
+            lock (_httpLock)
             {
-                handler.UseProxy = true;
-                handler.Proxy = new WebProxy(_settings.CustomProxy.Trim());
+                try
+                {
+                    _cookieJar.SetCookies(new Uri("https://www.pathofexile.com"), name + "=" + value + "; path=/; domain=.pathofexile.com");
+                }
+                catch
+                {
+                }
             }
-            else
+        }
+
+        public void ClearSessionCookie()
+        {
+            lock (_httpLock)
             {
-                handler.UseProxy = true;
+                try
+                {
+                    Cookie c = new Cookie("POESESSID", "deleted", "/", ".pathofexile.com");
+                    c.Expires = DateTime.UtcNow.AddDays(-1);
+                    _cookieJar.Add(c);
+                    Cookie c2 = new Cookie("POESESSID", "deleted", "/", "pathofexile.com");
+                    c2.Expires = DateTime.UtcNow.AddDays(-1);
+                    _cookieJar.Add(c2);
+                }
+                catch
+                {
+                }
             }
-            HttpClient client = new HttpClient(handler);
-            client.Timeout = TimeSpan.FromSeconds(12);
-            client.DefaultRequestHeaders.Add("User-Agent", "POE2-AllInOne-Helper/2.0");
-            client.DefaultRequestHeaders.Add("Accept", "application/json");
-            return client;
+        }
+
+        public static string BuildSearchUrl(string league, string queryId)
+        {
+            string baseUrl = "https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league ?? "");
+            if (!string.IsNullOrEmpty(queryId)) return baseUrl + "/" + Uri.EscapeDataString(queryId);
+            return baseUrl;
+        }
+
+        public void RebuildHttpClient()
+        {
+            lock (_httpLock)
+            {
+                if (_sharedHttp != null)
+                {
+                    try { _sharedHttp.Dispose(); } catch { }
+                    _sharedHttp = null;
+                }
+                _sharedProxySignature = null;
+            }
+        }
+
+        private string CurrentProxySignature()
+        {
+            return ((_settings.ProxyMode ?? "system").Trim().ToLowerInvariant()) + "|" + (_settings.CustomProxy ?? "").Trim();
+        }
+
+        private HttpClient GetSharedHttpClient()
+        {
+            lock (_httpLock)
+            {
+                string sig = CurrentProxySignature();
+                if (_sharedHttp != null && string.Equals(sig, _sharedProxySignature, StringComparison.Ordinal)) return _sharedHttp;
+                if (_sharedHttp != null)
+                {
+                    try { _sharedHttp.Dispose(); } catch { }
+                    _sharedHttp = null;
+                }
+
+                HttpClientHandler handler = new HttpClientHandler();
+                handler.UseCookies = true;
+                handler.CookieContainer = _cookieJar;
+                handler.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+
+                string mode = (_settings.ProxyMode ?? "system").Trim().ToLowerInvariant();
+                string warning;
+                string proxyUri = ProxyUtil.ResolveDotNetHttpProxy(mode, _settings.CustomProxy, out warning);
+                _lastProxyWarning = warning ?? "";
+                if (mode == "direct")
+                {
+                    handler.UseProxy = false;
+                }
+                else if (!string.IsNullOrEmpty(proxyUri))
+                {
+                    handler.UseProxy = true;
+                    handler.Proxy = new WebProxy(new Uri(proxyUri)); // guaranteed http(s):// — never socks5://
+                }
+                else if (mode == "custom" && ProxyUtil.IsSocksProxy(_settings.CustomProxy))
+                {
+                    // .NET Framework WebProxy cannot speak SOCKS5: never pass it in (prevents UriFormatException / crash).
+                    handler.UseProxy = false;
+                }
+                else
+                {
+                    handler.UseProxy = true; // system proxy
+                }
+
+                HttpClient client = new HttpClient(handler);
+                client.Timeout = TimeSpan.FromSeconds(12);
+                client.DefaultRequestHeaders.Add("User-Agent", "POE2-AllInOne-Helper/2.0");
+                client.DefaultRequestHeaders.Add("Accept", "application/json");
+                _sharedHttp = client;
+                _sharedProxySignature = sig;
+                return client;
+            }
+        }
+
+        /// <summary>Alt+Q precise trade search: POST the Trade2 query to obtain a queryId, then open /search/poe2/&lt;league&gt;/&lt;queryId&gt;.</summary>
+        public async Task<Dictionary<string, object>> SearchQueryOnlyAsync(
+            string league,
+            ParsedItem item,
+            List<Dictionary<string, object>> modOverrides)
+        {
+            Dictionary<string, object> res = new Dictionary<string, object>();
+            string queryJson = ItemParser.BuildTrade2QueryJson(item, modOverrides);
+            res["query_json"] = queryJson;
+            res["league"] = league;
+            res["base_url"] = BuildSearchUrl(league, null);
+            res["ok"] = false;
+            res["query_id"] = "";
+            res["search_url"] = "";
+            try
+            {
+                TimeSpan delay = RateLimiter.ComputeRequiredDelay();
+                if (delay > TimeSpan.Zero) await Task.Delay(delay);
+
+                HttpClient http = GetSharedHttpClient();
+                string searchUrl = "https://www.pathofexile.com/api/trade2/search/poe2/" + Uri.EscapeDataString(league ?? "");
+                using (StringContent content = new StringContent(queryJson, Encoding.UTF8, "application/json"))
+                using (HttpResponseMessage resp = await http.PostAsync(searchUrl, content))
+                {
+                    UpdateLimiterFromResponse(resp);
+                    res["http_status"] = (int)resp.StatusCode;
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        res["warning"] = "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，已降级为基础搜索页。";
+                        return res;
+                    }
+                    string body = await resp.Content.ReadAsStringAsync();
+                    JavaScriptSerializer ser = new JavaScriptSerializer();
+                    ser.MaxJsonLength = 16 * 1024 * 1024;
+                    Dictionary<string, object> sObj = ser.Deserialize<Dictionary<string, object>>(body);
+                    string qid = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
+                    if (string.IsNullOrEmpty(qid))
+                    {
+                        res["warning"] = "官网未返回查询编号，已降级为基础搜索页。";
+                        return res;
+                    }
+                    res["query_id"] = qid;
+                    res["search_url"] = BuildSearchUrl(league, qid);
+                    res["ok"] = true;
+                    return res;
+                }
+            }
+            catch (Exception ex)
+            {
+                res["warning"] = "无法连接官网（" + ex.Message + "），已降级为基础搜索页。";
+                return res;
+            }
         }
 
         public async Task<Dictionary<string, object>> SearchAndFetchAsync(
@@ -505,7 +838,7 @@ namespace Poe2AllInOne
             string queryJson = ItemParser.BuildTrade2QueryJson(item, modOverrides);
             result["query_json"] = queryJson;
             result["league"] = league;
-            result["trade_url"] = "https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league);
+            result["trade_url"] = BuildSearchUrl(league, null);
 
             // Layer 1: Local fast-path for stackable/currency/fragments/uniques when no custom mod overrides
             string localPrice;
@@ -527,8 +860,8 @@ namespace Poe2AllInOne
             string cached = RateLimiter.TryGetCached(cacheKey);
             if (!string.IsNullOrEmpty(cached))
             {
-                JavaScriptSerializer ser = new JavaScriptSerializer();
-                Dictionary<string, object> parsed = ser.Deserialize<Dictionary<string, object>>(cached);
+                JavaScriptSerializer serCached = new JavaScriptSerializer();
+                Dictionary<string, object> parsed = serCached.Deserialize<Dictionary<string, object>>(cached);
                 if (parsed != null)
                 {
                     parsed["cached"] = true;
@@ -545,55 +878,58 @@ namespace Poe2AllInOne
 
             try
             {
-                using (HttpClient http = BuildClient())
+                HttpClient http = GetSharedHttpClient();
+                string searchUrl = "https://www.pathofexile.com/api/trade2/search/poe2/" + Uri.EscapeDataString(league ?? "");
+                string searchId = "";
+                int total = 0;
+                ListDictionaryHolder holder = new ListDictionaryHolder();
+                using (StringContent content = new StringContent(queryJson, Encoding.UTF8, "application/json"))
+                using (HttpResponseMessage resp = await http.PostAsync(searchUrl, content))
                 {
-                    string searchUrl = "https://www.pathofexile.com/api/trade2/search/poe2/" + Uri.EscapeDataString(league);
-                    StringContent content = new StringContent(queryJson, Encoding.UTF8, "application/json");
-                    HttpResponseMessage resp = await http.PostAsync(searchUrl, content);
                     UpdateLimiterFromResponse(resp);
-
                     if (!resp.IsSuccessStatusCode)
                     {
                         return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
                     }
-
                     string body = await resp.Content.ReadAsStringAsync();
                     JavaScriptSerializer ser = new JavaScriptSerializer();
                     ser.MaxJsonLength = 16 * 1024 * 1024;
                     Dictionary<string, object> sObj = ser.Deserialize<Dictionary<string, object>>(body);
-                    string searchId = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
-                    int total = sObj != null && sObj.ContainsKey("total") ? Convert.ToInt32(sObj["total"]) : 0;
+                    searchId = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
+                    total = sObj != null && sObj.ContainsKey("total") ? Convert.ToInt32(sObj["total"]) : 0;
                     if (!string.IsNullOrEmpty(searchId))
                     {
-                        result["trade_url"] = "https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league) + "/" + searchId;
+                        result["trade_url"] = BuildSearchUrl(league, searchId);
                     }
                     result["total"] = total;
-
                     System.Collections.ArrayList rawIds = sObj != null && sObj.ContainsKey("result") ? sObj["result"] as System.Collections.ArrayList : null;
-                    List<string> idList = new List<string>();
                     if (rawIds != null)
                     {
                         for (int i = 0; i < rawIds.Count; i++)
                         {
-                            if (rawIds[i] != null) idList.Add(rawIds[i].ToString());
+                            if (rawIds[i] != null) holder.Ids.Add(rawIds[i].ToString());
                         }
                     }
+                }
 
-                    // Strict max 10 IDs per /fetch
-                    List<string> batch = TradeRateLimiter.ClampFetchBatch(idList);
-                    List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
-                    if (batch.Count > 0 && !string.IsNullOrEmpty(searchId))
+                // Strict max 10 IDs per /fetch
+                List<string> batch = TradeRateLimiter.ClampFetchBatch(holder.Ids);
+                List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
+                if (batch.Count > 0 && !string.IsNullOrEmpty(searchId))
+                {
+                    TimeSpan d2 = RateLimiter.ComputeRequiredDelay();
+                    if (d2 > TimeSpan.Zero) await Task.Delay(d2);
+
+                    string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
+                    using (HttpResponseMessage fResp = await http.GetAsync(fetchUrl))
                     {
-                        TimeSpan d2 = RateLimiter.ComputeRequiredDelay();
-                        if (d2 > TimeSpan.Zero) await Task.Delay(d2);
-
-                        string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
-                        HttpResponseMessage fResp = await http.GetAsync(fetchUrl);
                         UpdateLimiterFromResponse(fResp);
                         if (fResp.IsSuccessStatusCode)
                         {
                             string fBody = await fResp.Content.ReadAsStringAsync();
-                            Dictionary<string, object> fObj = ser.Deserialize<Dictionary<string, object>>(fBody);
+                            JavaScriptSerializer serF = new JavaScriptSerializer();
+                            serF.MaxJsonLength = 16 * 1024 * 1024;
+                            Dictionary<string, object> fObj = serF.Deserialize<Dictionary<string, object>>(fBody);
                             System.Collections.ArrayList resArr = fObj != null && fObj.ContainsKey("result") ? fObj["result"] as System.Collections.ArrayList : null;
                             if (resArr != null)
                             {
@@ -612,24 +948,40 @@ namespace Poe2AllInOne
                                     row["whisper"] = lst.ContainsKey("whisper") ? lst["whisper"] : "";
                                     row["account"] = acc != null && acc.ContainsKey("name") ? acc["name"] : "";
                                     row["online"] = acc != null && acc.ContainsKey("online") && acc["online"] != null;
+                                    row["afk"] = acc != null && acc.ContainsKey("online") && acc["online"] != null;
                                     listings.Add(row);
                                 }
                             }
                         }
                     }
-
-                    result["source"] = "trade2_live";
-                    result["source_label"] = "官网 Trade2 实时挂单";
-                    result["listings"] = listings;
-                    result["ok"] = true;
-                    RateLimiter.PutCache(cacheKey, ser.Serialize(result));
-                    return result;
                 }
+
+                result["source"] = "trade2_live";
+                result["source_label"] = "官网 Trade2 实时挂单";
+                result["listings"] = listings;
+                result["ok"] = true;
+                result["logged_in"] = HasSessionCookie;
+                JavaScriptSerializer serOut = new JavaScriptSerializer();
+                serOut.MaxJsonLength = 16 * 1024 * 1024;
+                RateLimiter.PutCache(cacheKey, serOut.Serialize(result));
+                return result;
             }
             catch (Exception ex)
             {
                 return BuildDegradedResult(result, item, localIndex, "无法连接官网（" + ex.Message + "），已降级为本地估价；可按 Alt+Q 在浏览器打开。");
             }
+        }
+
+        private sealed class ListDictionaryHolder
+        {
+            public readonly List<string> Ids = new List<string>();
+        }
+
+        public Dictionary<string, object> ApplyProxyInfo(Dictionary<string, object> payload)
+        {
+            string w = LastProxyWarning;
+            if (!string.IsNullOrEmpty(w)) payload["proxy_warning"] = w;
+            return payload;
         }
 
         private void UpdateLimiterFromResponse(HttpResponseMessage resp)
@@ -661,3 +1013,4 @@ namespace Poe2AllInOne
         }
     }
 }
+

@@ -43,17 +43,20 @@ export interface DictTermEntry {
 
 export interface TrilingualDictRaw {
   schema_version?: number;
+  runtime_compact?: boolean;
   game_version?: string;
   buildid?: string;
   generated_at?: string;
-  base_items?: Array<{ en?: string; zh_cn?: string; zh_tw?: string; metadata_path?: string; class?: string }>;
-  uniques?: Array<{ en?: string; zh_cn?: string; zh_tw?: string }>;
-  skills?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string }>;
-  supports?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string }>;
-  passives?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string }>;
-  keywords?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string }>;
-  world_areas?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string }>;
+  base_items?: Array<{ en?: string; zh_cn?: string; zh_tw?: string; metadata_path?: string; class?: string } | [string?, string?, string?, string?]>;
+  uniques?: Array<{ en?: string; zh_cn?: string; zh_tw?: string } | [string?, string?, string?]>;
+  skills?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string } | [string?, string?, string?]>;
+  supports?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string } | [string?, string?, string?]>;
+  passives?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string } | [string?, string?, string?]>;
+  keywords?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string } | [string?, string?, string?]>;
+  world_areas?: Array<{ id?: string; en?: string; zh_cn?: string; zh_tw?: string } | [string?, string?, string?]>;
   trade_stats_index?: Record<string, { id?: string; en?: string; zh_cn?: string; zh_tw?: string; type?: string }>;
+  /** Runtime schema v2 compact tuples: [sid, isExplicit(0|1), en, zh_cn?, zh_tw?] */
+  trade_stats_compact?: Array<[string, number, string, string?, string?]>;
 }
 
 export interface SearchCandidate {
@@ -170,27 +173,54 @@ export class UnifiedTranslatorEngine {
       });
     };
 
-    for (const u of raw.uniques || []) addTerm(u.en, u.zh_cn, u.zh_tw, 'unique');
-    for (const b of raw.base_items || []) addTerm(b.en, b.zh_cn, b.zh_tw, 'base_item', b.metadata_path);
-    for (const s of raw.skills || []) addTerm(s.en, s.zh_cn, s.zh_tw, 'skill', s.id);
-    for (const sp of raw.supports || []) addTerm(sp.en, sp.zh_cn, sp.zh_tw, 'support', sp.id);
-    for (const p of raw.passives || []) addTerm(p.en, p.zh_cn, p.zh_tw, 'passive', p.id);
-    for (const k of raw.keywords || []) addTerm(k.en, k.zh_cn, k.zh_tw, 'keyword', k.id);
-    for (const a of raw.world_areas || []) addTerm(a.en, a.zh_cn, a.zh_tw, 'area', a.id);
+    // Runtime schema v2 compact tuples: positional arrays keep the runtime JSON under 3 MB.
+    const tuple3 = (row: { en?: string; zh_cn?: string; zh_tw?: string; id?: string; metadata_path?: string } | [string?, string?, string?, string?] | undefined) => {
+      if (!row) return { en: '', cn: '', tw: '', extra: '' };
+      if (Array.isArray(row)) return { en: row[0] || '', cn: row[1] || '', tw: row[2] || '', extra: '' };
+      return { en: row.en || '', cn: row.zh_cn || '', tw: row.zh_tw || '', extra: row.id || row.metadata_path || '' };
+    };
+    for (const rawRow of raw.uniques || []) {
+      const t = tuple3(rawRow as never);
+      addTerm(t.en, t.cn, t.tw, 'unique');
+    }
+    for (const rawRow of raw.base_items || []) {
+      const row = rawRow as { en?: string; zh_cn?: string; zh_tw?: string; metadata_path?: string } | [string?, string?, string?, string?];
+      if (Array.isArray(row)) addTerm(row[1], row[2], row[3], 'base_item', row[0]);
+      else addTerm(row?.en, row?.zh_cn, row?.zh_tw, 'base_item', row?.metadata_path);
+    }
+    for (const rawRow of raw.skills || []) {
+      const t = tuple3(rawRow as never);
+      addTerm(t.en, t.cn, t.tw, 'skill', t.extra);
+    }
+    for (const rawRow of raw.supports || []) {
+      const t = tuple3(rawRow as never);
+      addTerm(t.en, t.cn, t.tw, 'support', t.extra);
+    }
+    for (const rawRow of raw.passives || []) {
+      const t = tuple3(rawRow as never);
+      addTerm(t.en, t.cn, t.tw, 'passive', t.extra);
+    }
+    for (const rawRow of raw.keywords || []) {
+      const t = tuple3(rawRow as never);
+      addTerm(t.en, t.cn, t.tw, 'keyword', t.extra);
+    }
+    for (const rawRow of raw.world_areas || []) {
+      const t = tuple3(rawRow as never);
+      addTerm(t.en, t.cn, t.tw, 'area', t.extra);
+    }
 
-    const tsi = raw.trade_stats_index || {};
-    for (const [sid, st] of Object.entries(tsi)) {
-      if (!st || !st.en) continue;
-      const en = st.en.trim();
-      const zh_cn = (st.zh_cn || '').trim();
-      const zh_tw = (st.zh_tw || '').trim();
-      if (!zh_cn && !zh_tw) continue;
-      const entry: DictTermEntry = { en, zh_cn: zh_cn || zh_tw, zh_tw: zh_tw || zh_cn, category: 'stat', extraId: st.id || sid };
+    const addStatEntry = (sid: string, explicit: boolean, enRaw: string | undefined, cnRaw: string | undefined, twRaw: string | undefined) => {
+      if (!enRaw) return;
+      const en = enRaw.trim();
+      const zh_cn = (cnRaw || '').trim();
+      const zh_tw = (twRaw || '').trim();
+      if (!zh_cn && !zh_tw) return;
+      const entry: DictTermEntry = { en, zh_cn: zh_cn || zh_tw, zh_tw: zh_tw || zh_cn, category: 'stat', extraId: sid };
       const norm = normalizeStatForLookup(en).key;
       if (norm && !this.statNormEnMap.has(norm)) {
         this.statNormEnMap.set(norm, entry);
       }
-      if (st.type === 'explicit') {
+      if (explicit) {
         this.searchableEntries.push({
           ...entry,
           enLower: en.toLowerCase(),
@@ -198,6 +228,19 @@ export class UnifiedTranslatorEngine {
           twLower: entry.zh_tw.toLowerCase(),
           pinyin: toPinyinInitials(entry.zh_cn),
         });
+      }
+    };
+
+    if (Array.isArray(raw.trade_stats_compact) && raw.trade_stats_compact.length > 0) {
+      for (const row of raw.trade_stats_compact) {
+        if (!Array.isArray(row) || row.length < 3) continue;
+        addStatEntry(String(row[0] || ''), Number(row[1]) === 1, row[2], row[3], row[4]);
+      }
+    } else {
+      const tsi = raw.trade_stats_index || {};
+      for (const [sid, st] of Object.entries(tsi)) {
+        if (!st || !st.en) continue;
+        addStatEntry(st.id || sid, st.type === 'explicit', st.en, st.zh_cn, st.zh_tw);
       }
     }
   }

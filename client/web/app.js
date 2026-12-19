@@ -142,7 +142,7 @@
     var g = d.game || {};
     var ver = g.version || {};
     document.getElementById("cardGameVer").innerHTML =
-      (ver.version_tag || "未探测") + " " +
+      escapeHtml(ver.version_tag || "未探测") + " " +
       (g.buildid_compatible ? '<span class="badge badge-ok">1.0.0c 精确锁</span>' : '<span class="badge badge-warn">跨版本</span>');
     document.getElementById("cardGamePath").textContent = g.path || g.error || "请在设置或游戏安装后刷新";
 
@@ -188,8 +188,8 @@
     var assetsD = dictInfo.assets || {};
     var extD = dictInfo.extension || {};
     document.getElementById("extStatusBox").innerHTML =
-      "<div><b>仓库三语词典：</b>" + (assetsD.exists ? ("v" + assetsD.schema_version + " · " + assetsD.game_version + " (" + assetsD.generated_at + ")") : "未导出") + "</div>" +
-      "<div style='margin-top:4px;'><b>扩展内置词典：</b>" + (extD.exists ? ("已同步 (" + extD.generated_at + ")") : "尚未同步到 extension/dist/data/") + "</div>" +
+      "<div><b>仓库三语词典：</b>" + (assetsD.exists ? escapeHtml("v" + assetsD.schema_version + " · " + assetsD.game_version + " (" + assetsD.generated_at + ")") : "未导出") + "</div>" +
+      "<div style='margin-top:4px;'><b>扩展内置词典：</b>" + (extD.exists ? escapeHtml("已同步 (" + extD.generated_at + ")") : "尚未同步到 extension/dist/data/") + "</div>" +
       "<div style='margin-top:4px;' class='mono'>目录：" + escapeHtml(state.extensionDir) + "</div>";
   }
 

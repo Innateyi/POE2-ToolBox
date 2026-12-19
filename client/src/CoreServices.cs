@@ -1,0 +1,220 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Poe2AllInOne
+{
+    /// <summary>
+    /// Per-Monitor V2 DPI awareness bootstrap. Must run before any window is created.
+    /// </summary>
+    internal static class DpiHelper
+    {
+        public const int DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4;
+        public const int DPI_AWARENESS_PER_MONITOR_AWARE = 2;
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetProcessDpiAwarenessContext(IntPtr value);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetThreadDpiAwarenessContext();
+
+        [DllImport("user32.dll")]
+        private static extern int GetAwarenessFromDpiAwarenessContext(IntPtr value);
+
+        private static bool _enabled;
+        private static string _mode = "uninitialized";
+
+        public static string Mode
+        {
+            get { return _mode; }
+        }
+
+        public static void EnablePerMonitorV2()
+        {
+            if (_enabled) return;
+            _enabled = true;
+            try
+            {
+                // Windows 10 1703+ : DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
+                if (SetProcessDpiAwarenessContext(new IntPtr(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) != IntPtr.Zero)
+                {
+                    _mode = "per_monitor_v2";
+                    return;
+                }
+            }
+            catch
+            {
+            }
+            try
+            {
+                if (SetProcessDPIAware())
+                {
+                    _mode = "system_aware_fallback";
+                    return;
+                }
+            }
+            catch
+            {
+            }
+            _mode = "fallback_noop";
+        }
+
+        public static string QueryCurrentAwareness()
+        {
+            try
+            {
+                IntPtr ctx = GetThreadDpiAwarenessContext();
+                int awareness = GetAwarenessFromDpiAwarenessContext(ctx);
+                if (awareness == DPI_AWARENESS_PER_MONITOR_AWARE) return "per_monitor";
+                if (awareness == 1) return "system_aware";
+                if (awareness == 0) return "unaware";
+                return "awareness_" + awareness;
+            }
+            catch
+            {
+                return "unknown";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Proxy normalization helpers. .NET Framework 4.8 WebProxy does NOT understand socks5:// URIs,
+    /// so SOCKS schemes are never passed into new WebProxy(); a clear actionable warning is emitted instead.
+    /// </summary>
+    internal static class ProxyUtil
+    {
+        public static bool IsSocksProxy(string proxyUri)
+        {
+            if (string.IsNullOrEmpty(proxyUri)) return false;
+            string s = proxyUri.Trim().ToLowerInvariant();
+            return s.StartsWith("socks5://") || s.StartsWith("socks5h://") || s.StartsWith("socks://") || s.StartsWith("socks4://") || s.StartsWith("socks4a://");
+        }
+
+        public static bool IsHttpProxyUri(string proxyUri)
+        {
+            if (string.IsNullOrEmpty(proxyUri)) return false;
+            string s = proxyUri.Trim().ToLowerInvariant();
+            return s.StartsWith("http://") || s.StartsWith("https://");
+        }
+
+        /// <summary>
+        /// Returns the HTTP proxy URI that is safe for .NET WebProxy, or empty when none applies.
+        /// Also outputs a human-readable warning when a SOCKS5 proxy cannot be used by .NET Framework.
+        /// </summary>
+        public static string ResolveDotNetHttpProxy(string mode, string customProxy, out string warning)
+        {
+            warning = "";
+            string m = (mode ?? "system").Trim().ToLowerInvariant();
+            if (m == "direct") return "";
+            if (m == "custom" && !string.IsNullOrEmpty(customProxy))
+            {
+                string cp = customProxy.Trim();
+                if (IsSocksProxy(cp))
+                {
+                    warning = "检测到 SOCKS5 代理（" + cp + "）：.NET Framework 直连查价通道不支持 SOCKS5，已跳过该代理以避免崩溃。请在本机代理软件中开启 HTTP 端口（如 http://127.0.0.1:7890）后填入设置，或改用 HTTP 代理；内置登录页（WebView2）仍可直接使用该 SOCKS5 代理。";
+                    return "";
+                }
+                if (IsHttpProxyUri(cp))
+                {
+                    if (!cp.EndsWith("/", StringComparison.Ordinal)) cp += "/";
+                    return cp;
+                }
+                warning = "自定义代理格式无法识别（" + cp + "），请使用 http://127.0.0.1:端口 形式；已回退系统代理。";
+                return "";
+            }
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// Desensitized rolling crash log writer: keeps at most 10 files (crash.log + crash.1.log .. crash.9.log).
+    /// </summary>
+    internal static class CrashLogger
+    {
+        public const int MaxFiles = 10;
+        private static readonly object _sync = new object();
+        private static string _logDir;
+
+        public static string LogDir
+        {
+            get { return _logDir ?? ""; }
+        }
+
+        public static void Initialize(string dataDir)
+        {
+            try
+            {
+                _logDir = Path.Combine(dataDir, "logs");
+                Directory.CreateDirectory(_logDir);
+            }
+            catch
+            {
+                _logDir = null;
+            }
+        }
+
+        public static string Sanitize(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            string s = Regex.Replace(text, @"(?i)(POESESSID\s*[=:]\s*)[^;\s,&""]+", "$1[REDACTED]");
+            s = Regex.Replace(s, @"(?i)(://[^:/@\s]+:)[^@\s/]+@", "$1[REDACTED]@");
+            s = Regex.Replace(s, @"(?i)(password\s*[=:]\s*)[^\s,;]+", "$1[REDACTED]");
+            return s;
+        }
+
+        public static void Write(string source, Exception ex)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_logDir)) return;
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("==== " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " [" + (source ?? "unknown") + "] ====");
+                sb.AppendLine(Sanitize(ex != null ? ex.ToString() : "(null exception)"));
+                sb.AppendLine();
+                lock (_sync)
+                {
+                    Directory.CreateDirectory(_logDir);
+                    string main = Path.Combine(_logDir, "crash.log");
+                    if (File.Exists(main))
+                    {
+                        string oldest = Path.Combine(_logDir, "crash." + (MaxFiles - 1) + ".log");
+                        if (File.Exists(oldest)) File.Delete(oldest);
+                        for (int i = MaxFiles - 2; i >= 1; i--)
+                        {
+                            string src = Path.Combine(_logDir, "crash." + i + ".log");
+                            string dst = Path.Combine(_logDir, "crash." + (i + 1) + ".log");
+                            if (File.Exists(src)) File.Move(src, dst);
+                        }
+                        File.Move(main, Path.Combine(_logDir, "crash.1.log"));
+                    }
+                    File.AppendAllText(main, sb.ToString(), new UTF8Encoding(false));
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static string[] ListCrashLogs()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(_logDir) || !Directory.Exists(_logDir)) return new string[0];
+                string[] files = Directory.GetFiles(_logDir, "crash*.log");
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                return files;
+            }
+            catch
+            {
+                return new string[0];
+            }
+        }
+    }
+}

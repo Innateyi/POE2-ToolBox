@@ -27,10 +27,18 @@ namespace Poe2AllInOne
         public const int WM_MOUSEWHEEL = 0x020A;
 
         public const uint INPUT_KEYBOARD = 1;
+        public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
         public const uint KEYEVENTF_KEYUP = 0x0002;
         public const uint KEYEVENTF_UNICODE = 0x0004;
 
+        public const int WM_MOUSEACTIVATE = 0x0021;
+        public const int MA_ACTIVATE = 1;
+        public const int MA_NOACTIVATE = 3;
+        public const int WM_KEYDOWN = 0x0100;
+
+        public const int VK_LBUTTON = 0x01;
         public const ushort VK_CONTROL = 0x11;
+        public const ushort VK_ESCAPE = 0x1B;
         public const ushort VK_MENU = 0x12; // Alt
         public const ushort VK_RETURN = 0x0D;
         public const ushort VK_LEFT = 0x25;
@@ -350,12 +358,43 @@ namespace Poe2AllInOne
             SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
         }
 
+        public static bool IsExtendedKey(ushort vk)
+        {
+            // Arrow keys, Insert/Delete/Home/End/PageUp/PageDown and Right Ctrl/Alt are extended keys.
+            return vk == VK_LEFT || vk == VK_RIGHT || vk == 0x26 || vk == 0x28 || vk == 0x21 || vk == 0x22 || vk == 0x23 || vk == 0x24 || vk == 0x2D || vk == 0x2E;
+        }
+
         public static void SendSingleKey(ushort vk)
         {
+            bool ext = IsExtendedKey(vk);
             INPUT[] inputs = new INPUT[2];
-            inputs[0] = MakeKey(vk, false);
-            inputs[1] = MakeKey(vk, true);
+            inputs[0] = MakeKey(vk, false, ext);
+            inputs[1] = MakeKey(vk, true, ext);
             SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        public static bool IsPoe2Running()
+        {
+            try
+            {
+                Process[] procs = Process.GetProcesses();
+                for (int i = 0; i < procs.Length; i++)
+                {
+                    Process p = procs[i];
+                    try
+                    {
+                        if (p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase)) return true;
+                    }
+                    finally
+                    {
+                        p.Dispose();
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return false;
         }
 
         public static void ReleaseAltKeyIfHeld()
@@ -370,11 +409,18 @@ namespace Poe2AllInOne
 
         private static INPUT MakeKey(ushort vk, bool keyUp)
         {
+            return MakeKey(vk, keyUp, false);
+        }
+
+        private static INPUT MakeKey(ushort vk, bool keyUp, bool extended)
+        {
             INPUT inp = new INPUT();
             inp.type = INPUT_KEYBOARD;
             inp.U.ki.wVk = vk;
             inp.U.ki.wScan = 0;
-            inp.U.ki.dwFlags = keyUp ? KEYEVENTF_KEYUP : 0;
+            uint flags = keyUp ? KEYEVENTF_KEYUP : 0;
+            if (extended) flags |= KEYEVENTF_EXTENDEDKEY;
+            inp.U.ki.dwFlags = flags;
             return inp;
         }
     }

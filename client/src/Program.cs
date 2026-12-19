@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -47,7 +48,12 @@ namespace Poe2AllInOne
                 _overlay);
 
             _trayIcon = new NotifyIcon();
-            _trayIcon.Icon = SystemIcons.Application;
+            try
+            {
+                Icon exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                _trayIcon.Icon = exeIcon ?? SystemIcons.Application;
+            }
+            catch { _trayIcon.Icon = SystemIcons.Application; }
             _trayIcon.Text = "POE2 全能助手 v2";
             _trayIcon.Visible = true;
             _trayIcon.ContextMenuStrip = BuildTrayMenu();
@@ -69,6 +75,11 @@ namespace Poe2AllInOne
             _mainForm.ProxySettingsChanged += delegate()
             {
                 _overlay.DisposeWebViewNow();
+            };
+            _mainForm.CliTaskCompleted += delegate()
+            {
+                // Python CLI rewrote config.json / prices.csv -> drop cached market so next lookup hot-reloads from disk
+                _market = null;
             };
 
             if (!startMinimized)
@@ -194,8 +205,25 @@ namespace Poe2AllInOne
 
                 if (action == "trade_search")
                 {
-                    string url = "https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league);
-                    Process.Start(url);
+                    // Alt+Q: POST the parsed Trade2 query to obtain a queryId, then open the exact result page.
+                    Dictionary<string, object> q = await _tradeClient.SearchQueryOnlyAsync(league, item, null);
+                    string exactUrl = q.ContainsKey("search_url") && q["search_url"] != null ? q["search_url"].ToString() : "";
+                    bool okQ = q.ContainsKey("ok") && q["ok"] is bool && (bool)q["ok"];
+                    if (okQ && !string.IsNullOrEmpty(exactUrl))
+                    {
+                        Process.Start(exactUrl);
+                    }
+                    else
+                    {
+                        string baseUrl = q.ContainsKey("base_url") && q["base_url"] != null ? q["base_url"].ToString() : ("https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league));
+                        string warn = q.ContainsKey("warning") && q["warning"] != null ? q["warning"].ToString() : "已降级为基础搜索页";
+                        try { Process.Start(baseUrl); } catch { }
+                        try { _trayIcon.ShowBalloonTip(3500, "POE2 全能助手 - 查价已降级", warn, ToolTipIcon.Warning); } catch { }
+                        Dictionary<string, object> notice = new Dictionary<string, object>();
+                        notice["message"] = warn;
+                        notice["url"] = baseUrl;
+                        try { await _overlay.ShowOverlayPayloadAsync("notice", notice, Cursor.Position); } catch { }
+                    }
                     return;
                 }
 
@@ -332,8 +360,19 @@ namespace Poe2AllInOne
         [STAThread]
         private static int Main(string[] args)
         {
+            DpiHelper.EnablePerMonitorV2();
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)12288; } catch { } // Tls13 when supported by OS/.NET
+                ServicePointManager.DefaultConnectionLimit = 64;
+                ServicePointManager.Expect100Continue = false;
+            }
+            catch { }
+
             string cacheRoot = null;
             string configPath = null;
+            string dataDir = null;
             string proxyOverride = null;
             string smokeReportPath = null;
             bool noProxy = false;
@@ -344,7 +383,8 @@ namespace Poe2AllInOne
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
-                if (a == "--cache-root" && i + 1 < args.Length) { cacheRoot = args[++i]; }
+                if (a == "--data-dir" && i + 1 < args.Length) { dataDir = args[++i]; }
+                else if (a == "--cache-root" && i + 1 < args.Length) { cacheRoot = args[++i]; }
                 else if (a == "--config-path" && i + 1 < args.Length) { configPath = args[++i]; }
                 else if (a == "--proxy" && i + 1 < args.Length) { proxyOverride = args[++i]; }
                 else if (a == "--smoke-report" && i + 1 < args.Length) { smokeReportPath = args[++i]; }
@@ -372,7 +412,7 @@ namespace Poe2AllInOne
                 }
 
                 string repoRoot = Path.GetDirectoryName(Application.ExecutablePath);
-                AppSettings settings = new AppSettings(repoRoot, cacheRoot, configPath);
+                AppSettings settings = new AppSettings(repoRoot, cacheRoot, configPath, dataDir);
                 if (noProxy)
                 {
                     settings.ProxyMode = "direct";
@@ -384,8 +424,29 @@ namespace Poe2AllInOne
                     settings.CustomProxy = proxyOverride;
                 }
 
+                CrashLogger.Initialize(settings.DataDir);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
+                {
+                    CrashLogger.Write("Application.ThreadException", e.Exception);
+                };
+                AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+                {
+                    CrashLogger.Write("AppDomain.UnhandledException", e.ExceptionObject as Exception);
+                };
+                TaskScheduler.UnobservedTaskException += delegate(object s, UnobservedTaskExceptionEventArgs e)
+                {
+                    CrashLogger.Write("TaskScheduler.UnobservedTaskException", e.Exception);
+                    try { e.SetObserved(); } catch { }
+                };
+
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+
+                if (!WebView2Runtime.EnsureAvailableOrPrompt(null))
+                {
+                    return 1;
+                }
 
                 if (smokeTest)
                 {
@@ -403,6 +464,10 @@ namespace Poe2AllInOne
         {
             Dictionary<string, object> rep = new Dictionary<string, object>();
             rep["sandbox_cache_root"] = settings.CacheRoot;
+            rep["data_dir"] = settings.DataDir;
+            rep["dpi_awareness_mode"] = DpiHelper.Mode;
+            rep["dpi_awareness_query"] = DpiHelper.QueryCurrentAwareness();
+            rep["webview2_runtime_version"] = WebView2Runtime.AvailableVersion;
             rep["proxy_mode"] = settings.ProxyMode;
             rep["webview2_proxy_args"] = settings.GetWebView2ProxyArguments();
             rep["python_proxy_args"] = settings.GetPythonCliProxyArgs();
@@ -460,7 +525,6 @@ namespace Poe2AllInOne
                             rep["webview2_browser_pid"] = browserPid;
                             rep["ws_with_webview_mb"] = Math.Round(Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0), 2);
 
-                            // Simulate user closing window to tray -> immediate Dispose WebView2
                             mf.HideToTrayAndDisposeWebView();
                             await Task.Delay(1800);
 
@@ -518,6 +582,56 @@ namespace Poe2AllInOne
                 File.WriteAllText(reportPath, ser.Serialize(rep), new System.Text.UTF8Encoding(false));
             }
             return ok ? 0 : 1;
+        }
+    }
+
+    internal static class WebView2Runtime
+    {
+        public const string EvergreenDownloadUrl = "https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/#download-section";
+        private static string _available;
+        private static bool _prompted;
+
+        public static string AvailableVersion
+        {
+            get
+            {
+                if (_available == null)
+                {
+                    try { _available = Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString() ?? ""; }
+                    catch { _available = ""; }
+                }
+                return _available;
+            }
+        }
+
+        /// <summary>Returns true when WebView2 Runtime is present; otherwise shows a friendly download prompt without crashing.</summary>
+        public static bool EnsureAvailableOrPrompt(IWin32Window owner)
+        {
+            if (!string.IsNullOrEmpty(AvailableVersion)) return true;
+            PromptInstallOnce(owner);
+            return false;
+        }
+
+        public static void PromptInstallOnce(IWin32Window owner)
+        {
+            if (_prompted) return;
+            _prompted = true;
+            try
+            {
+                DialogResult r = MessageBox.Show(
+                    owner,
+                    "未检测到 Microsoft Edge WebView2 Runtime（微软官方 WebView 运行库）。\r\n\r\n主控台与查价悬浮窗依赖它渲染界面。\r\n是否打开微软官方下载页？安装后重新启动 POE2 全能助手即可。",
+                    "POE2 全能助手 - 缺少 WebView2 Runtime",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+                if (r == DialogResult.Yes)
+                {
+                    try { Process.Start(EvergreenDownloadUrl); } catch { }
+                }
+            }
+            catch
+            {
+            }
         }
     }
 }

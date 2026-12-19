@@ -12,6 +12,9 @@ $OutExe   = Join-Path ([System.IO.Path]::GetTempPath()) 'poe2_client_unit_tests.
 
 $Sources = @(
     (Join-Path $SrcDir 'AppConfig.cs'),
+    (Join-Path $SrcDir 'CoreServices.cs'),
+    (Join-Path $SrcDir 'NativeMethods.cs'),
+    (Join-Path $SrcDir 'HotkeyManager.cs'),
     (Join-Path $SrcDir 'TrilingualDict.cs'),
     (Join-Path $SrcDir 'ItemParser.cs'),
     (Join-Path $SrcDir 'RateLimiter.cs'),
@@ -29,6 +32,8 @@ $CscArgs = @(
     "/out:$OutExe",
     "/r:$FwDir\System.dll",
     "/r:$FwDir\System.Core.dll",
+    "/r:$FwDir\System.Drawing.dll",
+    "/r:$FwDir\System.Windows.Forms.dll",
     "/r:$FwDir\System.Web.Extensions.dll",
     "/r:$FwDir\System.Net.Http.dll"
 ) + $Sources

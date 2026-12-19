@@ -10,9 +10,13 @@ namespace Poe2AllInOne
     internal sealed class AppSettings
     {
         public string RepoRoot;
+        public string DataDir;
         public string CacheRoot;
         public string ConfigPath;
+        public string BackupsDir;
+        public string ReportsDir;
         public bool IsSandbox;
+        public bool LegacyConfigFound;
 
         public string GameDir;
         public string FilterDir;
@@ -43,22 +47,47 @@ namespace Poe2AllInOne
         private Dictionary<string, object> _rawMap;
 
         public AppSettings(string repoRoot, string cacheRootOverride, string configPathOverride)
+            : this(repoRoot, cacheRootOverride, configPathOverride, null)
+        {
+        }
+
+        public AppSettings(string repoRoot, string cacheRootOverride, string configPathOverride, string dataDirOverride)
         {
             RepoRoot = repoRoot;
-            IsSandbox = !string.IsNullOrEmpty(cacheRootOverride);
-            CacheRoot = IsSandbox ? Path.GetFullPath(cacheRootOverride) : Path.Combine(repoRoot, "cache");
+            IsSandbox = !string.IsNullOrEmpty(cacheRootOverride) || !string.IsNullOrEmpty(configPathOverride) || !string.IsNullOrEmpty(dataDirOverride);
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string defaultDataDir = Path.Combine(localApp, "POE2-ToolBox");
+            if (!string.IsNullOrEmpty(dataDirOverride)) DataDir = Path.GetFullPath(dataDirOverride);
+            else if (!string.IsNullOrEmpty(cacheRootOverride)) DataDir = Path.GetFullPath(cacheRootOverride);
+            else DataDir = defaultDataDir;
+
+            CacheRoot = !string.IsNullOrEmpty(cacheRootOverride) ? Path.GetFullPath(cacheRootOverride) : Path.Combine(DataDir, "cache");
+            BackupsDir = Path.Combine(DataDir, "backups");
+            ReportsDir = Path.Combine(DataDir, "reports");
+
             if (!string.IsNullOrEmpty(configPathOverride))
             {
                 ConfigPath = Path.GetFullPath(configPathOverride);
             }
-            else if (IsSandbox)
-            {
-                ConfigPath = Path.Combine(CacheRoot, "config.json");
-            }
             else
             {
-                ConfigPath = Path.Combine(repoRoot, "config.json");
+                ConfigPath = Path.Combine(DataDir, "config.json");
             }
+            if (!IsSandbox)
+            {
+                try
+                {
+                    string legacy = Path.Combine(RepoRoot, "config.json");
+                    LegacyConfigFound = File.Exists(legacy) && !File.Exists(ConfigPath) && !string.Equals(Path.GetFullPath(legacy), Path.GetFullPath(ConfigPath), StringComparison.OrdinalIgnoreCase);
+                }
+                catch { LegacyConfigFound = false; }
+            }
+            ApplyDefaults();
+            Load();
+        }
+
+        public void ReloadFromDisk()
+        {
             ApplyDefaults();
             Load();
         }
@@ -256,6 +285,15 @@ namespace Poe2AllInOne
             d["last_known_league"] = LastKnownLeague;
             d["first_run_completed"] = FirstRunCompleted;
             d["webview2_proxy_args"] = GetWebView2ProxyArguments();
+            string proxyWarning;
+            ProxyUtil.ResolveDotNetHttpProxy(ProxyMode, CustomProxy, out proxyWarning);
+            d["proxy_warning"] = proxyWarning;
+            d["data_dir"] = DataDir;
+            d["cache_root"] = CacheRoot;
+            d["config_path"] = ConfigPath;
+            d["legacy_config_found"] = LegacyConfigFound;
+            d["dpi_awareness"] = DpiHelper.Mode;
+            d["hotkey_toggle_main_global"] = true;
             return d;
         }
 

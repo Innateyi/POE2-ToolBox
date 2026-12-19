@@ -223,6 +223,165 @@ namespace ClientTests
                 Assert(csv.Contains("Divine Orb") && csv.Contains("4"), "CSV missing data");
             });
 
+            // 7. [V1] LocalMarketIndex parses the REAL price_snapshot.json (meta + items array)
+            RunTest("7. [V1] LocalMarketIndex real snapshot: >=600 items, Mirror/Divine hit by MetadataPath and EnName, meta parsed", delegate()
+            {
+                LocalMarketIndex idx = LocalMarketIndex.Load(repoRoot, Path.Combine(repoRoot, "cache"));
+                Assert(idx.SnapshotItemCount >= 600, "snapshot items too small: " + idx.SnapshotItemCount);
+                Assert(idx.League == "Conquerors of Wraeclast", "league mismatch: " + idx.League);
+                Assert(Math.Abs(idx.DivineExalted - 264.0) < 0.01, "DivineExalted mismatch: " + idx.DivineExalted);
+                Assert(Math.Abs(idx.ChaosExalted - 14.388) < 0.01, "ChaosExalted mismatch: " + idx.ChaosExalted);
+                string p;
+                Assert(idx.PriceByMetadata.TryGetValue("Metadata/Items/Currency/CurrencyDuplicate", out p) && p == "1248D", "Mirror by MetadataPath: " + p);
+                Assert(idx.PriceByEnName.TryGetValue("Mirror of Kalandra", out p) && p == "1248D", "Mirror by EnName: " + p);
+                Assert(idx.PriceByEnName.TryGetValue("Divine Orb", out p) && p == "1D", "Divine Orb by EnName: " + p);
+                Assert(idx.PriceByMetadata.TryGetValue("Metadata/Items/Currency/CurrencyModValues", out p) && p == "1D", "Divine Orb by MetadataPath: " + p);
+                Assert(idx.PriceByMetadata.TryGetValue("Metadata/Items/Currency/CurrencyAddModToRare", out p) && p == "1E", "Exalted Orb by MetadataPath: " + p);
+                Assert(idx.PriceByMetadata.TryGetValue("Metadata/Items/Currency/CurrencyRerollRare", out p) && p == "1C", "Chaos Orb by MetadataPath: " + p);
+                Assert(idx.SyntheticCoreCurrencyCount == 3, "synthetic core currency count: " + idx.SyntheticCoreCurrencyCount);
+            });
+
+            // 8. [V1] LocalMarketIndex backward-compatible dict format + live price_cache overlay
+            RunTest("8. [V1] LocalMarketIndex legacy dict snapshot + cache/price_cache overlay & cache_meta", delegate()
+            {
+                string tmp = Path.Combine(Path.GetTempPath(), "poe2_v1_mkt_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(Path.Combine(tmp, "repo", "assets", "filter"));
+                    string legacy = "{\"league\":\"Legacy League\",\"fetched_at\":\"2026-01-01\",\"divine_exalted\":100,\"chaos_exalted\":5,\"items\":{\"Metadata/X\":{\"price\":\"3D\",\"en_name\":\"Foo\"},\"Metadata/Y\":\"2C\"}}";
+                    File.WriteAllText(Path.Combine(tmp, "repo", "assets", "filter", "price_snapshot.json"), legacy, new UTF8Encoding(false));
+                    string leagueDir = Path.Combine(tmp, "cache", "price_cache", "new_league");
+                    Directory.CreateDirectory(leagueDir);
+                    File.WriteAllText(Path.Combine(leagueDir, "prices.csv"), "metadata_path,name,price,new_name\nMetadata/X,旧名,9D,\nMetadata/Z,新物品,7C,\n", new UTF8Encoding(false));
+                    File.WriteAllText(Path.Combine(leagueDir, "cache_meta.json"), "{\"league\":\"Overlay League\",\"fetched_at\":\"2026-12-19T01:00:00\",\"divine_exalted\":\"300.0\",\"chaos_exalted\":\"15.5\"}", new UTF8Encoding(false));
+
+                    LocalMarketIndex idx = LocalMarketIndex.Load(Path.Combine(tmp, "repo"), Path.Combine(tmp, "cache"));
+                    string p;
+                    Assert(idx.PriceByMetadata.TryGetValue("Metadata/X", out p) && p == "9D", "overlay should override legacy price, got " + p);
+                    Assert(idx.PriceByMetadata.TryGetValue("Metadata/Y", out p) && p == "2C", "legacy scalar dict item missing");
+                    Assert(idx.PriceByEnName.TryGetValue("Foo", out p) && p == "9D", "EnName should reflect overlay price, got " + p);
+                    Assert(idx.PriceByMetadata.TryGetValue("Metadata/Z", out p) && p == "7C", "overlay-only item missing");
+                    Assert(idx.League == "Overlay League", "cache_meta league: " + idx.League);
+                    Assert(Math.Abs(idx.DivineExalted - 300.0) < 0.01 && Math.Abs(idx.ChaosExalted - 15.5) < 0.01, "cache_meta rates not applied");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmp, true); } catch { }
+                }
+            });
+
+            // 9. [V1] SOCKS5 proxy never passed to WebProxy + cookie bridge is memory-only
+            RunTest("9. [V1] ProxyUtil SOCKS5 safety, HTTP normalization, session cookie memory bridge, exact search URL", delegate()
+            {
+                string warning;
+                string s = ProxyUtil.ResolveDotNetHttpProxy("custom", "socks5://127.0.0.1:10808", out warning);
+                Assert(s == "" && warning.Contains("SOCKS5"), "socks5 must not yield WebProxy URI; warning=" + warning);
+                string http = ProxyUtil.ResolveDotNetHttpProxy("custom", "http://127.0.0.1:7890", out warning);
+                Assert(http == "http://127.0.0.1:7890/" && warning == "", "http proxy normalization: " + http + " warn=" + warning);
+                Assert(ProxyUtil.ResolveDotNetHttpProxy("direct", "http://x:1", out warning) == "", "direct must not use proxy");
+                Assert(new Uri(http).Scheme == "http", "WebProxy Uri must be http");
+
+                Assert(TradeApiClient.BuildSearchUrl("Conquerors of Wraeclast", "abc123") == "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/abc123", "exact search url");
+                Assert(TradeApiClient.BuildSearchUrl("L", null) == "https://www.pathofexile.com/trade2/search/poe2/L", "base search url");
+
+                string tmpCfg = Path.Combine(Path.GetTempPath(), "poe2_v1_cfg_" + Guid.NewGuid().ToString("N") + ".json");
+                try
+                {
+                    AppSettings st = new AppSettings(repoRoot, null, tmpCfg);
+                    st.ProxyMode = "custom"; st.CustomProxy = "socks5://127.0.0.1:10808";
+                    TradeApiClient tc = new TradeApiClient(st);
+                    Assert(!tc.HasSessionCookie, "no cookie initially");
+                    tc.SetSessionCookie("POESESSID", "test-session-value");
+                    Assert(tc.HasSessionCookie, "cookie should be set in memory");
+                    tc.ClearSessionCookie();
+                    Assert(!tc.HasSessionCookie, "cookie should be cleared");
+                    // config.json must never contain POESESSID
+                    st.Save();
+                    string cfgText = File.ReadAllText(tmpCfg, Encoding.UTF8);
+                    Assert(cfgText.IndexOf("POESESSID", StringComparison.OrdinalIgnoreCase) < 0 && cfgText.IndexOf("test-session-value", StringComparison.Ordinal) < 0, "session cookie leaked into config.json");
+                }
+                finally
+                {
+                    try { File.Delete(tmpCfg); } catch { }
+                }
+            });
+
+            // 10. [V1] Per-Monitor V2 DPI bootstrap + extended-key flags
+            RunTest("10. [V1] DpiHelper enables Per-Monitor awareness; arrow keys carry KEYEVENTF_EXTENDEDKEY", delegate()
+            {
+                DpiHelper.EnablePerMonitorV2();
+                string mode = DpiHelper.Mode;
+                Assert(mode == "per_monitor_v2" || mode == "system_aware_fallback", "unexpected DPI mode: " + mode);
+                string q = DpiHelper.QueryCurrentAwareness();
+                Assert(q == "per_monitor" || q == "system_aware", "process is DPI unaware: " + q);
+                Assert(NativeMethods.IsExtendedKey(NativeMethods.VK_LEFT) && NativeMethods.IsExtendedKey(NativeMethods.VK_RIGHT), "arrows must be extended keys");
+                Assert(!NativeMethods.IsExtendedKey(NativeMethods.VK_C), "C is not extended");
+            });
+
+            // 11. [V1] Rolling crash log (<=10 files) + desensitization
+            RunTest("11. [V1] CrashLogger redacts secrets and rolls at most 10 files", delegate()
+            {
+                string tmp = Path.Combine(Path.GetTempPath(), "poe2_v1_crash_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    CrashLogger.Initialize(tmp);
+                    Assert(CrashLogger.Sanitize("Cookie: POESESSID=abc123; http://user:pass@127.0.0.1:7890").IndexOf("abc123", StringComparison.Ordinal) < 0, "POESESSID not redacted");
+                    Assert(CrashLogger.Sanitize("http://user:pass@127.0.0.1:7890").IndexOf("pass", StringComparison.Ordinal) < 0, "proxy auth not redacted");
+                    for (int i = 0; i < 12; i++)
+                    {
+                        CrashLogger.Write("unit-test", new InvalidOperationException("boom " + i + " POESESSID=secret" + i));
+                    }
+                    string[] logs = CrashLogger.ListCrashLogs();
+                    Assert(logs.Length >= 2 && logs.Length <= 10, "crash log rolling count invalid: " + logs.Length);
+                    string content = File.ReadAllText(Path.Combine(tmp, "logs", "crash.log"), Encoding.UTF8);
+                    Assert(content.IndexOf("secret11", StringComparison.Ordinal) < 0, "secret leaked into crash.log");
+                    Assert(content.IndexOf("boom 11", StringComparison.Ordinal) >= 0, "latest crash missing");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmp, true); } catch { }
+                }
+            });
+
+            // 12. [V1] Clipboard non-text payload must NOT be cleared on restore
+            RunTest("12. [V1] ClipboardBackup keeps non-text payloads (screenshot/files) and only clears truly empty clipboard", delegate()
+            {
+                Assert(!HotkeyManager.ShouldClearClipboardOnRestore(false, true, false), "non-text clipboard must never be cleared");
+                Assert(!HotkeyManager.ShouldClearClipboardOnRestore(true, false, true), "text clipboard must not be cleared");
+                Assert(!HotkeyManager.ShouldClearClipboardOnRestore(false, false, true), "data clipboard must not be cleared");
+                Assert(HotkeyManager.ShouldClearClipboardOnRestore(false, false, false), "empty clipboard may be cleared");
+            });
+
+            // 13. [V1] AppSettings data-dir separation + ReloadFromDisk reflects Python CLI writes
+            RunTest("13. [V1] AppSettings separates data dir, reloads config.json & exposes proxy warning", delegate()
+            {
+                string tmp = Path.Combine(Path.GetTempPath(), "poe2_v1_data_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(tmp);
+                    AppSettings st = new AppSettings(repoRoot, null, null, tmp);
+                    Assert(st.IsSandbox, "explicit --data-dir should be sandboxed");
+                    Assert(st.DataDir == Path.GetFullPath(tmp), "DataDir mismatch");
+                    Assert(st.ConfigPath == Path.Combine(Path.GetFullPath(tmp), "config.json"), "ConfigPath mismatch");
+                    Assert(st.CacheRoot == Path.Combine(Path.GetFullPath(tmp), "cache"), "CacheRoot mismatch");
+                    Assert(st.BackupsDir == Path.Combine(Path.GetFullPath(tmp), "backups"), "BackupsDir mismatch");
+                    st.Theme = "dark";
+                    st.ProxyMode = "custom";
+                    st.CustomProxy = "socks5://127.0.0.1:10808";
+                    st.Save();
+                    st.Theme = "light";
+                    st.ReloadFromDisk();
+                    Assert(st.Theme == "dark", "ReloadFromDisk did not restore persisted theme");
+                    Assert(st.ProxyMode == "custom" && st.CustomProxy == "socks5://127.0.0.1:10808", "proxy settings lost on reload");
+                    Dictionary<string, object> dto = st.ToClientDto();
+                    Assert(dto.ContainsKey("proxy_warning") && dto["proxy_warning"].ToString().Contains("SOCKS5"), "proxy_warning missing in DTO");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmp, true); } catch { }
+                }
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;

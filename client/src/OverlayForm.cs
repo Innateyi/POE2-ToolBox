@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -11,19 +12,32 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Poe2AllInOne
 {
     /// <summary>
-    /// Transparent non-activating WebView2 overlay (M2.0 spike validated):
-    /// - DwmExtendFrameIntoClientArea(-1,-1,-1,-1) + WS_EX_NOACTIVATE + WS_EX_TOPMOST
-    /// - Explicitly clears WS_EX_LAYERED on host window; uses WebView2.DefaultBackgroundColor = Transparent
-    /// - Auto-disposes WebView2 after configured idle seconds so standby memory stays tiny.
+    /// Transparent non-activating WebView2 overlay:
+    /// - ShowWithoutActivation + WS_EX_NOACTIVATE (no WS_EX_LAYERED) so first popup never steals PoE2 focus.
+    /// - WM_MOUSEACTIVATE activates only when the pointer is over an interactive control (reported by the page).
+    /// - Supports title-bar dragging, pin-to-lock (disables auto-hide), ESC / outside-click dismissal, idle dispose.
+    /// - SemaphoreSlim(1,1) + epoch guard serialize init/dispose so rapid hotkey spam never races or throws.
     /// </summary>
     internal sealed class OverlayForm : Form
     {
         private readonly AppSettings _settings;
+        private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private WebView2 _webView;
         private bool _webReady;
-        private readonly Timer _idleTimer;
+        private int _disposeEpoch;
+        private bool _interactive;
+        private bool _pinned;
+        private bool _mouseDownOutside;
+        private bool _dragging;
+        private Point _dragStartCursor;
+        private Point _dragStartLocation;
+        private readonly System.Windows.Forms.Timer _idleTimer;
         private DateTime _lastActivityUtc = DateTime.UtcNow;
         private string _pendingJsonMessage;
+
+        public bool IsPinned { get { return _pinned; } }
+        public bool IsInteractive { get { return _interactive; } }
+        public bool IsWebViewAlive { get { return _webView != null; } }
 
         public event Action<Dictionary<string, object>> OverlayActionRequested;
 
@@ -36,9 +50,10 @@ namespace Poe2AllInOne
             this.ShowInTaskbar = false;
             this.BackColor = Color.Black;
             this.Size = new Size(480, 620);
+            this.KeyPreview = true;
 
-            _idleTimer = new Timer();
-            _idleTimer.Interval = 5000;
+            _idleTimer = new System.Windows.Forms.Timer();
+            _idleTimer.Interval = 400;
             _idleTimer.Tick += OnIdleTick;
         }
 
@@ -69,6 +84,22 @@ namespace Poe2AllInOne
             NativeMethods.DwmExtendFrameIntoClientArea(this.Handle, ref m);
         }
 
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == NativeMethods.WM_MOUSEACTIVATE)
+            {
+                // Only let an intentional click on an interactive control steal focus from the game.
+                m.Result = new IntPtr(_interactive ? NativeMethods.MA_ACTIVATE : NativeMethods.MA_NOACTIVATE);
+                return;
+            }
+            if (m.Msg == NativeMethods.WM_KEYDOWN && m.WParam.ToInt32() == NativeMethods.VK_ESCAPE)
+            {
+                HideAndDisposeNow();
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
         public async Task ShowOverlayPayloadAsync(string mode, Dictionary<string, object> payload, Point? anchor)
         {
             _lastActivityUtc = DateTime.UtcNow;
@@ -97,6 +128,7 @@ namespace Poe2AllInOne
             env["mode"] = mode;
             env["theme"] = _settings.ResolveEffectiveTheme();
             env["opacity"] = _settings.OverlayOpacity;
+            env["pinned"] = _pinned;
             env["payload"] = payload;
             JavaScriptSerializer ser = new JavaScriptSerializer();
             ser.MaxJsonLength = 16 * 1024 * 1024;
@@ -116,42 +148,106 @@ namespace Poe2AllInOne
             }
         }
 
+        public void RefreshTheme()
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            try
+            {
+                Dictionary<string, object> msg = new Dictionary<string, object>();
+                msg["type"] = "theme_changed";
+                msg["theme"] = _settings.ResolveEffectiveTheme();
+                msg["pinned"] = _pinned;
+                JavaScriptSerializer ser = new JavaScriptSerializer();
+                _webView.CoreWebView2.PostWebMessageAsJson(ser.Serialize(msg));
+            }
+            catch
+            {
+            }
+        }
+
+        public void SetPinned(bool pinned)
+        {
+            _pinned = pinned;
+            _lastActivityUtc = DateTime.UtcNow;
+        }
+
         private async Task EnsureWebViewAsync()
         {
-            if (_webView != null && _webReady) return;
-            DisposeWebViewNow();
-
-            _webView = new WebView2();
-            _webView.Dock = DockStyle.Fill;
-            _webView.DefaultBackgroundColor = Color.Transparent;
-            this.Controls.Add(_webView);
-
-            CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions();
-            string pArgs = _settings.GetWebView2ProxyArguments();
-            if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
-
-            CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
-            await _webView.EnsureCoreWebView2Async(env);
-
-            string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
-            _webView.CoreWebView2.SetVirtualHostNameToFolderMapping("overlay.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
-            _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-            _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
-            _webView.CoreWebView2.WebMessageReceived += OnWebMessage;
-
-            TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
-            _webView.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+            await _gate.WaitAsync();
+            try
             {
-                _webReady = args.IsSuccess;
-                tcs.TrySetResult(args.IsSuccess);
-            };
-            _webView.CoreWebView2.Navigate("https://overlay.poe2helper.local/overlay.html");
-            await Task.WhenAny(tcs.Task, Task.Delay(5000));
+                if (_webView != null && _webReady) return;
+                if (this.IsDisposed) return;
+                int epoch = _disposeEpoch;
 
-            if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage))
+                WebView2 wv = new WebView2();
+                wv.Dock = DockStyle.Fill;
+                wv.DefaultBackgroundColor = Color.Transparent;
+                this.Controls.Add(wv);
+
+                CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions();
+                string pArgs = _settings.GetWebView2ProxyArguments();
+                if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
+
+                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
+                if (epoch != _disposeEpoch || this.IsDisposed)
+                {
+                    SafeDisposeWebView(wv);
+                    return;
+                }
+                await wv.EnsureCoreWebView2Async(env);
+                if (epoch != _disposeEpoch || this.IsDisposed)
+                {
+                    SafeDisposeWebView(wv);
+                    return;
+                }
+
+                string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
+                wv.CoreWebView2.SetVirtualHostNameToFolderMapping("overlay.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
+                wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                wv.CoreWebView2.WebMessageReceived += OnWebMessage;
+
+                TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
+                wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+                {
+                    _webReady = args.IsSuccess;
+                    tcs.TrySetResult(args.IsSuccess);
+                };
+                wv.CoreWebView2.Navigate("https://overlay.poe2helper.local/overlay.html");
+                await Task.WhenAny(tcs.Task, Task.Delay(5000));
+                if (epoch != _disposeEpoch || this.IsDisposed)
+                {
+                    SafeDisposeWebView(wv);
+                    return;
+                }
+                _webView = wv;
+
+                if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage))
+                {
+                    _webView.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
+                    _pendingJsonMessage = null;
+                }
+            }
+            catch
             {
-                _webView.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
-                _pendingJsonMessage = null;
+            }
+            finally
+            {
+                try { _gate.Release(); } catch { }
+            }
+        }
+
+        private void SafeDisposeWebView(WebView2 wv)
+        {
+            if (wv == null) return;
+            try
+            {
+                if (this.Controls.Contains(wv)) this.Controls.Remove(wv);
+                wv.Dispose();
+            }
+            catch
+            {
             }
         }
 
@@ -170,6 +266,43 @@ namespace Poe2AllInOne
                     HideAndScheduleDispose();
                     return;
                 }
+                if (act == "interactive_state")
+                {
+                    _interactive = ToBool(msg.ContainsKey("active") ? msg["active"] : null);
+                    _lastActivityUtc = DateTime.UtcNow;
+                    return;
+                }
+                if (act == "overlay_pin")
+                {
+                    SetPinned(ToBool(msg.ContainsKey("pinned") ? msg["pinned"] : null));
+                    return;
+                }
+                if (act == "overlay_drag_start")
+                {
+                    _dragging = true;
+                    _dragStartCursor = Cursor.Position;
+                    _dragStartLocation = this.Location;
+                    return;
+                }
+                if (act == "overlay_drag_move")
+                {
+                    if (_dragging)
+                    {
+                        Point cur = Cursor.Position;
+                        Rectangle wa = Screen.FromPoint(cur).WorkingArea;
+                        int nx = _dragStartLocation.X + (cur.X - _dragStartCursor.X);
+                        int ny = _dragStartLocation.Y + (cur.Y - _dragStartCursor.Y);
+                        nx = Math.Max(wa.Left - this.Width + 80, Math.Min(wa.Right - 80, nx));
+                        ny = Math.Max(wa.Top, Math.Min(wa.Bottom - 40, ny));
+                        this.Location = new Point(nx, ny);
+                    }
+                    return;
+                }
+                if (act == "overlay_drag_end")
+                {
+                    _dragging = false;
+                    return;
+                }
                 if (OverlayActionRequested != null)
                 {
                     OverlayActionRequested(msg);
@@ -180,8 +313,39 @@ namespace Poe2AllInOne
             }
         }
 
+        private static bool ToBool(object o)
+        {
+            if (o == null) return false;
+            if (o is bool) return (bool)o;
+            bool b;
+            return bool.TryParse(o.ToString(), out b) && b;
+        }
+
         private void OnIdleTick(object sender, EventArgs e)
         {
+            if (!this.Visible)
+            {
+                _idleTimer.Stop();
+                return;
+            }
+
+            // Outside click detection (works even though the overlay never activates itself)
+            bool down = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
+            if (down)
+            {
+                if (!Bounds.Contains(Cursor.Position)) _mouseDownOutside = true;
+            }
+            else if (_mouseDownOutside)
+            {
+                _mouseDownOutside = false;
+                if (!_pinned && !Bounds.Contains(Cursor.Position) && !_dragging)
+                {
+                    HideAndScheduleDispose();
+                    return;
+                }
+            }
+
+            if (_pinned || _dragging) return;
             int limit = Math.Max(10, _settings.OverlayIdleDisposeSec);
             if ((DateTime.UtcNow - _lastActivityUtc).TotalSeconds >= limit)
             {
@@ -192,6 +356,7 @@ namespace Poe2AllInOne
         public void HideAndScheduleDispose()
         {
             this.Hide();
+            _pinned = false;
             _lastActivityUtc = DateTime.UtcNow.AddSeconds(-Math.Max(5, _settings.OverlayIdleDisposeSec - 3));
         }
 
@@ -199,22 +364,20 @@ namespace Poe2AllInOne
         {
             _idleTimer.Stop();
             this.Hide();
+            _pinned = false;
             DisposeWebViewNow();
             NativeMethods.TrimWorkingSet();
         }
 
         public void DisposeWebViewNow()
         {
+            _disposeEpoch++;
             _webReady = false;
-            if (_webView != null)
+            WebView2 wv = _webView;
+            _webView = null;
+            if (wv != null)
             {
-                try
-                {
-                    this.Controls.Remove(_webView);
-                    _webView.Dispose();
-                }
-                catch { }
-                _webView = null;
+                SafeDisposeWebView(wv);
             }
         }
 
@@ -222,6 +385,7 @@ namespace Poe2AllInOne
         {
             if (disposing)
             {
+                _idleTimer.Stop();
                 _idleTimer.Dispose();
                 DisposeWebViewNow();
             }

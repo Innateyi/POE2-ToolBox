@@ -23,7 +23,7 @@ async function init() {
   const cnInp = document.getElementById('chkTrade2CnInput') as HTMLInputElement | null;
   if (cnInp) cnInp.checked = raw.trade2ChineseInput !== false;
 
-  chrome.runtime.sendMessage({ type: 'poe2AllInOne:getTrilingualDictMeta' }, (resp) => {
+  chrome.runtime.sendMessage({ type: 'poe2AllInOne:getTrilingualDictMeta' }, (resp: { ok?: boolean; meta?: { game_version?: string; buildid?: string; generated_at?: string } } | undefined) => {
     const metaEl = document.getElementById('dictMeta');
     if (!metaEl) return;
     if (resp && resp.ok && resp.meta) {

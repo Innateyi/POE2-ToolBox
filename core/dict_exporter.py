@@ -45,6 +45,107 @@ DEFAULT_DICT_OUTPUT = config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json"
 DEFAULT_SCHEMA_OUTPUT = config.ASSETS_I18N_DIR / "poe2_trilingual_dict.schema.json"
 DEFAULT_STAT_MATCH_REPORT = config.REPORTS_DIR / "dict_stat_match.json"
 DEFAULT_EXTENSION_DICT_OUTPUT = config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json"
+DEFAULT_RUNTIME_I18N_OUTPUT = config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_runtime_i18n.json"
+RUNTIME_I18N_MAX_BYTES = 3 * 1024 * 1024  # <= 3 MB compact runtime dictionary for content scripts
+
+
+def _trim_tail(row: list[Any]) -> list[Any]:
+    while row and (row[-1] == "" or row[-1] is None):
+        row.pop()
+    return row
+
+
+def build_runtime_i18n_doc(dict_doc: dict[str, Any]) -> dict[str, Any]:
+    """Build a compact runtime i18n dictionary for the MV3 content scripts (<= 3 MB).
+
+    Schema v2 uses positional arrays (no repeated JSON keys) so the whole runtime payload stays well under 3 MB:
+      base_items:          [[metadata_path, en, zh_cn, zh_tw], ...]
+      uniques/skills/...:  [[en, zh_cn, zh_tw], ...]
+      trade_stats_compact: [[sid, is_explicit(0|1), en, zh_cn, zh_tw], ...]
+    Drops the huge `stats` (4.8 MB), pseudo_stats, gem_tags, mappins_rewards and raw bookkeeping fields.
+    """
+    def compact3(rows: Any) -> list[list[Any]]:
+        out: list[list[Any]] = []
+        if not isinstance(rows, list):
+            return out
+        for row in rows:
+            if not isinstance(row, dict) or not row.get("en"):
+                continue
+            out.append(_trim_tail([str(row.get("en") or ""), str(row.get("zh_cn") or ""), str(row.get("zh_tw") or "")]))
+        return out
+
+    base_items: list[list[Any]] = []
+    if isinstance(dict_doc.get("base_items"), list):
+        for row in dict_doc["base_items"]:
+            if not isinstance(row, dict) or not row.get("en"):
+                continue
+            base_items.append(_trim_tail([
+                str(row.get("metadata_path") or ""),
+                str(row.get("en") or ""),
+                str(row.get("zh_cn") or ""),
+                str(row.get("zh_tw") or ""),
+            ]))
+
+    tsi_arr: list[list[Any]] = []
+    tsi_src = dict_doc.get("trade_stats_index") or {}
+    if isinstance(tsi_src, dict):
+        for sid, st in tsi_src.items():
+            if not isinstance(st, dict) or not st.get("en"):
+                continue
+            row: list[Any] = [
+                str(sid),
+                1 if str(st.get("type") or "") == "explicit" else 0,
+                str(st.get("en") or ""),
+                str(st.get("zh_cn") or ""),
+                str(st.get("zh_tw") or ""),
+            ]
+            tsi_arr.append(_trim_tail(row))
+
+    uniques = compact3(dict_doc.get("uniques"))
+    skills = compact3(dict_doc.get("skills"))
+    supports = compact3(dict_doc.get("supports"))
+    passives = compact3(dict_doc.get("passives"))
+    keywords = compact3(dict_doc.get("keywords"))
+    world_areas = compact3(dict_doc.get("world_areas"))
+
+    return {
+        "schema_version": 2,
+        "runtime_compact": True,
+        "game_version": dict_doc.get("game_version", "1.0.0c"),
+        "localization_version": dict_doc.get("localization_version", ""),
+        "buildid": dict_doc.get("buildid", ""),
+        "generated_at": dict_doc.get("generated_at", ""),
+        "counts": {
+            "base_items": len(base_items),
+            "uniques": len(uniques),
+            "skills": len(skills),
+            "supports": len(supports),
+            "passives": len(passives),
+            "keywords": len(keywords),
+            "world_areas": len(world_areas),
+            "trade_stats_compact": len(tsi_arr),
+        },
+        "base_items": base_items,
+        "uniques": uniques,
+        "skills": skills,
+        "supports": supports,
+        "passives": passives,
+        "keywords": keywords,
+        "world_areas": world_areas,
+        "trade_stats_compact": tsi_arr,
+    }
+
+
+def write_runtime_i18n(dict_doc: dict[str, Any], out_path: Path) -> int:
+    """Serialize the compact runtime dictionary with no whitespace and enforce the <= 3 MB gate."""
+    doc = build_runtime_i18n_doc(dict_doc)
+    payload = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(payload) > RUNTIME_I18N_MAX_BYTES:
+        raise ValueError(f"poe2_runtime_i18n.json 超出 3 MB 上限：{len(payload)} bytes")
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    config.atomic_write_bytes(out_path, payload)
+    return len(payload)
 
 TRADE2_STATS_EN_URL = "https://www.pathofexile.com/api/trade2/data/stats"
 TRADE2_STATS_TW_URL = "https://pathofexile.tw/api/trade2/data/stats"
@@ -1022,9 +1123,13 @@ def export_trilingual_dictionary(
     config.atomic_write_json(output_path, dict_doc)
 
     synced_ext_path: str | None = None
+    synced_runtime_path: str | None = None
+    runtime_bytes: int | None = None
     if sync_extension:
         config.atomic_write_json(extension_output_path, dict_doc)
         synced_ext_path = str(extension_output_path)
+        synced_runtime_path = str(extension_output_path.parent / "poe2_runtime_i18n.json")
+        runtime_bytes = write_runtime_i18n(dict_doc, Path(synced_runtime_path))
 
     match_report = {
         "generated_at": generated_at,
@@ -1047,6 +1152,8 @@ def export_trilingual_dictionary(
         "schema_path": str(schema_output_path),
         "match_report_path": str(match_report_path),
         "synced_extension_path": synced_ext_path,
+        "synced_runtime_i18n_path": synced_runtime_path,
+        "runtime_i18n_bytes": runtime_bytes,
         "buildid": buildid,
         "counts": dict_doc["counts"],
         "stat_match_rate_pct": match_rate,
@@ -1194,7 +1301,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--proxy", type=str, default=None)
     parser.add_argument("--no-proxy", action="store_true")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--runtime-only", action="store_true", help="仅从现有三语词典生成 ≤3MB 精简运行时词库 poe2_runtime_i18n.json（不读写游戏目录）")
+    parser.add_argument("--dict-in", type=Path, default=DEFAULT_DICT_OUTPUT, help="配合 --runtime-only 的输入三语词典路径")
+    parser.add_argument("--runtime-out", type=Path, default=DEFAULT_RUNTIME_I18N_OUTPUT, help="配合 --runtime-only 的输出精简词库路径")
     args = parser.parse_args(argv)
+
+    if args.runtime_only:
+        dict_doc = json.loads(args.dict_in.read_text(encoding="utf-8"))
+        n = write_runtime_i18n(dict_doc, args.runtime_out)
+        res = {"status": "ok", "runtime_only": True, "output_path": str(args.runtime_out), "bytes": n, "max_bytes": RUNTIME_I18N_MAX_BYTES}
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(f"[OK] Runtime i18n dictionary written to {res['output_path']} ({n} bytes <= {RUNTIME_I18N_MAX_BYTES})")
+        return 0
 
     res = export_trilingual_dictionary(
         game_dir=args.game_dir,

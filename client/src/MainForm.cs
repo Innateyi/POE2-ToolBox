@@ -5,9 +5,11 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -28,9 +30,14 @@ namespace Poe2AllInOne
         private bool _webReady;
         private bool _allowRealClose;
         private uint _webViewBrowserPid;
+        private readonly SemaphoreSlim _webGate = new SemaphoreSlim(1, 1);
+        private int _webEpoch;
+        private bool _pendingCookiePurge;
+        private bool _systemEventsHooked;
         private readonly List<Dictionary<string, object>> _priceHistory = new List<Dictionary<string, object>>();
 
         public event Action ProxySettingsChanged;
+        public event Action CliTaskCompleted;
 
         public uint WebViewBrowserPid
         {
@@ -73,9 +80,72 @@ namespace Poe2AllInOne
             _allowRealClose = true;
         }
 
+        private Dictionary<string, object> BuildSettingsDto()
+        {
+            Dictionary<string, object> dto = _settings.ToClientDto();
+            dto["official_logged_in"] = _tradeClient.HasSessionCookie;
+            dto["proxy_warning"] = _tradeClient.LastProxyWarning;
+            return dto;
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            ApplyTitleBarTheme();
+            HookSystemEvents();
+        }
+
+        private void HookSystemEvents()
+        {
+            if (_systemEventsHooked) return;
+            try
+            {
+                SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+                _systemEventsHooked = true;
+            }
+            catch
+            {
+            }
+        }
+
+        private void UnhookSystemEvents()
+        {
+            if (!_systemEventsHooked) return;
+            try
+            {
+                SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            }
+            catch
+            {
+            }
+            _systemEventsHooked = false;
+        }
+
+        private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            if (!string.Equals(_settings.Theme, "system", StringComparison.OrdinalIgnoreCase)) return;
+            try
+            {
+                this.BeginInvoke(new Action(delegate()
+                {
+                    if (this.IsDisposed) return;
+                    ApplyThemeNow();
+                    Dictionary<string, object> msg = new Dictionary<string, object>();
+                    msg["type"] = "theme_changed";
+                    msg["theme"] = _settings.ResolveEffectiveTheme();
+                    PostToUi(msg);
+                    _overlay.RefreshTheme();
+                }));
+            }
+            catch
+            {
+            }
+        }
+
+        public void ApplyThemeNow()
+        {
+            this.BackColor = _settings.ResolveEffectiveTheme() == "dark" ? Color.FromArgb(18, 22, 30) : Color.FromArgb(245, 247, 251);
             ApplyTitleBarTheme();
         }
 
@@ -130,54 +200,142 @@ namespace Poe2AllInOne
 
         public void DisposeWebViewNow()
         {
+            _webEpoch++;
             _webReady = false;
             if (_webView != null)
             {
                 try
                 {
+                    // Ask WebView2 browser process to exit promptly before releasing the control (prevents lingering msedgewebview2.exe).
+                    try
+                    {
+                        if (_webView.CoreWebView2 != null)
+                        {
+                            var closeTask = _webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Browser.close", "{}");
+                            if (closeTask != null) { closeTask.ContinueWith(delegate(Task t) { var ignored = t.Exception; }); }
+                        }
+                    }
+                    catch { }
                     this.Controls.Remove(_webView);
                     _webView.Dispose();
                 }
-                catch { }
+                catch (Exception ex) { CrashLogger.Write("DisposeWebViewNow", ex); }
                 _webView = null;
             }
         }
 
+        private static void SafeDisposeWebView(WebView2 wv)
+        {
+            if (wv == null) return;
+            try
+            {
+                if (wv.Parent != null) wv.Parent.Controls.Remove(wv);
+                wv.Dispose();
+            }
+            catch { }
+        }
+
         public async Task EnsureWebViewAsync()
         {
-            if (_webView != null && _webReady) return;
-            DisposeWebViewNow();
-
-            _webView = new WebView2();
-            _webView.Dock = DockStyle.Fill;
-            this.Controls.Add(_webView);
-
-            CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions();
-            string pArgs = _settings.GetWebView2ProxyArguments();
-            if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
-
-            CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
-            await _webView.EnsureCoreWebView2Async(env);
-            _webViewBrowserPid = _webView.CoreWebView2.BrowserProcessId;
-
-            string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
-            string sfxDir = Path.Combine(_settings.RepoRoot, "assets", "filter", "AA音效");
-            _webView.CoreWebView2.SetVirtualHostNameToFolderMapping("app.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
-            if (Directory.Exists(sfxDir))
+            await _webGate.WaitAsync();
+            try
             {
-                _webView.CoreWebView2.SetVirtualHostNameToFolderMapping("sfx.poe2helper.local", sfxDir, CoreWebView2HostResourceAccessKind.Allow);
+                if (_webView != null && _webReady) return;
+                if (this.IsDisposed) return;
+                if (string.IsNullOrEmpty(WebView2Runtime.AvailableVersion))
+                {
+                    WebView2Runtime.PromptInstallOnce(this);
+                    return;
+                }
+                int epoch = _webEpoch;
+
+                WebView2 wv = new WebView2();
+                wv.Dock = DockStyle.Fill;
+                this.Controls.Add(wv);
+
+                CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions();
+                string pArgs = _settings.GetWebView2ProxyArguments();
+                if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
+
+                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
+                if (epoch != _webEpoch || this.IsDisposed)
+                {
+                    SafeDisposeWebView(wv);
+                    return;
+                }
+                await wv.EnsureCoreWebView2Async(env);
+                if (epoch != _webEpoch || this.IsDisposed)
+                {
+                    SafeDisposeWebView(wv);
+                    return;
+                }
+                _webViewBrowserPid = wv.CoreWebView2.BrowserProcessId;
+
+                string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
+                string sfxDir = Path.Combine(_settings.RepoRoot, "assets", "filter", "AA音效");
+                string iconsDir = Path.Combine(_settings.RepoRoot, "assets", "icons");
+                wv.CoreWebView2.SetVirtualHostNameToFolderMapping("app.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
+                if (Directory.Exists(sfxDir))
+                {
+                    wv.CoreWebView2.SetVirtualHostNameToFolderMapping("sfx.poe2helper.local", sfxDir, CoreWebView2HostResourceAccessKind.Allow);
+                }
+                if (Directory.Exists(iconsDir))
+                {
+                    wv.CoreWebView2.SetVirtualHostNameToFolderMapping("icons.poe2helper.local", iconsDir, CoreWebView2HostResourceAccessKind.Allow);
+                }
+                wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                wv.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+
+                if (_pendingCookiePurge)
+                {
+                    await PurgeOfficialCookiesAsync(wv.CoreWebView2);
+                    _pendingCookiePurge = false;
+                }
+
+                TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
+                wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+                {
+                    _webReady = args.IsSuccess;
+                    tcs.TrySetResult(args.IsSuccess);
+                };
+                wv.CoreWebView2.Navigate("https://app.poe2helper.local/index.html");
+                await Task.WhenAny(tcs.Task, Task.Delay(8000));
+                if (epoch != _webEpoch || this.IsDisposed)
+                {
+                    SafeDisposeWebView(wv);
+                    return;
+                }
+                _webView = wv;
             }
-            _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
-            _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
-
-            TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
-            _webView.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+            catch (Exception ex)
             {
-                _webReady = args.IsSuccess;
-                tcs.TrySetResult(args.IsSuccess);
-            };
-            _webView.CoreWebView2.Navigate("https://app.poe2helper.local/index.html");
-            await Task.WhenAny(tcs.Task, Task.Delay(8000));
+                CrashLogger.Write("MainForm.EnsureWebViewAsync", ex);
+            }
+            finally
+            {
+                try { _webGate.Release(); } catch { }
+            }
+        }
+
+        private static async Task PurgeOfficialCookiesAsync(CoreWebView2 core)
+        {
+            if (core == null) return;
+            try
+            {
+                List<CoreWebView2Cookie> cookies = await core.CookieManager.GetCookiesAsync("https://www.pathofexile.com");
+                for (int i = 0; i < cookies.Count; i++)
+                {
+                    try { core.CookieManager.DeleteCookie(cookies[i]); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            UnhookSystemEvents();
+            DisposeWebViewNow();
+            base.OnFormClosed(e);
         }
 
         public void PostToUi(Dictionary<string, object> payload)
@@ -248,13 +406,17 @@ namespace Poe2AllInOne
             if (cmd == "init")
             {
                 Dictionary<string, object> data = new Dictionary<string, object>();
-                data["settings"] = _settings.ToClientDto();
+                data["settings"] = BuildSettingsDto();
                 data["ocr"] = OcrHelper.ProbeStatusDto();
                 data["browsers"] = AppSettings.DetectInstalledBrowsers();
                 data["extension_dir"] = Path.Combine(_settings.RepoRoot, "extension", "dist");
                 data["extension_exists"] = File.Exists(Path.Combine(_settings.RepoRoot, "extension", "dist", "manifest.json"));
                 data["hotkey_conflicts"] = _hotkeys.CurrentConflicts;
                 data["window_mode"] = NativeMethods.DetectPoe2WindowMode();
+                data["game_running"] = NativeMethods.IsPoe2Running();
+                data["official_logged_in"] = _tradeClient.HasSessionCookie;
+                data["data_dir"] = _settings.DataDir;
+                data["dpi_awareness"] = DpiHelper.Mode;
                 data["price_history"] = _priceHistory;
                 data["ledger"] = _ledger.ToSummaryDto(_getMarket().DivineExalted);
                 SendReply(reqId, true, data);
@@ -285,6 +447,26 @@ namespace Poe2AllInOne
                 reply["exit_code"] = r.ExitCode;
                 reply["last_event"] = r.LastEventJson ?? "";
                 reply["stderr"] = r.StderrText ?? "";
+
+                // Python CLI may have written config.json / prices.csv: reload from disk & hot-refresh market index.
+                bool mutating = false;
+                for (int i = 0; i < cliArgs.Count; i++)
+                {
+                    string a = cliArgs[i] ?? "";
+                    if (a == "--apply-patch" || a == "--daily-sync" || a == "--price-only" || a == "--set-config" || a == "--export-dict" || a == "--sync-filters" || a == "--clean-price" || a == "--uninstall-filters")
+                    {
+                        mutating = true;
+                        break;
+                    }
+                }
+                if (r.ExitCode == 0 && mutating)
+                {
+                    _settings.ReloadFromDisk();
+                    if (CliTaskCompleted != null) CliTaskCompleted();
+                    Dictionary<string, object> refreshed = new Dictionary<string, object>();
+                    refreshed["settings"] = BuildSettingsDto();
+                    reply["settings"] = refreshed["settings"];
+                }
                 SendReply(reqId, r.ExitCode == 0, reply);
                 return;
             }
@@ -294,15 +476,26 @@ namespace Poe2AllInOne
                 Dictionary<string, object> patch = req.ContainsKey("patch") ? req["patch"] as Dictionary<string, object> : null;
                 bool proxyChanged = false;
                 bool hotkeysChanged = false;
+                bool themeChanged = false;
                 if (patch != null)
                 {
                     string oldMode = _settings.ProxyMode;
                     string oldCustom = _settings.CustomProxy;
+                    string oldTheme = _settings.Theme;
                     ApplySettingsPatch(patch, out hotkeysChanged);
                     _settings.Save();
                     if (oldMode != _settings.ProxyMode || oldCustom != _settings.CustomProxy) proxyChanged = true;
+                    if (!string.Equals(oldTheme, _settings.Theme, StringComparison.OrdinalIgnoreCase)) themeChanged = true;
                 }
-                ApplyTitleBarTheme();
+                ApplyThemeNow();
+                if (themeChanged)
+                {
+                    _overlay.RefreshTheme();
+                    Dictionary<string, object> themeMsg = new Dictionary<string, object>();
+                    themeMsg["type"] = "theme_changed";
+                    themeMsg["theme"] = _settings.ResolveEffectiveTheme();
+                    PostToUi(themeMsg);
+                }
                 Dictionary<string, string> conflicts = _hotkeys.CurrentConflicts;
                 if (hotkeysChanged)
                 {
@@ -310,14 +503,21 @@ namespace Poe2AllInOne
                     _hotkeys.ReloadHotkeys();
                 }
                 Dictionary<string, object> outData = new Dictionary<string, object>();
-                outData["settings"] = _settings.ToClientDto();
+                outData["settings"] = BuildSettingsDto();
                 outData["hotkey_conflicts"] = conflicts;
                 outData["proxy_rebuilt"] = proxyChanged;
+                outData["official_logged_in"] = _tradeClient.HasSessionCookie;
                 SendReply(reqId, true, outData);
                 if (proxyChanged)
                 {
+                    _tradeClient.RebuildHttpClient();
                     if (ProxySettingsChanged != null) ProxySettingsChanged();
                     await HotRebuildWebViewAsync();
+                    Dictionary<string, object> changed = new Dictionary<string, object>();
+                    changed["type"] = "proxy_changed";
+                    changed["settings"] = BuildSettingsDto();
+                    changed["proxy_warning"] = _tradeClient.LastProxyWarning;
+                    PostToUi(changed);
                 }
                 return;
             }
@@ -331,7 +531,7 @@ namespace Poe2AllInOne
                 Dictionary<string, string> conflicts = _hotkeys.ProbeConflicts(_settings.Hotkeys);
                 _hotkeys.ReloadHotkeys();
                 Dictionary<string, object> outData = new Dictionary<string, object>();
-                outData["settings"] = _settings.ToClientDto();
+                outData["settings"] = BuildSettingsDto();
                 outData["hotkey_conflicts"] = conflicts;
                 SendReply(reqId, true, outData);
                 return;
@@ -470,7 +670,52 @@ namespace Poe2AllInOne
             if (cmd == "open_official_login")
             {
                 OpenOfficialLoginWindow();
-                SendReply(reqId, true, new Dictionary<string, object>());
+                Dictionary<string, object> loginData = new Dictionary<string, object>();
+                loginData["official_logged_in"] = _tradeClient.HasSessionCookie;
+                SendReply(reqId, true, loginData);
+                return;
+            }
+
+            if (cmd == "get_login_state")
+            {
+                Dictionary<string, object> loginData = new Dictionary<string, object>();
+                loginData["official_logged_in"] = _tradeClient.HasSessionCookie;
+                SendReply(reqId, true, loginData);
+                return;
+            }
+
+            if (cmd == "logout_official")
+            {
+                _tradeClient.ClearSessionCookie();
+                _pendingCookiePurge = true;
+                CoreWebView2 core = _webView != null ? _webView.CoreWebView2 : null;
+                if (core != null)
+                {
+                    await PurgeOfficialCookiesAsync(core);
+                    _pendingCookiePurge = false;
+                }
+                Dictionary<string, object> loginData = new Dictionary<string, object>();
+                loginData["official_logged_in"] = _tradeClient.HasSessionCookie;
+                SendReply(reqId, true, loginData);
+                Dictionary<string, object> ev = new Dictionary<string, object>();
+                ev["type"] = "login_state_changed";
+                ev["official_logged_in"] = _tradeClient.HasSessionCookie;
+                PostToUi(ev);
+                return;
+            }
+
+            if (cmd == "open_data_dir")
+            {
+                try
+                {
+                    Directory.CreateDirectory(_settings.DataDir);
+                    Process.Start("explorer.exe", "\"" + _settings.DataDir + "\"");
+                    SendReply(reqId, true, new Dictionary<string, object>());
+                }
+                catch (Exception ex)
+                {
+                    SendReply(reqId, false, MakeError("无法打开数据目录：" + ex.Message));
+                }
                 return;
             }
 
@@ -532,6 +777,7 @@ namespace Poe2AllInOne
             if (p.ContainsKey("theme") && p["theme"] != null) _settings.Theme = p["theme"].ToString();
             if (p.ContainsKey("overlay_opacity")) _settings.OverlayOpacity = Convert.ToDouble(p["overlay_opacity"]);
             if (p.ContainsKey("overlay_scale")) _settings.OverlayScale = Convert.ToDouble(p["overlay_scale"]);
+            if (p.ContainsKey("overlay_idle_dispose_sec")) _settings.OverlayIdleDisposeSec = Convert.ToInt32(p["overlay_idle_dispose_sec"]);
             if (p.ContainsKey("clipboard_sample_capture")) _settings.ClipboardSampleCapture = Convert.ToBoolean(p["clipboard_sample_capture"]);
             if (p.ContainsKey("stash_wheel_enabled")) { _settings.StashWheelEnabled = Convert.ToBoolean(p["stash_wheel_enabled"]); hotkeysChanged = true; }
             if (p.ContainsKey("thank_you_message") && p["thank_you_message"] != null) _settings.ThankYouMessage = p["thank_you_message"].ToString();
@@ -613,12 +859,51 @@ namespace Poe2AllInOne
         private void OpenOfficialLoginWindow()
         {
             Form loginForm = new Form();
-            loginForm.Text = "官方市集网页登录（Cookie 仅存本机 WebView2 Profile，绝不触碰密码）";
+            loginForm.Text = "官方市集网页登录（会话 Cookie 仅保存在内存，绝不落盘到 config.json / 日志 / 诊断包）";
             loginForm.Size = new Size(1060, 760);
             loginForm.StartPosition = FormStartPosition.CenterParent;
             WebView2 wv = new WebView2();
             wv.Dock = DockStyle.Fill;
             loginForm.Controls.Add(wv);
+            System.Windows.Forms.Timer cookieTimer = new System.Windows.Forms.Timer();
+            cookieTimer.Interval = 2000;
+            bool capturing = false;
+
+            Action capture = async delegate()
+            {
+                if (capturing || wv.CoreWebView2 == null) return;
+                capturing = true;
+                try
+                {
+                    List<CoreWebView2Cookie> cookies = await wv.CoreWebView2.CookieManager.GetCookiesAsync("https://www.pathofexile.com");
+                    bool got = false;
+                    for (int i = 0; i < cookies.Count; i++)
+                    {
+                        if (string.Equals(cookies[i].Name, "POESESSID", StringComparison.Ordinal) && !string.IsNullOrEmpty(cookies[i].Value))
+                        {
+                            _tradeClient.SetSessionCookie("POESESSID", cookies[i].Value); // memory only
+                            got = true;
+                            break;
+                        }
+                    }
+                    if (got)
+                    {
+                        Dictionary<string, object> ev = new Dictionary<string, object>();
+                        ev["type"] = "login_state_changed";
+                        ev["official_logged_in"] = true;
+                        ev["msg"] = "官网登录态已同步到查价通道（仅内存保存，关闭程序即失效）";
+                        PostToUi(ev);
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    capturing = false;
+                }
+            };
+
             loginForm.Shown += async delegate(object s, EventArgs ev)
             {
                 try
@@ -628,11 +913,23 @@ namespace Poe2AllInOne
                     if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
                     CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
                     await wv.EnsureCoreWebView2Async(env);
+                    wv.CoreWebView2.NavigationCompleted += delegate(object ns, CoreWebView2NavigationCompletedEventArgs ne) { capture(); };
                     wv.CoreWebView2.Navigate("https://www.pathofexile.com/trade2/search/poe2");
+                    cookieTimer.Start();
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    CrashLogger.Write("OpenOfficialLoginWindow", ex);
+                }
             };
-            loginForm.FormClosed += delegate(object s, FormClosedEventArgs ev) { try { wv.Dispose(); } catch { } };
+            cookieTimer.Tick += delegate(object s, EventArgs ev) { capture(); };
+            loginForm.FormClosed += delegate(object s, FormClosedEventArgs ev)
+            {
+                cookieTimer.Stop();
+                cookieTimer.Dispose();
+                try { wv.Dispose(); } catch { }
+                capture();
+            };
             loginForm.Show(this);
         }
 
@@ -648,7 +945,7 @@ namespace Poe2AllInOne
             {
                 WriteZipText(zip, "self_check_ndjson.txt", string.Join("\n", sc.NdjsonLines.ToArray()));
                 // Desensitized config (strip custom proxy auth if present)
-                Dictionary<string, object> safeCfg = _settings.ToClientDto();
+                Dictionary<string, object> safeCfg = BuildSettingsDto();
                 string cp = _settings.CustomProxy ?? "";
                 if (cp.Contains("@")) safeCfg["custom_proxy"] = "[REDACTED_AUTH_PROXY]";
                 JavaScriptSerializer ser = new JavaScriptSerializer();
@@ -657,7 +954,19 @@ namespace Poe2AllInOne
                 WriteZipText(zip, "runtime_info.txt",
                     "OS=" + Environment.OSVersion + "\n" +
                     "WorkingSetMB=" + (Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0)).ToString("F2") + "\n" +
+                    "DPI=" + DpiHelper.Mode + "\n" +
+                    "DataDir=" + _settings.DataDir + "\n" +
                     "WindowMode=" + NativeMethods.DetectPoe2WindowMode());
+                // Include the last 10 rolling desensitized crash logs (if any)
+                string[] crashLogs = CrashLogger.ListCrashLogs();
+                for (int i = 0; i < crashLogs.Length && i < 10; i++)
+                {
+                    try
+                    {
+                        WriteZipText(zip, "logs/" + Path.GetFileName(crashLogs[i]), File.ReadAllText(crashLogs[i], Encoding.UTF8));
+                    }
+                    catch { }
+                }
             }
             return zipPath;
         }
