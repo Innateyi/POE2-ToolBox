@@ -1,0 +1,17 @@
+Item Class: Bows
+Rarity: Rare
+Storm Wing
+Gemini Bow
+--------
+Quality: +20%
+Physical Damage: 200-400
+Elemental Damage: 50-100, 30-70
+Attacks per Second: 1.50
+Critical Hit Chance: 8.50%
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Merciless" (Tier: 1) }
+165% increased Physical Damage (155-169)
+{ Suffix Modifier "of Celebration" (Tier: 1) }
+24% increased Attack Speed (22-25)

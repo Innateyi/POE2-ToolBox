@@ -1,0 +1,14 @@
+{
+  "source": "synthetic",
+  "language": "zh_tw",
+  "format": "ctrl_c",
+  "case_id": "10_quality_socket_rune",
+  "expected": {
+    "rarity": "Normal",
+    "base_type_en": "Blacksteel Gauntlets",
+    "quality": 22,
+    "rune_sockets": 2,
+    "unidentified": true,
+    "min_runes": 1
+  }
+}

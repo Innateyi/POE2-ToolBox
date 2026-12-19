@@ -1,0 +1,12 @@
+{
+  "source": "synthetic",
+  "language": "zh_tw",
+  "format": "ctrl_c",
+  "case_id": "13_waystone_t15",
+  "expected": {
+    "rarity": "Rare",
+    "base_type_en": "Waystone (Tier 15)",
+    "waystone_tier": 15,
+    "corrupted": true
+  }
+}

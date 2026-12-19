@@ -1,0 +1,20 @@
+{
+  "source": "synthetic",
+  "language": "en",
+  "format": "ctrl_alt_c",
+  "case_id": "08_rare_weapon_dps",
+  "expected": {
+    "rarity": "Rare",
+    "base_type_en": "Gemini Bow",
+    "item_level": 82,
+    "quality": 20,
+    "min_phys_dps": 449.0,
+    "min_ele_dps": 187.0,
+    "min_total_dps": 637.0,
+    "expect_stat_ids": [
+      "explicit.stat_1509134228",
+      "explicit.stat_681332047|explicit.stat_210067635"
+    ],
+    "expect_tier_1": true
+  }
+}

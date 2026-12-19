@@ -1,0 +1,5 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Liquid Verisium
+--------
+Stack Size: 5/100

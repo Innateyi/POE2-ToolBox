@@ -1,0 +1,13 @@
+{
+  "source": "synthetic_patch_variant",
+  "derived_from": "01_currency_stack_ctrl_alt_c.txt",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "01_currency_stack",
+  "expected": {
+    "rarity": "Currency",
+    "base_type_en": "Divine Orb",
+    "stack_size": 12,
+    "stack_max": 20
+  }
+}

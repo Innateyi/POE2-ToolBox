@@ -1,0 +1,13 @@
+{
+  "source": "synthetic",
+  "language": "en",
+  "format": "ctrl_c",
+  "case_id": "03_unique_armour",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Temporalis",
+    "base_type_en": "Silk Robe",
+    "energy_shield": 420,
+    "pseudo_ele_res": 60.0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "source": "synthetic",
+  "language": "en",
+  "format": "ctrl_alt_c",
+  "case_id": "01_currency_stack",
+  "expected": {
+    "rarity": "Currency",
+    "base_type_en": "Divine Orb",
+    "stack_size": 12,
+    "stack_max": 20
+  }
+}

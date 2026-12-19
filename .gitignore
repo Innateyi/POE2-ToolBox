@@ -18,8 +18,10 @@ cache/*
 reports/*
 !reports/.gitkeep
 
-# 测试夹具大二进制
-tests/fixtures/
+# 测试夹具大二进制（保留轻量的剪贴板文本夹具 tests/fixtures/clipboard/）
+tests/fixtures/*
+!tests/fixtures/clipboard/
+!tests/fixtures/clipboard/**
 
 # Python 与临时文件
 __pycache__/

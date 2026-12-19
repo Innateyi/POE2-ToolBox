@@ -1,0 +1,13 @@
+{
+  "source": "synthetic",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "12_skill_and_spirit_gem",
+  "expected": {
+    "rarity": "Gem",
+    "base_type_en": "Ice Shot",
+    "gem_level": 20,
+    "quality": 20,
+    "corrupted": true
+  }
+}

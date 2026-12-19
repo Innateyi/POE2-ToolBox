@@ -1,0 +1,13 @@
+Item Class: Body Armours
+Rarity: Unique
+Temporalis
+Silk Robe
+--------
+Energy Shield: 420
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Unique" (Tier: 1) }
+180 to maximum Energy Shield (150-200)
+{ Suffix Modifier "Unique" (Tier: 1) }
+20% to all Elemental Resistances (15-25)

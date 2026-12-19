@@ -1,0 +1,11 @@
+Item Class: Belts
+Rarity: Unique
+Headhunter
+Heavy Belt
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Unique" (Tier: 1) }
+60 to maximum Life (40-60)
+{ Suffix Modifier "Unique" (Tier: 1) }
+45 to Strength (40-55)

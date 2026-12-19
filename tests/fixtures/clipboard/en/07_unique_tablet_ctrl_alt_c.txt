@@ -1,0 +1,6 @@
+Item Class: Tablet
+Rarity: Unique
+Visions of Paradise
+Breach Tablet
+--------
+Item Level: 80

@@ -1,0 +1,8 @@
+Item Class: Mana Flasks
+Rarity: Unique
+Melting Maelstrom
+Ultimate Mana Flask
+--------
+Quality: +20%
+--------
+Item Level: 79

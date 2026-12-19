@@ -1,0 +1,12 @@
+{
+  "source": "synthetic",
+  "language": "en",
+  "format": "ctrl_alt_c",
+  "case_id": "05_unique_jewel",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Megalomaniac",
+    "base_type_en": "Diamond",
+    "corrupted": true
+  }
+}

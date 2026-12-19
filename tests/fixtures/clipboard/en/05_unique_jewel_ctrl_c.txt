@@ -1,0 +1,10 @@
+Item Class: Jewels
+Rarity: Unique
+Megalomaniac
+Diamond
+--------
+Item Level: 80
+--------
+15% to Cold Resistance
+--------
+Corrupted

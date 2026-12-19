@@ -1,0 +1,11 @@
+{
+  "source": "synthetic",
+  "language": "zh_tw",
+  "format": "ctrl_alt_c",
+  "case_id": "14_expedition_and_tablet",
+  "expected": {
+    "rarity": "Currency",
+    "base_type_en": "Liquid Verisium",
+    "stack_size": 5
+  }
+}

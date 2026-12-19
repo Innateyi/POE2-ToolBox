@@ -1,0 +1,11 @@
+{
+  "source": "synthetic",
+  "language": "en",
+  "format": "ctrl_alt_c",
+  "case_id": "15_normal_precursor_tablet",
+  "expected": {
+    "rarity": "Magic",
+    "base_type_en": "Breach Tablet",
+    "is_tablet": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "source": "synthetic",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "02_unique_weapon",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Widowhail",
+    "base_type_en": "Crude Bow",
+    "item_level": 80,
+    "min_phys_dps": 22.0
+  }
+}

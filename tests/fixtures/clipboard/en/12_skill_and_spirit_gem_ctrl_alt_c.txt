@@ -1,0 +1,8 @@
+Item Class: Gem
+Rarity: Gem
+Ice Shot
+--------
+Level: 20
+Quality: +20%
+--------
+Corrupted

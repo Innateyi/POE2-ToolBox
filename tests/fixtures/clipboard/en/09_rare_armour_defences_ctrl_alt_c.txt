@@ -1,0 +1,20 @@
+Item Class: Body Armours
+Rarity: Rare
+Dread Shell
+Vaal Cuirass
+--------
+Quality: +20%
+Armour: 650
+Evasion Rating: 420
+Energy Shield: 210
+--------
+Item Level: 83
+--------
+{ Prefix Modifier "Prime" (Tier: 1) }
+110 to maximum Life (100-119)
+{ Suffix Modifier "of the Volcano" (Tier: 1) }
+42% to Fire Resistance (42-45)
+{ Suffix Modifier "of the Ice" (Tier: 2) }
+38% to Cold Resistance (36-41)
+{ Suffix Modifier "of the Storm" (Tier: 2) }
+40% to Lightning Resistance (36-41)

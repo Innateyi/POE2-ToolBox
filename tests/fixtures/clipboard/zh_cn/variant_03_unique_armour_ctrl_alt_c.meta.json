@@ -1,0 +1,14 @@
+{
+  "source": "synthetic_patch_variant",
+  "derived_from": "03_unique_armour_ctrl_alt_c.txt",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "03_unique_armour",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Temporalis",
+    "base_type_en": "Silk Robe",
+    "energy_shield": 420,
+    "pseudo_ele_res": 60.0
+  }
+}

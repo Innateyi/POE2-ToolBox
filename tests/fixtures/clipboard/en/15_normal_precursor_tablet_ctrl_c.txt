@@ -1,0 +1,5 @@
+Item Class: Tablet
+Rarity: Magic
+Breach Tablet
+--------
+Item Level: 79

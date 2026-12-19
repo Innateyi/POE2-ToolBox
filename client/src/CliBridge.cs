@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Poe2AllInOne
+{
+    internal sealed class CliRunResult
+    {
+        public int ExitCode;
+        public List<string> NdjsonLines;
+        public string LastEventJson;
+        public string StderrText;
+        public string FullCommandLine;
+    }
+
+    internal sealed class CliBridge : IDisposable
+    {
+        private readonly AppSettings _settings;
+        private readonly ChildProcessJob _job;
+
+        public CliBridge(AppSettings settings)
+        {
+            _settings = settings;
+            _job = new ChildProcessJob();
+        }
+
+        public string PythonExePath
+        {
+            get { return Path.Combine(_settings.RepoRoot, "runtime", "python", "poe_python.exe"); }
+        }
+
+        public string CliScriptPath
+        {
+            get { return Path.Combine(_settings.RepoRoot, "core", "cli.py"); }
+        }
+
+        public Task<CliRunResult> RunAsync(
+            List<string> subCommandArgs,
+            Action<string> onNdjsonLine,
+            bool includeSandboxAndProxy)
+        {
+            return Task.Run(delegate()
+            {
+                return RunSync(subCommandArgs, onNdjsonLine, includeSandboxAndProxy);
+            });
+        }
+
+        public CliRunResult RunSync(
+            List<string> subCommandArgs,
+            Action<string> onNdjsonLine,
+            bool includeSandboxAndProxy)
+        {
+            List<string> args = new List<string>();
+            args.Add(CliScriptPath);
+            if (subCommandArgs != null)
+            {
+                for (int i = 0; i < subCommandArgs.Count; i++)
+                {
+                    args.Add(subCommandArgs[i]);
+                }
+            }
+            if (includeSandboxAndProxy)
+            {
+                if (_settings.IsSandbox)
+                {
+                    args.Add("--cache-root");
+                    args.Add(_settings.CacheRoot);
+                    args.Add("--config-path");
+                    args.Add(_settings.ConfigPath);
+                    if (!HasArg(args, "--filter-dir"))
+                    {
+                        args.Add("--filter-dir");
+                        args.Add(Path.Combine(_settings.CacheRoot, "filters"));
+                    }
+                }
+                else if (!string.IsNullOrEmpty(_settings.ConfigPath) && !HasArg(args, "--config-path"))
+                {
+                    args.Add("--config-path");
+                    args.Add(_settings.ConfigPath);
+                }
+                if (!HasArg(args, "--proxy") && !HasArg(args, "--no-proxy"))
+                {
+                    List<string> pArgs = _settings.GetPythonCliProxyArgs();
+                    for (int i = 0; i < pArgs.Count; i++)
+                    {
+                        args.Add(pArgs[i]);
+                    }
+                }
+            }
+            if (!HasArg(args, "--json"))
+            {
+                args.Add("--json");
+            }
+
+            string argLine = JoinArgs(args);
+            CliRunResult result = new CliRunResult();
+            result.NdjsonLines = new List<string>();
+            result.FullCommandLine = "\"" + PythonExePath + "\" " + argLine;
+
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = PythonExePath;
+            psi.Arguments = argLine;
+            psi.WorkingDirectory = _settings.RepoRoot;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            psi.StandardErrorEncoding = Encoding.UTF8;
+            psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+            psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+
+            string mode = (_settings.ProxyMode ?? "system").Trim().ToLowerInvariant();
+            if (mode == "direct")
+            {
+                psi.EnvironmentVariables["POE2_FORCE_DIRECT"] = "1";
+                psi.EnvironmentVariables.Remove("HTTP_PROXY");
+                psi.EnvironmentVariables.Remove("HTTPS_PROXY");
+                psi.EnvironmentVariables.Remove("POE2_EXPLICIT_PROXY");
+            }
+            else if (mode == "custom" && !string.IsNullOrEmpty(_settings.CustomProxy))
+            {
+                psi.EnvironmentVariables["HTTP_PROXY"] = _settings.CustomProxy.Trim();
+                psi.EnvironmentVariables["HTTPS_PROXY"] = _settings.CustomProxy.Trim();
+                psi.EnvironmentVariables["POE2_EXPLICIT_PROXY"] = "1";
+                psi.EnvironmentVariables.Remove("POE2_FORCE_DIRECT");
+            }
+
+            StringBuilder stderrSb = new StringBuilder();
+            using (Process proc = new Process())
+            {
+                proc.StartInfo = psi;
+                proc.Start();
+                _job.AddProcess(proc);
+
+                Task stderrTask = Task.Run(delegate()
+                {
+                    string s = proc.StandardError.ReadToEnd();
+                    if (!string.IsNullOrEmpty(s)) stderrSb.Append(s);
+                });
+
+                string line;
+                while ((line = proc.StandardOutput.ReadLine()) != null)
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.Length == 0) continue;
+                    result.NdjsonLines.Add(trimmed);
+                    result.LastEventJson = trimmed;
+                    if (onNdjsonLine != null)
+                    {
+                        try { onNdjsonLine(trimmed); } catch { }
+                    }
+                }
+
+                proc.WaitForExit();
+                stderrTask.Wait(3000);
+                result.ExitCode = proc.ExitCode;
+                result.StderrText = stderrSb.ToString();
+            }
+            return result;
+        }
+
+        private static bool HasArg(List<string> args, string flag)
+        {
+            for (int i = 0; i < args.Count; i++)
+            {
+                if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        private static string JoinArgs(List<string> args)
+        {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < args.Count; i++)
+            {
+                if (i > 0) sb.Append(' ');
+                sb.Append(QuoteArg(args[i]));
+            }
+            return sb.ToString();
+        }
+
+        private static string QuoteArg(string a)
+        {
+            if (a == null) return "\"\"";
+            if (a.Length > 0 && a.IndexOf(' ') < 0 && a.IndexOf('"') < 0 && a.IndexOf('\t') < 0)
+            {
+                return a;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.Append('"');
+            int bs = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                char ch = a[i];
+                if (ch == '\\')
+                {
+                    bs++;
+                }
+                else if (ch == '"')
+                {
+                    sb.Append('\\', bs * 2 + 1);
+                    sb.Append('"');
+                    bs = 0;
+                }
+                else
+                {
+                    if (bs > 0) { sb.Append('\\', bs); bs = 0; }
+                    sb.Append(ch);
+                }
+            }
+            if (bs > 0) sb.Append('\\', bs * 2);
+            sb.Append('"');
+            return sb.ToString();
+        }
+
+        public void Dispose()
+        {
+            if (_job != null) _job.Dispose();
+        }
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "source": "synthetic_patch_variant",
+  "derived_from": "11_corrupted_mirrored_breach_ring_ctrl_alt_c.txt",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "11_corrupted_mirrored_breach_ring",
+  "expected": {
+    "rarity": "Rare",
+    "base_type_en": "Breach Ring",
+    "quality": 40,
+    "corrupted": true,
+    "mirrored": true,
+    "is_breach_or_kalandra_ring": true,
+    "pseudo_ele_res": 54.0
+  }
+}

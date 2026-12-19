@@ -1,0 +1,13 @@
+{
+  "source": "synthetic_patch_variant",
+  "derived_from": "07_unique_tablet_ctrl_alt_c.txt",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "07_unique_tablet",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Visions of Paradise",
+    "base_type_en": "Breach Tablet",
+    "is_tablet": true
+  }
+}

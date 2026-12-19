@@ -1,0 +1,21 @@
+{
+  "source": "synthetic",
+  "language": "en",
+  "format": "ctrl_alt_c",
+  "case_id": "09_rare_armour_defences",
+  "expected": {
+    "rarity": "Rare",
+    "base_type_en": "Vaal Cuirass",
+    "armour": 650,
+    "evasion": 420,
+    "energy_shield": 210,
+    "pseudo_ele_res": 120.0,
+    "pseudo_life": 110.0,
+    "expect_stat_ids": [
+      "explicit.stat_3299347043",
+      "explicit.stat_3372524247",
+      "explicit.stat_4220027924",
+      "explicit.stat_1671376347"
+    ]
+  }
+}

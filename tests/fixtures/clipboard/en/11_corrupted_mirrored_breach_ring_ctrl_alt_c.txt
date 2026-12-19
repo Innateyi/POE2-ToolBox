@@ -1,0 +1,15 @@
+Item Class: Rings
+Rarity: Rare
+Vortex Band
+Breach Ring
+--------
+Quality: +40%
+--------
+Item Level: 82
+--------
+{ Suffix Modifier "of the Rainbow" (Tier: 1) }
+18% to all Elemental Resistances (15-20)
+--------
+Corrupted
+--------
+Mirrored

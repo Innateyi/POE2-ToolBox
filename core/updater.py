@@ -61,6 +61,10 @@ _MAX_ZIP_SINGLE_FILE_BYTES = 16 * 1024 * 1024
 _MAX_ZIP_TOTAL_BYTES = 80 * 1024 * 1024
 _ALLOWED_TOP_FILES = {
     "poe2补丁工具箱.bat": "POE2补丁工具箱.bat",
+    "poe2全能助手.exe": "POE2全能助手.exe",
+    "microsoft.web.webview2.core.dll": "Microsoft.Web.WebView2.Core.dll",
+    "microsoft.web.webview2.winforms.dll": "Microsoft.Web.WebView2.WinForms.dll",
+    "webview2loader.dll": "WebView2Loader.dll",
     "version.json": "version.json",
     "readme.md": "README.md",
     "readme_使用说明.txt": "README_使用说明.txt",
@@ -166,8 +170,21 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
             return clean
         return None
 
-    if len(parts) == 3 and parts[0].lower() == "assets" and parts[1].lower() == "rules":
+    if len(parts) == 3 and parts[0].lower() == "assets" and parts[1].lower() in ("rules", "i18n"):
         if low.endswith(".json"):
+            return clean
+        return None
+
+    if len(parts) == 2 and parts[0].lower() == "docs" and low.endswith(".md"):
+        return clean
+
+    if parts[0].lower() == "client" and len(parts) >= 3 and parts[1].lower() == "web":
+        if low.endswith((".html", ".css", ".js", ".json", ".svg", ".png")):
+            return clean
+        return None
+
+    if parts[0].lower() == "extension" and len(parts) >= 3 and parts[1].lower() == "dist":
+        if low.endswith((".json", ".js", ".css", ".html", ".png", ".svg", ".txt", ".md")):
             return clean
         return None
 

@@ -1,0 +1,10 @@
+{
+  "source": "synthetic",
+  "language": "zh_tw",
+  "format": "ctrl_alt_c",
+  "case_id": "16_map_fragment",
+  "expected": {
+    "rarity": "Normal",
+    "base_type_en": "Head of the King"
+  }
+}

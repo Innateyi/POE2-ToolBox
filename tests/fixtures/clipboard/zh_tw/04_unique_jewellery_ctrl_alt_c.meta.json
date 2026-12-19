@@ -1,0 +1,12 @@
+{
+  "source": "synthetic",
+  "language": "zh_tw",
+  "format": "ctrl_alt_c",
+  "case_id": "04_unique_jewellery",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Headhunter",
+    "base_type_en": "Heavy Belt",
+    "pseudo_life": 150.0
+  }
+}

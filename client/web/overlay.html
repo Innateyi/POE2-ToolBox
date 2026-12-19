@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <title>POE2 Overlay</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: transparent !important; overflow: hidden;
+      font-family: "Sarasa UI SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      color: #edf1f8; font-size: 13px;
+    }
+    .panel {
+      margin: 8px; padding: 14px; border-radius: 12px;
+      background: rgba(16, 21, 30, 0.94);
+      border: 1px solid rgba(229, 184, 92, 0.55);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      max-height: calc(100vh - 16px); overflow-y: auto;
+    }
+    [data-theme="light"] .panel {
+      background: rgba(255, 255, 255, 0.95);
+      color: #172030; border-color: rgba(154, 103, 0, 0.55);
+    }
+    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 8px; }
+    .title { font-size: 15px; font-weight: 700; color: #e5b85c; }
+    [data-theme="light"] .title { color: #9a6700; }
+    .btn {
+      padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.08); color: inherit; cursor: pointer; font-size: 12px;
+    }
+    .btn-accent { background: #e5b85c; color: #151820; border-color: #e5b85c; font-weight: 700; }
+    .mod-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; background: rgba(229,184,92,0.22); color: #f5ce7a; font-size: 11px; font-weight: 700; }
+    .num-in { width: 52px; padding: 2px 4px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.22); background: rgba(0,0,0,0.3); color: inherit; font-size: 12px; }
+    .listing { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .muted { opacity: 0.72; font-size: 12px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+<div class="panel" id="rootPanel">
+  <div class="hdr">
+    <span class="title">POE2 全能助手悬浮窗</span>
+    <button class="btn" id="btnClose">ESC 关闭</button>
+  </div>
+  <div id="content">等待触发...</div>
+</div>
+<script>
+(function () {
+  function send(obj) {
+    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(obj);
+  }
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  document.getElementById("btnClose").addEventListener("click", function () { send({ action: "close_overlay" }); });
+  window.addEventListener("keydown", function (e) { if (e.key === "Escape") send({ action: "close_overlay" }); });
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener("message", function (ev) {
+      var msg = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+      if (!msg || msg.type !== "overlay_render") return;
+      document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+      var panel = document.getElementById("rootPanel");
+      if (msg.opacity) panel.style.opacity = String(msg.opacity);
+
+      var mode = msg.mode;
+      var p = msg.payload || {};
+      var box = document.getElementById("content");
+
+      if (mode === "price_check") {
+        var it = p.item || {};
+        var tr = p.trade || {};
+        var html = '<div style="margin-bottom:8px;"><b>' + esc(it.name_cn || it.base_type_cn || it.base_type_en) +
+          '</b> <span class="muted">(' + esc(it.base_type_en) + ' · ' + esc(it.rarity) + ')</span></div>';
+        if (it.total_dps > 0) html += '<div class="muted">总 DPS: <b>' + it.total_dps + '</b> (物理 ' + it.phys_dps + ' / 元素 ' + it.ele_dps + ')</div>';
+        if (it.armour || it.evasion || it.energy_shield) html += '<div class="muted">护甲 ' + it.armour + ' · 闪避 ' + it.evasion + ' · 护盾 ' + it.energy_shield + '</div>';
+        if (tr.local_price) html += '<div style="margin:6px 0;font-size:16px;color:#3fb950;font-weight:700;">本地估价：' + esc(tr.local_price) + ' <span class="muted">(' + esc(tr.source_label) + ')</span></div>';
+        if (tr.warning) html += '<div class="muted" style="color:#f0b429;margin:4px 0;">' + esc(tr.warning) + '</div>';
+
+        var mods = it.mods || [];
+        if (mods.length > 0) {
+          html += '<div style="margin:8px 0;">';
+          mods.forEach(function (m, idx) {
+            var tierBadge = m.tier ? '<span class="tier">T' + m.tier + '</span> ' : '';
+            html += '<div class="mod-row">' +
+              '<input type="checkbox" data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" ' + (m.selected ? 'checked' : '') + ' />' +
+              '<span style="flex:1;">' + tierBadge + esc(m.clean_text) + '</span>' +
+              '<input class="num-in" data-min="' + idx + '" value="' + (m.primary_value > 0 ? Math.floor(m.primary_value * 0.85) : '') + '" placeholder="min" />' +
+              '</div>';
+          });
+          html += '<div class="row" style="margin-top:8px;">' +
+            '<button class="btn btn-accent" id="btnRequery">按勾选词缀重新查价</button>' +
+            '<button class="btn" id="btnOpenTrade">官网打开 (Alt+Q)</button>' +
+            '</div></div>';
+        }
+        var listings = tr.listings || [];
+        if (listings.length > 0) {
+          html += '<div style="margin-top:8px;"><b>实时挂单（前 ' + listings.length + ' 条）：</b>';
+          listings.forEach(function (l) {
+            html += '<div class="listing"><span><b>' + esc(l.amount + " " + l.currency) + '</b> · ' + esc(l.account) + '</span>' +
+              '<button class="btn" data-wh="' + esc(l.whisper) + '">复制密语</button></div>';
+          });
+          html += '</div>';
+        }
+        box.innerHTML = html;
+        var rq = document.getElementById("btnRequery");
+        if (rq) rq.addEventListener("click", function () {
+          var ovs = [];
+          var cbs = box.querySelectorAll("input[data-midx]");
+          for (var i = 0; i < cbs.length; i++) {
+            var idx = cbs[i].getAttribute("data-midx");
+            var minEl = box.querySelector('input[data-min="' + idx + '"]');
+            ovs.push({ id: cbs[i].getAttribute("data-sid"), enabled: cbs[i].checked, min: minEl ? minEl.value : "" });
+          }
+          send({ action: "requery_trade", raw_clipboard: p.raw_clipboard || "", mod_overrides: ovs });
+        });
+        var ot = document.getElementById("btnOpenTrade");
+        if (ot && tr.trade_url) ot.addEventListener("click", function () { send({ action: "open_url", url: tr.trade_url }); });
+        var whs = box.querySelectorAll("button[data-wh]");
+        for (var k = 0; k < whs.length; k++) {
+          whs[k].addEventListener("click", function () { send({ action: "copy_whisper", text: this.getAttribute("data-wh") }); });
+        }
+      } else if (mode === "whisper_bar") {
+        var w = p.whisper || {};
+        var min = Math.floor((p.map_elapsed_sec || 0) / 60);
+        var sec = (p.map_elapsed_sec || 0) % 60;
+        box.innerHTML =
+          '<div><b>交易密语来自 ' + esc(w.player) + '</b> <span class="muted">(' + esc(w.timestamp) + ')</span></div>' +
+          '<div style="margin:4px 0;">求购：<b>' + esc(w.item) + '</b> · 标价 <b>' + esc(w.price) + '</b> ' + esc(w.stash) + '</div>' +
+          '<div class="row" style="margin-top:8px;">' +
+            '<button class="btn btn-accent" id="wInv">邀请</button>' +
+            '<button class="btn" id="wTrd">交易</button>' +
+            '<button class="btn" id="wThk">感谢</button>' +
+            '<button class="btn" id="wSld">已售</button>' +
+            '<span class="muted" style="margin-left:auto;">刷图计时 ' + min + ':' + (sec < 10 ? "0" : "") + sec + '</span>' +
+          '</div>';
+        document.getElementById("wInv").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/invite " + w.player }); });
+        document.getElementById("wTrd").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/tradewith " + w.player }); });
+        document.getElementById("wThk").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " " + (p.thank_you || "t4t, gl!") }); });
+        document.getElementById("wSld").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " sorry, already sold" }); });
+      } else if (mode === "cheat_sheet") {
+        var mps = (p.mappins_rewards || []).slice(0, 40);
+        var html2 = '<div style="margin-bottom:6px;"><b>第 1–6 章永久奖励速查（共 ' + (p.mappins_rewards || []).length + ' 项）</b></div>';
+        mps.forEach(function (r) {
+          html2 += '<div class="listing"><span>' + esc(r.zh_cn || r.en) + '</span><span class="tier">' + esc(r.reward_tag || "") + '</span></div>';
+        });
+        box.innerHTML = html2;
+      } else if (mode === "ledger") {
+        box.innerHTML = '<div><b>连扫记账板：</b>' + (p.total_items || 0) + ' 项 · 总值 <b>' + (p.total_divine || 0) + ' D</b> (' + (p.total_exalted || 0) + ' E)</div>';
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

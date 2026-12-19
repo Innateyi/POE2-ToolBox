@@ -1,0 +1,15 @@
+Item Class: Gloves
+Rarity: Normal
+Blacksteel Gauntlets
+--------
+Quality: +22%
+Armour: 240
+--------
+Sockets: S S
+--------
+Item Level: 82
+--------
+{{ Rune Modifier }}
+12% to Fire Resistance (rune)
+--------
+Unidentified

@@ -1,0 +1,13 @@
+{
+  "source": "synthetic_patch_variant",
+  "derived_from": "06_unique_flask_ctrl_alt_c.txt",
+  "language": "zh_cn",
+  "format": "ctrl_alt_c",
+  "case_id": "06_unique_flask",
+  "expected": {
+    "rarity": "Unique",
+    "name_en": "Melting Maelstrom",
+    "base_type_en": "Ultimate Mana Flask",
+    "quality": 20
+  }
+}

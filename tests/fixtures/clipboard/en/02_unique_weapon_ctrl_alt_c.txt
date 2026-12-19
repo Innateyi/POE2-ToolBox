@@ -1,0 +1,12 @@
+Item Class: Bows
+Rarity: Unique
+Widowhail
+Crude Bow
+--------
+Physical Damage: 12-24
+Attacks per Second: 1.25
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Unique" (Tier: 1) }
+120% increased Physical Damage (100-150)
