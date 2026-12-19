@@ -46,8 +46,8 @@
 | **5 档** | `AA_5_终局打宝.filter` | 猎首/高亢奋大后期 | 防刷屏极致收紧，仅留高阶通货、5C+ 与 Lv20 宝石、T15 特殊图–T16、全传奇石板、83+ 试炼币、82+ 顶底与 T0/T1 大货 |
 
 ### 3. 轻量原生桌面客户端 `POE2全能助手.exe`（`client/`）
-- **极简架构与低内存待机**：纯 .NET Framework 4.8（C# 5.0，`csc.exe` 离线 0 警告编译，134 KB）+ 本地化 WebView2 + 原生 HTML/CSS/JS 双主题 UI；**关闭主窗到托盘时立即 `Dispose` WebView2，托盘待机工作集仅 ~3.1 MB 且 0 残留 `msedgewebview2.exe`**；所有重任务经 `core/cli.py --json` NDJSON 子进程执行并纳入 Win32 Job Object（`KILL_ON_JOB_CLOSE`）。保留 `POE2补丁工具箱.bat` 作为命令行保底入口。
-- **7 大导航分区**：概览与一键同步（含补丁失效/24h 过期提醒）、查价与剪贴板连扫记账板、双字体补丁与三项物价开关、5 档过滤与 151 项音效（5 源筛选/HTML5 试听/拖拽替换/单条恢复/SHA 自改标记）、浏览器扩展中心（探测已安装浏览器 + 3 步加载引导 + 同步词库）、备份恢复与大更新审计、网络代理/热键冲突检测/OCR 诊断/一键导出脱敏诊断包与首次运行向导。
+- **纯安装版架构与低内存待机**：纯 .NET Framework 4.8（C# 5.0，`csc.exe` 离线 0 警告编译，内置 9 帧多尺寸 Win32 应用图标）+ 本地化 WebView2 + 原生 HTML/CSS/JS 双主题 UI；程序安装目录严格只读（默认 `E:\Program Files\POE2-ToolBox`，无 E 盘自动回退 `{autopf}\POE2-ToolBox`），全部用户配置/缓存/首次基线备份/日志隔离存放在 `%LOCALAPPDATA%\POE2-ToolBox\`；**关闭主窗或隐藏悬浮窗后立即回收 `msedgewebview2.exe`，托盘待机工作集 ≤ 30 MB 且 0 残留**；所有重任务经 `core/cli.py --json` NDJSON 子进程执行并纳入 Win32 Job Object（`KILL_ON_JOB_CLOSE`）。保留 `POE2补丁工具箱.bat` 作为命令行保底入口。
+- **8 大导航分区与官方风图标库**：概览与一键同步（含补丁失效/24h 过期提醒、官方通货图标汇率卡）、查价与剪贴板连扫记账板、找货工作台（本地 620+ 行情快照翻查 + 一键生成 trade2 精确搜索链接）、双字体补丁与三项物价开关、5 档过滤（vivid 鲜艳高亮 v4.0 默认 + velvet 经典丝绒）与 151 项四源音效（5 源筛选/HTML5 试听/拖拽替换/单条恢复/SHA 自改标记）、浏览器扩展中心（探测已安装浏览器 + 3 步加载引导 + 8 站点开关 + 同步词库）、备份恢复与大更新审计、网络代理/热键冲突检测/OCR 诊断/一键导出脱敏诊断包与首次运行向导。`assets/icons/` 集成 103 枚官方风 PoE2/Atlas `.webp` 图标（SVG 仅用于导航栏与纯 UI 控件），全站 0 破图。
 - **三语查价器与游戏内辅助**：
   - 仅在 `PathOfExile*.exe` 前台时激活热键（支持 PoE Overlay II 默认与 EE2 一键预设）；遵守 GGG "一次按键 = 一个服务器动作"规则；
   - 查价优先发送 `Ctrl+Alt+C`（失败回退 `Ctrl+C`）并还原原剪贴板，自动剥离全部工具箱标注，解析简/繁/英物品、计算物理/元素/总 DPS、护甲/闪避/护盾、伪词缀与 T 级徽章并生成 trade2 查询体；
@@ -68,10 +68,10 @@
 
 ```text
 POE2全能补丁工具箱/
-├── POE2全能助手.exe                # 轻量原生桌面客户端主入口（134 KB，依赖同目录 3 个 WebView2 DLL）
+├── POE2全能助手.exe                # 轻量原生桌面客户端主入口（含 9 帧多尺寸图标，依赖同目录 3 个 WebView2 DLL）
 ├── Microsoft.Web.WebView2.*.dll    # 本地化 WebView2 托管运行时 DLL + WebView2Loader.dll
 ├── POE2补丁工具箱.bat              # 命令行保底入口（UTF-8，支持自更新安全重载）
-├── version.json                    # 版本号（2.0.0.20261219.1）、仓库配置与更新摘要
+├── version.json                    # 版本号（3.0.0）、仓库配置与更新摘要
 ├── README.md / README_使用说明.txt # 完整文档与离线纯文本速查
 ├── docs/
 │   └── cli_protocol.md             # CLI NDJSON 协议规范（桌面客户端唯一后端接口）
@@ -85,27 +85,29 @@ POE2全能补丁工具箱/
 ├── client/                         # M2 桌面客户端工程（C# 5.0 + 原生 Web UI + 离线构建与单测）
 │   ├── build.ps1                   # csc.exe 离线构建脚本（/warnaserror+）
 │   ├── lib/                        # 本地化固定版本 WebView2 SDK（1.0.4402.50，SHA256 锁定）
-│   ├── src/                        # 12 份 C# 5.0 源码（托盘/悬浮窗/热键/三语查价/限流/Client.txt/OCR）
+│   ├── src/                        # 13 份 C# 5.0 源码（托盘/悬浮窗/热键/三语查价/限流/Client.txt/OCR）
 │   ├── web/                        # 4 份原生双主题 Web UI（index.html/styles.css/app.js/overlay.html）
-│   └── tests/                      # C# 客户端自动化单测（覆盖 112 份三语剪贴板夹具）
+│   └── tests/                      # C# 客户端自动化单测（18 项，覆盖 112 份三语剪贴板夹具与全量 IPC 契约）
 ├── extension/                      # M3 合体 MV3 浏览器扩展工程（MIT PoeXD + 统一翻译单引擎）
 │   ├── LICENSE / NOTICE.md         # MIT 许可与第三方来源/权限审计说明
-│   ├── scripts/build-dist.mjs      # 一键构建 MV3 至 extension/dist/ 并执行 0 崩溃门禁扫描
+│   ├── scripts/build-dist.mjs      # 一键构建 MV3 至 extension/dist/ 并执行 0 崩溃 + WAR 闭环门禁扫描
 │   ├── src/i18n/                   # 统一翻译内核、trade2 中文搜索助手、poe.ninja 增强器
-│   ├── entrypoints/                # unified-i18n 内容脚本、background 词库缓存、options 选项页
-│   ├── tests/                      # Vitest 门禁测试（51 项断言：MV3/防崩/5份书签/4站点翻译）
-│   └── dist/                       # 已构建可直接在 Chrome/Edge 加载的 MV3 扩展包（含 data/ 词库）
+│   ├── entrypoints/                # unified-i18n 内容脚本、typed background 词库缓存、8 站点 options 选项页
+│   ├── tests/                      # Vitest 门禁测试（453 套件全通过：MV3/防崩/5份书签/8站点翻译/WAR闭环）
+│   └── dist/                       # 已构建可直接在 Chrome/Edge 加载的 MV3 扩展包（含 2.5MB 轻量运行词库）
 ├── assets/
+│   ├── icons/                      # 103 枚官方风 PoE2/Atlas .webp 游戏图标 + 33 枚导航/UI SVG + icon_manifest.json
 │   ├── i18n/                       # poe2_trilingual_dict.json (9.20 MB) + JSON Schema
 │   ├── rules/                      # 跨版本汉化/地图钉/CSD 规则库
-│   ├── filter/                     # filter_config.json / sound_manifest.json / docs/ / 151 项 AA音效/
+│   ├── filter/                     # filter_config.json (4.0-vivid/velvet) / sound_manifest.json / 151 项 AA音效/
 │   └── fonts/                      # 更纱黑体 UI 简体双字重
 ├── patches/
 │   ├── 1.0.0c/                     # 1219 融合安全版（更纱黑体，20 项校验）
 │   └── 1.0.0c_original/            # 1219 融合安全版（原版字体，18 项校验）
+├── installer/                      # Inno Setup 6 纯安装版工程（默认 E:\Program Files\POE2-ToolBox + 简体中文向导）
 ├── tests/
-│   ├── run_unit_tests.py           # M1 单元测试套件（16 项）
-│   ├── run_sandbox_tests.py        # M1 沙箱全流程验收套件（10 项，零触碰真实游戏）
+│   ├── run_unit_tests.py           # M1 单元测试套件（19 项）
+│   ├── run_sandbox_tests.py        # M1 沙箱全流程验收套件（10 项，零触碰真实游戏与真实 %LOCALAPPDATA%）
 │   ├── generate_clipboard_fixtures.py # 112 份三语双格式剪贴板样本生成器
 │   └── fixtures/clipboard/         # en / zh_tw / zh_cn 112 份真实词典驱动测试夹具
 ├── backups/ / cache/ / reports/    # 运行期备份、生成过滤器与审计/进度报告

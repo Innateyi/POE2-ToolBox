@@ -70,7 +70,8 @@ Name: "autostart"; Description: "{cm:AutoStartTask}"; GroupDescription: "{cm:Opt
 
 [Files]
 ; 仅打入 build_installer.ps1 按白名单组装并自检过的 payload（绝不含 backups/cache/reports/tests/源码/node_modules/__pycache__）
-Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
+; 不加 solidbreak，充分发挥 SolidCompression=yes 跨目录去重压缩（如双份三语词典与 JSON 资产）
+Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"
@@ -142,7 +143,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
 begin
-  if CurUninstallStep = usPostUninstall then
+  if (CurUninstallStep = usPostUninstall) and (not UninstallSilent) then
   begin
     DataDir := ExpandConstant('{localappdata}\POE2-ToolBox');
     if DirExists(DataDir) then

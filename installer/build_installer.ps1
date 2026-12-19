@@ -157,6 +157,13 @@ if (-not $SkipPayloadRebuild) {
     $totalCopied += Copy-TreeFiltered -SourceDir (Join-Path $RepoRoot 'docs')        -DestDir (Join-Path $PayloadDir 'docs')        -ExcludeDirs @('__pycache__') -ExcludeFiles @('*.pyc')
     $totalCopied += Copy-TreeFiltered -SourceDir (Join-Path $RepoRoot 'core')        -DestDir (Join-Path $PayloadDir 'core')        -ExcludeDirs @('__pycache__') -ExcludeFiles @('*.pyc')
     $totalCopied += Copy-TreeFiltered -SourceDir (Join-Path $RepoRoot 'client\web')  -DestDir (Join-Path $PayloadDir 'client\web')
+    foreach ($ci in @('client\app_icon.ico', 'client\app_icon_256.png')) {
+        $srcCi = Join-Path $RepoRoot $ci
+        if (Test-Path -LiteralPath $srcCi -PathType Leaf) {
+            Copy-Item -LiteralPath $srcCi -Destination (Join-Path $PayloadDir $ci) -Force
+            $totalCopied++
+        }
+    }
     $totalCopied += Copy-TreeFiltered -SourceDir (Join-Path $RepoRoot 'assets')      -DestDir (Join-Path $PayloadDir 'assets')      -ExcludeDirs @('__pycache__') -ExcludeFiles @('*.pyc')
     $totalCopied += Copy-TreeFiltered -SourceDir (Join-Path $RepoRoot 'patches')     -DestDir (Join-Path $PayloadDir 'patches')     -ExcludeDirs @('__pycache__') -ExcludeFiles @('*.pyc')
     $totalCopied += Copy-TreeFiltered -SourceDir (Join-Path $RepoRoot 'extension\dist') -DestDir (Join-Path $PayloadDir 'extension\dist') -ExcludeDirs @('__pycache__') -ExcludeFiles @('*.pyc')
@@ -190,9 +197,14 @@ $RequiredFiles = @(
     'client\web\overlay.html',
     'client\web\app.js',
     'client\web\styles.css',
+    'client\app_icon.ico',
+    'client\app_icon_256.png',
     'extension\dist\manifest.json',
+    'extension\dist\data\poe2_runtime_i18n.json',
+    'extension\dist\data\poe2_trilingual_dict.json',
     'assets\icons\icon_manifest.json',
     'assets\icons\brand\logo.svg',
+    'assets\icons\game\poe2-divine.webp',
     'assets\filter\filter_config.json',
     'assets\filter\sound_manifest.json',
     'assets\filter\price_snapshot.json',
@@ -217,20 +229,25 @@ $SfxDir = Join-Path $PayloadDir 'assets\filter\AA音效'
 $sfxFiles = @(Get-ChildItem -LiteralPath $SfxDir -Filter '*.mp3' -File -ErrorAction SilentlyContinue)
 if ($sfxFiles.Count -ne 151) { $errors.Add("AA音效 数量=$($sfxFiles.Count)（期望 151）") }
 
-# extension manifest
+# extension manifest (MV3 + runtime i18n WAR + zero unrelated domains)
 $ExtManifest = Join-Path $PayloadDir 'extension\dist\manifest.json'
 if (Test-Path -LiteralPath $ExtManifest) {
     try {
-        $m = [System.IO.File]::ReadAllText($ExtManifest, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $rawM = [System.IO.File]::ReadAllText($ExtManifest, [System.Text.Encoding]::UTF8)
+        $m = $rawM | ConvertFrom-Json
         if (-not $m.manifest_version) { $errors.Add('extension/dist/manifest.json 缺少 manifest_version') }
+        if ($rawM -notmatch 'poe2_runtime_i18n\.json') { $errors.Add('extension/dist/manifest.json 缺少 data/poe2_runtime_i18n.json web_accessible_resources') }
+        if ($rawM -match 'qq\.com|kakaogames\.com') { $errors.Add('extension/dist/manifest.json 残留无关域名(qq/kakaogames)') }
     } catch { $errors.Add("extension/dist/manifest.json 解析失败: $($_.Exception.Message)") }
 }
 
-# icons library
+# icons library (official PoE2/Atlas .webp game icons + monochrome nav/ui SVGs)
 $IconsDir = Join-Path $PayloadDir 'assets\icons'
 if (Test-Path -LiteralPath $IconsDir) {
     $svgCount = @(Get-ChildItem -LiteralPath $IconsDir -Recurse -Filter '*.svg' -File).Count
-    if ($svgCount -lt 70) { $errors.Add("图标库 SVG 数量过少: $svgCount") }
+    $webpCount = @(Get-ChildItem -LiteralPath $IconsDir -Recurse -Filter '*.webp' -File).Count
+    if ($svgCount -lt 30) { $errors.Add("图标库导航/控件 SVG 数量过少: $svgCount") }
+    if ($webpCount -lt 90) { $errors.Add("图标库官方游戏 .webp 数量过少: $webpCount（期望 >= 90）") }
 }
 
 # dual-font patch baselines (non-empty binaries)
