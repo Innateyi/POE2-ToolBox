@@ -1,0 +1,3 @@
+#!/bin/sh
+# 由 scripts/install-git-hooks.ts 透過 core.hooksPath 啟用（pnpm install 時自動執行）
+exec node scripts/check-file-size.ts --staged

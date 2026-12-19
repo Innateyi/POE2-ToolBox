@@ -1,0 +1,1655 @@
+{
+  "result": [
+    {
+      "id": "987d618545eb6ae8d782c6eef79fe02465b5237cc92213e7dbd82f912e44b40e",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-08T08:01:57Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 2,
+          "y": 4
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 4343,
+        "account": {
+          "name": "E2ESeller#1000",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnRTdHIwMSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/84fb41f219/BootsIntStr01.png",
+        "league": "Standard",
+        "id": "987d618545eb6ae8d782c6eef79fe02465b5237cc92213e7dbd82f912e44b40e",
+        "name": "",
+        "typeLine": "Infused Faithful Leggings of the Goliath",
+        "baseType": "Faithful Leggings",
+        "rarity": "Magic",
+        "ilvl": 68,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Boots",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Armour]",
+            "values": [["213", 1]],
+            "displayMode": 0,
+            "type": 16
+          },
+          {
+            "name": "[EnergyShield|Energy Shield]",
+            "values": [["59", 1]],
+            "displayMode": 0,
+            "type": 18
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["65", 0]],
+            "displayMode": 0,
+            "type": 62
+          },
+          {
+            "name": "[Strength|Str]",
+            "values": [["47", 0]],
+            "displayMode": 1,
+            "type": 63
+          },
+          {
+            "name": "[Intelligence|Int]",
+            "values": [["47", 0]],
+            "displayMode": 1,
+            "type": 65
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "59% increased [Armour|Armour] and [EnergyShield|Energy Shield]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3321629045",
+            "mods": [
+              {
+                "name": "Infused",
+                "tier": "P4",
+                "level": 46,
+                "magnitudes": [
+                  {
+                    "min": "56",
+                    "max": "67"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+25 to [Strength|Strength]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_4080418644",
+            "mods": [
+              {
+                "name": "of the Goliath",
+                "tier": "S3",
+                "level": 55,
+                "magnitudes": [
+                  {
+                    "min": "25",
+                    "max": "27"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "frameType": 1,
+        "frameTypeId": "Magic",
+        "extended": {
+          "ar": 256,
+          "ar_aug": true,
+          "es": 71,
+          "es_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_3321629045", [0]],
+              ["explicit.stat_4080418644", [1]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "91f1b4ade015ae35fffb65e410e379eb698193dbdcdcd352e10f0fbb66c9de33",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-23T16:28:30Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 10,
+          "y": 0
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 6199,
+        "account": {
+          "name": "E2ESeller#1001",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL1VuaXF1ZXMvQ29yb25hT2ZUaGVSZWRTdW4iLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/d3f55492a9/CoronaOfTheRedSun.png",
+        "league": "Standard",
+        "id": "91f1b4ade015ae35fffb65e410e379eb698193dbdcdcd352e10f0fbb66c9de33",
+        "mutated": true,
+        "sockets": [
+          {
+            "group": 0,
+            "type": "rune"
+          }
+        ],
+        "name": "Corona of the Red Sun",
+        "typeLine": "Warrior Greathelm",
+        "baseType": "Warrior Greathelm",
+        "rarity": "Unique",
+        "ilvl": 80,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Vaal Helmet",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Armour]",
+            "values": [["191", 0]],
+            "displayMode": 0,
+            "type": 16
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["36", 0]],
+            "displayMode": 0,
+            "type": 62
+          },
+          {
+            "name": "[Strength|Str]",
+            "values": [["52", 0]],
+            "displayMode": 1,
+            "type": 63
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "+102 to [Accuracy|Accuracy] Rating",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_803737631",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "100",
+                    "max": "150"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+66 to maximum Life",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3299347043",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "60",
+                    "max": "80"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+24% to [Resistances|Fire Resistance]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3372524247",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "20",
+                    "max": "25"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "25% increased [LightRadius|Light Radius]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1263695895",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "25",
+                    "max": "25"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "[LifeLeech|Leeching Life] from your [Hit|Hits] causes Allies in your [Presence] to also Leech the [LeechSameAmount|same amount] of Life",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3605721598",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "1",
+                    "max": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": [
+          "Only the High Priests could enact the sacrifices,\r",
+          "but all who witnessed shared in exultation."
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "socketedItems": [],
+        "extended": {
+          "ar": 229,
+          "ar_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_803737631", [1]],
+              ["explicit.stat_3299347043", [0]],
+              ["explicit.stat_3372524247", [4]],
+              ["explicit.stat_1263695895", [2]],
+              ["explicit.stat_3605721598", [3]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "4b3ed96ed2ef6669b000b3191645dde6549932f97bfe815237ec9023f427bfaf",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-22T03:21:07Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 10,
+          "y": 6
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 14119,
+        "account": {
+          "name": "E2ESeller#1002",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNEZXhJbnQwMyIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f36ea8ace2/BootsDexInt03.png",
+        "league": "Standard",
+        "id": "4b3ed96ed2ef6669b000b3191645dde6549932f97bfe815237ec9023f427bfaf",
+        "name": "Entropy Pace",
+        "typeLine": "Treerunner Shoes",
+        "baseType": "Treerunner Shoes",
+        "rarity": "Rare",
+        "ilvl": 77,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Boots",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Evasion|Evasion Rating]",
+            "values": [["153", 1]],
+            "displayMode": 0,
+            "type": 17
+          },
+          {
+            "name": "[EnergyShield|Energy Shield]",
+            "values": [["47", 1]],
+            "displayMode": 0,
+            "type": 18
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["59", 0]],
+            "displayMode": 0,
+            "type": 62
+          },
+          {
+            "name": "[Dexterity|Dex]",
+            "values": [["44", 0]],
+            "displayMode": 1,
+            "type": 64
+          },
+          {
+            "name": "[Intelligence|Int]",
+            "values": [["44", 0]],
+            "displayMode": 1,
+            "type": 65
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "38% increased [Evasion] and [EnergyShield|Energy Shield]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1999113824",
+            "mods": [
+              {
+                "name": "Mentalist's",
+                "tier": "P2",
+                "level": 63,
+                "magnitudes": [
+                  {
+                    "min": "33",
+                    "max": "38"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "15% increased [ItemRarity|Rarity of Items] found",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3917489142",
+            "mods": [
+              {
+                "name": "of Archaeology",
+                "tier": "S1",
+                "level": 40,
+                "magnitudes": [
+                  {
+                    "min": "15",
+                    "max": "18"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+15% to [Resistances|Chaos Resistance]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_2923486259",
+            "mods": [
+              {
+                "name": "of Eviction",
+                "tier": "S4",
+                "level": 44,
+                "magnitudes": [
+                  {
+                    "min": "12",
+                    "max": "15"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+282 to [StunThreshold|Stun Threshold]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_915769802",
+            "mods": [
+              {
+                "name": "of Corundum Skin",
+                "tier": "S3",
+                "level": 63,
+                "magnitudes": [
+                  {
+                    "min": "207",
+                    "max": "253"
+                  }
+                ]
+              },
+              {
+                "name": "Mentalist's",
+                "tier": "P2",
+                "level": 63,
+                "magnitudes": [
+                  {
+                    "min": "64",
+                    "max": "94"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "extended": {
+          "ev": 184,
+          "ev_aug": true,
+          "es": 56,
+          "es_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_1999113824", [2]],
+              ["explicit.stat_3917489142", [3]],
+              ["explicit.stat_2923486259", [1]],
+              ["explicit.stat_915769802", [0, 2]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "70cc78ab97171737e02d66e3302ca4ce01ed5a9e19a48050f2b9547c6538ce16",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-22T19:43:00Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 2,
+          "y": 1
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 5572,
+        "account": {
+          "name": "E2ESeller#1003",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 3,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0JyaXNrd3JhcCIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/218fe84d16/Briskwrap.png",
+        "league": "Standard",
+        "id": "70cc78ab97171737e02d66e3302ca4ce01ed5a9e19a48050f2b9547c6538ce16",
+        "name": "Briskwrap",
+        "typeLine": "Rhoahide Coat",
+        "baseType": "Rhoahide Coat",
+        "rarity": "Unique",
+        "ilvl": 67,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Ezomyte Body Armour",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Evasion|Evasion Rating]",
+            "values": [["294", 1]],
+            "displayMode": 0,
+            "type": 17
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["22", 0]],
+            "displayMode": 0,
+            "type": 62
+          },
+          {
+            "name": "[Dexterity|Dex]",
+            "values": [["37", 0]],
+            "displayMode": 1,
+            "type": 64
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "75% increased [Evasion|Evasion] Rating",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_124859000",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "60",
+                    "max": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "49% increased [Flask] Life Recovery rate",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_51994685",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "40",
+                    "max": "60"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "59% increased [Flask] Mana Recovery rate",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1412217137",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "40",
+                    "max": "60"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+22 to [Dexterity|Dexterity]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3261801346",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "20",
+                    "max": "30"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+30% to [Resistances|Cold Resistance]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_4220027924",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "20",
+                    "max": "30"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Gain [Deflect|Deflection Rating] equal to 28% of [Evasion|Evasion Rating]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3033371881",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "20",
+                    "max": "30"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": [
+          "\"I carry neither food nor drink. I rely on the charity\r",
+          "of my fellow wayfarers. Dead men are generous men.\"\r",
+          "- Taruk of the Wildmen"
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "extended": {
+          "ev": 353,
+          "ev_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_124859000", [0]],
+              ["explicit.stat_51994685", [1]],
+              ["explicit.stat_1412217137", [2]],
+              ["explicit.stat_3261801346", [3]],
+              ["explicit.stat_4220027924", [4]],
+              ["explicit.stat_3033371881", [5]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fcadd51213420538b4d9d7c27d163c0a91f2284c1e2eabc13bb83580d278067a",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-21T23:03:27Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 6,
+          "y": 2
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 4961,
+        "account": {
+          "name": "E2ESeller#1004",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvT2ZmaGFuZC9TaGllbGRzL1VuaXF1ZXMvUm9uZGVsRGVFem8iLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b6a73e250/RondelDeEzo.png",
+        "league": "Standard",
+        "id": "fcadd51213420538b4d9d7c27d163c0a91f2284c1e2eabc13bb83580d278067a",
+        "sockets": [],
+        "name": "Rondel de Ezo",
+        "typeLine": "Plated Buckler",
+        "baseType": "Plated Buckler",
+        "rarity": "Unique",
+        "ilvl": 72,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Ezomyte [Buckler]",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[Block] chance",
+            "values": [["20%", 0]],
+            "displayMode": 0,
+            "type": 15
+          },
+          {
+            "name": "[Evasion|Evasion Rating]",
+            "values": [["47", 1]],
+            "displayMode": 0,
+            "type": 17
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["11", 0]],
+            "displayMode": 0,
+            "type": 62
+          },
+          {
+            "name": "[Dexterity|Dex]",
+            "values": [["18", 0]],
+            "displayMode": 1,
+            "type": 64
+          }
+        ],
+        "grantedSkills": [
+          {
+            "name": "Grants Skill",
+            "values": [["Parry", 25]],
+            "displayMode": 0,
+            "icon": "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1NraWxsSWNvbnMvSHVudHJlc3NCdWNrbGVyUGFycnkiLCJyZWFsbSI6InBvZTIifV0/9931e012bd/HuntressBucklerParry.png",
+            "domain": "skill",
+            "hash": "stat.skill.parry"
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "51% increased [Evasion|Evasion] Rating",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_124859000",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "50",
+                    "max": "150"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+11 to [Dexterity|Dexterity]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3261801346",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "10",
+                    "max": "20"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "5 Life Regeneration per second",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3325883026",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "5",
+                    "max": "5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "100% increased [Block] chance against [Projectile|Projectiles]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3583542124",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "100",
+                    "max": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "[Curse] Enemies with [Enfeeble] on [Block]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3830953767",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "100",
+                    "max": "100"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": [
+          "\"Resist for long enough, and your oppressor\r",
+          "will lose his will. Then, you've won.\""
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "socketedItems": [
+          {
+            "realm": "poe2",
+            "verified": true,
+            "w": 1,
+            "h": 1,
+            "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvQmxhbmtHZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/250ec3ed08/BlankGem.png",
+            "support": false,
+            "league": "Forbidden Rites",
+            "gemSockets": ["W", "W", "W", "W"],
+            "sockets": [
+              {
+                "group": 0,
+                "type": "gem"
+              },
+              {
+                "group": 1,
+                "type": "gem"
+              },
+              {
+                "group": 2,
+                "type": "gem"
+              },
+              {
+                "group": 3,
+                "type": "gem"
+              }
+            ],
+            "name": "",
+            "typeLine": "Parry",
+            "baseType": "Parry",
+            "ilvl": 0,
+            "identified": true,
+            "properties": [
+              {
+                "name": "[Attack], [Melee], [Physical], [DurationSkill|Duration], [Channelling]",
+                "values": [],
+                "displayMode": 0
+              },
+              {
+                "name": "Cost",
+                "values": [["0 Mana, 0 Mana per second", 0]],
+                "displayMode": 0
+              },
+              {
+                "name": "Attack Time",
+                "values": [["0.75s", 0]],
+                "displayMode": 0
+              },
+              {
+                "name": "[Critical|Critical Hit] Chance",
+                "values": [["5.00%", 0]],
+                "displayMode": 0
+              },
+              {
+                "name": "Attack Damage",
+                "values": [["65%", 0]],
+                "displayMode": 0
+              }
+            ],
+            "weaponRequirements": [
+              {
+                "name": "",
+                "values": [["[Buckler]", 0]],
+                "displayMode": 0,
+                "type": 96
+              }
+            ],
+            "secDescrText": "Ready your [Buckler] to parry the next [Hit] you would take, [Block|Blocking] the [Hit] and retaliating with a quick sweep that leaves enemies off balance, causing them to take massively increased [Attack] damage for a short duration. Parrying causes you to accumulate [HeavyStunPlayer|Heavy Stun] buildup. You cannot [Evasion|Evade] a [Hit] you could parry, but [Evasion] instead grants an equal chance to avoid this [HeavyStunPlayer|Heavy Stun] buildup.",
+            "gemTabs": [
+              {
+                "name": "Parry",
+                "pages": [
+                  {
+                    "stats": [
+                      "Can't be [Evasion|Evaded]",
+                      "400% more [Stun] buildup",
+                      "Can [Block] [Hit|Damage] from enemies within 1 metre",
+                      "Can [Block] [Projectile] [Hit|Damage] from enemies within 1.5 metres",
+                      "[ParriedDebuff|Parried Debuff] makes targets take 50% more [Attack] Damage",
+                      "[ParriedDebuff|Parried] [Debuff] duration is 2 seconds",
+                      "3 to 4 Added [Physical] Damage per 5 [Evasion|Evasion Rating] on [Buckler]"
+                    ],
+                    "skillName": "Parry"
+                  }
+                ]
+              }
+            ],
+            "gemSkill": "https://web.poecdn.com/gen/image/WzIxLDE0LHsiayI6IjJEQXJ0L1NraWxsSWNvbnMvSHVudHJlc3NCdWNrbGVyUGFycnkiLCJyZWFsbSI6InBvZTIifV0/9931e012bd/HuntressBucklerParry.png",
+            "descrText": "Skills can be managed in the Skills Panel.",
+            "frameType": 4,
+            "frameTypeId": "Gem",
+            "socketedItems": []
+          }
+        ],
+        "extended": {
+          "ev": 56,
+          "ev_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_124859000", [0]],
+              ["explicit.stat_3261801346", [1]],
+              ["explicit.stat_3325883026", [4]],
+              ["explicit.stat_3583542124", [3]],
+              ["explicit.stat_3830953767", [2]]
+            ],
+            "skill": [["skill.parry", null]]
+          }
+        }
+      }
+    },
+    {
+      "id": "85051233d65820b4b9dd5d6bb325106d29e77b1e1aad8052fe51716ba4a7b7be",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-05T13:52:28Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 4,
+          "y": 4
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 916,
+        "account": {
+          "name": "E2ESeller#1005",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQmVsdHMvQmFzZXR5cGVzL0JlbHQwMyIsInciOjIsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3dcd330357/Belt03.png",
+        "league": "Standard",
+        "id": "85051233d65820b4b9dd5d6bb325106d29e77b1e1aad8052fe51716ba4a7b7be",
+        "name": "",
+        "typeLine": "Wide Belt of Temperance",
+        "baseType": "Wide Belt",
+        "rarity": "Magic",
+        "ilvl": 50,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Belt",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["26", 0]],
+            "displayMode": 0,
+            "type": 62
+          }
+        ],
+        "implicitMods": [
+          {
+            "description": "Has 1 [Charm] Slot",
+            "domain": "implicit",
+            "hash": "stat.implicit.stat_1416292992",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "1",
+                    "max": "2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "30% increased [Flask|Flask] Charges gained",
+            "domain": "implicit",
+            "hash": "stat.implicit.stat_1836676211",
+            "mods": [
+              {
+                "level": 18,
+                "magnitudes": [
+                  {
+                    "min": "20",
+                    "max": "30"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "16% reduced [Charm] Charges used",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1570770415",
+            "mods": [
+              {
+                "name": "of Temperance",
+                "tier": "S4",
+                "level": 33,
+                "magnitudes": [
+                  {
+                    "min": "16",
+                    "max": "14"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "frameType": 1,
+        "frameTypeId": "Magic",
+        "extended": {
+          "hashes": {
+            "explicit": [["explicit.stat_1570770415", [0]]],
+            "implicit": [
+              ["implicit.stat_1416292992", [1]],
+              ["implicit.stat_1836676211", [0]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ae487efdd5cabadc12b5d962f33b5d5384d31c647e0d3a40fca967ce8c3bdd63",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-22T12:42:14Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 2,
+          "y": 5
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 1,
+          "currency": "regal"
+        },
+        "fee": 10872,
+        "account": {
+          "name": "E2ESeller#1004",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 2,
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNJbnQwMiIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/8a97a69384/BootsInt02.png",
+        "league": "Standard",
+        "id": "ae487efdd5cabadc12b5d962f33b5d5384d31c647e0d3a40fca967ce8c3bdd63",
+        "name": "Plague Track",
+        "typeLine": "Bound Sandals",
+        "baseType": "Bound Sandals",
+        "rarity": "Rare",
+        "ilvl": 67,
+        "identified": true,
+        "note": "~b/o 1 regal",
+        "properties": [
+          {
+            "name": "Boots",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "[EnergyShield|Energy Shield]",
+            "values": [["82", 1]],
+            "displayMode": 0,
+            "type": 18
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["65", 0]],
+            "displayMode": 0,
+            "type": 62
+          },
+          {
+            "name": "[Intelligence|Int]",
+            "values": [["86", 0]],
+            "displayMode": 1,
+            "type": 65
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "21% increased [EnergyShield|Energy Shield]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_4015621042",
+            "mods": [
+              {
+                "name": "Boggart's",
+                "tier": "P4",
+                "level": 38,
+                "magnitudes": [
+                  {
+                    "min": "21",
+                    "max": "26"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+122 to maximum Life",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3299347043",
+            "mods": [
+              {
+                "name": "Athlete's",
+                "tier": "P1",
+                "level": 60,
+                "magnitudes": [
+                  {
+                    "min": "120",
+                    "max": "149"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "17% increased [ESRechargeRate|Energy Shield Recharge Rate]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_2339757871",
+            "mods": [
+              {
+                "name": "of Buffering",
+                "tier": "S1",
+                "level": 48,
+                "magnitudes": [
+                  {
+                    "min": "16",
+                    "max": "19"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+36 to [StunThreshold|Stun Threshold]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_915769802",
+            "mods": [
+              {
+                "name": "Boggart's",
+                "tier": "P4",
+                "level": 38,
+                "magnitudes": [
+                  {
+                    "min": "25",
+                    "max": "40"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "extended": {
+          "es": 99,
+          "es_aug": true,
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_4015621042", [2]],
+              ["explicit.stat_3299347043", [1]],
+              ["explicit.stat_2339757871", [0]],
+              ["explicit.stat_915769802", [2]]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c820d504be7018ff23b7203f7d878f1f53b8bf143a1efe75e4683eef023024a3",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-10T18:05:10Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 10,
+          "y": 11
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 2000,
+          "currency": "exalted"
+        },
+        "fee": 17900,
+        "account": {
+          "name": "E2ESeller#2000",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 1,
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9Ub2tlbk9mUGFzc2FnZTA1IiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ccd3997a06/TokenOfPassage05.png",
+        "league": "Standard",
+        "id": "c820d504be7018ff23b7203f7d878f1f53b8bf143a1efe75e4683eef023024a3",
+        "name": "Grip of Kulemak",
+        "typeLine": "Abyssal Signet",
+        "baseType": "Abyssal Signet",
+        "rarity": "Unique",
+        "ilvl": 82,
+        "identified": true,
+        "note": "~b/o 2000 exalted",
+        "properties": [
+          {
+            "name": "Ring",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          }
+        ],
+        "implicitMods": [
+          {
+            "description": "Inflict [AbyssalWasting|Abyssal Wasting] on [Hit]",
+            "domain": "implicit",
+            "hash": "stat.implicit.stat_2646093132",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "1",
+                    "max": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "37% increased maximum [EnergyShield|Energy Shield]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_2482852589",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "30",
+                    "max": "40"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "19% [FasterESRechargeStart|faster start of Energy Shield Recharge]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1782086450",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "15",
+                    "max": "25"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "23% reduced [Presence|Presence] Area of Effect",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_101878827",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "-30",
+                    "max": "-20"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "26% reduced [LightRadius|Light Radius]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1263695895",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "-30",
+                    "max": "-20"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "40% increased [Immobilised|Immobilisation] buildup against targets affected by [AbyssalWasting|Abyssal Wasting]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3893409915",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "30",
+                    "max": "40"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Recover 4% of your maximum Mana when an Enemy dies in your [Presence|Presence]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_2456226238",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "3",
+                    "max": "5"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "[Spell|Spell] Skills have 16% increased Area of Effect",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_1967040409",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "12",
+                    "max": "18"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": ["Drink deeply of the Well.\r", "Let the Abyss coil within."],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "extended": {
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_2482852589", [3]],
+              ["explicit.stat_1782086450", [3]],
+              ["explicit.stat_101878827", [0]],
+              ["explicit.stat_1263695895", [1]],
+              ["explicit.stat_3893409915", [5]],
+              ["explicit.stat_2456226238", [2]],
+              ["explicit.stat_1967040409", [4]]
+            ],
+            "implicit": [["implicit.stat_2646093132", [0]]]
+          }
+        }
+      }
+    },
+    {
+      "id": "a11805b6b79cf365267bde8a7b632abefccb7adbed260bf2b7fca335bbc292fb",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-08T19:01:29Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 7,
+          "y": 4
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 91,
+          "currency": "chaos"
+        },
+        "fee": 18152,
+        "account": {
+          "name": "E2ESeller#2001",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 1,
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9CZXJla3NHcmlwIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/696e998ff9/BereksGrip.png",
+        "league": "Standard",
+        "id": "a11805b6b79cf365267bde8a7b632abefccb7adbed260bf2b7fca335bbc292fb",
+        "name": "Berek's Grip",
+        "typeLine": "Two-Stone Ring",
+        "baseType": "Two-Stone Ring",
+        "rarity": "Unique",
+        "ilvl": 80,
+        "identified": true,
+        "note": "~b/o 91 chaos",
+        "properties": [
+          {
+            "name": "Ring",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          }
+        ],
+        "requirements": [
+          {
+            "name": "Level",
+            "values": [["42", 0]],
+            "displayMode": 0,
+            "type": 62
+          }
+        ],
+        "implicitMods": [
+          {
+            "description": "+12% to Cold and Lightning Resistances",
+            "domain": "implicit",
+            "hash": "stat.implicit.stat_4277795662",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "12",
+                    "max": "16"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "+17 to [Dexterity|Dexterity] and [Intelligence|Intelligence]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_2300185227",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "10",
+                    "max": "20"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "+12% to Cold and Lightning Resistances",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_4277795662",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "10",
+                    "max": "20"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "[Hit|Hits] against you have 40% reduced [Critical|Critical Hit Chance] while you are [Chill|Chilled]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3923947492",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "-50",
+                    "max": "-35"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "[Wind|Wind Skills] which can be boosted by [ElementalGround|Elemental Ground Surfaces] count\nas being boosted by [ShockedGround|Shocked Ground]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_2626360934",
+            "mods": [
+              {
+                "level": 53,
+                "magnitudes": [
+                  {
+                    "min": "1",
+                    "max": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "flavourText": [
+          "\"Berek hid from Storm's lightning wrath\r",
+          "In the embrace of oblivious Frost\r",
+          "Repelled by ice, blinded by blizzards\r",
+          "Storm raged in vain\r",
+          "While Berek slept.\"\r",
+          "- Berek and the Untamed"
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "extended": {
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_2300185227", [0]],
+              ["explicit.stat_4277795662", [1]],
+              ["explicit.stat_3923947492", [2]],
+              ["explicit.stat_2626360934", [3]]
+            ],
+            "implicit": [["implicit.stat_4277795662", [0]]]
+          }
+        }
+      }
+    },
+    {
+      "id": "7ebdfe742fc413c89e5b9e02bf1d5ae5b6a1be1dab3fb7bdfa9381470d673d80",
+      "listing": {
+        "method": "psapi",
+        "indexed": "2026-09-10T10:36:25Z",
+        "stash": {
+          "name": "E2E Stash",
+          "x": 1,
+          "y": 10
+        },
+        "price": {
+          "type": "~b/o",
+          "amount": 92,
+          "currency": "chaos"
+        },
+        "fee": 15569,
+        "account": {
+          "name": "E2ESeller#2002",
+          "online": null
+        },
+        "hideout_token": "e2e-hideout-token"
+      },
+      "item": {
+        "realm": "poe2",
+        "verified": true,
+        "w": 1,
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1VuaXF1ZXMvVW5keWluZ0hhdHJlZCIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/077ca94281/UndyingHatred.png",
+        "league": "Standard",
+        "id": "7ebdfe742fc413c89e5b9e02bf1d5ae5b6a1be1dab3fb7bdfa9381470d673d80",
+        "name": "Undying Hate",
+        "typeLine": "Timeless Jewel",
+        "baseType": "Timeless Jewel",
+        "rarity": "Unique",
+        "ilvl": 86,
+        "identified": true,
+        "note": "~b/o 92 chaos",
+        "properties": [
+          {
+            "name": "[Jewel]",
+            "values": [],
+            "displayMode": 0,
+            "type": 109
+          },
+          {
+            "name": "Limited to",
+            "values": [["1 Historic", 0]],
+            "displayMode": 0
+          },
+          {
+            "name": "Radius",
+            "values": [["Very Large", 0]],
+            "displayMode": 0,
+            "type": 24
+          }
+        ],
+        "explicitMods": [
+          {
+            "description": "Glorifying the defilement of 24528 souls in tribute to Ulaman\nPassives in radius are Conquered by the Abyssals\n[UnstableDesecration|Desecration makes this item unstable]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3418580811|28",
+            "mods": [
+              {
+                "magnitudes": [
+                  {
+                    "min": "79",
+                    "max": "30977"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "[Historic]",
+            "domain": "explicit",
+            "hash": "stat.explicit.stat_3787436548"
+          }
+        ],
+        "descrText": "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.\nCan be Desecrated 4 Times.\n[UnstableDesecration|Item becomes Unstable when Desecrated]",
+        "flavourText": [
+          "They believed themselves driven by necessity,\r",
+          "but that desperation made them monstrous."
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "extended": {
+          "hashes": {
+            "explicit": [
+              ["explicit.stat_3418580811|28", [0]],
+              ["explicit.stat_3787436548", null]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

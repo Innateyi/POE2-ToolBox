@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trade - Path of Exile</title>
+  </head>
+  <body>
+    <!--
+      官方搜尋頁（PoE1 `/trade/search/...`、PoE2 `/trade2/search/poe2/...`）的最小替身：沒有官方的 Vue app，
+      只照官方的請求順序（search → fetch）打 API，再依官方結果列的 DOM 結構畫出 `.results .resultset .row[data-id]`。
+      API 回應由 fixtures.ts 回放。
+    -->
+    <div id="trade">
+      <div class="content">
+        <div class="search-panel">
+          <div class="search-bar">
+            <div class="search-left"><input type="text" placeholder="Search Items..." /></div>
+          </div>
+          <div class="search-advanced"></div>
+        </div>
+        <div class="results compact two">
+          <!-- 官方結果數列：結果數標題加上三個版面切換鈕（擴充功能把看板捷徑放在這一列） -->
+          <div class="row row-total">
+            <h3></h3>
+            <button title="Default" class="layout-btn layout-immersion"></button>
+            <button title="Compact" class="layout-btn layout-compact"></button>
+            <button title="Compact Two-Columned" class="layout-btn layout-compact-two"></button>
+          </div>
+          <div class="resultset"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        function el(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined) node.textContent = text;
+          return node;
+        }
+
+        function modLine(mod, kind) {
+          const text = typeof mod === 'string' ? mod : mod.description;
+          const line = el('div', `item-mod item-mod--${kind}`);
+          const stat = el('span', 's lc');
+          if (typeof mod === 'object' && mod.hash) stat.setAttribute('data-field', mod.hash);
+          stat.append(el('span', '', text));
+          line.append(stat);
+          return line;
+        }
+
+        function renderRow({ id, item, listing }) {
+          const row = el('div', 'row');
+          row.setAttribute('data-id', id);
+
+          const left = el('div', 'left');
+          left.append(el('button', 'copy'), el('button', 'searchBy'));
+
+          const popup = el('div', `item-popup item-popup--${item.rarity.toLowerCase()}`);
+          const header = el('div', 'item-popup__header');
+          if (item.name) header.append(el('div', 'item-popup__header-line', item.name));
+          header.append(el('div', 'item-popup__header-line', item.typeLine));
+          const content = el('div', 'item-popup__content');
+          for (const mod of item.implicitMods ?? []) content.append(modLine(mod, 'implicit'));
+          for (const mod of item.explicitMods ?? []) content.append(modLine(mod, 'explicit'));
+          popup.append(header, content);
+          const middle = el('div', 'middle');
+          middle.append(popup);
+
+          const price = el('div', 'price');
+          const priceField = el('span', 's');
+          priceField.setAttribute('data-field', 'price');
+          priceField.append(
+            el('span', 'price-label buyout-price', 'Price:'),
+            el('span', '', String(listing.price.amount)),
+            el('span', '', '×'),
+            el('span', 'currency-text', listing.price.currency),
+          );
+          price.append(priceField);
+          const details = el('div', 'details');
+          details.append(price, el('div', 'btns'));
+          const right = el('div', 'right');
+          right.append(details);
+
+          row.append(left, middle, right);
+          return row;
+        }
+
+        async function waitFor(condition) {
+          for (let i = 0; i < 200 && !condition(); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+        }
+
+        // 擴充功能的 MAIN world 攔截器啟動時會派送一次 poexd-history-changed
+        const interceptorReady = new Promise((resolve) =>
+          window.addEventListener('poexd-history-changed', resolve, { once: true }),
+        );
+
+        /**
+         * 官方頁面要先載入大量腳本與 4 支 data API 才會搜尋，通常此時擴充功能已初始化完畢（側邊欄已掛上）。
+         * `?timing=early` 模擬官方比擴充功能初始化更快：攔截器一就緒就搜尋，
+         * 此時擴充功能還在讀偏好設定、連線 background，各功能的監聽都還沒註冊。
+         */
+        async function waitForOfficialTiming() {
+          if (new URLSearchParams(location.search).get('timing') === 'early') {
+            await interceptorReady;
+            return;
+          }
+          await waitFor(() => document.querySelector('poexd-sidebar-container') !== null);
+        }
+
+        /**
+         * 拆解目前網址：PoE1 `/trade/search/<league>/<id>`、PoE2 `/trade2/search/poe2/<league>/<id>`，
+         * 並對應官方的 API 路徑（PoE2 的 fetch 會多帶 `realm=poe2`）。
+         */
+        function currentRoute() {
+          const parts = location.pathname.split('/').filter(Boolean);
+          const poe2 = parts[0] === 'trade2';
+          const base = parts.slice(0, poe2 ? 4 : 3);
+          const league = base.at(-1);
+          return {
+            searchId: parts[base.length],
+            searchApi: poe2 ? `/api/trade2/search/poe2/${league}` : `/api/trade/search/${league}`,
+            fetchApi: (ids, id) =>
+              poe2
+                ? `/api/trade2/fetch/${ids}?query=${id}&realm=poe2`
+                : `/api/trade/fetch/${ids}?query=${id}`,
+            pagePath: (id) => `/${base.join('/')}/${id}`,
+          };
+        }
+
+        /**
+         * 照官方搜尋流程：POST search → 網址換成新的 search id（pushState）→ fetch → 重畫結果列。
+         * `searchId` 交給回放端決定回傳的 id；省略時沿用目前網址的 id（直接打開搜尋網址的情況）。
+         */
+        async function search(searchId) {
+          const route = currentRoute();
+          const currentId = route.searchId;
+          const result = await fetch(route.searchApi, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-e2e-search-id': searchId ?? currentId,
+            },
+            body: JSON.stringify({
+              query: { status: { option: 'online' }, stats: [{ type: 'and', filters: [] }] },
+              sort: { price: 'asc' },
+            }),
+          }).then((response) => response.json());
+          if (result.id !== currentId) {
+            history.pushState(null, '', route.pagePath(result.id));
+          }
+          const fetched = await fetch(route.fetchApi(result.result.join(','), result.id)).then(
+            (response) => response.json(),
+          );
+          showOfficialResult(result, fetched.result);
+          document.querySelector('.row-total h3').textContent =
+            `Showing ${fetched.result.length} results (${result.total} matched)`;
+        }
+
+        /**
+         * 照官方 resetSearch：移除顯示中的 search，再建立新的 `search_N` 並放入這次的結果
+         * （擴充功能的找相似會在同一個 store 裡加合成 search）。
+         */
+        let searchSequence = 0;
+        function showOfficialResult(result, entries) {
+          const store = document.querySelector('#trade').__vue_app__.config.globalProperties.$store;
+          if (store.state.transient.search.active) store.commit('removeCurrentSearch');
+          const localId = `search_${++searchSequence}`;
+          store.commit('addSearchQuery', { localId, type: 'search', id: result.id });
+          store.commit('addSearchResult', {
+            localId,
+            resultId: `${localId}_result`,
+            id: result.id,
+            result: entries.map((entry) => entry.id),
+            items: Object.fromEntries(entries.map((entry) => [entry.id, entry])),
+            total: result.total,
+            inexact: false,
+          });
+          store.commit('setSearchActive', { localId });
+        }
+
+        /** 測試用：模擬使用者在頁面上按下搜尋 */
+        window.e2eSearch = search;
+
+        /**
+         * 官方 Vuex store 與根元件的最小替身，只提供擴充功能會用到的 state、mutation 與方法；
+         * 未註冊的 mutation 會丟出例外（和官方 Vuex 一樣不會默默吞掉）。
+         * - 搜尋頁：存書籤前會以根元件的 `save(true)` 把表單寫進網址（ADR-0010）。替身頁的網址
+         *   本來就和結果一致，所以 save 不需改網址。
+         * - Trade root（`/trade`）：線上搜尋主控台把即時結果寫進 store
+         *   （docs/architecture/live-search-host-adapter-contract.md），這裡依 active search 畫出結果列。
+         */
+        function installOfficialStore({ renderLiveResults }) {
+          const state = {
+            persistent: {},
+            transient: { searches: [], search: { active: null } },
+          };
+          const findSearch = (localId) =>
+            state.transient.searches.find((s) => s.localId === localId);
+          const mutations = {
+            addSearchQuery(search) {
+              // 官方把帶預設值的新 search unshift 到最前面
+              state.transient.searches.unshift({ results: [], total: 0, unreadHits: 0, ...search });
+            },
+            setSearchActive({ localId }) {
+              state.transient.search.active = findSearch(localId) ?? null;
+            },
+            clearSearchResults({ localId }) {
+              const search = findSearch(localId);
+              if (search) search.results = [];
+            },
+            removeCurrentSearch() {
+              const active = state.transient.search.active;
+              const searches = state.transient.searches;
+              const index = searches.indexOf(active);
+              if (index >= 0) searches.splice(index, 1);
+              state.transient.search.active = null;
+            },
+            showAdvancedSearch() {},
+            addSearchResult({ localId, resultId, id, result, items, total, inexact }) {
+              const search = findSearch(localId);
+              if (!search) return;
+              // 官方把新批次 unshift 到最前面
+              Object.assign(search, { id, total, inexact });
+              search.results.unshift({ id: resultId, result, items: { ...items } });
+              search.unreadHits += 1;
+            },
+            setItemForSearchResult({ localId, id, itemId, itemData }) {
+              const batch = findSearch(localId)?.results.find((b) => b.id === id);
+              if (batch) batch.items[itemId] = itemData;
+            },
+            resetActiveUnreadHits() {
+              if (state.transient.search.active) state.transient.search.active.unreadHits = 0;
+            },
+            setSearchDirty() {},
+          };
+          // 主控台每批一筆即時結果；搜尋頁照官方只顯示作用中 search 最新那批（找相似的合成 search 也是）
+          const render = () => {
+            const active = state.transient.search.active;
+            if (!renderLiveResults && !active) return;
+            const batches = active?.results ?? [];
+            const entries = renderLiveResults
+              ? batches.map((batch) => batch.items[batch.result[0]])
+              : (batches[0]?.result ?? []).map((id) => batches[0].items[id]);
+            document
+              .querySelector('.resultset')
+              .replaceChildren(...entries.filter(Boolean).map(renderRow));
+          };
+          const store = {
+            state,
+            _mutations: Object.fromEntries(
+              Object.keys(mutations).map((name) => [name, [mutations[name]]]),
+            ),
+            commit(type, payload) {
+              if (!mutations[type]) throw new Error(`[vuex] unknown mutation type: ${type}`);
+              mutations[type](payload);
+              render();
+            },
+            _withCommit(fn) {
+              fn();
+              render();
+            },
+          };
+          // 官方是 Vue 3 + Vuex 4：store 掛在 app 的全域屬性上
+          // 根元件由 app._instance.proxy 取得（poe-runtime-reader 的 getTradeRootComponent）
+          document.querySelector('#trade').__vue_app__ = {
+            config: { globalProperties: { $store: store } },
+            _instance: {
+              proxy: {
+                save: async () => {},
+                updateUrl: async () => {},
+                setPropertyFilterGroupDisabled: () => {},
+                loaded: { state: 'resolved' },
+              },
+            },
+          };
+        }
+
+        const isTradeRoot = /^\/trade\/?$/.test(location.pathname);
+        installOfficialStore({ renderLiveResults: isTradeRoot });
+        // 主控台（trade root）的結果全部來自即時推送；網址沒有 search id（剛打開的空白搜尋頁）時
+        // 和官方一樣不自動搜尋
+        if (!isTradeRoot && currentRoute().searchId) {
+          waitForOfficialTiming()
+            .then(() => search())
+            .catch((error) => console.error('[fixture] 替身頁載入失敗', error));
+        }
+      })();
+    </script>
+  </body>
+</html>

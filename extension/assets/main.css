@@ -1,0 +1,959 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './themes/trade-skin.css';
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-status-warning: var(--pxd-status-warning);
+  --color-status-success: var(--pxd-status-success);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+
+  --spacing-sidebar: var(--pxd-sidebar-width);
+  --spacing-control-sm: var(--control-height-sm);
+  --spacing-control-default: var(--control-height-default);
+  --spacing-control-lg: var(--control-height-lg);
+}
+
+:root,
+:host {
+  --background: #161719;
+  --foreground: #e2e5ea;
+
+  --card: #1f2022;
+  --card-foreground: var(--foreground);
+
+  --popover: #242629;
+  --popover-foreground: var(--foreground);
+
+  --primary: #6299d6;
+  --primary-foreground: oklch(0.2 0 0);
+
+  --secondary: #282a2e;
+  --secondary-foreground: var(--foreground);
+
+  --muted: color-mix(in oklch, var(--background), var(--foreground) 8%);
+  --muted-foreground: color-mix(in oklch, var(--foreground), var(--background) 32%);
+
+  --accent: color-mix(in oklch, var(--background), var(--primary) 18%);
+  --accent-foreground: var(--foreground);
+
+  --destructive: #cf5d5a;
+  --destructive-foreground: oklch(1 0 0);
+
+  --border: color-mix(in oklch, var(--background), var(--foreground) 16%);
+  --input: color-mix(in oklch, var(--background), var(--foreground) 22%);
+  --ring: var(--primary);
+
+  --radius: 0.25rem;
+
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+
+  /* PoeXD UI Scale / Density / Layout Tokens (由 TS runtime 計算注入實際 px，此處為 Scale 1.0 / Density 1.0 靜態基準) */
+  --pxd-ui-scale: 1;
+  --pxd-ui-density: 1;
+  --pxd-sidebar-width: 380px;
+  --pxd-filter-nav-width: 85px;
+  --pxd-filter-anchor-min-height: 34px;
+  --pxd-settings-hotkey-width: 130px;
+  --pxd-mod-tier-level-width: 38px;
+  --pxd-sidebar-collapsed-width: 64px;
+  --pxd-sidebar-collapsed-padding-x: 8px;
+  --pxd-brand-icon-expanded-size: 28px;
+  --pxd-brand-icon-collapsed-size: 24px;
+  --pxd-sidebar-nav-width: 50px;
+  --pxd-sidebar-header-height: 50px;
+  --pxd-sidebar-affix-dialog-header-height: 45px;
+  --pxd-sidebar-shared-dialog-width: 340px;
+  --pxd-sidebar-shared-dialog-max-height: 250px;
+  --pxd-pinned-icon-box-size: 88px;
+  --pxd-result-row-icon-size: 52px;
+
+  /* Control Heights (由 TS runtime 計算實際 px 寫入) */
+  --control-height-sm: 28px;
+  --control-height-default: 32px;
+  --control-height-lg: 40px;
+
+  /* Form Indicator Tokens (由 TS runtime 計算實際 px 寫入) */
+  --checkbox-size: 18px;
+  --checkbox-indicator-size: 12px;
+  --radio-size: 18px;
+  --radio-indicator-size: 8px;
+
+  /* Collection Profile Tokens (由 TS runtime 計算實際 px 寫入) */
+  --collection-indicator-reserve-sm: 28px;
+  --collection-indicator-reserve-default: 32px;
+  --collection-indicator-left-sm: 8px;
+  --collection-indicator-left-default: 8px;
+  --collection-radio-dot-sm: 6px;
+  --collection-radio-dot-default: 8px;
+  --collection-padding-y: 4px;
+
+  /* Font Tokens (由 TS runtime 計算實際 px 寫入) */
+  --control-font-sm: 12px;
+  --control-font-default: 13px;
+  --control-font-lg: 14px;
+
+  /* Semantic Typography Tokens (Scale 1.0 基準) */
+  --pxd-font-micro: 11px;
+  --pxd-font-caption: 12px;
+  --pxd-font-secondary: 13px;
+  --pxd-font-body: 14px;
+  --pxd-font-control: 13px;
+  --pxd-font-section-title: 14px;
+  --pxd-font-heading: 16px;
+
+  /* Icon Tokens (由 TS runtime 計算實際 px 寫入) */
+  --control-icon-sm: 14px;
+  --control-icon-default: 16px;
+  --control-icon-lg: 20px;
+
+  /* Gap Tokens (由 TS runtime 計算實際 px 寫入) */
+  --control-gap-sm: 6px;
+  --control-gap-default: 8px;
+  --control-gap-lg: 10px;
+
+  /* Padding Tokens (由 TS runtime 計算實際 px 寫入) */
+  --button-padding-x-sm: 12px;
+  --button-padding-x-default: 16px;
+  --button-padding-x-lg: 24px;
+
+  --input-padding-x-sm: 8px;
+  --input-padding-x-default: 10px;
+  --input-padding-x-lg: 12px;
+
+  --control-padding-x-sm: 10px;
+  --control-padding-x-default: 12px;
+  --control-padding-x-lg: 16px;
+
+  /* Generic Spacing Tokens: xs(4), sm(6), md(8), lg(12), xl(16), 2xl(24) */
+  --pxd-space-xs: 4px;
+  --pxd-space-sm: 6px;
+  --pxd-space-md: 8px;
+  --pxd-space-lg: 12px;
+  --pxd-space-xl: 16px;
+  --pxd-space-2xl: 24px;
+
+  /* Semantic Layout Spacing (Generic spacing != Semantic layout spacing, 基準 16px) */
+  --pxd-row-gap: var(--pxd-space-md);
+  --pxd-section-gap: 16px;
+  --pxd-pane-padding: 16px;
+  --pxd-field-gap: 16px;
+  --pxd-pane-scroll-end-space: 72px;
+  --pxd-bookmark-row-min-height: 30px;
+  --pxd-settings-row-padding-y: 4px;
+
+  /*
+   * 疊層（z-index）分層：元件一律用 z-(--pxd-z-*)，不要寫數字。
+   * 浮動選單（Select / Popover / Dropdown / Tooltip）固定高於所有對話框層，
+   * 所以在任何對話框裡開下拉都不會跑到後面。tests/z-index-tokens.test.ts 會擋下數字寫法。
+   */
+  --pxd-z-raised: 1; /* 列表列內浮出的操作列 */
+  --pxd-z-sticky: 10; /* 元件內壓在一般內容上：捲軸、插入線、聚焦項 */
+  --pxd-z-sidebar-overlay: 50; /* 側欄全版覆蓋：拖曳垃圾桶、抵達光框 */
+  --pxd-z-sidebar-handle: 60; /* 側欄寬度把手 */
+  --pxd-z-dialog: 100;
+  --pxd-z-dialog-nested: 110;
+  --pxd-z-dialog-system: 120;
+  --pxd-z-floating: 200; /* 浮動選單，永遠在對話框之上 */
+  --pxd-z-tooltip: 202; /* 提示框（如插槽寶石資訊），永遠在浮動選單與 Popover 之上 */
+  --pxd-z-guide-ring: 205; /* 導覽高亮外框（高於浮動選單與對話框，使其保持明亮） */
+  --pxd-z-guide-blocker: 210; /* 導覽互動阻擋層（擋住示範面板與浮動選單點擊） */
+  --pxd-z-guide-overlay: 220; /* 導覽說明框、圖示標註與模擬游標 */
+  --pxd-z-guide-floating: 230; /* 導覽氣泡內的下拉選單，需高於導覽說明框與阻擋層 */
+  --pxd-z-toast: 2147483647;
+
+  /* 詞綴來源網域語意色彩（對齊官方市集 .mutate-type-* 色系，供 PoB 與書籤／歷史搜尋預覽共用） */
+  --pxd-stat-explicit: var(--foreground);
+  --pxd-stat-implicit: oklch(0.82 0.085 100);
+  --pxd-stat-crafted: oklch(0.75 0.125 245);
+  --pxd-stat-enchant: oklch(0.76 0.115 312);
+  --pxd-stat-fractured: oklch(0.79 0.072 88);
+  --pxd-stat-pseudo: oklch(0.78 0.015 110);
+  --pxd-stat-imbued: oklch(0.75 0.145 305);
+  --pxd-stat-scourge: oklch(0.76 0.165 42);
+  --pxd-stat-delve: oklch(0.76 0.135 58);
+  --pxd-stat-ultimatum: oklch(0.71 0.185 28);
+  --pxd-stat-sanctum: oklch(0.78 0.08 82);
+  --pxd-stat-crucible: oklch(0.77 0.16 38);
+  --pxd-stat-mercenary: oklch(0.8 0.036 55);
+  --pxd-stat-veiled: oklch(0.74 0.025 235);
+  --pxd-stat-monster: oklch(0.69 0.155 25);
+  --pxd-stat-rune: oklch(0.75 0.012 340);
+  --pxd-stat-desecrated: oklch(0.79 0.105 118);
+  --pxd-stat-skill: oklch(0.75 0.145 305);
+
+  /* 物品稀有度語意色彩（供搜尋結果看板、釘選物品與 PoB 購物清單共用） */
+  --pxd-rarity-magic: oklch(0.68 0.13 258);
+  --pxd-rarity-rare: oklch(0.76 0.13 92);
+  --pxd-rarity-unique: oklch(0.68 0.15 50);
+  --pxd-rarity-gem: oklch(0.7 0.1 190);
+  --pxd-rarity-currency: oklch(0.74 0.06 82);
+  --pxd-rarity-divination: oklch(0.72 0.12 225);
+  --pxd-foulborn: oklch(0.68 0.2 305);
+  --pxd-corrupted: oklch(0.62 0.22 27);
+
+  /* 插槽顏色語意色票（供搜尋預覽插槽條件等共用） */
+  --pxd-socket-r: oklch(0.58 0.19 27);
+  --pxd-socket-g: oklch(0.66 0.17 140);
+  --pxd-socket-b: oklch(0.58 0.15 255);
+  --pxd-socket-w: oklch(0.93 0 0);
+  --pxd-socket-a: oklch(0.32 0.02 280);
+  --pxd-socket-d: oklch(0.6 0.1 70);
+
+  /* 狀態語意色票（警告／成功，避免硬寫死 amber/emerald 與誤觸系統明暗的 dark:） */
+  --pxd-status-warning: oklch(0.8 0.155 76);
+  --pxd-status-success: oklch(0.76 0.145 160);
+
+  /* 書籤資料夾自訂圖示色票（與 FOLDER_COLORS 對應，亮色主題自動壓深） */
+  --pxd-folder-amber: oklch(0.82 0.155 82);
+  --pxd-folder-red: oklch(0.71 0.165 24);
+  --pxd-folder-rose: oklch(0.72 0.165 12);
+  --pxd-folder-purple: oklch(0.72 0.175 304);
+  --pxd-folder-blue: oklch(0.71 0.15 255);
+  --pxd-folder-cyan: oklch(0.78 0.13 210);
+  --pxd-folder-emerald: oklch(0.77 0.15 162);
+  --pxd-folder-lime: oklch(0.83 0.17 130);
+
+  /* 詞綴選擇器標籤語意文字色（依深／淺主題切換，對應 PoE 元素、流派與資源色系） */
+  --pxd-mod-tag-fire: oklch(0.76 0.145 45);
+  --pxd-mod-tag-cold: oklch(0.78 0.11 232);
+  --pxd-mod-tag-lightning: oklch(0.84 0.13 92);
+  --pxd-mod-tag-chaos: oklch(0.76 0.14 316);
+  --pxd-mod-tag-physical: oklch(0.8 0.032 72);
+  --pxd-mod-tag-elemental: oklch(0.8 0.095 198);
+  --pxd-mod-tag-life: oklch(0.75 0.14 18);
+  --pxd-mod-tag-mana: oklch(0.76 0.12 258);
+  --pxd-mod-tag-defences: oklch(0.78 0.09 212);
+  --pxd-mod-tag-caster: oklch(0.78 0.115 278);
+  --pxd-mod-tag-attack: oklch(0.79 0.11 58);
+  --pxd-mod-tag-speed: oklch(0.8 0.115 162);
+  --pxd-mod-tag-critical: oklch(0.82 0.115 80);
+  --pxd-mod-tag-minion: oklch(0.78 0.125 300);
+  --pxd-mod-tag-gem: oklch(0.78 0.105 186);
+}
+
+:host([data-poexd-theme='modern-dark']),
+[data-poexd-theme='modern-dark'] {
+  color-scheme: dark;
+}
+
+/* 10 組擴充內建主題共用衍生語意公式（各主題宣告與 THEME_PRESETS 同步的核心色，側欄內由 trade-skin.css 接管精細色階） */
+:host(
+  :is(
+    [data-poexd-theme='caffeine'],
+    [data-poexd-theme='catppuccin'],
+    [data-poexd-theme='graphite-hud'],
+    [data-poexd-theme='nordic-slate'],
+    [data-poexd-theme='tactical-olive'],
+    [data-poexd-theme='roasted-cocoa'],
+    [data-poexd-theme='slate-mist'],
+    [data-poexd-theme='warm-parchment'],
+    [data-poexd-theme='celadon-haze'],
+    [data-poexd-theme='morandi-ash']
+  )
+),
+:is(
+  [data-poexd-theme='caffeine'],
+  [data-poexd-theme='catppuccin'],
+  [data-poexd-theme='graphite-hud'],
+  [data-poexd-theme='nordic-slate'],
+  [data-poexd-theme='tactical-olive'],
+  [data-poexd-theme='roasted-cocoa'],
+  [data-poexd-theme='slate-mist'],
+  [data-poexd-theme='warm-parchment'],
+  [data-poexd-theme='celadon-haze'],
+  [data-poexd-theme='morandi-ash']
+) {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: color-mix(in oklch, var(--card), var(--foreground) 6%);
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in oklch, var(--background), var(--foreground) 8%);
+  --muted-foreground: color-mix(in oklch, var(--foreground), var(--background) 32%);
+  --accent: color-mix(in oklch, var(--background), var(--primary) 18%);
+  --accent-foreground: var(--foreground);
+  --border: color-mix(in oklch, var(--background), var(--foreground) 16%);
+  --input: color-mix(in oklch, var(--background), var(--foreground) 22%);
+  --ring: var(--primary);
+}
+
+:host(
+  :is(
+    [data-poexd-theme='caffeine'],
+    [data-poexd-theme='catppuccin'],
+    [data-poexd-theme='graphite-hud'],
+    [data-poexd-theme='nordic-slate'],
+    [data-poexd-theme='tactical-olive'],
+    [data-poexd-theme='roasted-cocoa']
+  )
+),
+:is(
+  [data-poexd-theme='caffeine'],
+  [data-poexd-theme='catppuccin'],
+  [data-poexd-theme='graphite-hud'],
+  [data-poexd-theme='nordic-slate'],
+  [data-poexd-theme='tactical-olive'],
+  [data-poexd-theme='roasted-cocoa']
+) {
+  color-scheme: dark;
+  --popover: color-mix(in oklch, var(--card), var(--foreground) 5%);
+}
+
+:host(
+  :is(
+    [data-poexd-theme='slate-mist'],
+    [data-poexd-theme='warm-parchment'],
+    [data-poexd-theme='celadon-haze'],
+    [data-poexd-theme='morandi-ash']
+  )
+),
+:is(
+  [data-poexd-theme='slate-mist'],
+  [data-poexd-theme='warm-parchment'],
+  [data-poexd-theme='celadon-haze'],
+  [data-poexd-theme='morandi-ash']
+) {
+  color-scheme: light;
+  --popover: color-mix(in oklch, var(--background), oklch(1 0 0) 25%);
+  /* 亮色主題的 --card 比 --background 略暗，--muted / --accent 須以 --card 為基準往 --foreground 混色，
+     否則在 bg-card 上的 hover:bg-muted(/50) 會幾乎與卡片底色重合而看不出變化 */
+  --secondary: color-mix(in oklch, var(--card), var(--foreground) 10%);
+  --muted: color-mix(in oklch, var(--card), var(--foreground) 11%);
+  --accent: color-mix(in oklch, var(--card), var(--primary) 18%);
+}
+
+:host([data-poexd-theme='caffeine']),
+[data-poexd-theme='caffeine'] {
+  --background: #111111;
+  --foreground: #eeeeee;
+  --card: #191919;
+  --primary: #f0d1b4;
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: #d55f46;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='catppuccin']),
+[data-poexd-theme='catppuccin'] {
+  --background: #191926;
+  --foreground: #d6dcf2;
+  --card: #222230;
+  --primary: #b39be8;
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: #d66778;
+  --destructive-foreground: oklch(0.2 0 0);
+}
+
+:host([data-poexd-theme='graphite-hud']),
+[data-poexd-theme='graphite-hud'] {
+  --background: #1b2027;
+  --foreground: #e2e7ef;
+  --card: #242a31;
+  --primary: #d29b63;
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: #d26060;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='slate-mist']),
+[data-poexd-theme='slate-mist'] {
+  --background: #cfd8e3;
+  --foreground: #141e2e;
+  --card: #c2cbd6;
+  --primary: #2d5e9d;
+  --primary-foreground: oklch(1 0 0);
+  --destructive: #a43b3a;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='nordic-slate']),
+[data-poexd-theme='nordic-slate'] {
+  --background: #212832;
+  --foreground: #e4ebf4;
+  --card: #2b323c;
+  --primary: #74b9d1;
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: #ca606a;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='warm-parchment']),
+[data-poexd-theme='warm-parchment'] {
+  --background: #e0d9c9;
+  --foreground: #261f16;
+  --card: #d3ccbc;
+  --primary: #8b4329;
+  --primary-foreground: oklch(1 0 0);
+  --destructive: #9d3535;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='tactical-olive']),
+[data-poexd-theme='tactical-olive'] {
+  --background: #19221b;
+  --foreground: #dfeae3;
+  --card: #222c24;
+  --primary: #73c19b;
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: #d4646b;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='celadon-haze']),
+[data-poexd-theme='celadon-haze'] {
+  --background: #d0dbd4;
+  --foreground: #15251e;
+  --card: #c3cec7;
+  --primary: #19695e;
+  --primary-foreground: oklch(1 0 0);
+  --destructive: #9a3549;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='roasted-cocoa']),
+[data-poexd-theme='roasted-cocoa'] {
+  --background: #281b17;
+  --foreground: #ede2d9;
+  --card: #322520;
+  --primary: #d88763;
+  --primary-foreground: oklch(0.2 0 0);
+  --destructive: #cb5a5e;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+:host([data-poexd-theme='morandi-ash']),
+[data-poexd-theme='morandi-ash'] {
+  --background: #dad2d9;
+  --foreground: #211a24;
+  --card: #cdc5cc;
+  --primary: #624998;
+  --primary-foreground: oklch(1 0 0);
+  --destructive: #993552;
+  --destructive-foreground: oklch(1 0 0);
+}
+
+/*
+ * 預設主題（ledger，原名「石板帳冊」）：沿用官方市集的暖石色，可互動、選中與焦點一律用青銅。
+ * 造型（零圓角、官方分頁與篩選列樣式）所有主題共用，在 assets/themes/trade-skin.css。
+ * THEME_PRESETS.ledger 的十六進位值僅供色票顯示與進入自訂時的起點。
+ */
+:host([data-poexd-theme='ledger']),
+[data-poexd-theme='ledger'] {
+  color-scheme: dark;
+
+  --background: #14120f;
+  --foreground: #ddd3c0;
+  --card: #1c1915;
+  --card-foreground: var(--foreground);
+  --popover: #1a1714;
+  --popover-foreground: var(--foreground);
+  --primary: #c29a5b;
+  --primary-foreground: #16120c;
+  --secondary: #24201a;
+  --secondary-foreground: #ddd3c0;
+  --muted: rgb(221 211 192 / 0.06);
+  --muted-foreground: #958b7b;
+  --accent: rgb(194 154 91 / 0.12);
+  --accent-foreground: #efe6d4;
+  --destructive: #cf5a43;
+  --destructive-foreground: #fff6e6;
+  --border: rgb(221 211 192 / 0.1);
+  --input: rgb(221 211 192 / 0.14);
+  --ring: var(--primary);
+  --radius: 0.25rem;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+}
+
+:host([data-poexd-theme='custom']),
+[data-poexd-theme='custom'] {
+  color-scheme: dark;
+}
+
+/* 自訂淺色背景自動切換 color-scheme、陰影與亮底高對比詞綴語意色 */
+:host([data-poexd-color-scheme='light']),
+[data-poexd-color-scheme='light'] {
+  color-scheme: light;
+
+  --shadow-2xs: 0 1px 2px 0px hsl(0 0% 0% / 0.04);
+  --shadow-xs: 0 1px 2px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 2px 0px hsl(0 0% 0% / 0.06), 0 1px 1px -1px hsl(0 0% 0% / 0.05);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.08), 0 1px 2px -1px hsl(0 0% 0% / 0.06);
+  --shadow-md: 0 2px 6px -1px hsl(0 0% 0% / 0.09), 0 2px 4px -2px hsl(0 0% 0% / 0.06);
+  --shadow-lg: 0 6px 12px -2px hsl(0 0% 0% / 0.1), 0 3px 6px -3px hsl(0 0% 0% / 0.07);
+  --shadow-xl: 0 12px 20px -4px hsl(0 0% 0% / 0.12), 0 4px 8px -4px hsl(0 0% 0% / 0.07);
+  --shadow-2xl: 0 18px 32px -6px hsl(0 0% 0% / 0.18);
+
+  --pxd-stat-explicit: var(--foreground);
+  --pxd-stat-implicit: oklch(0.49 0.125 90);
+  --pxd-stat-crafted: oklch(0.47 0.155 245);
+  --pxd-stat-enchant: oklch(0.48 0.155 312);
+  --pxd-stat-fractured: oklch(0.5 0.115 80);
+  --pxd-stat-pseudo: oklch(0.46 0.025 110);
+  --pxd-stat-imbued: oklch(0.47 0.17 305);
+  --pxd-stat-scourge: oklch(0.5 0.175 38);
+  --pxd-stat-delve: oklch(0.5 0.15 55);
+  --pxd-stat-ultimatum: oklch(0.48 0.195 26);
+  --pxd-stat-sanctum: oklch(0.49 0.11 78);
+  --pxd-stat-crucible: oklch(0.5 0.17 36);
+  --pxd-stat-mercenary: oklch(0.49 0.07 55);
+  --pxd-stat-veiled: oklch(0.46 0.06 235);
+  --pxd-stat-monster: oklch(0.47 0.175 24);
+  --pxd-stat-rune: oklch(0.46 0.04 340);
+  --pxd-stat-desecrated: oklch(0.47 0.135 125);
+  --pxd-stat-skill: oklch(0.47 0.17 305);
+
+  --pxd-rarity-magic: oklch(0.45 0.17 258);
+  --pxd-rarity-rare: oklch(0.46 0.11 86);
+  --pxd-rarity-unique: oklch(0.49 0.165 44);
+  --pxd-rarity-gem: oklch(0.45 0.115 190);
+  --pxd-rarity-currency: oklch(0.48 0.085 75);
+  --pxd-rarity-divination: oklch(0.46 0.14 230);
+  --pxd-foulborn: oklch(0.47 0.2 305);
+  --pxd-corrupted: oklch(0.5 0.22 27);
+
+  --pxd-socket-r: oklch(0.54 0.2 27);
+  --pxd-socket-g: oklch(0.56 0.17 142);
+  --pxd-socket-b: oklch(0.52 0.17 255);
+  --pxd-socket-w: oklch(0.96 0 0);
+  --pxd-socket-a: oklch(0.35 0.02 280);
+  --pxd-socket-d: oklch(0.56 0.12 70);
+
+  --pxd-status-warning: oklch(0.46 0.12 62);
+  --pxd-status-success: oklch(0.44 0.1 160);
+
+  --pxd-folder-amber: oklch(0.47 0.115 72);
+  --pxd-folder-red: oklch(0.48 0.185 25);
+  --pxd-folder-rose: oklch(0.48 0.185 12);
+  --pxd-folder-purple: oklch(0.46 0.185 302);
+  --pxd-folder-blue: oklch(0.46 0.165 258);
+  --pxd-folder-cyan: oklch(0.46 0.095 215);
+  --pxd-folder-emerald: oklch(0.45 0.105 162);
+  --pxd-folder-lime: oklch(0.46 0.125 132);
+
+  --pxd-mod-tag-fire: oklch(0.49 0.165 40);
+  --pxd-mod-tag-cold: oklch(0.46 0.145 235);
+  --pxd-mod-tag-lightning: oklch(0.49 0.125 84);
+  --pxd-mod-tag-chaos: oklch(0.47 0.17 312);
+  --pxd-mod-tag-physical: oklch(0.44 0.04 70);
+  --pxd-mod-tag-elemental: oklch(0.45 0.11 200);
+  --pxd-mod-tag-life: oklch(0.48 0.175 20);
+  --pxd-mod-tag-mana: oklch(0.46 0.16 258);
+  --pxd-mod-tag-defences: oklch(0.46 0.11 215);
+  --pxd-mod-tag-caster: oklch(0.46 0.155 278);
+  --pxd-mod-tag-attack: oklch(0.49 0.135 55);
+  --pxd-mod-tag-speed: oklch(0.45 0.12 162);
+  --pxd-mod-tag-critical: oklch(0.49 0.12 76);
+  --pxd-mod-tag-minion: oklch(0.47 0.16 300);
+  --pxd-mod-tag-gem: oklch(0.45 0.115 186);
+}
+
+/* PoeXD 統一自訂 Native Scrollbar: Chromium 使用 ::-webkit-scrollbar-* 完整控制（不設 scrollbar-width/color 避免 Chromium 忽略 webkit 滾動條而顯示 Windows 箭頭） */
+.pxd-scrollbar {
+  scrollbar-gutter: stable;
+}
+
+/* 僅在選擇項（下拉選單、選取清單、彈出選項等）內的卷軸使用 stable both-edges 保持左右對稱；主要頁面與帶有 --pxd-pane-padding 的面板維持 stable 避免左側產生多餘 gutter */
+:is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='select-content'],
+    [data-slot='popover-content'],
+    .pxd-scrollbar-selection
+  )
+  .pxd-scrollbar,
+:is(
+  [data-slot='dropdown-menu-content'],
+  [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='popover-content'],
+  .pxd-scrollbar-selection
+).pxd-scrollbar,
+.pxd-scrollbar-selection {
+  scrollbar-gutter: stable both-edges;
+}
+
+.pxd-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.pxd-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.pxd-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pxd-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--border);
+}
+
+.pxd-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+/* Reka SelectViewport 內建會注入 [data-reka-select-viewport] { scrollbar-width: none } 與 ::-webkit-scrollbar { display: none }；
+   掛上 .pxd-scrollbar 時恢復顯示，改以統一自訂卷軸取代上下捲動箭頭 */
+[data-reka-select-viewport].pxd-scrollbar {
+  scrollbar-width: auto;
+  -ms-overflow-style: auto;
+}
+
+[data-reka-select-viewport].pxd-scrollbar::-webkit-scrollbar {
+  display: block;
+}
+
+/* Firefox fallback */
+@supports not selector(::-webkit-scrollbar) {
+  .pxd-scrollbar,
+  [data-reka-select-viewport].pxd-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+
+/* LiveSearch Console Viewport Arrival Feedback (1100-1300ms Soft Bloom Frame) */
+@keyframes pxd-console-edge-fade {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  65% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pxd-console-bloom-fade {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.pxd-console-arrival-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none !important;
+}
+
+.pxd-console-arrival-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 78%, var(--foreground) 22%);
+  animation: pxd-console-edge-fade 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.pxd-console-arrival-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 32px 2px
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--primary) 78%, var(--foreground) 22%) 45%,
+        transparent
+      ),
+    inset 0 0 72px 8px color-mix(in oklab, var(--primary) 28%, transparent);
+  animation: pxd-console-bloom-fade 1200ms cubic-bezier(0.2, 0.8, 0.25, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxd-console-arrival-frame::before {
+    animation: none !important;
+    opacity: 0.65 !important;
+  }
+  .pxd-console-arrival-frame::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   Responsive Sidebar & Pane Toolbar Container Queries
+   ========================================================================== */
+
+/* 1. Sidebar Header (PoeXD Brand & Tab Title) */
+@container (max-width: 320px) {
+  .pxd-header-version {
+    display: none !important;
+  }
+}
+
+@container (max-width: 250px) {
+  .pxd-header-title {
+    display: none !important;
+  }
+}
+
+/* 2. Top Controls Toolbar (Bookmark, PobBuild, Affix Group)
+   以 em（相對於容器繼承的 --pxd-font-secondary，100% 基準 13px → 23em ≈ 299px）
+   讓門檻隨 UI Scale 等比縮放（110% → 330px、120% → 358px） */
+@container (max-width: 23em) {
+  .pxd-toolbar-btn-text {
+    display: none !important;
+  }
+}
+
+/* 詞綴來源網域共用色票與標籤樣式（--pxd-stat-color 由各網域套用對應 --pxd-stat-* token） */
+.pxd-stat-domain-text {
+  color: var(--pxd-stat-color, var(--foreground));
+}
+
+.pxd-stat-domain-badge:not([data-stat-domain='explicit']) {
+  color: var(--pxd-stat-color, var(--muted-foreground));
+  background-color: color-mix(
+    in oklab,
+    var(--pxd-stat-color, var(--muted-foreground)) 15%,
+    transparent
+  );
+  border-color: transparent;
+}
+
+/* 詞綴選擇器標籤膠囊：文字色跟隨 --pxd-mod-tag-* 主題語意色，支援全內建與自訂深淺主題 */
+.pxd-mod-tag-chip {
+  color: var(--pxd-mod-tag-color, var(--muted-foreground));
+  background-color: color-mix(in oklab, var(--muted) 72%, transparent);
+  border-color: var(--border);
+}
+
+.pxd-mod-tag-chip:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--pxd-mod-tag-color, var(--foreground)) 12%,
+    var(--muted)
+  );
+  border-color: color-mix(in oklab, var(--pxd-mod-tag-color, var(--foreground)) 35%, var(--border));
+}
+
+.pxd-mod-tag-chip[data-active='true'] {
+  font-weight: 500;
+  background-color: color-mix(in oklab, var(--pxd-mod-tag-color, var(--primary)) 16%, var(--card));
+  border-color: color-mix(in oklab, var(--pxd-mod-tag-color, var(--primary)) 58%, var(--border));
+}
+
+.pxd-mod-tag-chip[data-excluded='true'] {
+  color: var(--destructive);
+  font-weight: 500;
+  text-decoration: line-through;
+  background-color: color-mix(in oklab, var(--destructive) 12%, var(--card));
+  border-color: color-mix(in oklab, var(--destructive) 55%, var(--border));
+}
+
+.pxd-mod-tag-chip[data-excluded='true']:hover {
+  background-color: color-mix(in oklab, var(--destructive) 18%, var(--card));
+  border-color: color-mix(in oklab, var(--destructive) 72%, var(--border));
+}
+
+.pxd-mod-tag-chip[data-mod-tag-tone='fire'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-fire);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='cold'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-cold);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='lightning'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-lightning);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='chaos'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-chaos);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='physical'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-physical);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='elemental'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-elemental);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='life'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-life);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='mana'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-mana);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='defences'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-defences);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='caster'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-caster);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='attack'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-attack);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='speed'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-speed);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='critical'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-critical);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='minion'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-minion);
+}
+.pxd-mod-tag-chip[data-mod-tag-tone='gem'] {
+  --pxd-mod-tag-color: var(--pxd-mod-tag-gem);
+}
+
+/* 對齊 2px 偶數像素網格（搭配 1px 邊框），確保任何 UI Scale 與子像素座標下，勾選框內部實心方塊皆左右／上下等距置中 */
+@supports (width: round(nearest, 18px, 2px)) {
+  [data-slot='checkbox'] {
+    width: round(nearest, var(--checkbox-size, 18px), 2px);
+    height: round(nearest, var(--checkbox-size, 18px), 2px);
+  }
+
+  [data-slot='checkbox-indicator']:not([data-state='indeterminate']) {
+    width: calc(round(nearest, var(--checkbox-size, 18px), 2px) - 6px);
+    height: calc(round(nearest, var(--checkbox-size, 18px), 2px) - 6px);
+  }
+}
+
+/*
+ * 看板賣家清單的勾選框（物品列與倉庫整頁勾選共用）：預設全部勾選，降低彩度避免一整排實心主色方塊壓過物品本身。
+ * reka 的 CheckboxRoot 不會帶上 scoped 屬性，所以用帶前綴的共用 class。
+ */
+.pxd-pick-checkbox [data-slot='checkbox-indicator'] {
+  background: color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+/* 收合側邊欄貼邊微縮拉耳：平時露 20px 抽屜耳＋方向箭頭（與 page-guide-layout.ts 的 COLLAPSED_TAB_PEEK_WIDTH 同步；圓角與陰影跟隨 Theme token），滑鼠移入／聚焦／拖曳時滑出完整 64px 圖示＋箭頭 */
+.pxd-collapsed-tab {
+  --pxd-collapsed-tab-peek: 20px;
+  pointer-events: auto;
+  opacity: 0.94;
+  background-color: color-mix(in oklab, var(--card) 90%, var(--primary) 10%);
+  border-style: solid;
+  border-width: 1px;
+  border-color: color-mix(in oklab, var(--primary) 52%, var(--border) 48%);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 180ms ease;
+  will-change: transform, opacity;
+}
+
+.pxd-collapsed-tab[data-edge='right'] {
+  border-right-width: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  transform: translateX(calc(100% - var(--pxd-collapsed-tab-peek)));
+}
+
+.pxd-collapsed-tab[data-edge='left'] {
+  border-left-width: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  transform: translateX(calc(-100% + var(--pxd-collapsed-tab-peek)));
+}
+
+.pxd-collapsed-tab .pxd-collapsed-tab-icon {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.pxd-collapsed-tab .pxd-collapsed-tab-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--pxd-collapsed-tab-peek);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 110ms ease;
+}
+
+.pxd-collapsed-tab[data-edge='right'] .pxd-collapsed-tab-grip {
+  left: 0;
+}
+
+.pxd-collapsed-tab[data-edge='left'] .pxd-collapsed-tab-grip {
+  right: 0;
+}
+
+.pxd-collapsed-tab:hover,
+.pxd-collapsed-tab:focus-visible,
+.pxd-collapsed-tab[data-dragging='true'],
+.pxd-collapsed-tab[data-peek-expanded='true'] {
+  transform: translateX(0);
+  opacity: 1;
+  border-color: color-mix(in oklab, var(--primary) 75%, var(--border) 25%);
+  box-shadow: var(--shadow-md);
+}
+
+.pxd-collapsed-tab:hover .pxd-collapsed-tab-icon,
+.pxd-collapsed-tab:focus-visible .pxd-collapsed-tab-icon,
+.pxd-collapsed-tab[data-dragging='true'] .pxd-collapsed-tab-icon,
+.pxd-collapsed-tab[data-peek-expanded='true'] .pxd-collapsed-tab-icon {
+  opacity: 1;
+}
+
+.pxd-collapsed-tab:hover .pxd-collapsed-tab-grip,
+.pxd-collapsed-tab:focus-visible .pxd-collapsed-tab-grip,
+.pxd-collapsed-tab[data-dragging='true'] .pxd-collapsed-tab-grip,
+.pxd-collapsed-tab[data-peek-expanded='true'] .pxd-collapsed-tab-grip {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pxd-collapsed-tab,
+  .pxd-collapsed-tab .pxd-collapsed-tab-icon,
+  .pxd-collapsed-tab .pxd-collapsed-tab-grip {
+    transition: none;
+  }
+}

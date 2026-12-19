@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/**
+ * Build unified MV3 Chrome/Edge extension into extension/dist/ and verify:
+ * 1. Valid MV3 manifest.json
+ * 2. Zero `content-visibility: auto` and zero `contain-intrinsic-*` across all dist CSS/JS/HTML
+ * 3. Local trilingual dictionary synced into extension/dist/data/poe2_trilingual_dict.json
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const EXT_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(EXT_ROOT, '..');
+const WXT_OUT = path.join(EXT_ROOT, '.output', 'chrome-mv3');
+const DIST_DIR = path.join(EXT_ROOT, 'dist');
+
+console.log('[M3 Build] Running WXT prepare & build (chrome mv3)...');
+execSync('npx wxt prepare', { cwd: EXT_ROOT, stdio: 'inherit' });
+execSync('npx wxt build -b chrome', { cwd: EXT_ROOT, stdio: 'inherit' });
+
+if (!fs.existsSync(path.join(WXT_OUT, 'manifest.json'))) {
+  throw new Error(`Missing built MV3 manifest at ${WXT_OUT}`);
+}
+
+// Mirror WXT output cleanly into extension/dist/
+fs.rmSync(DIST_DIR, { recursive: true, force: true });
+fs.cpSync(WXT_OUT, DIST_DIR, { recursive: true });
+
+// Copy LICENSE and NOTICE.md into extension/dist/ for open-source compliance
+for (const metaFile of ['LICENSE', 'NOTICE.md']) {
+  const src = path.join(EXT_ROOT, metaFile);
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, path.join(DIST_DIR, metaFile));
+  }
+}
+
+// Sync local trilingual dictionary into extension/dist/data/
+const srcDict = path.join(REPO_ROOT, 'assets', 'i18n', 'poe2_trilingual_dict.json');
+const dstDictDir = path.join(DIST_DIR, 'data');
+fs.mkdirSync(dstDictDir, { recursive: true });
+if (fs.existsSync(srcDict)) {
+  fs.copyFileSync(srcDict, path.join(dstDictDir, 'poe2_trilingual_dict.json'));
+  console.log('[M3 Build] Synced poe2_trilingual_dict.json into extension/dist/data/');
+}
+
+// Post-build gate: scan EVERY .css, .js, .html in extension/dist/ for content-visibility: auto or contain-intrinsic-*
+const forbiddenPatterns = [
+  /content-visibility\s*:\s*auto/gi,
+  /contain-intrinsic-(?:size|block-size|inline-size|width|height)\s*:/gi,
+];
+
+function walk(dir, out = []) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+const distFiles = walk(DIST_DIR).filter((f) => /\.(css|js|html)$/i.test(f));
+// Strip Tailwind v4's Safari @supports `or (contain-intrinsic-size:1px)` probe (Chromium MV3 never needs it)
+for (const file of distFiles) {
+  if (/\.css$/i.test(file)) {
+    const raw = fs.readFileSync(file, 'utf8');
+    const cleaned = raw.replace(/\s*or\s*\(\s*contain-intrinsic-size\s*:\s*1px\s*\)/gi, '');
+    if (cleaned !== raw) fs.writeFileSync(file, cleaned, 'utf8');
+  }
+}
+
+const violations = [];
+for (const file of distFiles) {
+  const txt = fs.readFileSync(file, 'utf8');
+  for (const pat of forbiddenPatterns) {
+    pat.lastIndex = 0;
+    const m = pat.exec(txt);
+    if (m) {
+      violations.push(`${path.relative(DIST_DIR, file)}: matched "${m[0]}"`);
+    }
+  }
+}
+
+if (violations.length > 0) {
+  console.error('[M3 Build FAIL] Found forbidden Blink-crash CSS in extension/dist/:');
+  for (const v of violations) console.error('  -', v);
+  process.exit(1);
+}
+
+const manifest = JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'manifest.json'), 'utf8'));
+console.log(
+  `[M3 Build OK] MV${manifest.manifest_version} built to extension/dist/ (${distFiles.length} code/style files scanned, 0 content-visibility:auto hits).`,
+);

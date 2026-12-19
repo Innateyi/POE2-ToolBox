@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>POE2 全能助手 · 合体扩展设置</title>
+  <style>
+    body {
+      margin: 0; padding: 24px; background: #0f131b; color: #edf1f8;
+      font-family: "Sarasa UI SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      font-size: 14px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { color: #e5b85c; margin: 0 0 6px; font-size: 20px; }
+    .sub { color: #8290a8; margin-bottom: 18px; font-size: 13px; }
+    .card {
+      background: #19202e; border: 1px solid #2a3448; border-radius: 10px;
+      padding: 16px; margin-bottom: 14px;
+    }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px 0; border-bottom: 1px solid #2a3448;
+    }
+    .row:last-child { border-bottom: none; }
+    select {
+      background: #111621; color: #edf1f8; border: 1px solid #3d4b66;
+      border-radius: 6px; padding: 6px 10px;
+    }
+    .btn {
+      background: #e5b85c; color: #14171f; border: none; border-radius: 7px;
+      padding: 9px 16px; font-weight: 700; cursor: pointer;
+    }
+    .muted { color: #8290a8; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>POE2 全能助手 · 统一翻译与扩展选项</h1>
+    <div class="sub">基于 MIT 版 PoeXD 防崩溃核心 + 1.0.0.5.3 统一三语单引擎（零 DOM 争抢）</div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <b>pathofexile.com / pathofexile2.com / pathofexile.tw (Trade2)</b>
+          <div class="muted">与 PoeXD 市集工作台原生合体</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_trade2" /> 启用</label>
+          <select id="mode_trade2">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>poe.ninja/poe2 (Builds &amp; Economy)</b>
+          <div class="muted">含中文模糊搜索、Alt 锁悬浮窗、PoE2DB/Wiki 跳转、宝石复制与可拖拽侧栏</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_poe_ninja" /> 启用</label>
+          <select id="mode_poe_ninja">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>pobb.in (PoB 分享页)</b>
+          <div class="muted">统一词库翻译装备、技能宝石与天赋节点</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_pobbin" /> 启用</label>
+          <select id="mode_pobbin">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>poe2scout.com (PoE2 行情站)</b>
+          <div class="muted">统一词库翻译通货、暗金与底材名称</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_poe2scout" /> 启用</label>
+          <select id="mode_poe2scout">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>Trade2 搜索框中文 / 繁体 / 拼音首字母输入映射</b>
+          <div class="muted">在官网搜索框输入中文或 <code>cn:ss</code> 自动弹出候选并填入官方英文名</div>
+        </div>
+        <label><input type="checkbox" id="chkTrade2CnInput" /> 启用</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="dictMeta" class="muted">正在读取本地三语词库信息...</div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="btn" id="btnSave">保存配置</button>
+      <span id="saveMsg" class="muted"></span>
+    </div>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

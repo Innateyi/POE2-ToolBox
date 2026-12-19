@@ -1,0 +1,251 @@
+// @vitest-environment happy-dom
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  buildBookmarkTransfer,
+  prepareBookmarkTransferImport,
+} from '../utils/bookmark-transfer';
+import { parseTftBookmarkInput, toTftBookmarkExport } from '../utils/bookmark-transfer-tft';
+import {
+  detectSiteId,
+  UnifiedTranslatorEngine,
+  type TrilingualDictRaw,
+} from '../src/i18n/translator-core';
+import { attachTrade2ChineseSearchHelper } from '../src/i18n/trade2-search-helper';
+import { attachPoeNinjaEnhancer } from '../src/i18n/poe-ninja-enhancer';
+
+const EXT_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(EXT_ROOT, '..');
+const DIST_DIR = path.join(EXT_ROOT, 'dist');
+const DICT_PATH = path.join(REPO_ROOT, 'assets', 'i18n', 'poe2_trilingual_dict.json');
+
+const BOOKMARK_FIXTURES = [
+  'D:\\code\\POE2\\01_夏乌拉追随者_AcolyteOfChayula\\1.0.0c_冰弓过渡转CI双匕首终局全案\\poexd_夏乌拉1.0.0c_中文分类书签_v1.17.1.json',
+  'D:\\code\\POE2\\01_夏乌拉追随者_AcolyteOfChayula\\POE2_1.0_夏乌拉150-200亢奋终局全案_浅色双模拟器版\\poexd_chayula_embitter_iceshot_v1.17.1.json',
+  'D:\\code\\POE2\\01_夏乌拉追随者_AcolyteOfChayula\\POE2_1.0_夏乌拉_稳健终局优化版_Venomcloak\\poexd_chayula_venomcloak_v1.17.1.json',
+  'D:\\code\\POE2\\01_夏乌拉追随者_AcolyteOfChayula\\POE2_1.0_夏乌拉终局150-200亢奋全案\\poexd_chayula_bookmarks_v1.17.1.json',
+  'D:\\code\\POE2\\03_决斗者_万兵之主_MasterAtArms\\1.0.0c_武器大师剔骨_异界起步至终局全案\\poexd_武器大师剔骨_1.0.0c_中文分类书签_v1.17.1.json',
+];
+
+function walkFiles(dir: string, acc: string[] = []): string[] {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkFiles(full, acc);
+    else acc.push(full);
+  }
+  return acc;
+}
+
+describe('M3 Unified MV3 Extension Acceptance Gates', () => {
+  const dictRaw = JSON.parse(fs.readFileSync(DICT_PATH, 'utf8')) as TrilingualDictRaw;
+  const engine = new UnifiedTranslatorEngine(dictRaw);
+
+  it('1. extension/dist/manifest.json is valid MV3 with minimal permissions & default CSP', () => {
+    const mPath = path.join(DIST_DIR, 'manifest.json');
+    expect(fs.existsSync(mPath)).toBe(true);
+    const m = JSON.parse(fs.readFileSync(mPath, 'utf8'));
+    expect(m.manifest_version).toBe(3);
+    expect(m.background?.service_worker).toBeTruthy();
+    expect(m.options_ui?.page || m.options_page).toBeTruthy();
+    expect(m.content_security_policy).toBeUndefined(); // Strict default MV3 CSP preserved
+    const perms: string[] = m.permissions || [];
+    expect(perms).not.toContain('cookies');
+    expect(perms).not.toContain('debugger');
+    const hosts: string[] = m.host_permissions || [];
+    expect(hosts).toContain('https://*.pathofexile.com/*');
+    expect(hosts).toContain('https://*.pathofexile2.com/*');
+    expect(hosts).toContain('https://*.pathofexile.tw/*');
+    expect(hosts).toContain('https://poe.ninja/*');
+    expect(hosts).toContain('https://pobb.in/*');
+    expect(hosts).toContain('https://poe2scout.com/*');
+    expect(hosts.some((h) => h.includes('kakaogames') || h.includes('qq.com'))).toBe(false);
+    expect(fs.existsSync(path.join(DIST_DIR, 'data', 'poe2_trilingual_dict.json'))).toBe(true);
+    expect(fs.existsSync(path.join(DIST_DIR, 'LICENSE'))).toBe(true);
+    expect(fs.existsSync(path.join(DIST_DIR, 'NOTICE.md'))).toBe(true);
+  });
+
+  it('2. extension/dist/**/*.{css,js,html} has ZERO content-visibility: auto & contain-intrinsic-*', () => {
+    const files = walkFiles(DIST_DIR).filter((f) => /\.(css|js|html)$/i.test(f));
+    expect(files.length).toBeGreaterThan(5);
+    let cvHits = 0;
+    let ciHits = 0;
+    for (const file of files) {
+      const txt = fs.readFileSync(file, 'utf8');
+      if (/content-visibility\s*:\s*auto/i.test(txt)) cvHits++;
+      if (/contain-intrinsic-(?:size|block-size|inline-size|width|height)\s*:/i.test(txt)) ciHits++;
+    }
+    expect(cvHits).toBe(0);
+    expect(ciHits).toBe(0);
+  });
+
+  it('3. All 5 real PoeXD bookmark JSON fixtures load & round-trip losslessly', () => {
+    let checked = 0;
+    for (const fpath of BOOKMARK_FIXTURES) {
+      expect(fs.existsSync(fpath), `Missing bookmark fixture: ${fpath}`).toBe(true);
+      const rawText = fs.readFileSync(fpath, 'utf8');
+      const rawObj = JSON.parse(rawText);
+      const normalized = parseTftBookmarkInput(rawText, { gameVersion: 'poe2' });
+      expect(normalized.folders.length).toBeGreaterThan(0);
+
+      let seq = 1;
+      const imported = prepareBookmarkTransferImport(
+        normalized,
+        { groups: [], bookmarks: [] },
+        normalized.gameVersion,
+        'replace',
+        () => `id_${seq++}`,
+      );
+      expect(imported.groups.length).toBeGreaterThan(0);
+      expect(imported.bookmarks.length).toBeGreaterThan(0);
+
+      const roundTripped = buildBookmarkTransfer(
+        normalized.gameVersion,
+        'collection',
+        {
+          groups: imported.groups,
+          bookmarks: imported.bookmarks,
+        },
+      );
+      const exportedTft = toTftBookmarkExport(roundTripped);
+
+      // Verify identical folder tree & bookmark count/names/endpoints after full TFT <-> PoeXD round-trip
+      const totalRawFolders = (rawObj.folders || []).length;
+      const totalRawBookmarks = (rawObj.folders || []).reduce(
+        (sum: number, fl: { bookmarks?: unknown[] }) => sum + (fl.bookmarks?.length || 0),
+        0,
+      );
+      const totalExportBookmarks = exportedTft.folders.reduce((sum, fl) => sum + fl.bookmarks.length, 0);
+      expect(exportedTft.folders.length).toBe(totalRawFolders);
+      expect(totalExportBookmarks).toBe(totalRawBookmarks);
+
+      // Re-parse our exported TFT JSON and assert structural equivalence
+      const reparsed = parseTftBookmarkInput(JSON.stringify(exportedTft), { gameVersion: 'poe2' });
+      const flatten = (folders: typeof normalized.folders): Array<{ folder: string; name: string; url: string }> => {
+        const out: Array<{ folder: string; name: string; url: string }> = [];
+        for (const fl of folders) {
+          for (const bm of fl.bookmarks) {
+            out.push({ folder: fl.name, name: bm.name, url: bm.url });
+          }
+          if (fl.folders) out.push(...flatten(fl.folders));
+        }
+        return out;
+      };
+      expect(flatten(reparsed.folders)).toEqual(flatten(normalized.folders));
+      checked++;
+    }
+    expect(checked).toBe(5);
+  });
+
+  it('4. Unified i18n translates trade2, poe.ninja, pobb.in, poe2scout across zh_cn/zh_tw/en/bilingual with >=95% hit rate & protects inputs/code', () => {
+    expect(detectSiteId('www.pathofexile.com', '/trade2/search/poe2')).toBe('trade2');
+    expect(detectSiteId('pathofexile2.com', '/trade')).toBe('trade2');
+    expect(detectSiteId('pathofexile.tw', '/trade2/search/poe2')).toBe('trade2');
+    expect(detectSiteId('poe.ninja', '/poe2/builds')).toBe('poe_ninja');
+    expect(detectSiteId('pobb.in', '/abc123')).toBe('pobbin');
+    expect(detectSiteId('poe2scout.com', '/economy/currency')).toBe('poe2scout');
+
+    // Verify 1.0.0.5.3 CN / official TW / EN / Bilingual modes
+    expect(engine.translateText('Divine Orb', 'zh_cn')).toBe('神圣石');
+    expect(engine.translateText('Divine Orb', 'zh_tw')).toBe('神聖石');
+    expect(engine.translateText('Divine Orb', 'en')).toBe('Divine Orb');
+    expect(engine.translateText('Divine Orb', 'bilingual')).toBe('神圣石 / Divine Orb');
+    expect(engine.translateText('Vaal Pact', 'zh_cn')).toBe('瓦尔冥约');
+    expect(engine.translateText('Vaal Pact', 'zh_tw')).toBe('瓦爾冥約');
+    expect(engine.translateText('Bladekeeper', 'zh_cn')).toBe('守刃者');
+    expect(engine.translateText('Sanguar Oil', 'zh_cn')).toBe('血兽油脂');
+    expect(engine.translateText('+110 to maximum Life', 'zh_cn')).toContain('110');
+    expect(engine.translateText('+110 to maximum Life', 'zh_cn')).toContain('生命上限');
+
+    // Simulated multi-site DOM test (items, uniques, skills, passives, stats)
+    const sampleTerms = [
+      'Divine Orb', 'Mirror of Kalandra', 'Chaos Orb', 'Exalted Orb',
+      'Headhunter', 'Temporalis', 'Widowhail', 'Ingenuity', 'Astramentis',
+      'Gemini Bow', 'Heavy Belt', 'Breach Ring', 'Breach Tablet', 'Liquid Verisium',
+      'Ice Shot', 'Vaal Pact', 'Bladekeeper', 'Sanguar Oil',
+      '+95 to maximum Life', '+42% to Fire Resistance', '+38% to Cold Resistance',
+    ];
+    const root = document.createElement('div');
+    for (const t of sampleTerms) {
+      const span = document.createElement('span');
+      span.className = 'term';
+      span.textContent = t;
+      root.appendChild(span);
+    }
+    // Excluded elements MUST NOT be translated
+    const inputEl = document.createElement('input');
+    inputEl.value = 'Divine Orb';
+    const codeEl = document.createElement('code');
+    codeEl.textContent = 'Divine Orb';
+    const preEl = document.createElement('pre');
+    preEl.textContent = 'Headhunter';
+    const editEl = document.createElement('div');
+    editEl.setAttribute('contenteditable', 'true');
+    editEl.textContent = 'Vaal Pact';
+    root.append(inputEl, codeEl, preEl, editEl);
+    document.body.appendChild(root);
+
+    const translated = engine.translateSubtree(root, 'zh_cn', false);
+    const hitRate = translated / sampleTerms.length;
+    expect(hitRate).toBeGreaterThanOrEqual(0.95);
+    expect(inputEl.value).toBe('Divine Orb');
+    expect(codeEl.textContent).toBe('Divine Orb');
+    expect(preEl.textContent).toBe('Headhunter');
+    expect(editEl.textContent).toBe('Vaal Pact');
+
+    // Lossless mode switch back to EN restores original English verbatim
+    engine.translateSubtree(root, 'en', true);
+    const spans = Array.from(root.querySelectorAll('span.term')).map((s) => s.textContent);
+    expect(spans).toEqual(sampleTerms);
+    root.remove();
+  });
+
+  it('5. Chinese/TW/Pinyin fuzzy search & Trade2 Chinese input mapping + poe.ninja enhancer work end-to-end', () => {
+    // Direct search engine checks
+    expect(engine.search('神圣石', 5)[0]?.en).toBe('Divine Orb');
+    expect(engine.search('神聖石', 5)[0]?.en).toBe('Divine Orb');
+    expect(engine.search('猎首', 5)[0]?.en).toBe('Headhunter');
+    expect(engine.search('ls', 10).some((c) => c.en === 'Headhunter')).toBe(true);
+    expect(engine.search('生命上限', 10).some((c) => c.en.includes('maximum Life'))).toBe(true);
+
+    // Trade2 Chinese input dropdown & Enter selection fills official EN name
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    document.body.appendChild(inp);
+    const detachTrade = attachTrade2ChineseSearchHelper(document, engine, () => true);
+
+    inp.value = '猎首';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const dd = document.getElementById('poe2-trade2-cn-dropdown');
+    expect(dd).toBeTruthy();
+    expect(dd?.style.display).toBe('block');
+
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(inp.value).toBe('Headhunter');
+    detachTrade();
+    inp.remove();
+
+    // poe.ninja enhancer mounts draggable panel, filters page search via ArrowDown/Enter, and locks Alt tooltip
+    const ninjaPageSearch = document.createElement('input');
+    ninjaPageSearch.type = 'search';
+    ninjaPageSearch.placeholder = 'Search items...';
+    document.body.appendChild(ninjaPageSearch);
+    let currentMode: 'zh_cn' | 'zh_tw' | 'en' | 'bilingual' = 'zh_cn';
+    const detachNinja = attachPoeNinjaEnhancer(document, engine, () => currentMode, (m) => {
+      currentMode = m;
+    });
+    const panel = document.getElementById('poe2-ninja-helper-panel');
+    expect(panel).toBeTruthy();
+    const helperSearch = document.getElementById('poe2-ninja-search') as HTMLInputElement;
+    helperSearch.value = '神圣石';
+    helperSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    helperSearch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(ninjaPageSearch.value).toBe('Divine Orb');
+
+    // Alt tooltip lock toggles cleanly
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', bubbles: true }));
+    expect(document.getElementById('poe2-ninja-alt-badge')?.textContent).toContain('已锁定');
+    detachNinja();
+    ninjaPageSearch.remove();
+  });
+});

@@ -1,0 +1,2089 @@
+{
+  "schemaVersion": 1,
+  "patches": {
+    "poe1": "3.30.0.9.2",
+    "poe2": "1.0.0.5.2"
+  },
+  "icons": [
+    {
+      "id": "poe1:class:Marauder",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-marauder.webp"
+      },
+      "labels": {
+        "en": "Marauder",
+        "zh-TW": "野蠻人",
+        "zh-CN": "野蛮人"
+      },
+      "fields": [],
+      "ascendancyName": "Marauder"
+    },
+    {
+      "id": "poe1:class:Ranger",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-ranger.webp"
+      },
+      "labels": {
+        "en": "Ranger",
+        "zh-TW": "遊俠",
+        "zh-CN": "游侠"
+      },
+      "fields": [],
+      "ascendancyName": "Ranger"
+    },
+    {
+      "id": "poe1:class:Witch",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-witch.webp"
+      },
+      "labels": {
+        "en": "Witch",
+        "zh-TW": "女巫",
+        "zh-CN": "女巫"
+      },
+      "fields": [],
+      "ascendancyName": "Witch"
+    },
+    {
+      "id": "poe1:class:Duelist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-duelist.webp"
+      },
+      "labels": {
+        "en": "Duelist",
+        "zh-TW": "決鬥者",
+        "zh-CN": "决斗者"
+      },
+      "fields": [],
+      "ascendancyName": "Duelist"
+    },
+    {
+      "id": "poe1:class:Shadow",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-shadow.webp"
+      },
+      "labels": {
+        "en": "Shadow",
+        "zh-TW": "暗影刺客",
+        "zh-CN": "暗影刺客"
+      },
+      "fields": [],
+      "ascendancyName": "Shadow"
+    },
+    {
+      "id": "poe1:class:Templar",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-templar.webp"
+      },
+      "labels": {
+        "en": "Templar",
+        "zh-TW": "聖堂武僧",
+        "zh-CN": "圣堂武僧"
+      },
+      "fields": [],
+      "ascendancyName": "Templar"
+    },
+    {
+      "id": "poe1:class:Scion",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-class-scion.webp"
+      },
+      "labels": {
+        "en": "Scion",
+        "zh-TW": "貴族",
+        "zh-CN": "贵族"
+      },
+      "fields": [],
+      "ascendancyName": "Scion"
+    },
+    {
+      "id": "poe1:asc:Juggernaut",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-juggernaut.webp"
+      },
+      "labels": {
+        "en": "Juggernaut",
+        "zh-TW": "勇士",
+        "zh-CN": "勇士"
+      },
+      "fields": [],
+      "ascendancyName": "Juggernaut",
+      "baseClassId": "poe1:class:Marauder"
+    },
+    {
+      "id": "poe1:asc:Berserker",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-berserker.webp"
+      },
+      "labels": {
+        "en": "Berserker",
+        "zh-TW": "暴徒",
+        "zh-CN": "暴徒"
+      },
+      "fields": [],
+      "ascendancyName": "Berserker",
+      "baseClassId": "poe1:class:Marauder"
+    },
+    {
+      "id": "poe1:asc:Chieftain",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-chieftain.webp"
+      },
+      "labels": {
+        "en": "Chieftain",
+        "zh-TW": "酋長",
+        "zh-CN": "酋长"
+      },
+      "fields": [],
+      "ascendancyName": "Chieftain",
+      "baseClassId": "poe1:class:Marauder"
+    },
+    {
+      "id": "poe1:asc:Warden",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-warden.webp"
+      },
+      "labels": {
+        "en": "Warden",
+        "zh-TW": "守林人",
+        "zh-CN": "守林人"
+      },
+      "fields": [],
+      "ascendancyName": "Warden",
+      "baseClassId": "poe1:class:Ranger"
+    },
+    {
+      "id": "poe1:asc:Deadeye",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-deadeye.webp"
+      },
+      "labels": {
+        "en": "Deadeye",
+        "zh-TW": "銳眼",
+        "zh-CN": "锐眼"
+      },
+      "fields": [],
+      "ascendancyName": "Deadeye",
+      "baseClassId": "poe1:class:Ranger"
+    },
+    {
+      "id": "poe1:asc:Pathfinder",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-pathfinder.webp"
+      },
+      "labels": {
+        "en": "Pathfinder",
+        "zh-TW": "追獵者",
+        "zh-CN": "追猎者"
+      },
+      "fields": [],
+      "ascendancyName": "Pathfinder",
+      "baseClassId": "poe1:class:Ranger"
+    },
+    {
+      "id": "poe1:asc:Occultist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-occultist.webp"
+      },
+      "labels": {
+        "en": "Occultist",
+        "zh-TW": "秘術家",
+        "zh-CN": "秘术家"
+      },
+      "fields": [],
+      "ascendancyName": "Occultist",
+      "baseClassId": "poe1:class:Witch"
+    },
+    {
+      "id": "poe1:asc:Elementalist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-elementalist.webp"
+      },
+      "labels": {
+        "en": "Elementalist",
+        "zh-TW": "元素使",
+        "zh-CN": "元素使"
+      },
+      "fields": [],
+      "ascendancyName": "Elementalist",
+      "baseClassId": "poe1:class:Witch"
+    },
+    {
+      "id": "poe1:asc:Necromancer",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-necromancer.webp"
+      },
+      "labels": {
+        "en": "Necromancer",
+        "zh-TW": "死靈師",
+        "zh-CN": "死灵师"
+      },
+      "fields": [],
+      "ascendancyName": "Necromancer",
+      "baseClassId": "poe1:class:Witch"
+    },
+    {
+      "id": "poe1:asc:Slayer",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-slayer.webp"
+      },
+      "labels": {
+        "en": "Slayer",
+        "zh-TW": "處刑者",
+        "zh-CN": "处刑者"
+      },
+      "fields": [],
+      "ascendancyName": "Slayer",
+      "baseClassId": "poe1:class:Duelist"
+    },
+    {
+      "id": "poe1:asc:Gladiator",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-gladiator.webp"
+      },
+      "labels": {
+        "en": "Gladiator",
+        "zh-TW": "衛士",
+        "zh-CN": "卫士"
+      },
+      "fields": [],
+      "ascendancyName": "Gladiator",
+      "baseClassId": "poe1:class:Duelist"
+    },
+    {
+      "id": "poe1:asc:Champion",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-champion.webp"
+      },
+      "labels": {
+        "en": "Champion",
+        "zh-TW": "冠軍",
+        "zh-CN": "冠军"
+      },
+      "fields": [],
+      "ascendancyName": "Champion",
+      "baseClassId": "poe1:class:Duelist"
+    },
+    {
+      "id": "poe1:asc:Inquisitor",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-inquisitor.webp"
+      },
+      "labels": {
+        "en": "Inquisitor",
+        "zh-TW": "判官",
+        "zh-CN": "判官"
+      },
+      "fields": [],
+      "ascendancyName": "Inquisitor",
+      "baseClassId": "poe1:class:Templar"
+    },
+    {
+      "id": "poe1:asc:Hierophant",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-hierophant.webp"
+      },
+      "labels": {
+        "en": "Hierophant",
+        "zh-TW": "聖宗",
+        "zh-CN": "圣宗"
+      },
+      "fields": [],
+      "ascendancyName": "Hierophant",
+      "baseClassId": "poe1:class:Templar"
+    },
+    {
+      "id": "poe1:asc:Guardian",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-guardian.webp"
+      },
+      "labels": {
+        "en": "Guardian",
+        "zh-TW": "守護者",
+        "zh-CN": "守护者"
+      },
+      "fields": [],
+      "ascendancyName": "Guardian",
+      "baseClassId": "poe1:class:Templar"
+    },
+    {
+      "id": "poe1:asc:Assassin",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-assassin.webp"
+      },
+      "labels": {
+        "en": "Assassin",
+        "zh-TW": "刺客",
+        "zh-CN": "刺客"
+      },
+      "fields": [],
+      "ascendancyName": "Assassin",
+      "baseClassId": "poe1:class:Shadow"
+    },
+    {
+      "id": "poe1:asc:Trickster",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-trickster.webp"
+      },
+      "labels": {
+        "en": "Trickster",
+        "zh-TW": "詐欺師",
+        "zh-CN": "诈欺师"
+      },
+      "fields": [],
+      "ascendancyName": "Trickster",
+      "baseClassId": "poe1:class:Shadow"
+    },
+    {
+      "id": "poe1:asc:Saboteur",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-saboteur.webp"
+      },
+      "labels": {
+        "en": "Saboteur",
+        "zh-TW": "破壞者",
+        "zh-CN": "破坏者"
+      },
+      "fields": [],
+      "ascendancyName": "Saboteur",
+      "baseClassId": "poe1:class:Shadow"
+    },
+    {
+      "id": "poe1:asc:Ascendant",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-ascendant.webp"
+      },
+      "labels": {
+        "en": "Ascendant",
+        "zh-TW": "昇華使徒",
+        "zh-CN": "昇华使徒"
+      },
+      "fields": [],
+      "ascendancyName": "Ascendant",
+      "baseClassId": "poe1:class:Scion"
+    },
+    {
+      "id": "poe1:asc:Reliquarian",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-reliquarian.webp"
+      },
+      "labels": {
+        "en": "Reliquarian",
+        "zh-TW": "遺守使徒",
+        "zh-CN": "遗守使徒"
+      },
+      "fields": [],
+      "ascendancyName": "Reliquarian",
+      "baseClassId": "poe1:class:Scion"
+    },
+    {
+      "id": "poe1:asc:Luminary",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe1": "poe1-asc-luminary.webp"
+      },
+      "labels": {
+        "en": "Luminary",
+        "zh-TW": "輝耀使徒",
+        "zh-CN": "辉耀使徒"
+      },
+      "fields": [],
+      "ascendancyName": "Luminary",
+      "baseClassId": "poe1:class:Scion"
+    },
+    {
+      "id": "poe2:class:Warrior",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-warrior.webp"
+      },
+      "labels": {
+        "en": "Warrior",
+        "zh-TW": "戰士",
+        "zh-CN": "战士"
+      },
+      "fields": [],
+      "ascendancyName": "Warrior"
+    },
+    {
+      "id": "poe2:class:Ranger",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-ranger.webp"
+      },
+      "labels": {
+        "en": "Ranger",
+        "zh-TW": "遊俠",
+        "zh-CN": "游侠"
+      },
+      "fields": [],
+      "ascendancyName": "Ranger"
+    },
+    {
+      "id": "poe2:class:Huntress",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-huntress.webp"
+      },
+      "labels": {
+        "en": "Huntress",
+        "zh-TW": "女獵人",
+        "zh-CN": "女猎人"
+      },
+      "fields": [],
+      "ascendancyName": "Huntress"
+    },
+    {
+      "id": "poe2:class:Witch",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-witch.webp"
+      },
+      "labels": {
+        "en": "Witch",
+        "zh-TW": "女巫",
+        "zh-CN": "女巫"
+      },
+      "fields": [],
+      "ascendancyName": "Witch"
+    },
+    {
+      "id": "poe2:class:Sorceress",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-sorceress.webp"
+      },
+      "labels": {
+        "en": "Sorceress",
+        "zh-TW": "女術者",
+        "zh-CN": "女术者"
+      },
+      "fields": [],
+      "ascendancyName": "Sorceress"
+    },
+    {
+      "id": "poe2:class:Duelist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-duelist.webp"
+      },
+      "labels": {
+        "en": "Duelist",
+        "zh-TW": "決鬥者",
+        "zh-CN": "决斗者"
+      },
+      "fields": [],
+      "ascendancyName": "Duelist"
+    },
+    {
+      "id": "poe2:class:Mercenary",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-mercenary.webp"
+      },
+      "labels": {
+        "en": "Mercenary",
+        "zh-TW": "傭兵",
+        "zh-CN": "佣兵"
+      },
+      "fields": [],
+      "ascendancyName": "Mercenary"
+    },
+    {
+      "id": "poe2:class:Shadow",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-shadow.webp"
+      },
+      "labels": {
+        "en": "Shadow",
+        "zh-TW": "暗影刺客",
+        "zh-CN": "暗影刺客"
+      },
+      "fields": [],
+      "ascendancyName": "Shadow"
+    },
+    {
+      "id": "poe2:class:Monk",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-monk.webp"
+      },
+      "labels": {
+        "en": "Monk",
+        "zh-TW": "僧侶",
+        "zh-CN": "僧侣"
+      },
+      "fields": [],
+      "ascendancyName": "Monk"
+    },
+    {
+      "id": "poe2:class:Druid",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-class-druid.webp"
+      },
+      "labels": {
+        "en": "Druid",
+        "zh-TW": "德魯伊",
+        "zh-CN": "德鲁伊"
+      },
+      "fields": [],
+      "ascendancyName": "Druid"
+    },
+    {
+      "id": "poe2:asc:Titan",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-titan.webp"
+      },
+      "labels": {
+        "en": "Titan",
+        "zh-TW": "泰坦",
+        "zh-CN": "泰坦"
+      },
+      "fields": [],
+      "ascendancyName": "Titan",
+      "baseClassId": "poe2:class:Warrior"
+    },
+    {
+      "id": "poe2:asc:Warbringer",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-warbringer.webp"
+      },
+      "labels": {
+        "en": "Warbringer",
+        "zh-TW": "戰爭使者",
+        "zh-CN": "战争使者"
+      },
+      "fields": [],
+      "ascendancyName": "Warbringer",
+      "baseClassId": "poe2:class:Warrior"
+    },
+    {
+      "id": "poe2:asc:Smith of Kitava",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-smith-of-kitava.webp"
+      },
+      "labels": {
+        "en": "Smith of Kitava",
+        "zh-TW": "奇塔弗工匠",
+        "zh-CN": "奇塔弗工匠"
+      },
+      "fields": [],
+      "ascendancyName": "Smith of Kitava",
+      "baseClassId": "poe2:class:Warrior"
+    },
+    {
+      "id": "poe2:asc:Deadeye",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-deadeye.webp"
+      },
+      "labels": {
+        "en": "Deadeye",
+        "zh-TW": "銳眼",
+        "zh-CN": "锐眼"
+      },
+      "fields": [],
+      "ascendancyName": "Deadeye",
+      "baseClassId": "poe2:class:Ranger"
+    },
+    {
+      "id": "poe2:asc:Pathfinder",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-pathfinder.webp"
+      },
+      "labels": {
+        "en": "Pathfinder",
+        "zh-TW": "追獵者",
+        "zh-CN": "追猎者"
+      },
+      "fields": [],
+      "ascendancyName": "Pathfinder",
+      "baseClassId": "poe2:class:Ranger"
+    },
+    {
+      "id": "poe2:asc:Amazon",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-amazon.webp"
+      },
+      "labels": {
+        "en": "Amazon",
+        "zh-TW": "亞馬遜",
+        "zh-CN": "亚马逊"
+      },
+      "fields": [],
+      "ascendancyName": "Amazon",
+      "baseClassId": "poe2:class:Huntress"
+    },
+    {
+      "id": "poe2:asc:Spirit Walker",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-spirit-walker.webp"
+      },
+      "labels": {
+        "en": "Spirit Walker",
+        "zh-TW": "魂靈行者",
+        "zh-CN": "魂灵行者"
+      },
+      "fields": [],
+      "ascendancyName": "Spirit Walker",
+      "baseClassId": "poe2:class:Huntress"
+    },
+    {
+      "id": "poe2:asc:Ritualist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-ritualist.webp"
+      },
+      "labels": {
+        "en": "Ritualist",
+        "zh-TW": "儀式行者",
+        "zh-CN": "仪式行者"
+      },
+      "fields": [],
+      "ascendancyName": "Ritualist",
+      "baseClassId": "poe2:class:Huntress"
+    },
+    {
+      "id": "poe2:asc:Infernalist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-infernalist.webp"
+      },
+      "labels": {
+        "en": "Infernalist",
+        "zh-TW": "獄火師",
+        "zh-CN": "狱火师"
+      },
+      "fields": [],
+      "ascendancyName": "Infernalist",
+      "baseClassId": "poe2:class:Witch"
+    },
+    {
+      "id": "poe2:asc:Blood Mage",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-blood-mage.webp"
+      },
+      "labels": {
+        "en": "Blood Mage",
+        "zh-TW": "血法師",
+        "zh-CN": "血法师"
+      },
+      "fields": [],
+      "ascendancyName": "Blood Mage",
+      "baseClassId": "poe2:class:Witch"
+    },
+    {
+      "id": "poe2:asc:Lich",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-lich.webp"
+      },
+      "labels": {
+        "en": "Lich",
+        "zh-TW": "巫妖",
+        "zh-CN": "巫妖"
+      },
+      "fields": [],
+      "ascendancyName": "Lich",
+      "baseClassId": "poe2:class:Witch"
+    },
+    {
+      "id": "poe2:asc:Abyssal Lich",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-abyssal-lich.webp"
+      },
+      "labels": {
+        "en": "Abyssal Lich",
+        "zh-TW": "深淵妖巫",
+        "zh-CN": "深渊妖巫"
+      },
+      "fields": [],
+      "ascendancyName": "Abyssal Lich",
+      "baseClassId": "poe2:class:Witch"
+    },
+    {
+      "id": "poe2:asc:Stormweaver",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-stormweaver.webp"
+      },
+      "labels": {
+        "en": "Stormweaver",
+        "zh-TW": "風暴編織者",
+        "zh-CN": "风暴编织者"
+      },
+      "fields": [],
+      "ascendancyName": "Stormweaver",
+      "baseClassId": "poe2:class:Sorceress"
+    },
+    {
+      "id": "poe2:asc:Chronomancer",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-chronomancer.webp"
+      },
+      "labels": {
+        "en": "Chronomancer",
+        "zh-TW": "時空幻術師",
+        "zh-CN": "时空幻术师"
+      },
+      "fields": [],
+      "ascendancyName": "Chronomancer",
+      "baseClassId": "poe2:class:Sorceress"
+    },
+    {
+      "id": "poe2:asc:Disciple of Varashta",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-disciple-of-varashta.webp"
+      },
+      "labels": {
+        "en": "Disciple of Varashta",
+        "zh-TW": "瓦拉什塔門徒",
+        "zh-CN": "瓦拉什塔门徒"
+      },
+      "fields": [],
+      "ascendancyName": "Disciple of Varashta",
+      "baseClassId": "poe2:class:Sorceress"
+    },
+    {
+      "id": "poe2:asc:Master at Arms",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-master-at-arms.webp"
+      },
+      "labels": {
+        "en": "Master at Arms",
+        "zh-TW": "萬兵之主",
+        "zh-CN": "万兵之主"
+      },
+      "fields": [],
+      "ascendancyName": "Master at Arms",
+      "baseClassId": "poe2:class:Duelist"
+    },
+    {
+      "id": "poe2:asc:Knight",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-knight.webp"
+      },
+      "labels": {
+        "en": "Knight",
+        "zh-TW": "斷罪驍騎",
+        "zh-CN": "断罪骁骑"
+      },
+      "fields": [],
+      "ascendancyName": "Knight",
+      "baseClassId": "poe2:class:Duelist"
+    },
+    {
+      "id": "poe2:asc:Tactician",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-tactician.webp"
+      },
+      "labels": {
+        "en": "Tactician",
+        "zh-TW": "智勇軍師",
+        "zh-CN": "智勇军师"
+      },
+      "fields": [],
+      "ascendancyName": "Tactician",
+      "baseClassId": "poe2:class:Mercenary"
+    },
+    {
+      "id": "poe2:asc:Witchhunter",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-witchhunter.webp"
+      },
+      "labels": {
+        "en": "Witchhunter",
+        "zh-TW": "女巫獵人",
+        "zh-CN": "女巫猎人"
+      },
+      "fields": [],
+      "ascendancyName": "Witchhunter",
+      "baseClassId": "poe2:class:Mercenary"
+    },
+    {
+      "id": "poe2:asc:Gemling Legionnaire",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-gemling-legionnaire.webp"
+      },
+      "labels": {
+        "en": "Gemling Legionnaire",
+        "zh-TW": "古靈軍團",
+        "zh-CN": "古灵军团"
+      },
+      "fields": [],
+      "ascendancyName": "Gemling Legionnaire",
+      "baseClassId": "poe2:class:Mercenary"
+    },
+    {
+      "id": "poe2:asc:Assassin",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-assassin.webp"
+      },
+      "labels": {
+        "en": "Assassin",
+        "zh-TW": "刺客",
+        "zh-CN": "刺客"
+      },
+      "fields": [],
+      "ascendancyName": "Assassin",
+      "baseClassId": "poe2:class:Shadow"
+    },
+    {
+      "id": "poe2:asc:Infiltrator",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-infiltrator.webp"
+      },
+      "labels": {
+        "en": "Infiltrator",
+        "zh-TW": "潛伏者",
+        "zh-CN": "潜伏者"
+      },
+      "fields": [],
+      "ascendancyName": "Infiltrator",
+      "baseClassId": "poe2:class:Shadow"
+    },
+    {
+      "id": "poe2:asc:Martial Artist",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-martial-artist.webp"
+      },
+      "labels": {
+        "en": "Martial Artist",
+        "zh-TW": "武聖",
+        "zh-CN": "武圣"
+      },
+      "fields": [],
+      "ascendancyName": "Martial Artist",
+      "baseClassId": "poe2:class:Monk"
+    },
+    {
+      "id": "poe2:asc:Invoker",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-invoker.webp"
+      },
+      "labels": {
+        "en": "Invoker",
+        "zh-TW": "祈靈者",
+        "zh-CN": "祈灵者"
+      },
+      "fields": [],
+      "ascendancyName": "Invoker",
+      "baseClassId": "poe2:class:Monk"
+    },
+    {
+      "id": "poe2:asc:Acolyte of Chayula",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-acolyte-of-chayula.webp"
+      },
+      "labels": {
+        "en": "Acolyte of Chayula",
+        "zh-TW": "夏烏拉侍僧",
+        "zh-CN": "夏乌拉侍僧"
+      },
+      "fields": [],
+      "ascendancyName": "Acolyte of Chayula",
+      "baseClassId": "poe2:class:Monk"
+    },
+    {
+      "id": "poe2:asc:Oracle",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-oracle.webp"
+      },
+      "labels": {
+        "en": "Oracle",
+        "zh-TW": "天啟先知",
+        "zh-CN": "天启先知"
+      },
+      "fields": [],
+      "ascendancyName": "Oracle",
+      "baseClassId": "poe2:class:Druid"
+    },
+    {
+      "id": "poe2:asc:Shaman",
+      "category": "class",
+      "wide": true,
+      "files": {
+        "poe2": "poe2-asc-shaman.webp"
+      },
+      "labels": {
+        "en": "Shaman",
+        "zh-TW": "狂徒薩滿",
+        "zh-CN": "狂徒萨满"
+      },
+      "fields": [],
+      "ascendancyName": "Shaman",
+      "baseClassId": "poe2:class:Druid"
+    },
+    {
+      "id": "item:divine",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-divine.webp",
+        "poe2": "poe2-divine.webp"
+      },
+      "labels": {
+        "en": "Divine Orb",
+        "zh-TW": "神聖石",
+        "zh-CN": "神圣石"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:chaos",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-chaos.webp",
+        "poe2": "poe2-chaos.webp"
+      },
+      "labels": {
+        "en": "Chaos Orb",
+        "zh-TW": "混沌石",
+        "zh-CN": "混沌石"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:exalted",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-exalted.webp",
+        "poe2": "poe2-exalted.webp"
+      },
+      "labels": {
+        "en": "Exalted Orb",
+        "zh-TW": "崇高石",
+        "zh-CN": "崇高石"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:mirror",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-mirror.webp",
+        "poe2": "poe2-mirror.webp"
+      },
+      "labels": {
+        "en": "Mirror of Kalandra",
+        "zh-TW": "卡蘭德的魔鏡",
+        "zh-CN": "卡兰德的魔镜"
+      },
+      "fields": [
+        "mirrored"
+      ]
+    },
+    {
+      "id": "item:alchemy",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-alchemy.webp",
+        "poe2": "poe2-alchemy.webp"
+      },
+      "labels": {
+        "en": "Orb of Alchemy",
+        "zh-TW": "點金石",
+        "zh-CN": "点金石"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:regal",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-regal.webp",
+        "poe2": "poe2-regal.webp"
+      },
+      "labels": {
+        "en": "Regal Orb",
+        "zh-TW": "富豪石",
+        "zh-CN": "富豪石"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:vaal",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-vaal.webp",
+        "poe2": "poe2-vaal.webp"
+      },
+      "labels": {
+        "en": "Vaal Orb",
+        "zh-TW": "瓦爾寶珠",
+        "zh-CN": "瓦尔宝珠"
+      },
+      "fields": [
+        "corrupted"
+      ]
+    },
+    {
+      "id": "item:twice-corrupted",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "item-twice-corrupted.webp",
+        "poe2": "item-twice-corrupted.webp"
+      },
+      "labels": {
+        "en": "Double Corruption",
+        "zh-TW": "雙重腐化",
+        "zh-CN": "双重腐化"
+      },
+      "fields": [
+        "twice_corrupted"
+      ]
+    },
+    {
+      "id": "item:gcp",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-gcp.webp",
+        "poe2": "poe2-gcp.webp"
+      },
+      "labels": {
+        "en": "Gemcutter's Prism",
+        "zh-TW": "寶石匠的稜鏡",
+        "zh-CN": "宝石匠的棱镜"
+      },
+      "fields": [
+        "quality"
+      ]
+    },
+    {
+      "id": "item:whetstone",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-whetstone.webp",
+        "poe2": "poe2-whetstone.webp"
+      },
+      "labels": {
+        "en": "Blacksmith's Whetstone",
+        "zh-TW": "磨刀石",
+        "zh-CN": "磨刀石"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:wisdom",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-wisdom.webp",
+        "poe2": "poe2-wisdom.webp"
+      },
+      "labels": {
+        "en": "Scroll of Wisdom",
+        "zh-TW": "知識卷軸",
+        "zh-CN": "知识卷轴"
+      },
+      "fields": [
+        "identified"
+      ]
+    },
+    {
+      "id": "item:fracturing",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-fracturing.webp",
+        "poe2": "poe2-fracturing.webp"
+      },
+      "labels": {
+        "en": "Fracturing Orb",
+        "zh-TW": "破裂石",
+        "zh-CN": "破裂石"
+      },
+      "fields": [
+        "fractured_item"
+      ]
+    },
+    {
+      "id": "item:jeweller",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-jeweller.webp",
+        "poe2": "poe2-jeweller.webp"
+      },
+      "labels": {
+        "en": "Jeweller's Orb",
+        "zh-TW": "工匠石",
+        "zh-CN": "工匠石"
+      },
+      "fields": [
+        "sockets",
+        "gem_sockets"
+      ]
+    },
+    {
+      "id": "item:coin",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "item-coin.webp",
+        "poe2": "item-coin.webp"
+      },
+      "labels": {
+        "en": "Gold Coin",
+        "zh-TW": "金幣",
+        "zh-CN": "金币"
+      },
+      "fields": [
+        "fee",
+        "sanctum_gold"
+      ]
+    },
+    {
+      "id": "item:essence",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-essence.webp",
+        "poe2": "poe2-essence.webp"
+      },
+      "labels": {
+        "en": "Essence",
+        "zh-TW": "精髓",
+        "zh-CN": "精华"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:fusing",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-fusing.webp"
+      },
+      "labels": {
+        "en": "Orb of Fusing",
+        "zh-TW": "鏈結石",
+        "zh-CN": "链接石"
+      },
+      "fields": [
+        "links"
+      ]
+    },
+    {
+      "id": "item:veiled-chaos",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-veiled-chaos.webp"
+      },
+      "labels": {
+        "en": "Veiled Chaos Orb",
+        "zh-TW": "隱匿混沌石",
+        "zh-CN": "隐匿混沌石"
+      },
+      "fields": [
+        "veiled"
+      ]
+    },
+    {
+      "id": "item:searing",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-searing.webp"
+      },
+      "labels": {
+        "en": "Eldritch Ember",
+        "zh-TW": "灼烙餘燼",
+        "zh-CN": "灼烙余烬"
+      },
+      "fields": [
+        "searing_item"
+      ]
+    },
+    {
+      "id": "item:tangled",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-tangled.webp"
+      },
+      "labels": {
+        "en": "Eldritch Ichor",
+        "zh-TW": "吞噬膿液",
+        "zh-CN": "吞噬脓液"
+      },
+      "fields": [
+        "tangled_item"
+      ]
+    },
+    {
+      "id": "item:split",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-split.webp"
+      },
+      "labels": {
+        "en": "Bestiary Orb (Split)",
+        "zh-TW": "野獸寶珠（分化）",
+        "zh-CN": "野兽宝珠（分化）"
+      },
+      "fields": [
+        "split"
+      ]
+    },
+    {
+      "id": "item:scarab",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-scarab.webp"
+      },
+      "labels": {
+        "en": "Scarab",
+        "zh-TW": "聖甲蟲",
+        "zh-CN": "圣甲虫"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:artificer",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe2": "poe2-artificer.webp"
+      },
+      "labels": {
+        "en": "Artificer's Orb",
+        "zh-TW": "巧匠石",
+        "zh-CN": "巧匠石"
+      },
+      "fields": [
+        "rune_sockets",
+        "total_augment_sockets"
+      ]
+    },
+    {
+      "id": "item:sanctified",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe2": "poe2-sanctified.webp"
+      },
+      "labels": {
+        "en": "Omen of Sanctification",
+        "zh-TW": "聖化預兆",
+        "zh-CN": "圣化预兆"
+      },
+      "fields": [
+        "sanctified"
+      ]
+    },
+    {
+      "id": "item:desecrated",
+      "category": "currency",
+      "wide": false,
+      "files": {
+        "poe2": "poe2-desecrated.webp"
+      },
+      "labels": {
+        "en": "Desecrated (Preserved Jawbone)",
+        "zh-TW": "褻瀆（保存的顎骨）",
+        "zh-CN": "亵渎（保存的颚骨）"
+      },
+      "fields": [
+        "desecrated"
+      ]
+    },
+    {
+      "id": "item:gem",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-gem.webp",
+        "poe2": "poe2-gem.webp"
+      },
+      "labels": {
+        "en": "Skill Gem",
+        "zh-TW": "技能寶石",
+        "zh-CN": "技能宝石"
+      },
+      "fields": [
+        "gem_level"
+      ]
+    },
+    {
+      "id": "item:weapon",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-weapon.webp",
+        "poe2": "poe2-weapon.webp"
+      },
+      "labels": {
+        "en": "Weapon",
+        "zh-TW": "武器",
+        "zh-CN": "武器"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:armour",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-armour.webp",
+        "poe2": "poe2-armour.webp"
+      },
+      "labels": {
+        "en": "Body Armour",
+        "zh-TW": "胸甲",
+        "zh-CN": "胸甲"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:helmet",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-helmet.webp",
+        "poe2": "poe2-helmet.webp"
+      },
+      "labels": {
+        "en": "Helmet",
+        "zh-TW": "頭盔",
+        "zh-CN": "头盔"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:gloves",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-gloves.webp",
+        "poe2": "poe2-gloves.webp"
+      },
+      "labels": {
+        "en": "Gloves",
+        "zh-TW": "手套",
+        "zh-CN": "手套"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:boots",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-boots.webp",
+        "poe2": "poe2-boots.webp"
+      },
+      "labels": {
+        "en": "Boots",
+        "zh-TW": "鞋子",
+        "zh-CN": "鞋子"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:shield",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-shield.webp",
+        "poe2": "poe2-shield.webp"
+      },
+      "labels": {
+        "en": "Shield",
+        "zh-TW": "盾牌",
+        "zh-CN": "盾牌"
+      },
+      "fields": [
+        "block"
+      ]
+    },
+    {
+      "id": "item:ring",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-ring.webp",
+        "poe2": "poe2-ring.webp"
+      },
+      "labels": {
+        "en": "Ring",
+        "zh-TW": "戒指",
+        "zh-CN": "戒指"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:amulet",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-amulet.webp",
+        "poe2": "poe2-amulet.webp"
+      },
+      "labels": {
+        "en": "Amulet",
+        "zh-TW": "項鍊",
+        "zh-CN": "项链"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:belt",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-belt.webp",
+        "poe2": "poe2-belt.webp"
+      },
+      "labels": {
+        "en": "Belt",
+        "zh-TW": "腰帶",
+        "zh-CN": "腰带"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:jewel",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-jewel.webp",
+        "poe2": "poe2-jewel.webp"
+      },
+      "labels": {
+        "en": "Jewel",
+        "zh-TW": "珠寶",
+        "zh-CN": "珠宝"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:str",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "item-str.webp",
+        "poe2": "item-str.webp"
+      },
+      "labels": {
+        "en": "Strength",
+        "zh-TW": "力量",
+        "zh-CN": "力量"
+      },
+      "fields": [
+        "str"
+      ]
+    },
+    {
+      "id": "item:dex",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "item-dex.webp",
+        "poe2": "item-dex.webp"
+      },
+      "labels": {
+        "en": "Dexterity",
+        "zh-TW": "敏捷",
+        "zh-CN": "敏捷"
+      },
+      "fields": [
+        "dex"
+      ]
+    },
+    {
+      "id": "item:int",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "item-int.webp",
+        "poe2": "item-int.webp"
+      },
+      "labels": {
+        "en": "Intelligence",
+        "zh-TW": "智慧",
+        "zh-CN": "智慧"
+      },
+      "fields": [
+        "int"
+      ]
+    },
+    {
+      "id": "item:crafted",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-crafted.webp",
+        "poe2": "poe2-crafted.webp"
+      },
+      "labels": {
+        "en": "Crafted",
+        "zh-TW": "已工藝",
+        "zh-CN": "已工艺"
+      },
+      "fields": [
+        "crafted"
+      ]
+    },
+    {
+      "id": "item:foreseeing",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-foreseeing.webp",
+        "poe2": "poe2-foreseeing.webp"
+      },
+      "labels": {
+        "en": "Foreseeing",
+        "zh-TW": "預見",
+        "zh-CN": "预见"
+      },
+      "fields": [
+        "foreseeing"
+      ]
+    },
+    {
+      "id": "item:rarity",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-rarity.webp",
+        "poe2": "poe2-rarity.webp"
+      },
+      "labels": {
+        "en": "Item Rarity",
+        "zh-TW": "物品稀有度",
+        "zh-CN": "物品稀有度"
+      },
+      "fields": [
+        "rarity"
+      ]
+    },
+    {
+      "id": "item:item-level",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "item-item-level.webp",
+        "poe2": "item-item-level.webp"
+      },
+      "labels": {
+        "en": "Item Level",
+        "zh-TW": "物品等級",
+        "zh-CN": "物品等级"
+      },
+      "fields": [
+        "ilvl"
+      ]
+    },
+    {
+      "id": "item:required-level",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-required-level.webp",
+        "poe2": "poe2-required-level.webp"
+      },
+      "labels": {
+        "en": "Required Level",
+        "zh-TW": "需求等級",
+        "zh-CN": "需求等级"
+      },
+      "fields": [
+        "lvl"
+      ]
+    },
+    {
+      "id": "item:map",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-map.webp"
+      },
+      "labels": {
+        "en": "Map",
+        "zh-TW": "地圖",
+        "zh-CN": "地图"
+      },
+      "fields": [
+        "map_tier"
+      ]
+    },
+    {
+      "id": "item:cluster-jewel",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-cluster-jewel.webp"
+      },
+      "labels": {
+        "en": "Cluster Jewel",
+        "zh-TW": "星團珠寶",
+        "zh-CN": "星团珠宝"
+      },
+      "fields": []
+    },
+    {
+      "id": "item:gem-transfigured",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-gem-transfigured.webp"
+      },
+      "labels": {
+        "en": "Transfigured Gem",
+        "zh-TW": "變異寶石",
+        "zh-CN": "变异宝石"
+      },
+      "fields": [
+        "gem_transfigured"
+      ]
+    },
+    {
+      "id": "item:gem-xp",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-gem-xp.webp"
+      },
+      "labels": {
+        "en": "Facetor's Lens",
+        "zh-TW": "寶石經驗",
+        "zh-CN": "宝石经验"
+      },
+      "fields": [
+        "gem_level_progress"
+      ]
+    },
+    {
+      "id": "item:foil",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe1": "poe1-foil.webp"
+      },
+      "labels": {
+        "en": "Valdo's Puzzle Box",
+        "zh-TW": "貼模（瓦爾多謎盒）",
+        "zh-CN": "贴模（瓦尔多谜盒）"
+      },
+      "fields": [
+        "foil_variation"
+      ]
+    },
+    {
+      "id": "item:waystone",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe2": "poe2-waystone.webp"
+      },
+      "labels": {
+        "en": "Waystone",
+        "zh-TW": "換界石",
+        "zh-CN": "换界石"
+      },
+      "fields": [
+        "map_tier"
+      ]
+    },
+    {
+      "id": "item:spirit",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe2": "poe2-spirit.webp"
+      },
+      "labels": {
+        "en": "Spirit",
+        "zh-TW": "精魂",
+        "zh-CN": "精魂"
+      },
+      "fields": [
+        "spirit"
+      ]
+    },
+    {
+      "id": "item:unrevealed",
+      "category": "item",
+      "wide": false,
+      "files": {
+        "poe2": "poe2-unrevealed.webp"
+      },
+      "labels": {
+        "en": "Unrevealed",
+        "zh-TW": "未揭露",
+        "zh-CN": "未揭露"
+      },
+      "fields": [
+        "veiled"
+      ]
+    },
+    {
+      "id": "atlas:breach",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-breach.webp",
+        "poe2": "atlas-breach.webp"
+      },
+      "labels": {
+        "en": "Breach",
+        "zh-TW": "裂痕",
+        "zh-CN": "裂隙"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:delirium",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-delirium.webp",
+        "poe2": "atlas-delirium.webp"
+      },
+      "labels": {
+        "en": "Delirium",
+        "zh-TW": "譫妄",
+        "zh-CN": "惊悸迷雾"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:expedition",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-expedition.webp",
+        "poe2": "atlas-expedition.webp"
+      },
+      "labels": {
+        "en": "Expedition",
+        "zh-TW": "探險",
+        "zh-CN": "先祖秘藏"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:ritual",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-ritual.webp",
+        "poe2": "atlas-ritual.webp"
+      },
+      "labels": {
+        "en": "Ritual",
+        "zh-TW": "祭壇",
+        "zh-CN": "仪式"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:essence",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-essence.webp",
+        "poe2": "atlas-essence.webp"
+      },
+      "labels": {
+        "en": "Essence",
+        "zh-TW": "精髓",
+        "zh-CN": "精华"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:abyss",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-abyss.webp",
+        "poe2": "atlas-abyss.webp"
+      },
+      "labels": {
+        "en": "Abyss",
+        "zh-TW": "深淵",
+        "zh-CN": "深渊"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:incursion",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-incursion.webp",
+        "poe2": "atlas-incursion.webp"
+      },
+      "labels": {
+        "en": "Incursion",
+        "zh-TW": "穿越",
+        "zh-CN": "穿越"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:strongbox",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-strongbox.webp",
+        "poe2": "atlas-strongbox.webp"
+      },
+      "labels": {
+        "en": "Strongbox",
+        "zh-TW": "保險箱",
+        "zh-CN": "保险箱"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:shrine",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-shrine.webp",
+        "poe2": "atlas-shrine.webp"
+      },
+      "labels": {
+        "en": "Shrine",
+        "zh-TW": "神殿",
+        "zh-CN": "神龛"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:rogue-exile",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-rogue-exile.webp",
+        "poe2": "atlas-rogue-exile.webp"
+      },
+      "labels": {
+        "en": "Rogue Exile",
+        "zh-TW": "盜賊流亡者",
+        "zh-CN": "盗贼流亡者"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:boss",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-boss.webp",
+        "poe2": "atlas-boss.webp"
+      },
+      "labels": {
+        "en": "Map Boss",
+        "zh-TW": "地圖頭目",
+        "zh-CN": "地图首领"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:unique-map",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-unique-map.webp",
+        "poe2": "atlas-unique-map.webp"
+      },
+      "labels": {
+        "en": "Unique Map",
+        "zh-TW": "傳奇地圖",
+        "zh-CN": "传奇地图"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:corruption",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-corruption.webp",
+        "poe2": "atlas-corruption.webp"
+      },
+      "labels": {
+        "en": "Corruption",
+        "zh-TW": "腐化",
+        "zh-CN": "腐化"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:hideout",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-hideout.webp",
+        "poe2": "atlas-hideout.webp"
+      },
+      "labels": {
+        "en": "Hideout",
+        "zh-TW": "藏身處",
+        "zh-CN": "藏身处"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:trader",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-trader.webp",
+        "poe2": "atlas-trader.webp"
+      },
+      "labels": {
+        "en": "Trader",
+        "zh-TW": "商人",
+        "zh-CN": "商人"
+      },
+      "fields": []
+    },
+    {
+      "id": "atlas:seer",
+      "category": "atlas",
+      "wide": false,
+      "files": {
+        "poe1": "atlas-seer.webp",
+        "poe2": "atlas-seer.webp"
+      },
+      "labels": {
+        "en": "Nameless Seer",
+        "zh-TW": "無名先知",
+        "zh-CN": "无名先知"
+      },
+      "fields": []
+    }
+  ]
+}

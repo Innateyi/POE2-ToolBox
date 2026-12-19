@@ -31,3 +31,10 @@ __pycache__/
 .pytest_cache/
 .vscode/
 .idea/
+
+# 浏览器扩展构建依赖与中间目录（保留最终产物 extension/dist/）
+extension/node_modules/
+extension/.wxt/
+extension/.output/
+extension/coverage/
+extension/dist/data/poe2_trilingual_dict.json

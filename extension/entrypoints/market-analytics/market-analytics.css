@@ -1,0 +1,216 @@
+/*
+ * 市集統計（Market Analytics）帳冊表面與互動規則：
+ * 承接 assets/themes/trade-skin.css 的 --pxd-o-* 色階梯，不寫死單一主題色，
+ * 讓所有內建深淺主題、自訂配色與字級／密度縮放保持一致的石板帳冊層次。
+ */
+
+[data-poexd-theme] body {
+  background-color: var(--pxd-o-base);
+  color: var(--pxd-o-text);
+}
+
+/* 標題字族與清晰層級（400/500，不靠粗黑體撐層級） */
+.ma-heading,
+.ma-section-title {
+  font-family: var(--pxd-o-font);
+  font-weight: 400;
+  color: var(--pxd-o-title);
+  text-shadow: var(--pxd-o-title-shadow);
+}
+
+/* 表面階梯：頂欄沉降、內容卡浮起、標題色帶與資料列層次分明 */
+.ma-chrome-bar {
+  background-color: var(--pxd-o-rail);
+  border-color: var(--pxd-o-divider);
+}
+
+.ma-filter-bar {
+  background-color: var(--pxd-o-panel);
+  border-color: var(--pxd-o-divider);
+}
+
+.ma-panel {
+  background-color: var(--pxd-o-panel);
+  border: 1px solid var(--pxd-o-divider);
+}
+
+.ma-panel-header {
+  background-color: var(--pxd-o-cell);
+  border-bottom: 1px solid var(--pxd-o-divider-soft);
+}
+
+.ma-table-head {
+  background-color: var(--pxd-o-cell);
+  border-bottom: 1px solid var(--pxd-o-divider);
+}
+
+/* 簽名細節：可互動列表列的滑過與選中／釘選左標線（2px --pxd-o-mark） */
+.ma-row {
+  background-color: transparent;
+  border-bottom: 1px solid var(--pxd-o-divider-soft);
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ma-row:hover,
+.ma-row:focus-visible {
+  background-color: var(--pxd-o-cell);
+}
+
+.ma-row[data-active='true'],
+.ma-row[aria-pressed='true'] {
+  background-color: var(--pxd-o-selected);
+  box-shadow: inset 2px 0 0 var(--pxd-o-mark);
+}
+
+/* 主營收卡與啟用篩選的左標線強調 */
+.ma-lead-accent {
+  box-shadow: inset 2px 0 0 var(--pxd-o-mark);
+}
+
+/* 原生日期／數字欄位對齊 trade-skin 控制項，隱藏預設數字上下箭頭 */
+.ma-field {
+  border: 1px solid var(--pxd-o-line);
+  border-radius: 0;
+  background-color: var(--pxd-o-ctl);
+  color: var(--pxd-o-text);
+  font-family: var(--pxd-o-font);
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ma-field:not(:placeholder-shown) {
+  color: var(--pxd-o-title);
+}
+
+.ma-field:hover:enabled {
+  background-color: var(--pxd-o-ctl-hover);
+}
+
+.ma-field:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 1px;
+  border-color: var(--ring);
+  background-color: var(--pxd-o-ctl-hover);
+}
+
+.ma-field::-webkit-outer-spin-button,
+.ma-field::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ma-field[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* SelectTrigger 自動寬度時保留文字與右側 ▼ 三角之間的呼吸空間 */
+[data-ma-page] [data-slot='select-trigger'] {
+  gap: var(--pxd-space-md);
+}
+
+/* 物品縮圖暗槽（亮色主題下自動改用深槽，維持官方物品圖示清晰對比） */
+.ma-icon-well {
+  border: 1px solid var(--pxd-o-icon-well-border);
+  background-color: var(--pxd-o-icon-well);
+}
+
+/* 浮動物品卡與提示框的官方雙線實底外框 */
+.ma-popover-frame {
+  border: 1px solid var(--pxd-o-line);
+  background-color: var(--pxd-o-float);
+  box-shadow:
+    0 0 0 1px var(--pxd-o-divider),
+    0 14px 32px rgb(0 0 0 / 0.55);
+}
+
+:is(
+    [data-poexd-theme='slate-mist'],
+    [data-poexd-theme='warm-parchment'],
+    [data-poexd-theme='celadon-haze'],
+    [data-poexd-theme='morandi-ash'],
+    [data-poexd-color-scheme='light']
+  )
+  .ma-popover-frame {
+  box-shadow:
+    0 0 0 1px var(--pxd-o-divider),
+    0 10px 24px rgb(0 0 0 / 0.16);
+}
+
+.ma-toast {
+  border: 1px solid var(--pxd-o-line);
+  background-color: var(--pxd-o-float);
+  box-shadow:
+    0 0 0 1px var(--pxd-o-divider),
+    0 10px 24px rgb(0 0 0 / 0.48);
+}
+
+:is(
+    [data-poexd-theme='slate-mist'],
+    [data-poexd-theme='warm-parchment'],
+    [data-poexd-theme='celadon-haze'],
+    [data-poexd-theme='morandi-ash'],
+    [data-poexd-color-scheme='light']
+  )
+  .ma-toast {
+  box-shadow:
+    0 0 0 1px var(--pxd-o-divider),
+    0 8px 20px rgb(0 0 0 / 0.14);
+}
+
+/* 詞綴階級／篩選快捷鈕：對齊零圓角帳冊控制項 */
+.ma-chip {
+  border: 1px solid var(--pxd-o-divider);
+  border-radius: 0;
+  background-color: var(--pxd-o-ctl);
+  color: var(--pxd-o-text);
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ma-chip:hover {
+  background-color: var(--pxd-o-ctl-hover);
+  border-color: var(--pxd-o-edge-strong);
+  color: var(--pxd-o-title);
+}
+
+.ma-chip[data-active='true'],
+.ma-chip[aria-pressed='true'] {
+  border-color: var(--pxd-o-tab-border);
+  background-color: var(--pxd-o-tab);
+  color: var(--pxd-o-tab-fg);
+}
+
+/* 輕量靜態進場：只在檢視切換時淡入微升（6px），不反覆彈跳 */
+@keyframes ma-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ma-enter {
+  animation: ma-fade-rise 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-row,
+  .ma-field,
+  .ma-chip {
+    transition: none;
+  }
+
+  .ma-enter {
+    animation: none;
+  }
+}
