@@ -1,133 +1,149 @@
-# POE2-ToolBox —— POE2 国际服全能补丁工具箱（安全便携版）
+# POE2 全能助手 v2（POE2-ToolBox）
 
-面向 **Path of Exile 2 国际服（Steam / Epic `Bundles2` 架构）** 的一体化、零封号风险、零系统环境依赖的补丁、实时物价与本地掉落过滤器 / 中文语音工具箱。
-
----
-
-## 核心特性
-
-1. **零封号风险硬编码白名单**（`core/safety.py` 三层强校验，任何违禁路径立即中止且零写入）：
-   - 仅允许写入纯前端本地化/UI/2D图标/既有字体槽位：
-     - `data/balance/traditional chinese/*.datc64`（**严禁 `.datcl64`**）
-     - `data/balance/languages.dat`
-     - `data/statdescriptions/**/*.csd`
-     - `metadata/ui/uisettings.traditional chinese.xml`、`uisettings.console.xml`、`uisettings.xml`
-     - `art/2ditems/**`、`art/uiimages1.txt`、`art/textures/interface/2d/2dart/uiimages/ingame/expedition/**`
-     - `art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf`、`fzfwzhuziaoldmincho-e.ttf`（仅复用原版既有字体槽位哈希，**绝不向 `_.index.bin` 新增路径**）
-   - **绝对禁止**：修改任何 `.exe`/`.dll`、地形、粒子/特效/贴花、3D 模型、着色器、视距/去雾、非本地化数值/逻辑列、内存注入/Hook。
-2. **强制进程锁、版本锁、跨版本恢复保护与事务冷读回校验**：
-   - 写前强制检测 POE2 游戏客户端本体完全退出（纯 Win32 `ctypes`）以及 Steam 活跃下载/更新/校验状态与独占文件锁预检（**日常待机挂在后台的 Steam / Epic 无需退出**）；
-   - 写入后强制执行冷解压回读校验（核对索引文件总数未变及逐条目 SHA256），校验失败自动回滚到事务前备份；
-   - 游戏大更新后（`appmanifest_2694490.acf` `buildid`、`TargetBuildID`、`_.index.bin` 文件/分包数或 `BaseItemTypes` 结构指纹不再匹配 `1.0.0c`），**fail-closed 硬锁定禁止**覆盖旧版 `1.0.0c` 整包，主菜单 `[2]` 自动切换为跨版本动态增量修复；
-   - 备份恢复默认拦截跨版本还原（防止旧索引写崩新版客户端）。
-3. **极简 4 项主菜单（一站式汉化 + 物价纠偏 + 5 档 AA 混合精分过滤器 + 146 项简体中文语音）**：
-   - **`[1]`（默认回车）每日一键同步**：
-     - 国际服 `poe.ninja` 优先 + `poe2scout` 补缺；内置**同系阶梯单调性与低成交量异常价格护栏**，自动拦截极端刷单异常价；
-     - 统一渲染为 `物品名 [价格]`（保留原版 5 档动态彩色，暗金与碑牌保持关闭兼容查价器，自动保留精华 `[L1]`~`[L4]` 阶位标签）；
-     - **智能标签净化**：不可交易任务物品彻底免标价；异界图鉴快捷揭示物品（裂隙石、谒王之约、先祖秘藏日志）使用无色纯文本 `[价格]`，彻底根治红字需求提示外露 `<prophecy>{...}` 标签源码；
-     - 叠加岛屿传言，并自动按最新行情重新生成、通过全量校验后部署 **5 档 `AA_1..5` 混合过滤器** 与 **146 项 `AA音效` 简体中文语音**（可在 `[3] -> [2]` 随时开关自动联动）。
-   - **`[2]` 一键安装 / 修复完整版（智能分流）**：
-     - 精确匹配 `1.0.0c` → 自动执行 **1.0.0c 终极融合完全版覆盖安装**（已净化 5 张数组指针表 + 更纱黑体双字重 + 全部地图钉/圣所4元组/CSD 修复 + 实时物价 + 岛屿传言 + 5 档 AA 过滤器与中文语音）；
-     - 游戏大更新非 `1.0.0c` → 自动切换 **跨版本动态增量修复增强**（不覆盖新版索引，安全注入更纱黑体、动态补齐第 1~6 章地图钉、修复圣所 4 元组与缺失 `.csd`/漏译词条、附带只读审计、叠加实时物价并部署 5 档 AA 过滤器与中文语音）。
-   - **`[3]` 维护、过滤管理与恢复**：
-     - `[1]` 单独一键安装 / 同步 5 档 `AA_*.filter` 与 146 项 `AA音效/*.mp3`（**无需关闭游戏**，自动通过 Win32 `SHGetKnownFolderPath` 定位真实 `文档\My Games\Path of Exile 2`，兼容 OneDrive 与自定义文档盘；内置 SHA256 指纹保护，绝不覆盖用户自改的同名中文语音，并自动平滑清理旧版 `POE2_Mix_*` 与 `mix_sfx/` 托管遗留）；
-     - `[2]` 开关「`[1]`/`[2]` 自动同步过滤器」（记忆至 `config.json`）；
-     - `[3]` 一键安全卸载本工具箱托管的 `AA_*.filter` 与 `AA音效` 官方语音（完整保留用户自建过滤与用户自定义语音）；
-     - `[4]` 打开本地过滤器目录（详细使用与自定义语音教程位于 `assets/filter/docs/`）；
-     - `[5]` 一键恢复游戏备份（每版本永久保护 1 份「首次基线」+ 1 份「最近覆盖前」）或仅清除物价与岛屿传言层；
-     - `[6]` 强制跨版本增量修复 / 单独注入更纱黑体；
-     - `[7]` 大更新差异与漏译只读审计检测（输出 `reports/audit_*.txt` 与 `.json`）；
-     - `[8]` 环境、游戏目录、过滤器目录与字体自检 / 配置。
-   - **`[4]` 从 GitHub 一键更新工具箱与资源**：
-     - 一键从 `Innateyi/POE2-ToolBox` 实时同步最新源码、跨版本 JSON 规则库、过滤器生成器与 146 项 `AA音效`，以及按需同步 GitHub Release 中的 `.bin` 底板；
-     - **分级安全线路策略**：200MB `.bin` 底板具备精确 SHA256 校验，可自动走镜像加速；可执行源码 ZIP 优先直连 GitHub，仅在直连失败回退第三方镜像时向用户显式确认（非交互 `--update` 需传入 `--allow-mirror-code`）；
-     - 写前两阶段原子回滚快照，支持 `[4] -> [R]` 一键完整回滚并重置状态。
+面向 **Path of Exile 2 国际服（Steam / Epic `Bundles2` 架构）** 的一体化、零封号风险、轻量化安全套件：
+**1219 双字体融合汉化 + 三项实时物价 + 5 档混合过滤器 & 151 项四源语音 + 原生桌面客户端 `POE2全能助手.exe` + 合体防崩 MV3 浏览器扩展**。
 
 ---
 
-## 内置 5 档 AA 混合过滤器说明（单预设混合精分底色 + 146 项简体中文语音）
+## 核心模块总览
+
+### 1. 零封号红线与安全引擎（`core/`）
+- **硬编码三层白名单（`core/safety.py`）**：
+  - 仅允许写入前端本地化 / UI / 2D 图标 / 既有字体槽位：
+    - `data/balance/traditional chinese/*.datc64`（**严禁 `.datcl64`**）
+    - `data/balance/languages.dat`
+    - `data/statdescriptions/**/*.csd`
+    - `metadata/ui/uisettings.traditional chinese.xml`、`uisettings.console.xml`、`uisettings.xml`
+    - `art/2ditems/**`、`art/uiimages1.txt`、`art/textures/interface/2d/2dart/uiimages/ingame/expedition/**`
+    - `art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf`、`fzfwzhuziaoldmincho-e.ttf`（仅复用既有槽位哈希，**绝不向 `_.index.bin` 新增路径**）
+  - **纵深防御黑名单**：显式拦截 `metadata/items/`（严禁碑牌词缀贴价）、`metadata/terrain/`、`metadata/effects/`、`shaders/`、`art/models/`、`art/particles/` 及任何 `.exe`/`.dll`、内存注入或 Hook。
+- **进程锁、版本锁与冷解压回读**：写前检测游戏进程退出、Steam 活跃更新状态与独占文件锁（待机挂后台的 Steam/Epic 无需退出）；写入后逐条目冷解压校验 SHA256，失败自动回滚；大更新不匹配 `1.0.0c` 时自动切换跨版本增量修复。
+- **1219 `1.0.0c(1.0.0.5.3)` 安全融合双字体底板**：
+  - 提供 **更纱黑体版（`patches/1.0.0c/`，20 项冷回读校验）** 与 **原版字体版（`patches/1.0.0c_original/`，18 项冷回读校验）**；
+  - 完整合入 1.0.0.5.3 术语统一（`驱灵仪式`/`约马克`/`吉恩诺伯爵`/`终末堡垒`/`瓦尔冥约`/`狂热誓言`/`绝杀打击`/`起手打击`/`引爆`/`血兽树脂·丝线·油脂`/`瓦拉库` 等）与 `[Shade|幽影]`/`[BuffMagnitude|强度]`/`gemeffects` 修复；
+  - 底板 0 条 A大价格层，锁定不回退 `languages.dat`（13 语言 806B）、`sanctumroomtypes.datc64`（完整 4 元组 8098B）、第 1–6 章永久奖励地图钉（含 `巨白鲨`/`全局护甲`）及 `[Reservation|保留]`。
+- **三项实时物价补丁（全部默认开启，仅走 `poe.ninja` / `poe2scout` 白名单）**：
+  - 通货/底材（`baseitemtypes.datc64`）+ 暗金（`words.datc64`）+ 整块先驱/暗金碑牌（基于 `poe.ninja` 重写，**强制 `--no-tablet-affixes`，零 `metadata/items/` 写入**，已彻底移除第三方裸 IP 接口）；
+  - 统一 `物品名 [价格]` 5 档彩色渲染；低挂单/多变体暗金自动标为 `[~价格]`；缓存 `words.clean.datc64` 与 `baseitemtypes`/`endgamemaps` 洁净表，支持**三表字节级无损清除**；记录快照时间戳（客户端超过 24h 自动提醒过期）。
+  - > **第三方查价工具兼容说明**：开启暗金/碑牌物价后，EE2/APT/PoB 导入读到的物品名会附带 `[价格]`；本助手内置查价器会自动剥离所有工具箱标注，如需配合第三方工具可在设置中单独关闭暗金/碑牌物价开关。
+- **三语词典导出器（`core/dict_exporter.py`）**：
+  - 从融合补丁 + Steam 原版洁净基线导出 1:1 简/繁/英词典至 `assets/i18n/poe2_trilingual_dict.json`（9.20 MB，含 JSON Schema 校验），覆盖 5,500 底材、631 暗金、1,208 技能、1,461 辅助、3,642 天赋、1,174 关键词、556 区域（含 `[★]`/`[☆]`）、11,699 条 CSD 词缀与 36 项伪词缀；**官方 trade2 stats 对齐率 98.33%（9,287 / 9,445）**。
+
+### 2. 5 档 AA 混合精分过滤器 + 151 项四源简体中文语音
+- **剑心 1219 过滤规则优化**：
+  - 6 项新维金/矿石词条从 `RestEx` 兜底移入专属分桶；`Sacred Focus` 升入 `UNIQUE_SUPER`；补齐 `Dousing Charm`、`"of Ravaging"`；与 NeverSink 1.0.1a 取并集吸纳剑心 22 项 82+ 白底；1–4 档新增静音 `武圣手套`（Normal + ilvl=75 + Gloves）规则；刻意排除剑心 2 处瑕疵（`Fragments of the Past` 与小写 `Fist of Kalguur`）及 5 个未使用音频。
+- **151 项四源语音包（0 条 A大语音，`assets/filter/AA音效/`，10.76 MB）**：
+  - 精准分配：**文子 10 槽 + 剑心高清重制 2 槽 + 曼波唱歌 54 槽（含 `完美崇高石.mp3` 11.05s）+ 曼波纯声 42 槽 + 剑心音效 43 槽 = 151 槽**；
+  - 经 `ffmpeg volumedetect` 逐条校准音量至 `[45, 220]`；
+  - `sound_manifest.json` 内置 142 项历史官方 SHA256（`retired_official_sha256s`），同步时自动平滑升级旧版官方音频，同时 100% 保护玩家自定义替换的 MP3。
 
 | 档位 | 文件名 | 适用阶段 | 核心特点 |
 |---|---|---|---|
-| **1 档** | `AA_1_剧情开荒.filter` | 1–65 级剧情开荒 | 保留过渡白蓝黄装、品质装、全通货/卷轴/药水/符文/任务物与全部未切割宝石 |
-| **2 档** | `AA_2_异界起步.filter` | T1–T14 拓图 | 隐藏常规白蓝装与卷轴，保留全部黄装、T1–16 引路石（T11+ 高亮）与实用通货 |
-| **3 档** | `AA_3_异界进阶.filter` | T15 攒 100D 主力 | 砍掉垃圾装与低阶图，稳留高价未切割宝石（含实时定价精魂宝石）、T11+ 与特殊引路石、80+ 试炼币、1x2/2x1/1x3/3x1 遗物、82+ 翡翠做装白底与实用通货 |
+| **1 档** | `AA_1_剧情开荒.filter` | 1–65 级剧情开荒 | 保留过渡白蓝黄装、品质装、全通货/卷轴/药水/符文/任务物与全部未切割宝石；含静音 `武圣手套` |
+| **2 档** | `AA_2_异界起步.filter` | T1–T14 拓图 | 隐藏常规白蓝装与卷轴，保留全部黄装、T1–16 引路石（T11+ 高亮）与实用通货；含静音 `武圣手套` |
+| **3 档** | `AA_3_异界进阶.filter` | T15 攒 100D 主力 | 砍掉垃圾装与低阶图，稳留高价宝石、T11+ 与特殊引路石、80+ 试炼币、1x2/2x1/1x3/3x1 遗物、82+ 做装白底与实用通货 |
 | **4 档** | `AA_4_高效速刷.filter` | 100D 冲猎首 | 极简装备屏显，不漏 1–2C 小货，精准高亮机会石底材、高阶底材 T4 黄/T3 蓝与全高价通货/精华/裂片 |
-| **5 档** | `AA_5_终局打宝.filter` | 猎首/高亢奋大后期 | 防刷屏极致收紧，仅留高阶通货（堆叠≥3 崇高/机会/瓦尔/棱镜、混沌+/神圣/完美系）、5C+ 与 Lv20 宝石、T15 特殊图–T16、全传奇石板、83+ 试炼币、82+ 做装白底与 T0/T1 大货 |
+| **5 档** | `AA_5_终局打宝.filter` | 猎首/高亢奋大后期 | 防刷屏极致收紧，仅留高阶通货、5C+ 与 Lv20 宝石、T15 特殊图–T16、全传奇石板、83+ 试炼币、82+ 顶底与 T0/T1 大货 |
 
-> **混合精分底色体系**：带工具箱 5 档彩色 `[价格]` 后缀的品类（通货/神庙/秘藏/精华/液化情感/催化剂/深渊骨骸/预兆/符文/灵核/雕像/Boss门票/血脉与未切割宝石）按品类细分为独立深天鹅绒色相底 + 鲜明边框/图标/光柱，**全量通过 5 色物价标签 WCAG ≥ 4.5:1 对比度审计**；无 `[价格]` 后缀的品类（传奇/卓越/双瓦/破溃/82+翡翠白底/3类特殊首饰/鉴黄鉴蓝/引路石/石板/试炼/遗物/珠宝/咒符/药剂）采用高辨识独立实底，纯白象牙高光由 T0 顶级传奇独享。详细指南见 `assets/filter/docs/本地过滤器与自定义语音指南.md` 与 `assets/filter/docs/音效对照表.md`。
+### 3. 轻量原生桌面客户端 `POE2全能助手.exe`（`client/`）
+- **极简架构与低内存待机**：纯 .NET Framework 4.8（C# 5.0，`csc.exe` 离线 0 警告编译，134 KB）+ 本地化 WebView2 + 原生 HTML/CSS/JS 双主题 UI；**关闭主窗到托盘时立即 `Dispose` WebView2，托盘待机工作集仅 ~3.1 MB 且 0 残留 `msedgewebview2.exe`**；所有重任务经 `core/cli.py --json` NDJSON 子进程执行并纳入 Win32 Job Object（`KILL_ON_JOB_CLOSE`）。保留 `POE2补丁工具箱.bat` 作为命令行保底入口。
+- **7 大导航分区**：概览与一键同步（含补丁失效/24h 过期提醒）、查价与剪贴板连扫记账板、双字体补丁与三项物价开关、5 档过滤与 151 项音效（5 源筛选/HTML5 试听/拖拽替换/单条恢复/SHA 自改标记）、浏览器扩展中心（探测已安装浏览器 + 3 步加载引导 + 同步词库）、备份恢复与大更新审计、网络代理/热键冲突检测/OCR 诊断/一键导出脱敏诊断包与首次运行向导。
+- **三语查价器与游戏内辅助**：
+  - 仅在 `PathOfExile*.exe` 前台时激活热键（支持 PoE Overlay II 默认与 EE2 一键预设）；遵守 GGG "一次按键 = 一个服务器动作"规则；
+  - 查价优先发送 `Ctrl+Alt+C`（失败回退 `Ctrl+C`）并还原原剪贴板，自动剥离全部工具箱标注，解析简/繁/英物品、计算物理/元素/总 DPS、护甲/闪避/护盾、伪词缀与 T 级徽章并生成 trade2 查询体；
+  - **4 层防掉线**：本地 `poe.ninja` 秒查分流 → 滑动窗口令牌桶 `RateLimiter`（严格遵守 `X-Rate-Limit-*`/`Retry-After` + 30s LRU + 单次 `/fetch` ≤ 10 条）→ 可选官网页登录 → 断网/维护自动降级本地估价；
+  - **透明非抢焦悬浮窗**（`WS_EX_NOACTIVATE` + 无 `WS_EX_LAYERED` + 闲置释放）、只读增量 `Client.txt` 简/繁/英私聊提醒条 + 刷图计时器、按需加载 WinRT OCR（`zh-Hans-CN`）。
+
+### 4. 合体版 Chrome/Edge MV3 浏览器扩展（`extension/`）
+- 基于 MIT 协议的 `yehshune/PoeXD-Extension`（`v1.18.1`，commit `0ca554c67b1191169f60fb49dff2501678fedcfe`，保留原 `LICENSE` 与 `extension/NOTICE.md`）。
+- **彻底根除 Blink 崩溃**：移除全部 6 处源码（含 Shadow DOM 组件）及 Tailwind v4 `@supports` 中的 `content-visibility: auto` 与 `contain-intrinsic-*`，扫描 `extension/dist/` 全部 26 份产物 **0 命中**；完整保留双栏/Result Board/LiveSearch/找相似/符文试算/PoB 购物清单，5 份实机书签 JSON 100% 无损往返。
+- **统一单引擎翻译与增强**：
+  - 单引擎接管不与 PoeXD 争抢 DOM，支持 **官方简体 / 官方繁体 / 英文原版 / 中英对照** 4 种模式与按站点开关的选项页；
+  - 覆盖 `pathofexile.com/trade2`、`pathofexile2.com`、`pathofexile.tw`（含中文简/繁/拼音首字母搜索输入映射）、`poe.ninja/poe2`（可拖拽侧栏、中文模糊搜索方向键导航、`Alt` 锁悬浮窗、PoE2DB/Wiki 跳转、宝石一键复制）、`pobb.in`、`poe2scout.com`；
+  - 增量 `MutationObserver` + `WeakSet` + 节流，跳过 `input`/`textarea`/`contenteditable`/`code`/`pre`；收紧 `host_permissions`，保留默认 MV3 CSP，词库位于 `extension/dist/data/poe2_trilingual_dict.json`。
 
 ---
 
 ## 仓库目录结构
 
 ```text
-POE2-ToolBox/
-├── POE2补丁工具箱.bat              # 唯一主入口（UTF-8，支持自更新安全重载）
-├── version.json                    # 工具箱版本号、默认 GitHub 更新仓库与更新说明
-├── README.md                       # 本说明文档
-├── README_使用说明.txt              # 离线纯文本说明
-├── core/                           # 核心引擎模块
-│   ├── safety.py                   # 零封号硬白名单、Win32进程锁与独占文件锁预检
-│   ├── config.py                   # 游戏目录探测(Steam/Epic)、原子写入、Oodle解包与版本指纹
-│   ├── bundles.py                  # BundleExtractor/PatchBundle3 事务写入与冷读回校验
-│   ├── datc64.py                   # 保结构 .datc64 安全编辑、数组指针识别与动态列匹配
-│   ├── csd.py                      # .csd 块解析与缺失汉化补齐
-│   ├── backup.py                   # 版本化备份（首次基线永久保护 + 跨版本恢复拦截）
-│   ├── fonts.py                    # 更纱黑体校验、无UAC静默安装、XML改写与官方下载兜底
-│   ├── price_engine.py             # 国际服实时通货物价 + 异常价护栏 + 岛屿传言 + 仅清物价层
-│   ├── filter_engine.py            # 5档 AA 过滤器暂存生成/校验、SHA256自改语音保护与安全卸载
-│   ├── installer.py                # 1.0.0c 终极融合覆盖与跨版本动态修复增强
-│   ├── audit.py                    # 大更新只读差异与漏译审计
-│   ├── updater.py                  # 选项 [4] GitHub 实时自更新、分级镜像安全确认与事务回滚
-│   ├── cli.py                      # 极简 4 项交互菜单与命令行入口
-│   ├── price_vendor/               # 精简 POE2 国际服物价与岛屿传言脚本
-│   └── filter_vendor/              # AA 混合过滤器生成器与 WCAG/1.0.0c/模拟掉落校验器
+POE2全能补丁工具箱/
+├── POE2全能助手.exe                # 轻量原生桌面客户端主入口（134 KB，依赖同目录 3 个 WebView2 DLL）
+├── Microsoft.Web.WebView2.*.dll    # 本地化 WebView2 托管运行时 DLL + WebView2Loader.dll
+├── POE2补丁工具箱.bat              # 命令行保底入口（UTF-8，支持自更新安全重载）
+├── version.json                    # 版本号（2.0.0.20261219.1）、仓库配置与更新摘要
+├── README.md / README_使用说明.txt # 完整文档与离线纯文本速查
+├── docs/
+│   └── cli_protocol.md             # CLI NDJSON 协议规范（桌面客户端唯一后端接口）
+├── core/                           # Python 核心引擎（安全白名单/补丁/三项物价/过滤/音效/词典/CLI）
+│   ├── safety.py / config.py / bundles.py / datc64.py / csd.py / backup.py / fonts.py
+│   ├── price_engine.py / filter_engine.py / installer.py / audit.py / updater.py
+│   ├── dict_exporter.py            # 简/繁/英三语词典导出与 trade2 stats 对齐引擎
+│   ├── cli.py                      # 交互菜单 + 非交互 NDJSON 流式后端
+│   ├── price_vendor/               # poe.ninja + poe2scout 实时物价与碑牌定价（已清除裸 IP 接口）
+│   └── filter_vendor/              # AA_1..5 过滤器生成器、WCAG 与 151 音效/模拟掉落校验器
+├── client/                         # M2 桌面客户端工程（C# 5.0 + 原生 Web UI + 离线构建与单测）
+│   ├── build.ps1                   # csc.exe 离线构建脚本（/warnaserror+）
+│   ├── lib/                        # 本地化固定版本 WebView2 SDK（1.0.4402.50，SHA256 锁定）
+│   ├── src/                        # 12 份 C# 5.0 源码（托盘/悬浮窗/热键/三语查价/限流/Client.txt/OCR）
+│   ├── web/                        # 4 份原生双主题 Web UI（index.html/styles.css/app.js/overlay.html）
+│   └── tests/                      # C# 客户端自动化单测（覆盖 112 份三语剪贴板夹具）
+├── extension/                      # M3 合体 MV3 浏览器扩展工程（MIT PoeXD + 统一翻译单引擎）
+│   ├── LICENSE / NOTICE.md         # MIT 许可与第三方来源/权限审计说明
+│   ├── scripts/build-dist.mjs      # 一键构建 MV3 至 extension/dist/ 并执行 0 崩溃门禁扫描
+│   ├── src/i18n/                   # 统一翻译内核、trade2 中文搜索助手、poe.ninja 增强器
+│   ├── entrypoints/                # unified-i18n 内容脚本、background 词库缓存、options 选项页
+│   ├── tests/                      # Vitest 门禁测试（51 项断言：MV3/防崩/5份书签/4站点翻译）
+│   └── dist/                       # 已构建可直接在 Chrome/Edge 加载的 MV3 扩展包（含 data/ 词库）
 ├── assets/
-│   ├── rules/                      # 跨版本汉化/地图钉/CSD 规则库（零硬编码行号）
-│   ├── filter/                     # 过滤器配置、1.0.0c 底材库、行情快照、文档与 146 项 AA音效
-│   │   ├── filter_config.json
-│   │   ├── item_metadata_map.json
-│   │   ├── price_snapshot.json
-│   │   ├── sound_manifest.json
-│   │   ├── docs/
-│   │   └── AA音效/                 # 146 个简体中文命名 MP3 语音（6.2 MB，100%全量触发）
-│   └── fonts/                      # 放置 SarasaUiSC-Regular.ttf / SemiBold.ttf（或进 [3]->[8] 自动下载）
-├── patches/1.0.0c/
-│   └── patch_meta.json             # 1.0.0c 版本锁指纹与 15 项冷读回校验元数据
+│   ├── i18n/                       # poe2_trilingual_dict.json (9.20 MB) + JSON Schema
+│   ├── rules/                      # 跨版本汉化/地图钉/CSD 规则库
+│   ├── filter/                     # filter_config.json / sound_manifest.json / docs/ / 151 项 AA音效/
+│   └── fonts/                      # 更纱黑体 UI 简体双字重
+├── patches/
+│   ├── 1.0.0c/                     # 1219 融合安全版（更纱黑体，20 项校验）
+│   └── 1.0.0c_original/            # 1219 融合安全版（原版字体，18 项校验）
 ├── tests/
-│   ├── run_unit_tests.py           # 零外部二进制夹具单元测试套件（克隆即可直接运行）
-│   └── run_sandbox_tests.py        # 独立沙箱全流程自动化验收测试套件
-├── backups/                        # 运行期版本化备份目录
-├── cache/                          # 同赛季物价缓存、生成的过滤器与洁净基线
-└── reports/                        # 只读大更新审计报告输出目录
+│   ├── run_unit_tests.py           # M1 单元测试套件（16 项）
+│   ├── run_sandbox_tests.py        # M1 沙箱全流程验收套件（10 项，零触碰真实游戏）
+│   ├── generate_clipboard_fixtures.py # 112 份三语双格式剪贴板样本生成器
+│   └── fixtures/clipboard/         # en / zh_tw / zh_cn 112 份真实词典驱动测试夹具
+├── backups/ / cache/ / reports/    # 运行期备份、生成过滤器与审计/进度报告
 ```
 
 ---
 
-## GitHub 实时更新与命令行参数
+## 快速上手与命令行
 
-- **玩家日常更新**：打开 `POE2补丁工具箱.bat` 选择 **`[4]`** 即可一键检查并同步最新版（源码 + 规则库 + 过滤器与 146 项 `AA音效` + 按需同步 Release 底板）。
-- **常用非交互命令行参数**：
-  - `POE2补丁工具箱.bat --self-check [--json]`：环境、字体与过滤器资产自检
-  - `POE2补丁工具箱.bat --sync-filters [--filter-dir <目录>] [--cache-root <目录>] [--snapshot-only] [--json]`：一键生成、校验并部署 5 档 `AA` 过滤器与 146 项中文语音（无需关闭游戏）
-  - `POE2补丁工具箱.bat --audit [--game-dir <目录>] [--json]`：只读执行大更新差异与漏译审计
-  - `POE2补丁工具箱.bat --check-update` / `--update [--force] [--code-only] [--allow-mirror-code]`：从 GitHub 检查或同步更新
-  - `POE2补丁工具箱.bat --rollback-update [--json]`：回滚上一次自更新
-  - `POE2补丁工具箱.bat --export-release-dir <目录>`：维护者导出并校验 Release 底板附件与 `SHA256SUMS.txt`
+- **桌面端推荐**：直接双击根目录 **`POE2全能助手.exe`**，按首次运行向导确认游戏目录、代理与热键后，即可在界面中一键安装 1219 双字体补丁、每日同步物价/过滤/151 音效，以及按 3 步引导加载 `extension/dist/` 浏览器扩展。
+- **命令行保底入口**：双击 `POE2补丁工具箱.bat`，或通过 `core/cli.py --json` 调用任意子命令（完整协议见 [docs/cli_protocol.md](docs/cli_protocol.md)）：
+  - `--status` / `--self-check` / `--net-diag`
+  - `--apply-patch [--font sarasa|original] [--no-prices]`
+  - `--daily-sync` / `--price-only` / `--clean-price`
+  - `--export-dict [--sync-extension]`
+  - `--sync-filters` / `--uninstall-filters` / `--restore-sfx <名称>`
+  - `--backup-list` / `--restore <id>` / `--audit` / `--check-update` / `--update` / `--rollback-update`
 
 ---
 
-## 自动化测试
+## 全量自动化验收命令
 
-1. **零夹具单元测试**（任意克隆目录直接运行，覆盖白名单、自更新本地 Mock HTTP、ReDoS 审计、字体 XML、价格异常护栏、过滤器 WCAG 与模拟掉落、SHA256 自改语音保护）：
-
+1. **M1 单元测试 + 沙箱测试 + 过滤器 151 音效校验**：
 ```powershell
 .\runtime\python\poe_python.exe .\tests\run_unit_tests.py
+.\runtime\python\poe_python.exe .\tests\run_sandbox_tests.py
+.\runtime\python\poe_python.exe .\core\filter_vendor\validate_filters.py
 ```
 
-2. **独立沙箱全流程验收测试**（绝不触碰真实游戏与文档目录）：
-
+2. **M2 桌面端离线编译 + C# 112 夹具单测 + 沙箱冒烟测试**：
 ```powershell
-.\runtime\python\poe_python.exe .\tests\run_sandbox_tests.py
+powershell -ExecutionPolicy Bypass -File .\client\build.ps1 -OfflineOnly
+powershell -ExecutionPolicy Bypass -File .\client\tests\run_client_tests.ps1
+.\POE2全能助手.exe --smoke-test --cache-root .\cache\smoke_sandbox --proxy http://127.0.0.1:7890
+```
+
+3. **M3 MV3 扩展构建、防崩扫描与 Vitest 门禁**：
+```powershell
+Set-Location .\extension; node .\scripts\build-dist.mjs
+npx vitest run tests\unified-allinone-m3.test.ts tests\bookmark-transfer.test.ts tests\bookmark-transfer-tft.test.ts
 ```
