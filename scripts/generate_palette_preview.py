@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""V3: 生成 reports/filter_palette_preview.html —— 78 组样式 × vivid/velvet 双调色板 × 暗黑地图模拟预览。"""
+"""生成 reports/filter_palette_preview.html —— 78 组样式 × 三调色板（neversink 默认 / vivid / velvet）× 暗黑地图模拟预览。"""
 from __future__ import annotations
 
 import json
@@ -71,8 +71,14 @@ def price_tag_for(st):
 
 def build() -> str:
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
-    palettes = cfg.get("palettes") or {"vivid": cfg["palette"], "velvet": cfg["palette"]}
-    order = list(palettes.get("vivid", {}).keys())
+    palettes = cfg.get("palettes") or {"neversink": cfg["palette"]}
+    default_pal = str(cfg.get("default_palette") or "neversink").strip().lower()
+    if default_pal not in palettes:
+        default_pal = next(iter(palettes))
+    # 展示顺序：默认方案在前，其余按配置顺序
+    pal_order = [default_pal] + [p for p in palettes if p != default_pal]
+    palettes = {p: palettes[p] for p in pal_order}
+    order = list(palettes.get("vivid", next(iter(palettes.values()))).keys())
     grouped: list[tuple[str, list[str]]] = []
     used: set[str] = set()
     for title, pred in GROUPS:
@@ -120,7 +126,7 @@ def build() -> str:
     data_js = json.dumps(cards_by_palette, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>POE2 过滤器配色预览 · {cfg.get('version','')}（vivid / velvet）</title>
+<title>POE2 过滤器配色预览 · {cfg.get('version','')}（neversink / vivid / velvet）</title>
 <style>
   :root {{ color-scheme: dark; }}
   body {{ margin:0; background:#0b0d11; color:#e8ecf3; font-family:"Sarasa UI SC","Microsoft YaHei UI","Segoe UI",sans-serif; }}
@@ -162,21 +168,24 @@ def build() -> str:
 <body>
 <header>
   <h1>POE2 全能助手 · 过滤器配色方案预览（版本 {cfg.get('version','')}）</h1>
-  <div class="sub">78 组样式 × 双调色板（vivid 鲜艳高亮 v4.0 默认 / velvet 经典丝绒）× 暗黑地图地面模拟渲染；价格后缀为 POE2 原生 5 色 <code>[价格]</code> 标签。</div>
+  <div class="sub">78 组样式 × 三调色板（neversink 经典优化版 默认 / vivid 鲜艳高亮 v4.0 / velvet 经典丝绒）× 暗黑地图地面模拟渲染；价格后缀为 POE2 原生 5 色 <code>[价格]</code> 标签。</div>
   <div class="tabs">
-    <button class="tab" data-p="vivid">vivid · 鲜艳高亮 v4.0（默认）</button>
+    <button class="tab" data-p="neversink">neversink · 经典优化版（默认）</button>
+    <button class="tab" data-p="vivid">vivid · 鲜艳高亮 v4.0</button>
     <button class="tab" data-p="velvet">velvet · 经典丝绒</button>
-    <button class="tab active" data-p="both">并排对比（vivid ▼ / velvet ▲）</button>
+    <button class="tab active" data-p="both">并排对比（三方案）</button>
   </div>
   <div class="legend">{legend}</div>
 </header>
 <main>
   <div class="ground">
-    <p class="note">验证目标：<b>所有 Show 块正文/背景对比度 ≥ 4.2</b>（白字在可定价底色上 ≥ 4.5）；<b>vivid 全部 78 组样式边框与背景色距 ≥ 48</b>（彻底淘汰 border==bg 的闷平样式）；<b>t0/t1 的亮黄 &lt;rare&gt; 价格标签 ≥ 4.5</b>、<b>t1 的冰蓝标签 ≥ 4.0</b>、<b>t2 的冰蓝标签 ≥ 3.5</b>。字号阶梯保持 45 &gt; 42 &gt; 40 &gt; 38 &gt; 37。</p>
+    <p class="note">验证目标：<b>所有 Show 块正文/背景对比度 ≥ 4.2</b>（白字在可定价底色上 ≥ 4.5）；<b>neversink 与 vivid 全部 78 组样式边框与背景色距 ≥ 48</b>（彻底淘汰 border==bg 的闷平样式）；<b>t0/t1 的亮黄 &lt;rare&gt; 价格标签 ≥ 4.5</b>、<b>t1 的冰蓝标签 ≥ 4.0</b>、<b>t2 的冰蓝标签 ≥ 3.5</b>。字号阶梯保持 45 &gt; 42 &gt; 40 &gt; 38 &gt; 37。</p>
     <div id="viewBoth">
-      <h2 style="font-size:13px;color:#62d97a;margin:14px 0 0;">▼ vivid · 鲜艳高亮 v4.0（默认）</h2>
+      <h2 style="font-size:13px;color:#ffd98a;margin:14px 0 0;">★ neversink · 经典优化版（默认）</h2>
+      <div id="pv-neversink"></div>
+      <h2 style="font-size:13px;color:#62d97a;margin:28px 0 0;">vivid · 鲜艳高亮 v4.0</h2>
       <div id="pv-vivid"></div>
-      <h2 style="font-size:13px;color:#9cc2ff;margin:28px 0 0;">▲ velvet · 经典丝绒（备选）</h2>
+      <h2 style="font-size:13px;color:#9cc2ff;margin:28px 0 0;">velvet · 经典丝绒</h2>
       <div id="pv-velvet"></div>
     </div>
     <div id="viewSingle" class="hidden"></div>
@@ -196,6 +205,7 @@ def build() -> str:
       single.innerHTML = '<div class="ground" style="border:0;padding:0;box-shadow:none;">' + CARDS[p] + '</div>';
     }}
   }}
+  document.getElementById('pv-neversink').innerHTML = CARDS.neversink;
   document.getElementById('pv-vivid').innerHTML = CARDS.vivid;
   document.getElementById('pv-velvet').innerHTML = CARDS.velvet;
   for (var i = 0; i < tabs.length; i++) tabs[i].addEventListener('click', function () {{ showPalette(this.getAttribute('data-p')); }});

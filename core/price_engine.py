@@ -34,7 +34,17 @@ import build_poe2scout_price_patch as price_builder_mod  # noqa: E402
 import poe2_island_rumour_patch as island_mod  # noqa: E402
 import poe2_name_price_patch as price_patch_mod  # noqa: E402
 import poe2_price_labels as price_labels_mod  # noqa: E402
+import poe2_tablet_display as tablet_display_mod  # noqa: E402
 import poe2_tablet_refs as tablet_refs_mod  # noqa: E402
+
+
+def _resolve_price_unit_style(config_path: Path | str | None = None) -> str:
+    """读取 config.json 的 price_unit_style（默认 cn 简中后缀），供物价构建子进程使用。"""
+    try:
+        raw = config.load_config(Path(config_path) if config_path else config.CONFIG_PATH).get("price_unit_style")
+    except Exception:
+        raw = None
+    return tablet_display_mod.resolve_unit_style(raw, config_path)
 
 BUNDLE_EN_BASEITEMS = "data/balance/baseitemtypes.datc64"
 BUNDLE_TC_BASEITEMS = "data/balance/traditional chinese/baseitemtypes.datc64"
@@ -306,7 +316,10 @@ def _same_endgamemaps_clean_baseline(saved: bytes, stripped: bytes) -> bool:
 # =============================================================================
 # 2.5 实时物价异常值护栏（同系阶位单调性校验，根治低量刷单导致的次级精华=1D 污染）
 # =============================================================================
-_PRICE_VAL_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([CDE])\s*$", re.IGNORECASE)
+_PRICE_VAL_RE = re.compile(
+    r"^\s*~?\s*(<)?\s*([0-9]+(?:\.[0-9]+)?)\s*(神圣石?|崇高石?|混沌石?|[CDE])\s*$",
+    re.IGNORECASE,
+)
 _TIERED_ITEM_RE = re.compile(
     r"^(Lesser|Greater|Perfect)\s+(Essence of .+|.+ Rune|Jeweller's Orb|Orb of .+|Regal Orb|Exalted Orb|Chaos Orb)$"
 )
@@ -342,11 +355,14 @@ def _normalize_rate_str(raw: Any) -> str:
 
 
 def _price_str_to_exalted(price_str: str, div_ex: float, chaos_ex: float) -> float | None:
-    m = _PRICE_VAL_RE.match(price_str or "")
+    m = _PRICE_VAL_RE.match((price_str or "").replace("～", "~").replace("＜", "<"))
     if not m:
         return None
-    val = float(m.group(1))
-    unit = m.group(2).upper()
+    val = float(m.group(2))
+    if m.group(1) == "<":
+        # `<1神圣` 等低置信度报价取半个单位的保守代表值
+        val = val * 0.5
+    unit = price_labels_mod.normalize_price_unit(m.group(3))
     if unit == "D":
         return val * div_ex
     if unit == "C":
@@ -492,6 +508,7 @@ def save_verified_season_price_cache(
     cache_root: Path = config.CACHE_DIR,
     unique_words_csv_path: Path | None = None,
     whole_tablets: dict[str, Any] | None = None,
+    price_history_path: Path | None = None,
 ) -> Path:
     import io
 
@@ -570,6 +587,19 @@ def save_verified_season_price_cache(
         except Exception:
             tablet_cached = 0
 
+    history_count = 0
+    if price_history_path is not None and Path(price_history_path).is_file():
+        try:
+            hist_obj = json.loads(Path(price_history_path).read_text(encoding="utf-8"))
+            entries = hist_obj.get("entries") if isinstance(hist_obj, dict) else None
+            if isinstance(entries, dict) and entries:
+                hist_obj["updated_at"] = datetime.now().isoformat(timespec="seconds")
+                hist_obj["league"] = league
+                config.atomic_write_json(cdir / "price_history.json", hist_obj)
+                history_count = len(entries)
+        except Exception:
+            history_count = 0
+
     meta = {
         "schema_version": 1,
         "league": league,
@@ -580,6 +610,7 @@ def save_verified_season_price_cache(
         "matched_items": int(matched_items),
         "unique_cached_items": int(unique_cached),
         "tablet_cached_items": int(tablet_cached),
+        "price_history_items": int(history_count),
         "source": source_label,
         "prices_csv_sha256": bundles.sha256_bytes(csv_bytes),
     }
@@ -827,6 +858,7 @@ def fetch_live_market_prices(
             "--unique-low-confidence-mode", str(unique_low_confidence_mode or "tilde"),
             "--no-tablet-affixes",
             "--mode", "append",
+            "--price-unit-style", _resolve_price_unit_style(config_path),
             "--en-baseitems", str(en_dat),
             "--tc-baseitems", str(tc_dat),
             "--out-dir", str(out_dir),
@@ -940,6 +972,7 @@ def fetch_live_market_prices(
                 cache_root=cache_root,
                 unique_words_csv_path=unique_detail_csv if unique_detail_csv.is_file() else None,
                 whole_tablets=whole_tablets,
+                price_history_path=(out_dir / "price_history.json") if (out_dir / "price_history.json").is_file() else None,
             )
 
         return {
@@ -990,6 +1023,97 @@ def fetch_live_currency_prices(
     )
 
 
+BUNDLE_AFFINITIES_EN = "data/balance/affinities.datc64"
+BUNDLE_AFFINITIES_TC = "data/balance/traditional chinese/affinities.datc64"
+
+
+def _affinities_has_untranslated_en(tc_aff: bytes, rule: dict[str, Any]) -> bool:
+    """核验 TC 亲和表的文本列中确实存在至少 1 条规则表里的未译英文原串。"""
+    try:
+        anchors = {str(e.get("en") or "") for e in (rule.get("entries") or []) if e.get("en")}
+        if not anchors:
+            return False
+        ref_cols = rule.get("ref_val_cols") or []
+        preferred = int(ref_cols[0]) if ref_cols else None
+        found = datc64.find_string_col_by_anchors(
+            tc_aff, anchors, preferred_col=preferred, min_hits=1, strict_aligned=True
+        )
+        return found is not None
+    except Exception:
+        return False
+
+
+def build_affinities_hotpatch_entry(en_aff: bytes | None, tc_aff: bytes | None) -> bytes | None:
+    """P1-10 / P0-9 亲和补译热更新：构建补丁条目时顺带写入 affinities.datc64 的 97 条简中译名。
+
+    1) 优先：用 assets/rules/missing_translations.json 的 affinities.datc64 规则，
+       通过 datc64.apply_missing_translations 在当前 TC 表上「原地按列」安全补译 ——
+       仅当表中仍存在严格等于英文原串的未译单元格时才产生新字节；已是中文则直接返回 None。
+    2) 回退：规则缺失/无法原地补译时，才使用补丁底板 patches/1.0.0c 中已补译的 affinities.datc64，
+       但必须同时满足：① row_count 与 row_size（行宽）与当前 TC 表（及 EN 表）完全一致；
+       ② 当前 TC 表的文本列中确实仍存在规则表里的未译英文原串（已全是中文则直接返回 None，
+       绝不盲目整表覆盖）。
+
+    P0-1（Round 4）：当 en_aff 存在但行数/行宽与 tc_aff 不一致时，立即返回 None ——
+    严禁继续调用 apply_missing_translations 回退扫描 TC 表（曾把非对齐字节偏移 col=27 误判为
+    字符串列并写坏数值列），也严禁跌落到路径 2 的底板整表覆盖。
+    """
+    if tc_aff is None:
+        return None
+    try:
+        rc_t, rl_t, _ = datc64.parse_datc64(tc_aff)
+    except Exception:
+        return None
+
+    # P0-1：EN 表存在时必须先校验 (row_count, row_size) 完全一致，否则立即安全拒绝
+    if en_aff is not None:
+        try:
+            rc_en, rl_en, _ = datc64.parse_datc64(en_aff)
+        except Exception:
+            return None
+        if rl_t <= 0 or rc_en != rc_t or rl_en != rl_t:
+            return None
+
+    rule: dict[str, Any] | None = None
+    try:
+        rules = json.loads((config.ASSETS_RULES_DIR / "missing_translations.json").read_text(encoding="utf-8"))
+        rule = (rules.get("tables") or {}).get("affinities.datc64")
+    except Exception:
+        rule = None
+
+    # 1) 优先：原地按列安全补译（仅英译中，占位符/已有中文绝不覆盖）
+    if rule and en_aff is not None:
+        try:
+            new_b, _trep = datc64.apply_missing_translations("affinities.datc64", tc_aff, en_aff, rule)
+            if new_b is None or new_b == tc_aff:
+                return None  # 当前 TC 表已是中文 / 规则无可回填行：不生成补丁条目
+            rc_n, rl_n, _ = datc64.parse_datc64(new_b)
+            if rl_t > 0 and rc_n == rc_t and rl_n == rl_t:
+                return new_b
+        except Exception:
+            pass
+
+    # 2) 回退：补丁底板中已补译的资产（严格校验行数 + 行宽 + TC 表确实存在未译英文原串）
+    try:
+        if not rule or not _affinities_has_untranslated_en(tc_aff, rule):
+            return None
+        patch_idx = config.PATCHES_1_0_0C_DIR / "_.index.bin"
+        if patch_idx.is_file():
+            ext = bundles.extract_files_batch(patch_idx, [BUNDLE_AFFINITIES_TC], allow_missing=True)
+            patched = ext.get(BUNDLE_AFFINITIES_TC)
+            if patched:
+                rc_p, rl_p, _ = datc64.parse_datc64(patched)
+                rc_ok = (rl_p > 0 and rc_p == rc_t and rl_p == rl_t)
+                if en_aff:
+                    rc_en, rl_en, _ = datc64.parse_datc64(en_aff)
+                    rc_ok = rc_ok and (rc_p == rc_en and rl_p == rl_en)
+                if rc_ok and patched != tc_aff:
+                    return patched
+    except Exception:
+        pass
+    return None
+
+
 def build_price_and_rumour_entries(
     index_bin: Path,
     *,
@@ -1034,6 +1158,8 @@ def build_price_and_rumour_entries(
         BUNDLE_EN_WORDS,
         BUNDLE_TC_WORDS,
         BUNDLE_UNIQUE_GOLD_PRICES,
+        BUNDLE_AFFINITIES_EN,
+        BUNDLE_AFFINITIES_TC,
     ]
     extracted = bundles.extract_files_batch(index_bin, req_files, allow_missing=True)
     tc_bi = tc_baseitems_override if tc_baseitems_override is not None else extracted.get(BUNDLE_TC_BASEITEMS)
@@ -1050,6 +1176,15 @@ def build_price_and_rumour_entries(
 
     entries_to_write: dict[str, bytes] = {}
     price_info: dict[str, Any] = {}
+    # 亲和补译热更新（P1-10）：构建补丁条目时顺带带上 affinities.datc64 的 97 条简中译名
+    try:
+        _aff_entry = build_affinities_hotpatch_entry(
+            extracted.get(BUNDLE_AFFINITIES_EN), extracted.get(BUNDLE_AFFINITIES_TC)
+        )
+        if _aff_entry is not None:
+            entries_to_write[BUNDLE_AFFINITIES_TC] = _aff_entry
+    except Exception:
+        pass
 
     has_offline = (
         offline_prices_csv is not None

@@ -448,3 +448,138 @@ def apply_patch_entries_transactional(
         "pruned_backups": pruned,
         "patchbundle3_output": pb3_log.strip(),
     }
+
+
+# =============================================================================
+# 4. 纯 Python Oodle 重压缩与 Bundle 写回（离线维护补丁底板，不产生 LibGGPK3 外置卷）
+# =============================================================================
+_OODLE_COMPRESSOR_KRAKEN = 8
+_OODLE_COMPRESSOR_MERMAID = 9
+_OODLE_LEVEL_NORMAL = 4
+_OODLE_COMPRESS_CTX: dict[str, Any] = {}
+
+
+def _get_oodle_compress_ctx(oodle_dll_path: Path | None = None) -> tuple[Any, Any, Any]:
+    """加载 oo2core.dll 并声明 OodleLZ_Compress / GetCompressedBufferSizeNeeded 签名。"""
+    import ctypes
+
+    path = Path(oodle_dll_path) if oodle_dll_path is not None else Path(config.OODLE_DLL)
+    key = str(path.resolve()).casefold()
+    ctx = _OODLE_COMPRESS_CTX.get(key)
+    if ctx is not None:
+        return ctx
+    dll = ctypes.WinDLL(str(path))
+    dll.OodleLZ_Compress.argtypes = [
+        ctypes.c_int, ctypes.c_void_p, ctypes.c_ssize_t, ctypes.c_void_p, ctypes.c_int,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ssize_t,
+    ]
+    dll.OodleLZ_Compress.restype = ctypes.c_ssize_t
+    dll.OodleLZ_GetCompressedBufferSizeNeeded.argtypes = [ctypes.c_int, ctypes.c_ssize_t]
+    dll.OodleLZ_GetCompressedBufferSizeNeeded.restype = ctypes.c_ssize_t
+    ctx = (ctypes, dll, path)
+    _OODLE_COMPRESS_CTX[key] = ctx
+    return ctx
+
+
+def oodle_compress_chunk(
+    chunk: bytes,
+    compressor: int,
+    level: int = _OODLE_LEVEL_NORMAL,
+    oodle_dll_path: Path | None = None,
+) -> bytes:
+    """使用 oo2core.dll 的 OodleLZ_Compress 压缩单个 chunk（与 PatchBundle3/LibBundle3 输出逐字节一致）。"""
+    ctypes, dll, _path = _get_oodle_compress_ctx(oodle_dll_path)
+    need = int(dll.OodleLZ_GetCompressedBufferSizeNeeded(int(compressor), len(chunk)))
+    if need <= 0:
+        raise RuntimeError(f"OodleLZ_GetCompressedBufferSizeNeeded 失败：compressor={compressor} size={len(chunk)}")
+    out_buf = ctypes.create_string_buffer(need)
+    n = int(dll.OodleLZ_Compress(int(compressor), chunk, len(chunk), out_buf, int(level), None, None, None, None, 0))
+    if n <= 0 or n > need:
+        raise RuntimeError(f"OodleLZ_Compress 失败：n={n} compressor={compressor} size={len(chunk)}")
+    return out_buf.raw[:n]
+
+
+def parse_bundle_header(data: bytes) -> dict[str, int]:
+    """解析 60 字节 LibBundle3 Bundle.Header（含 16 字节尾部保留区）。"""
+    if len(data) < 60:
+        raise ValueError(f"bundle 头部不足 60 字节：{len(data)}")
+    (
+        uncompressed_size, compressed_size, head_size, compressor, unknown,
+        uncompressed_size_long, compressed_size_long, chunk_count, chunk_size,
+    ) = struct.unpack_from("<IIIIIQQII", data, 0)
+    return {
+        "uncompressed_size": uncompressed_size,
+        "compressed_size": compressed_size,
+        "head_size": head_size,
+        "compressor": compressor,
+        "unknown": unknown,
+        "uncompressed_size_long": uncompressed_size_long,
+        "compressed_size_long": compressed_size_long,
+        "chunk_count": chunk_count,
+        "chunk_size": chunk_size,
+    }
+
+
+def rebuild_bundle_bytes(
+    raw: bytes,
+    template_bytes: bytes,
+    *,
+    level: int = _OODLE_LEVEL_NORMAL,
+    oodle_dll_path: Path | None = None,
+) -> bytes:
+    """
+    把解压后的 raw 内容按 template 的压缩参数（compressor / chunk_size / unknown）重新压缩为
+    完整的 LibBundle3 bundle 字节流（60B 头 + chunk 表 + chunk 数据）。同参数下与原 bundle 逐字节一致。
+    """
+    hdr = parse_bundle_header(template_bytes)
+    compressor = hdr["compressor"]
+    chunk_size = hdr["chunk_size"]
+    if chunk_size <= 0:
+        raise ValueError(f"bundle chunk_size 非法：{chunk_size}")
+    if chunk_size != 262144:
+        # 极少数存量 bundle 可能使用其它 chunk；仍按模板 chunk 处理，不静默改值
+        pass
+    nchunks = (len(raw) + chunk_size - 1) // chunk_size
+    sizes: list[int] = []
+    chunks: list[bytes] = []
+    for i in range(nchunks):
+        piece = raw[i * chunk_size : (i + 1) * chunk_size]
+        comp = oodle_compress_chunk(piece, compressor, level, oodle_dll_path=oodle_dll_path)
+        sizes.append(len(comp))
+        chunks.append(comp)
+    total_payload = sum(sizes)
+    head_size = 48 + 4 * nchunks
+    out = bytearray()
+    out += struct.pack(
+        "<IIIIIQQII",
+        len(raw), total_payload, head_size, compressor, hdr["unknown"],
+        len(raw), total_payload, nchunks, chunk_size,
+    )
+    out += bytes(template_bytes[44:60])
+    out += struct.pack(f"<{nchunks}I", *sizes)
+    for c in chunks:
+        out += c
+    got = parse_bundle_header(bytes(out))
+    if got["uncompressed_size"] != len(raw) or got["chunk_count"] != nchunks:
+        raise RuntimeError("rebuild_bundle_bytes 头部回读校验失败")
+    return bytes(out)
+
+
+def write_bundle_file_atomic(path: Path, raw: bytes, template_path: Path) -> dict[str, int]:
+    """按 template_path 的压缩参数把 raw 写回为 bundle 文件（先写临时文件再原子替换）。"""
+    template_bytes = Path(template_path).read_bytes()
+    data = rebuild_bundle_bytes(raw, template_bytes)
+    path = Path(path)
+    fd, tmp_name = tempfile.mkstemp(prefix=".poe2_bundle_", suffix=".tmp", dir=str(path.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        tmp_path.write_bytes(data)
+        # 冷读回校验：解压后必须与 raw 完全一致
+        check = config.decompress_oodle_bundle(data)
+        if check != raw:
+            raise RuntimeError("write_bundle_file_atomic 冷读回校验失败：解压结果不一致")
+        os.replace(tmp_path, path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return {"size": len(data), "sha256": sha256_bytes(data)}

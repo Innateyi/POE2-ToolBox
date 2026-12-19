@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -28,10 +29,35 @@ namespace Poe2AllInOne
 
         private readonly object _lock = new object();
         private readonly Dictionary<string, RateBucketRule> _rules = new Dictionary<string, RateBucketRule>(StringComparer.OrdinalIgnoreCase);
-        private DateTime _blockedUntilUtc = DateTime.MinValue;
+        private DateTime _blockedUntilUtc = DateTime.MinValue; // 全局阻塞（default/未知端点 的 Retry-After/429）
+        private readonly Dictionary<string, DateTime> _bucketBlockedUntilUtc = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase); // 按端点独立阻塞：search / fetch
         private readonly Dictionary<string, CacheEntry> _lruCache = new Dictionary<string, CacheEntry>(StringComparer.Ordinal);
         private readonly LinkedList<string> _lruOrder = new LinkedList<string>();
         private const int MaxCacheEntries = 64;
+
+        /// <summary>把 URL / 端点字符串归一到独立限流桶：fetch / search / default。</summary>
+        public static string NormalizeEndpoint(string endpointOrUrl)
+        {
+            if (string.IsNullOrEmpty(endpointOrUrl)) return "default";
+            string s = endpointOrUrl.Trim().ToLowerInvariant();
+            if (s == "fetch" || s.IndexOf("/fetch", StringComparison.Ordinal) >= 0 || s.IndexOf("trade2/fetch", StringComparison.Ordinal) >= 0) return "fetch";
+            if (s == "search" || s.IndexOf("/search", StringComparison.Ordinal) >= 0 || s.IndexOf("trade2/search", StringComparison.Ordinal) >= 0) return "search";
+            return "default";
+        }
+
+        private void RaiseBucketBlocked(string endpoint, DateTime until)
+        {
+            if (endpoint == "default")
+            {
+                if (until > _blockedUntilUtc) _blockedUntilUtc = until;
+                return;
+            }
+            DateTime cur;
+            if (!_bucketBlockedUntilUtc.TryGetValue(endpoint, out cur) || until > cur)
+            {
+                _bucketBlockedUntilUtc[endpoint] = until;
+            }
+        }
 
         private sealed class CacheEntry
         {
@@ -49,7 +75,14 @@ namespace Poe2AllInOne
 
         public void UpdateFromHeaders(IDictionary<string, string> headers, int statusCode)
         {
+            UpdateFromHeaders(headers, statusCode, "default");
+        }
+
+        /// <summary>按端点独立限流桶更新：/search 与 /fetch 的配额/惩罚互不阻塞。</summary>
+        public void UpdateFromHeaders(IDictionary<string, string> headers, int statusCode, string endpointOrUrl)
+        {
             if (headers == null) return;
+            string endpoint = NormalizeEndpoint(endpointOrUrl);
             lock (_lock)
             {
                 DateTime now = UtcNow();
@@ -59,14 +92,12 @@ namespace Poe2AllInOne
                     int sec;
                     if (int.TryParse(retryAfter.Trim(), out sec) && sec > 0)
                     {
-                        DateTime until = now.AddSeconds(sec);
-                        if (until > _blockedUntilUtc) _blockedUntilUtc = until;
+                        RaiseBucketBlocked(endpoint, now.AddSeconds(sec));
                     }
                 }
                 else if (statusCode == 429)
                 {
-                    DateTime until = now.AddSeconds(5);
-                    if (until > _blockedUntilUtc) _blockedUntilUtc = until;
+                    RaiseBucketBlocked(endpoint, now.AddSeconds(5));
                 }
 
                 string rulesHeader;
@@ -101,7 +132,7 @@ namespace Poe2AllInOne
                                 int.TryParse(sp[2], out actPen);
                             }
                         }
-                        string bucketKey = rn + ":" + period;
+                        string bucketKey = endpoint + "|" + rn + ":" + period;
                         RateBucketRule rule = new RateBucketRule();
                         rule.Name = bucketKey;
                         rule.MaxHits = maxH;
@@ -113,15 +144,13 @@ namespace Poe2AllInOne
 
                         if (actPen > 0)
                         {
-                            DateTime until = now.AddSeconds(actPen);
-                            if (until > _blockedUntilUtc) _blockedUntilUtc = until;
+                            RaiseBucketBlocked(endpoint, now.AddSeconds(actPen));
                         }
                         else if (maxH > 0 && curH >= maxH)
                         {
                             // Proactive cooldown so we never trigger a 429 penalty!
                             double waitSec = Math.Max(1.0, Math.Min((double)period, 2.0));
-                            DateTime until = now.AddSeconds(waitSec);
-                            if (until > _blockedUntilUtc) _blockedUntilUtc = until;
+                            RaiseBucketBlocked(endpoint, now.AddSeconds(waitSec));
                         }
                     }
                 }
@@ -133,11 +162,26 @@ namespace Poe2AllInOne
             lock (_lock)
             {
                 DateTime now = UtcNow();
-                if (_blockedUntilUtc > now)
+                DateTime until = _blockedUntilUtc;
+                foreach (KeyValuePair<string, DateTime> kv in _bucketBlockedUntilUtc)
                 {
-                    return _blockedUntilUtc - now;
+                    if (kv.Value > until) until = kv.Value;
                 }
-                return TimeSpan.Zero;
+                return until > now ? until - now : TimeSpan.Zero;
+            }
+        }
+
+        /// <summary>仅计算指定端点（search / fetch / default）自己的等待时间；/search 的桶不会阻塞紧随其后的 /fetch。</summary>
+        public TimeSpan ComputeRequiredDelay(string endpointOrUrl)
+        {
+            string endpoint = NormalizeEndpoint(endpointOrUrl);
+            lock (_lock)
+            {
+                DateTime now = UtcNow();
+                DateTime until = _blockedUntilUtc;
+                DateTime bent;
+                if (endpoint != "default" && _bucketBlockedUntilUtc.TryGetValue(endpoint, out bent) && bent > until) until = bent;
+                return until > now ? until - now : TimeSpan.Zero;
             }
         }
 
@@ -227,6 +271,10 @@ namespace Poe2AllInOne
         public readonly Dictionary<string, string> PriceByCnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> _enByMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly List<Dictionary<string, string>> SnapshotEntries = new List<Dictionary<string, string>>();
+        // 模块 4.3：7天/30天历史价格 sparkline（来源 cache/price_history.json，按 en_name 小写或 api_id 索引）
+        public bool HasPriceHistory;
+        public readonly Dictionary<string, Dictionary<string, object>> PriceHistory = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, Dictionary<string, object>> PriceHistoryByApiId = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
 
         public static LocalMarketIndex Load(string repoRoot, string cacheRoot)
         {
@@ -298,9 +346,9 @@ namespace Poe2AllInOne
             return "other";
         }
 
-        private static readonly Regex RichBracketPriceRe = new Regex(@"\s*\[[^\]]*(?:<[^>]+>|~?\d+(?:\.\d+)?[DECdec])\][^\[]*$", RegexOptions.Compiled);
+        private static readonly Regex RichBracketPriceRe = new Regex(@"\s*\[[^\]]*(?:<[^>]+>|[<~]?\s*\d+(?:\.\d+)?\s*(?:[DECdec]|神圣石?|崇高石?|混沌石?)|[◆◇])\][^\[]*$", RegexOptions.Compiled);
         private static readonly Regex RichMarkupTailRe = new Regex(@"\s*<[^>]+>\{.*$", RegexOptions.Compiled);
-        private static readonly Regex LeadingDecoRe = new Regex(@"^[♥★☆\s]+", RegexOptions.Compiled);
+        private static readonly Regex LeadingDecoRe = new Regex(@"^[♥★☆◆◇\s]+", RegexOptions.Compiled);
 
         internal static string CleanMarketName(string raw)
         {
@@ -373,7 +421,12 @@ namespace Poe2AllInOne
                     if (metaPath.Length > 0) PriceByMetadata[metaPath] = price;
                     if (en.Length > 0) PriceByEnName[en] = price;
                     if (metaPath.Length > 0 && en.Length > 0) _enByMetadata[metaPath] = en;
-                    if (cn.Length > 0) PriceByCnName[cn] = price;
+                    if (cn.Length > 0)
+                    {
+                        string cnClean = CleanMarketName(cn);
+                        if (cnClean.Length > 0) PriceByCnName[cnClean] = price;
+                        cn = cnClean;
+                    }
                     string cat = GetStr(im, "category");
                     UpsertSnapshotEntry(metaPath, en, cn, price, cat);
                     loaded++;
@@ -464,6 +517,18 @@ namespace Poe2AllInOne
                 }
             }
 
+            // 模块 4.3：加载 7天/30天 sparkline 历史价格
+            try
+            {
+                string histPath = Path.Combine(bestDir, "price_history.json");
+                if (File.Exists(histPath)) LoadPriceHistoryFile(histPath);
+                string rootHist = Path.Combine(cacheRoot, "price_history.json");
+                if (!HasPriceHistory && File.Exists(rootHist)) LoadPriceHistoryFile(rootHist);
+            }
+            catch
+            {
+            }
+
             string[] csvFiles = Directory.GetFiles(bestDir, "*.csv");
             for (int i = 0; i < csvFiles.Length; i++)
             {
@@ -538,12 +603,78 @@ namespace Poe2AllInOne
             }
         }
 
+        /// <summary>加载 price_history.json（poe.ninja sparkline 7天/30天点位 + change_pct_7d）。</summary>
+        public void LoadPriceHistoryFile(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            ser.MaxJsonLength = 16 * 1024 * 1024;
+            Dictionary<string, object> root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(path, Encoding.UTF8));
+            if (root == null) return;
+            Dictionary<string, object> entries = root.ContainsKey("entries") ? root["entries"] as Dictionary<string, object> : null;
+            if (entries == null && !root.ContainsKey("api_id")) entries = root;
+            if (entries == null) return;
+            int loaded = 0;
+            foreach (KeyValuePair<string, object> kv in entries)
+            {
+                Dictionary<string, object> e = kv.Value as Dictionary<string, object>;
+                if (e == null) continue;
+                string en = GetStr(e, "en_name");
+                string api = GetStr(e, "api_id");
+                if (api.Length == 0) api = kv.Key;
+                string normEn = en.Trim().ToLowerInvariant();
+                if (normEn.Length > 0) PriceHistory[normEn] = e;
+                if (api.Length > 0) PriceHistoryByApiId[api] = e;
+                loaded++;
+            }
+            if (loaded > 0) HasPriceHistory = true;
+        }
+
+        public Dictionary<string, object> LookupPriceHistory(ParsedItem item)
+        {
+            if (item == null || !HasPriceHistory) return null;
+            Dictionary<string, object> h = null;
+            string[] keys = new string[] { item.NameEn, item.BaseTypeEn };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string k = (keys[i] ?? "").Trim().ToLowerInvariant();
+                if (k.Length > 0 && PriceHistory.TryGetValue(k, out h)) return h;
+            }
+            if (!string.IsNullOrEmpty(item.MetadataPath))
+            {
+                string[] parts = item.MetadataPath.Split('/');
+                string api = parts.Length > 0 ? parts[parts.Length - 1] : "";
+                if (api.Length > 0 && PriceHistoryByApiId.TryGetValue(api, out h)) return h;
+            }
+            return null;
+        }
+
         private static string GetStr(Dictionary<string, object> m, string k)
         {
             if (m == null) return "";
             object v;
             if (m.TryGetValue(k, out v) && v != null) return v.ToString();
             return "";
+        }
+
+        /// <summary>本地秒价快路径适用品类：通货/暗金/碑牌/引路石/碎片/未切割宝石/普通底材（Normal）。</summary>
+        public static bool IsLocalFastPathEligible(ParsedItem item)
+        {
+            if (item == null) return false;
+            if (item.Rarity == "Currency" || item.Rarity == "Unique" || item.IsTablet) return true;
+            if (item.Rarity == "Normal") return true;
+            if (item.WaystoneTier > 0) return true;
+            string cls = (item.ItemClassEn ?? "").ToLowerInvariant();
+            if (cls.IndexOf("fragment") >= 0 || cls.IndexOf("waystone") >= 0 || cls.IndexOf("uncut") >= 0 || cls.IndexOf("gem") >= 0) return true;
+            return false;
+        }
+
+        /// <summary>堆叠总价：单价(崇高基准) × 堆叠数量。</summary>
+        public double ComputeStackTotalExalted(string unitPriceLabel, int stackSize)
+        {
+            double unit = ScanLedger.ParsePriceToExalted(unitPriceLabel, DivineExalted, ChaosExalted);
+            int n = stackSize > 0 ? stackSize : 1;
+            return Math.Round(unit * n, 2);
         }
 
         public bool TryLookupLocalPrice(ParsedItem item, out string priceText, out string sourceLabel)
@@ -572,6 +703,18 @@ namespace Poe2AllInOne
                 return true;
             }
             if (!string.IsNullOrEmpty(item.BaseTypeCn) && PriceByCnName.TryGetValue(item.BaseTypeCn, out priceText))
+            {
+                sourceLabel = "本地中文底材行情缓存";
+                return true;
+            }
+            string cnClean = CleanMarketName(item.NameCn);
+            if (cnClean.Length > 0 && cnClean != item.NameCn && PriceByCnName.TryGetValue(cnClean, out priceText))
+            {
+                sourceLabel = "本地中文名行情缓存";
+                return true;
+            }
+            cnClean = CleanMarketName(item.BaseTypeCn);
+            if (cnClean.Length > 0 && cnClean != item.BaseTypeCn && PriceByCnName.TryGetValue(cnClean, out priceText))
             {
                 sourceLabel = "本地中文底材行情缓存";
                 return true;
@@ -651,8 +794,18 @@ namespace Poe2AllInOne
     {
         private readonly List<LedgerEntry> _entries = new List<LedgerEntry>();
         private readonly Dictionary<string, LedgerEntry> _byKey = new Dictionary<string, LedgerEntry>(StringComparer.OrdinalIgnoreCase);
+        // P2-3：台账专用锁 —— 连扫热键线程/成交记账线程/UI 汇总并发访问，AddItem / Clear / ToSummaryDto / ExportCsv 全部加锁
+        private readonly object _lock = new object();
 
         public LedgerEntry AddItem(ParsedItem item, string priceLabel, double divineExalted, double chaosExalted)
+        {
+            lock (_lock)
+            {
+                return AddItemLocked(item, priceLabel, divineExalted, chaosExalted);
+            }
+        }
+
+        private LedgerEntry AddItemLocked(ParsedItem item, string priceLabel, double divineExalted, double chaosExalted)
         {
             string name = !string.IsNullOrEmpty(item.NameCn) ? item.NameCn : (!string.IsNullOrEmpty(item.BaseTypeCn) ? item.BaseTypeCn : item.BaseTypeEn);
             string en = !string.IsNullOrEmpty(item.NameEn) ? item.NameEn : item.BaseTypeEn;
@@ -663,10 +816,36 @@ namespace Poe2AllInOne
             LedgerEntry existing;
             if (_byKey.TryGetValue(key, out existing))
             {
-                existing.Count += qty;
-                existing.ScannedAt = DateTime.Now.ToString("HH:mm:ss");
-                if (unitE > 0) { existing.UnitExalted = unitE; existing.PriceLabel = priceLabel; }
-                return existing;
+                // P2-3：同底材/同名但成交单价不同（含 0E 无价与有价混记）→ 以「key|单价」另立条目，绝不后价覆盖前价或把无价项按有价计费
+                bool bothUnpriced = (unitE <= 0 && existing.UnitExalted <= 0);
+                bool samePositivePrice = (unitE > 0 && existing.UnitExalted > 0 && Math.Abs(existing.UnitExalted - unitE) < 0.005);
+                if (bothUnpriced || samePositivePrice)
+                {
+                    existing.Count += qty;
+                    existing.ScannedAt = DateTime.Now.ToString("HH:mm:ss");
+                    if (unitE > 0) { existing.UnitExalted = unitE; existing.PriceLabel = priceLabel; }
+                    return existing;
+                }
+                string priceKey = key + "|" + unitE.ToString("0.####", CultureInfo.InvariantCulture);
+                LedgerEntry priced;
+                if (_byKey.TryGetValue(priceKey, out priced))
+                {
+                    priced.Count += qty;
+                    priced.ScannedAt = DateTime.Now.ToString("HH:mm:ss");
+                    return priced;
+                }
+                LedgerEntry pe = new LedgerEntry();
+                pe.Key = priceKey;
+                pe.DisplayName = name;
+                pe.EnName = en;
+                pe.Rarity = item.Rarity;
+                pe.Count = qty;
+                pe.UnitExalted = unitE;
+                pe.PriceLabel = priceLabel ?? "";
+                pe.ScannedAt = DateTime.Now.ToString("HH:mm:ss");
+                _entries.Add(pe);
+                _byKey[priceKey] = pe;
+                return pe;
             }
             LedgerEntry e = new LedgerEntry();
             e.Key = key;
@@ -684,73 +863,176 @@ namespace Poe2AllInOne
 
         public void Clear()
         {
-            _entries.Clear();
-            _byKey.Clear();
+            lock (_lock)
+            {
+                _entries.Clear();
+                _byKey.Clear();
+            }
         }
 
         public Dictionary<string, object> ToSummaryDto(double divineExalted)
         {
-            double totalE = 0;
-            List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
-            for (int i = 0; i < _entries.Count; i++)
+            lock (_lock)
             {
-                LedgerEntry e = _entries[i];
-                double subE = e.UnitExalted * e.Count;
-                totalE += subE;
-                Dictionary<string, object> r = new Dictionary<string, object>();
-                r["key"] = e.Key;
-                r["name"] = e.DisplayName;
-                r["en_name"] = e.EnName;
-                r["rarity"] = e.Rarity;
-                r["count"] = e.Count;
-                r["price_label"] = e.PriceLabel;
-                r["unit_exalted"] = Math.Round(e.UnitExalted, 2);
-                r["subtotal_exalted"] = Math.Round(subE, 2);
-                r["scanned_at"] = e.ScannedAt;
-                rows.Add(r);
+                double totalE = 0;
+                List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    LedgerEntry e = _entries[i];
+                    double subE = e.UnitExalted * e.Count;
+                    totalE += subE;
+                    Dictionary<string, object> r = new Dictionary<string, object>();
+                    r["key"] = e.Key;
+                    r["name"] = e.DisplayName;
+                    r["en_name"] = e.EnName;
+                    r["rarity"] = e.Rarity;
+                    r["count"] = e.Count;
+                    r["price_label"] = e.PriceLabel;
+                    r["unit_exalted"] = Math.Round(e.UnitExalted, 2);
+                    r["subtotal_exalted"] = Math.Round(subE, 2);
+                    r["scanned_at"] = e.ScannedAt;
+                    rows.Add(r);
+                }
+                Dictionary<string, object> dto = new Dictionary<string, object>();
+                dto["entries"] = rows;
+                dto["total_items"] = rows.Count;
+                dto["total_exalted"] = Math.Round(totalE, 1);
+                dto["total_divine"] = divineExalted > 0 ? Math.Round(totalE / divineExalted, 2) : 0;
+                return dto;
             }
-            Dictionary<string, object> dto = new Dictionary<string, object>();
-            dto["entries"] = rows;
-            dto["total_items"] = rows.Count;
-            dto["total_exalted"] = Math.Round(totalE, 1);
-            dto["total_divine"] = divineExalted > 0 ? Math.Round(totalE / divineExalted, 2) : 0;
-            return dto;
         }
 
         public string ExportCsv()
         {
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Name,EnName,Rarity,Count,PriceLabel,UnitExalted,SubtotalExalted,ScannedAt");
-            for (int i = 0; i < _entries.Count; i++)
+            lock (_lock)
             {
-                LedgerEntry e = _entries[i];
-                sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\"{0}\",\"{1}\",{2},{3},\"{4}\",{5:F2},{6:F2},{7}",
-                    (e.DisplayName ?? "").Replace("\"", "\"\""),
-                    (e.EnName ?? "").Replace("\"", "\"\""),
-                    e.Rarity, e.Count, e.PriceLabel, e.UnitExalted, e.UnitExalted * e.Count, e.ScannedAt));
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("Name,EnName,Rarity,Count,PriceLabel,UnitExalted,SubtotalExalted,ScannedAt");
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    LedgerEntry e = _entries[i];
+                    sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\"{0}\",\"{1}\",{2},{3},\"{4}\",{5:F2},{6:F2},{7}",
+                        (e.DisplayName ?? "").Replace("\"", "\"\""),
+                        (e.EnName ?? "").Replace("\"", "\"\""),
+                        e.Rarity, e.Count, e.PriceLabel, e.UnitExalted, e.UnitExalted * e.Count, e.ScannedAt));
+                }
+                return sb.ToString();
             }
-            return sb.ToString();
         }
 
+        /// <summary>把 `13.57D` / `13.57神圣` / `50崇高` / `8混沌` / `<1D` / `<1崇高` / `15 exalted` / `2 divine` / `30 chaos` / `5 alch` 统一换算为崇高石基准值。</summary>
         public static double ParsePriceToExalted(string label, double divE, double chaosE)
         {
             if (string.IsNullOrEmpty(label)) return 0;
-            string s = label.Trim().TrimStart('~');
-            if (s.StartsWith("<1", StringComparison.Ordinal))
+            string s = label.Trim();
+            if (s.Length >= 2 && s[0] == '[' && s[s.Length - 1] == ']') s = s.Substring(1, s.Length - 2).Trim();
+            decimal dEx = (decimal)(divE > 0 ? divE : 250.0);
+            decimal cEx = (decimal)(chaosE > 0 ? chaosE : 14.0);
+            bool lessThanOne = false;
+            // 允许 "<" 与 "~" 任意顺序出现：`<1D` / `~<1D` / `<~1D`
+            for (int pass = 0; pass < 3; pass++)
             {
-                char uLess = s.Length >= 3 ? char.ToUpperInvariant(s[s.Length - 1]) : 'E';
-                if (uLess == 'D') return 0.5 * (divE > 0 ? divE : 250.0);
-                if (uLess == 'C') return 0.5 * (chaosE > 0 ? chaosE : 14.0);
-                return 0.5;
+                s = s.Trim();
+                if (s.StartsWith("<", StringComparison.Ordinal)) { lessThanOne = true; s = s.Substring(1); continue; }
+                if (s.StartsWith("~", StringComparison.Ordinal)) { s = s.Substring(1); continue; }
+                break;
+            }
+            s = s.Trim();
+            // P1-5：英文密语价（"15 exalted orbs" / "2 divine orb" / "2 divines" / "30 chaos orbs" / "5 vaal" / "2 annul" / "10 alch" / "1 div" / "10 ex"）
+            // 支持多词与复数词形，结合实时汇率（divE / chaosE）
+            Match enWord = Regex.Match(s, @"^(\d+(?:\.\d+)?)\s*([A-Za-z][A-Za-z'\.\s]*)$");
+            if (enWord.Success)
+            {
+                decimal ev;
+                if (!decimal.TryParse(enWord.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out ev)) return 0;
+                decimal wf;
+                if (!TryResolveEnCurrencyFactor(enWord.Groups[2].Value, dEx, cEx, out wf)) return 0;
+                decimal eres = ev * wf;
+                if (lessThanOne) eres = eres * 0.5m;
+                return (double)eres;
             }
             if (s.Length < 2) return 0;
-            char unit = char.ToUpperInvariant(s[s.Length - 1]);
-            double val;
-            if (!double.TryParse(s.Substring(0, s.Length - 1), NumberStyles.Float, CultureInfo.InvariantCulture, out val)) return 0;
-            if (unit == 'D') return val * (divE > 0 ? divE : 250.0);
-            if (unit == 'C') return val * (chaosE > 0 ? chaosE : 14.0);
-            if (unit == 'E') return val;
-            return 0;
+            string unitKey = "";
+            string numPart = "";
+            string[] cnDiv = new string[] { "神圣石", "神圣" };
+            string[] cnEx = new string[] { "崇高石", "崇高" };
+            string[] cnCh = new string[] { "混沌石", "混沌" };
+            bool matchedCn = false;
+            for (int i = 0; i < cnDiv.Length; i++)
+            {
+                if (s.Length > cnDiv[i].Length && s.EndsWith(cnDiv[i], StringComparison.Ordinal)) { unitKey = "D"; numPart = s.Substring(0, s.Length - cnDiv[i].Length); matchedCn = true; break; }
+            }
+            if (!matchedCn)
+            {
+                for (int i = 0; i < cnEx.Length; i++)
+                {
+                    if (s.Length > cnEx[i].Length && s.EndsWith(cnEx[i], StringComparison.Ordinal)) { unitKey = "E"; numPart = s.Substring(0, s.Length - cnEx[i].Length); matchedCn = true; break; }
+                }
+            }
+            if (!matchedCn)
+            {
+                for (int i = 0; i < cnCh.Length; i++)
+                {
+                    if (s.Length > cnCh[i].Length && s.EndsWith(cnCh[i], StringComparison.Ordinal)) { unitKey = "C"; numPart = s.Substring(0, s.Length - cnCh[i].Length); matchedCn = true; break; }
+                }
+            }
+            if (!matchedCn)
+            {
+                unitKey = s.Substring(s.Length - 1).ToUpperInvariant();
+                numPart = s.Substring(0, s.Length - 1);
+            }
+            decimal val;
+            if (!decimal.TryParse(numPart.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out val)) return 0;
+            decimal factor;
+            if (unitKey == "D") factor = dEx;
+            else if (unitKey == "C") factor = cEx;
+            else if (unitKey == "E") factor = 1m;
+            else return 0;
+            decimal res = val * factor;
+            if (lessThanOne) res = val * 0.5m * factor; // `<1X` 表示不足 1 单位，按半价折算
+            return (double)res;
+        }
+
+        /// <summary>P1-5：英文通货单位 → 崇高石折算系数（多词 + 复数：exalted orbs / divines / chaos orbs / vaal / annul / alch ...）。</summary>
+        private static bool TryResolveEnCurrencyFactor(string unitWords, decimal dEx, decimal cEx, out decimal factor)
+        {
+            factor = 0m;
+            string u = (unitWords ?? "").Trim().ToLowerInvariant().Replace(".", "");
+            // 去掉多余的空格与 orb(s) / prism(s) 词尾："exalted orbs" → "exalted"、"gemcutter's prism" → "gemcutter's"
+            u = Regex.Replace(u, @"\borbs?\b", " ");
+            u = Regex.Replace(u, @"\bprisms?\b", " ");
+            u = Regex.Replace(u, @"\s+", " ").Trim();
+            // P1-8：官方标准密语 `10 orb of alchemy` → 去 orb 后残留 `of alchemy`，需剥掉前导 of；
+            // `gemcutter's` 规整掉撇号；`mirror of kalandra` 映射回 mirror
+            u = Regex.Replace(u, @"^of\s+", "");
+            u = u.Replace("'", "").Replace("’", "");
+            if (u.Length == 0) return false;
+            if (u == "mirror of kalandra" || u == "kalandras mirror") u = "mirror";
+            if (u == "gemcutter prism" || u == "gemcutters prism") u = "gemcutters";
+            // 常见复数归一
+            if (u == "divines") u = "divine";
+            else if (u == "exalts") u = "exalt";
+            else if (u == "vaals") u = "vaal";
+            else if (u == "annuls") u = "annul";
+            else if (u == "alchs") u = "alch";
+            else if (u == "regals") u = "regal";
+            else if (u == "chances") u = "chance";
+            else if (u == "mirrors") u = "mirror";
+            else if (u == "gcps") u = "gcp";
+            else if (u == "augs") u = "aug";
+            if (u == "exalted" || u == "exalt" || u == "ex" || u == "e") { factor = 1m; return true; }
+            if (u == "divine" || u == "div" || u == "d") { factor = dEx; return true; }
+            if (u == "chaos" || u == "c") { factor = cEx; return true; }
+            if (u == "alch" || u == "alchemy" || u == "orb of alchemy") { factor = cEx / 3m; return true; }
+            if (u == "vaal" || u == "vaal orb") { factor = 0.5m; return true; }
+            if (u == "annul" || u == "annulment") { factor = 1.0m; return true; }
+            if (u == "regal") { factor = 0.35m; return true; }
+            if (u == "chance") { factor = 0.1m; return true; }
+            if (u == "transmute" || u == "transmutation") { factor = 0.05m; return true; }
+            if (u == "aug" || u == "augmentation") { factor = 0.08m; return true; }
+            if (u == "gcp" || u == "gemcutter" || u == "gemcutters") { factor = 1.0m; return true; }
+            if (u == "mirror") { factor = dEx * 1000m; return true; }
+            return false;
         }
     }
 
@@ -827,10 +1109,19 @@ namespace Poe2AllInOne
             object onlineRaw = acc != null && acc.ContainsKey("online") ? acc["online"] : null;
             bool isOnline = onlineRaw != null;
             bool isAfk = false;
+            string accountStatus = "offline";
             Dictionary<string, object> onlineDict = onlineRaw as Dictionary<string, object>;
-            if (onlineDict != null && onlineDict.ContainsKey("status") && onlineDict["status"] != null)
+            if (isOnline)
             {
-                isAfk = string.Equals(onlineDict["status"].ToString(), "afk", StringComparison.OrdinalIgnoreCase);
+                accountStatus = "online";
+                if (onlineDict != null && onlineDict.ContainsKey("status") && onlineDict["status"] != null)
+                {
+                    string st = onlineDict["status"].ToString();
+                    isAfk = string.Equals(st, "afk", StringComparison.OrdinalIgnoreCase);
+                    if (isAfk) accountStatus = "afk";
+                    else if (st.IndexOf("dnd", StringComparison.OrdinalIgnoreCase) >= 0 || st.IndexOf("do not disturb", StringComparison.OrdinalIgnoreCase) >= 0) accountStatus = "dnd";
+                    else if (!string.IsNullOrEmpty(st)) accountStatus = st.ToLowerInvariant();
+                }
             }
             Dictionary<string, object> row = new Dictionary<string, object>();
             row["amount"] = pr != null && pr.ContainsKey("amount") ? pr["amount"] : "";
@@ -840,6 +1131,7 @@ namespace Poe2AllInOne
             row["account"] = acc != null && acc.ContainsKey("name") ? acc["name"] : "";
             row["online"] = isOnline;
             row["afk"] = isAfk;
+            row["account_status"] = accountStatus; // 秒买/在线/暂离/勿扰/离线 五态区分（P1-8）
             return row;
         }
 
@@ -991,10 +1283,14 @@ namespace Poe2AllInOne
         public async Task<Dictionary<string, object>> SearchQueryOnlyAsync(
             string league,
             ParsedItem item,
-            List<Dictionary<string, object>> modOverrides)
+            List<Dictionary<string, object>> modOverrides,
+            TradeSearchOptions opts = null,
+            TrilingualDict dict = null)
         {
             Dictionary<string, object> res = new Dictionary<string, object>();
-            string queryJson = ItemParser.BuildTrade2QueryJson(item, modOverrides);
+            // P1-1：Alt+Q 切到新版查询引擎 —— 与主流程一致地按大类 category / 伪词缀 / securable 精准搜索
+            TradeSearchOptions qOpts = opts ?? new TradeSearchOptions();
+            string queryJson = ItemParser.BuildTrade2QueryJson(item, modOverrides, qOpts, dict);
             res["query_json"] = queryJson;
             res["league"] = league;
             res["base_url"] = BuildSearchUrl(league, null);
@@ -1004,7 +1300,7 @@ namespace Poe2AllInOne
             ApplyProxyInfo(res);
             try
             {
-                TimeSpan delay = RateLimiter.ComputeRequiredDelay();
+                TimeSpan delay = RateLimiter.ComputeRequiredDelay("search");
                 if (delay > TimeSpan.Zero) await Task.Delay(delay);
 
                 HttpClient http = GetSharedHttpClient();
@@ -1042,11 +1338,25 @@ namespace Poe2AllInOne
             }
         }
 
-        public async Task<Dictionary<string, object>> SearchAndFetchAsync(
+        public Task<Dictionary<string, object>> SearchAndFetchAsync(
             string league,
             ParsedItem item,
             List<Dictionary<string, object>> modOverrides,
             LocalMarketIndex localIndex)
+        {
+            return SearchAndFetchAsync(league, item, modOverrides, localIndex, false);
+        }
+
+        /// <summary>
+        /// 查价主流程。forceLiveAfterLocal = true 时即使命中本地秒价也继续请求官网挂单（本地秒价 + 实时挂单双显）；
+        /// 默认 false 保留纯本地快路径短路（离线/沙盒零请求）。
+        /// </summary>
+        public async Task<Dictionary<string, object>> SearchAndFetchAsync(
+            string league,
+            ParsedItem item,
+            List<Dictionary<string, object>> modOverrides,
+            LocalMarketIndex localIndex,
+            bool forceLiveAfterLocal)
         {
             Dictionary<string, object> result = new Dictionary<string, object>();
             string queryJson = ItemParser.BuildTrade2QueryJson(item, modOverrides);
@@ -1055,19 +1365,33 @@ namespace Poe2AllInOne
             result["trade_url"] = BuildSearchUrl(league, null);
             ApplyProxyInfo(result);
 
-            // Layer 1: Local fast-path for stackable/currency/fragments/uniques when no custom mod overrides
-            string localPrice;
-            string localSrc;
-            if (modOverrides == null && localIndex != null &&
-                (item.Rarity == "Currency" || item.Rarity == "Unique" || item.IsTablet) &&
-                localIndex.TryLookupLocalPrice(item, out localPrice, out localSrc))
+            // Layer 1: Local fast-path for stackable/currency/fragments/uniques/normal bases when no custom mod overrides
+            string localPrice = "";
+            string localSrc = "";
+            bool localHit = false;
+            if (modOverrides == null && localIndex != null && LocalMarketIndex.IsLocalFastPathEligible(item))
             {
-                result["source"] = "local_fast_path";
-                result["source_label"] = localSrc;
+                localHit = localIndex.TryLookupLocalPrice(item, out localPrice, out localSrc);
+            }
+            if (localHit)
+            {
+                int stackN = item.StackSize > 0 ? item.StackSize : 1;
                 result["local_price"] = localPrice;
-                result["listings"] = new object[0];
-                result["ok"] = true;
-                return result;
+                result["local_price_source"] = localSrc;
+                result["local_price_exalted"] = Math.Round(ScanLedger.ParsePriceToExalted(localPrice, localIndex.DivineExalted, localIndex.ChaosExalted), 2);
+                result["local_total_exalted"] = localIndex.ComputeStackTotalExalted(localPrice, stackN);
+                result["stack_size"] = stackN;
+                Dictionary<string, object> histLocal = localIndex.LookupPriceHistory(item);
+                if (histLocal != null) result["price_history"] = histLocal;
+                result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
+                if (!forceLiveAfterLocal)
+                {
+                    result["source"] = "local_fast_path";
+                    result["source_label"] = localSrc;
+                    result["listings"] = new object[0];
+                    result["ok"] = true;
+                    return result;
+                }
             }
 
             // Layer 2: Check 30s LRU cache
@@ -1085,7 +1409,7 @@ namespace Poe2AllInOne
             }
 
             // Respect sliding-window token bucket backoff before sending request
-            TimeSpan delay = RateLimiter.ComputeRequiredDelay();
+            TimeSpan delay = RateLimiter.ComputeRequiredDelay("search");
             if (delay > TimeSpan.Zero)
             {
                 await Task.Delay(delay);
@@ -1130,9 +1454,11 @@ namespace Poe2AllInOne
                 // Strict max 10 IDs per /fetch
                 List<string> batch = TradeRateLimiter.ClampFetchBatch(holder.Ids);
                 List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
-                if (batch.Count > 0 && !string.IsNullOrEmpty(searchId))
+                bool fetchHttpOk = true;
+                bool fetchAttempted = batch.Count > 0 && !string.IsNullOrEmpty(searchId);
+                if (fetchAttempted)
                 {
-                    TimeSpan d2 = RateLimiter.ComputeRequiredDelay();
+                    TimeSpan d2 = RateLimiter.ComputeRequiredDelay("fetch");
                     if (d2 > TimeSpan.Zero) await Task.Delay(d2);
 
                     string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
@@ -1155,22 +1481,273 @@ namespace Poe2AllInOne
                                 }
                             }
                         }
+                        else
+                        {
+                            fetchHttpOk = false;
+                        }
                     }
                 }
 
                 result["source"] = "trade2_live";
                 result["source_label"] = "官网 Trade2 实时挂单";
                 result["listings"] = listings;
+                if (!result.ContainsKey("price_history") && localIndex != null)
+                {
+                    Dictionary<string, object> histLive = localIndex.LookupPriceHistory(item);
+                    if (histLive != null) result["price_history"] = histLive;
+                }
+                if (localIndex != null) result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
+                if (fetchAttempted && !fetchHttpOk) result["warning"] = "挂单详情接口返回异常，当前列表不完整。";
                 result["ok"] = true;
                 result["logged_in"] = HasSessionCookie;
-                JavaScriptSerializer serOut = new JavaScriptSerializer();
-                serOut.MaxJsonLength = 16 * 1024 * 1024;
-                RateLimiter.PutCache(cacheKey, serOut.Serialize(result));
+                // P1-3：仅当 /search 与 /fetch 均成功、无 HTTP 错误/降级告警且 fetch 非空时才写 30 秒缓存（绝不缓存 429/500/空 fetch）
+                if (fetchHttpOk && listings.Count > 0 && !result.ContainsKey("warning"))
+                {
+                    JavaScriptSerializer serOut = new JavaScriptSerializer();
+                    serOut.MaxJsonLength = 16 * 1024 * 1024;
+                    RateLimiter.PutCache(cacheKey, serOut.Serialize(result));
+                }
                 return result;
             }
             catch (Exception ex)
             {
                 return BuildDegradedResult(result, item, localIndex, "无法连接官网（" + ex.Message + "），已降级为本地估价；可按 Alt+Q 在浏览器打开。");
+            }
+        }
+
+        /// <summary>
+        /// 高级查价主流程（Alt+E / 浮窗重查）：
+        /// - 使用 TradeSearchOptions（默认仅秒买 securable、按大类查询、DPS/三防、伪词缀预选、85% 下限、小整数保持原值）
+        /// - 本地秒价（若命中）与官网实时挂单双显（forceLiveAfterLocal=true）
+        /// - 0 命中自动阶梯放宽最多两次（BuildRelaxedTrade2Query），结果附带 relax_reason 供浮窗黄色提示条展示
+        /// </summary>
+        public Task<Dictionary<string, object>> SearchAndFetchAdvancedAsync(
+            string league,
+            ParsedItem item,
+            List<Dictionary<string, object>> modOverrides,
+            LocalMarketIndex localIndex,
+            TradeSearchOptions opts,
+            TrilingualDict dict,
+            bool forceLiveAfterLocal)
+        {
+            return SearchAndFetchAdvancedAsync(league, item, modOverrides, localIndex, opts, dict, forceLiveAfterLocal, CancellationToken.None);
+        }
+
+        /// <summary>P1-4：支持 CancellationToken 的可取消重载（悬浮窗切换/关闭/重查时取消旧请求）。</summary>
+        public async Task<Dictionary<string, object>> SearchAndFetchAdvancedAsync(
+            string league,
+            ParsedItem item,
+            List<Dictionary<string, object>> modOverrides,
+            LocalMarketIndex localIndex,
+            TradeSearchOptions opts,
+            TrilingualDict dict,
+            bool forceLiveAfterLocal,
+            CancellationToken ct)
+        {
+            if (opts == null) opts = new TradeSearchOptions();
+            Dictionary<string, object> result = new Dictionary<string, object>();
+            string queryJson = ItemParser.BuildTrade2QueryJson(item, modOverrides, opts, dict);
+            result["query_json"] = queryJson;
+            result["league"] = league;
+            result["trade_url"] = BuildSearchUrl(league, null);
+            result["status_option"] = opts.StatusOption ?? "securable";
+            ApplyProxyInfo(result);
+
+            string localPrice = "";
+            string localSrc = "";
+            bool localHit = false;
+            if (modOverrides == null && localIndex != null)
+            {
+                localHit = localIndex.TryLookupLocalPrice(item, out localPrice, out localSrc);
+            }
+            if (localHit)
+            {
+                int stackN = item.StackSize > 0 ? item.StackSize : 1;
+                result["local_price"] = localPrice;
+                result["local_price_source"] = localSrc;
+                result["local_price_exalted"] = Math.Round(ScanLedger.ParsePriceToExalted(localPrice, localIndex.DivineExalted, localIndex.ChaosExalted), 2);
+                result["local_total_exalted"] = localIndex.ComputeStackTotalExalted(localPrice, stackN);
+                result["stack_size"] = stackN;
+                Dictionary<string, object> histLocal = localIndex.LookupPriceHistory(item);
+                if (histLocal != null) result["price_history"] = histLocal;
+                result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
+                if (!forceLiveAfterLocal && LocalMarketIndex.IsLocalFastPathEligible(item))
+                {
+                    result["source"] = "local_fast_path";
+                    result["source_label"] = localSrc;
+                    result["listings"] = new object[0];
+                    result["ok"] = true;
+                    return result;
+                }
+            }
+
+            string curQueryJson = queryJson;
+            string relaxReason = "";
+            // P1-4：30 秒 LRU 缓存（adv 前缀避免与旧 SearchAndFetchAsync 串味；查询条件完全相同直接秒回）
+            string cacheKey = "adv|" + league + "|" + queryJson;
+            string cachedAdv = RateLimiter.TryGetCached(cacheKey);
+            if (!string.IsNullOrEmpty(cachedAdv))
+            {
+                JavaScriptSerializer serCachedAdv = new JavaScriptSerializer();
+                serCachedAdv.MaxJsonLength = 16 * 1024 * 1024;
+                Dictionary<string, object> parsedAdv = serCachedAdv.Deserialize<Dictionary<string, object>>(cachedAdv);
+                if (parsedAdv != null)
+                {
+                    parsedAdv["cached"] = true;
+                    return parsedAdv;
+                }
+            }
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                HttpClient http = GetSharedHttpClient();
+                string searchUrl = "https://www.pathofexile.com/api/trade2/search/poe2/" + Uri.EscapeDataString(league ?? "");
+                string searchId = "";
+                int total = 0;
+                List<string> ids = new List<string>();
+                bool anyHttpError = false;
+                // P1-4：最多 1 次原始 + 3 次阶梯放宽（确保 relaxLevel == 3 可达）
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (attempt > 0)
+                    {
+                        // P1-3：发请求前生成该级放宽查询；relaxLevel==1 若原始状态已是 online/any 等导致查询无变化 → 直接跳过，绝不发重复请求
+                        string reason;
+                        Dictionary<string, object> relaxed = ItemParser.BuildRelaxedTrade2Query(item, modOverrides, opts, dict, attempt, out reason);
+                        if (relaxed == null) continue;
+                        JavaScriptSerializer serR = new JavaScriptSerializer();
+                        serR.MaxJsonLength = 16 * 1024 * 1024;
+                        string nextJson = serR.Serialize(relaxed);
+                        if (nextJson == curQueryJson) continue;
+                        curQueryJson = nextJson;
+                        relaxReason = string.IsNullOrEmpty(relaxReason) ? reason : (relaxReason + "；" + reason);
+                        result["query_json"] = curQueryJson;
+                        result["relax_level"] = attempt;
+                    }
+                    TimeSpan delay = RateLimiter.ComputeRequiredDelay("search");
+                    if (delay > TimeSpan.Zero) await Task.Delay(delay, ct);
+                    ids = new List<string>();
+                    searchId = "";
+                    total = 0;
+                    using (StringContent content = new StringContent(curQueryJson, Encoding.UTF8, "application/json"))
+                    using (HttpResponseMessage resp = await http.PostAsync(searchUrl, content, ct))
+                    {
+                        UpdateLimiterFromResponse(resp);
+                        if (!resp.IsSuccessStatusCode)
+                        {
+                            anyHttpError = true;
+                            if (attempt == 0 && !localHit)
+                            {
+                                return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                            }
+                            result["warning"] = "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，仅显示本地估价。";
+                            break;
+                        }
+                        string body = await resp.Content.ReadAsStringAsync();
+                        JavaScriptSerializer serS = new JavaScriptSerializer();
+                        serS.MaxJsonLength = 16 * 1024 * 1024;
+                        Dictionary<string, object> sObj = serS.Deserialize<Dictionary<string, object>>(body);
+                        searchId = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
+                        total = sObj != null && sObj.ContainsKey("total") ? Convert.ToInt32(sObj["total"]) : 0;
+                        if (!string.IsNullOrEmpty(searchId)) result["trade_url"] = BuildSearchUrl(league, searchId);
+                        result["total"] = total;
+                        System.Collections.ArrayList rawIds = sObj != null && sObj.ContainsKey("result") ? sObj["result"] as System.Collections.ArrayList : null;
+                        if (rawIds != null)
+                        {
+                            for (int i = 0; i < rawIds.Count; i++)
+                            {
+                                if (rawIds[i] != null) ids.Add(rawIds[i].ToString());
+                            }
+                        }
+                    }
+                    if (total > 0) break;
+                }
+                if (!string.IsNullOrEmpty(relaxReason)) result["relax_reason"] = relaxReason;
+
+                List<string> batch = TradeRateLimiter.ClampFetchBatch(ids);
+                List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
+                bool fetchHttpOk = true;
+                bool fetchAttempted = batch.Count > 0 && !string.IsNullOrEmpty(searchId);
+                if (fetchAttempted)
+                {
+                    TimeSpan d2 = RateLimiter.ComputeRequiredDelay("fetch");
+                    if (d2 > TimeSpan.Zero) await Task.Delay(d2, ct);
+                    string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
+                    using (HttpResponseMessage fResp = await http.GetAsync(fetchUrl, ct))
+                    {
+                        UpdateLimiterFromResponse(fResp);
+                        if (fResp.IsSuccessStatusCode)
+                        {
+                            string fBody = await fResp.Content.ReadAsStringAsync();
+                            JavaScriptSerializer serF = new JavaScriptSerializer();
+                            serF.MaxJsonLength = 16 * 1024 * 1024;
+                            Dictionary<string, object> fObj = serF.Deserialize<Dictionary<string, object>>(fBody);
+                            System.Collections.ArrayList resArr = fObj != null && fObj.ContainsKey("result") ? fObj["result"] as System.Collections.ArrayList : null;
+                            if (resArr != null)
+                            {
+                                for (int i = 0; i < resArr.Count; i++)
+                                {
+                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>);
+                                    if (row != null) listings.Add(row);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            fetchHttpOk = false;
+                        }
+                    }
+                }
+                result["source"] = "trade2_live";
+                result["source_label"] = listings.Count > 0 ? "官网 Trade2 实时挂单" : (localHit ? "本地估价（官网实时挂单为空）" : "官网 Trade2 实时挂单");
+                result["listings"] = listings;
+                if (!result.ContainsKey("price_history") && localIndex != null)
+                {
+                    Dictionary<string, object> histLive = localIndex.LookupPriceHistory(item);
+                    if (histLive != null) result["price_history"] = histLive;
+                }
+                if (localIndex != null) result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
+                if (fetchAttempted && !fetchHttpOk) result["warning"] = "挂单详情接口返回异常，当前列表不完整。";
+                result["logged_in"] = HasSessionCookie;
+                result["ok"] = true;
+                // P1-3：仅当 /search 与 /fetch 均成功、无 HTTP 错误/降级告警且 fetch 非空时才写 30 秒缓存（绝不缓存 429/500/空 fetch）
+                if (!anyHttpError && fetchHttpOk && listings.Count > 0 && !result.ContainsKey("warning"))
+                {
+                    try
+                    {
+                        JavaScriptSerializer serOut = new JavaScriptSerializer();
+                        serOut.MaxJsonLength = 16 * 1024 * 1024;
+                        RateLimiter.PutCache(cacheKey, serOut.Serialize(result));
+                    }
+                    catch
+                    {
+                    }
+                }
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                // 已取消的旧请求：静默返回 cancelled 标记，绝不当成网络错误，绝不弹窗
+                Dictionary<string, object> cancelled = new Dictionary<string, object>();
+                cancelled["ok"] = false;
+                cancelled["cancelled"] = true;
+                cancelled["source"] = "cancelled";
+                cancelled["listings"] = new object[0];
+                return cancelled;
+            }
+            catch (Exception ex)
+            {
+                if (!localHit)
+                {
+                    return BuildDegradedResult(result, item, localIndex, "无法连接官网（" + ex.Message + "），已降级为本地估价；可按 Alt+Q 在浏览器打开。");
+                }
+                result["source"] = "local_fast_path";
+                result["source_label"] = localSrc;
+                result["listings"] = new object[0];
+                result["warning"] = "无法连接官网（" + ex.Message + "），已降级为本地估价。";
+                result["ok"] = true;
+                return result;
             }
         }
 
@@ -1186,14 +1763,66 @@ namespace Poe2AllInOne
             return payload;
         }
 
+        /// <summary>P1-6：浮窗通货换算器/动态直方图所需的实时汇率表（崇高基准）—— 从 LocalMarketIndex 的实时快照读取，
+        /// 不再写死 0.25/1.0 假值（读不到时回退到旧默认值）。</summary>
+        public static Dictionary<string, object> BuildCurrencyRatesDto(LocalMarketIndex idx)
+        {
+            Dictionary<string, object> rates = new Dictionary<string, object>();
+            double divE = idx != null && idx.DivineExalted > 0 ? idx.DivineExalted : 250.0;
+            double chaosE = idx != null && idx.ChaosExalted > 0 ? idx.ChaosExalted : 14.0;
+            rates["divine"] = Math.Round(divE, 2);
+            rates["exalted"] = 1.0;
+            rates["chaos"] = Math.Round(chaosE, 4);
+            rates["alch"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Orb of Alchemy", "Alchemy Orb", "点金石", "點金石" }, chaosE / 3.0, divE, chaosE), 4);
+            rates["vaal"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Vaal Orb", "瓦尔宝珠", "瓦爾寶珠" }, 0.5, divE, chaosE), 4);
+            rates["regal"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Regal Orb", "富豪石" }, 0.35, divE, chaosE), 4);
+            rates["annul"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Orb of Annulment", "Annulment Orb", "剥离石", "剝離石", "湮灭石" }, 1.0, divE, chaosE), 4);
+            rates["chance"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Orb of Chance", "Chance Orb", "机会石", "機會石" }, 0.1, divE, chaosE), 4);
+            rates["transmute"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Orb of Transmutation", "Transmutation Orb", "蜕变石", "蛻變石" }, 0.05, divE, chaosE), 4);
+            rates["aug"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Orb of Augmentation", "Augmentation Orb", "增幅石" }, 0.08, divE, chaosE), 4);
+            rates["gcp"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Gemcutter's Prism", "Gemcutters Prism", "宝石匠的棱镜", "寶石匠的稜鏡" }, 1.0, divE, chaosE), 4);
+            rates["mirror"] = Math.Round(CurrencyRateFromIndex(idx, new string[] { "Mirror of Kalandra", "卡兰德魔镜", "卡蘭德魔鏡" }, divE * 1000.0, divE, chaosE), 2);
+            rates["league"] = idx != null ? (idx.League ?? "") : "";
+            rates["divine_exalted"] = Math.Round(divE, 2);
+            rates["chaos_exalted"] = Math.Round(chaosE, 4);
+            return rates;
+        }
+
+        private static double CurrencyRateFromIndex(LocalMarketIndex idx, string[] names, double fallback, double divE, double chaosE)
+        {
+            if (idx == null) return fallback;
+            for (int i = 0; i < names.Length; i++)
+            {
+                string price;
+                if (idx.PriceByEnName.TryGetValue(names[i], out price)
+                    || idx.PriceByCnName.TryGetValue(names[i], out price)
+                    || idx.PriceByCnName.TryGetValue(LocalMarketIndex.CleanMarketName(names[i]), out price))
+                {
+                    double ex = ScanLedger.ParsePriceToExalted(price, divE, chaosE);
+                    if (ex > 0) return ex;
+                }
+            }
+            return fallback;
+        }
+
         private void UpdateLimiterFromResponse(HttpResponseMessage resp)
+        {
+            UpdateLimiterFromResponse(resp, null);
+        }
+
+        private void UpdateLimiterFromResponse(HttpResponseMessage resp, string endpointOrUrl)
         {
             Dictionary<string, string> hdrs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, IEnumerable<string>> kv in resp.Headers)
             {
                 hdrs[kv.Key] = string.Join(",", new List<string>(kv.Value).ToArray());
             }
-            RateLimiter.UpdateFromHeaders(hdrs, (int)resp.StatusCode);
+            string ep = endpointOrUrl;
+            if (string.IsNullOrEmpty(ep) && resp.RequestMessage != null && resp.RequestMessage.RequestUri != null)
+            {
+                ep = resp.RequestMessage.RequestUri.AbsoluteUri;
+            }
+            RateLimiter.UpdateFromHeaders(hdrs, (int)resp.StatusCode, ep);
         }
 
         private static Dictionary<string, object> BuildDegradedResult(
@@ -1212,6 +1841,67 @@ namespace Poe2AllInOne
             result["warning"] = warning;
             result["ok"] = true;
             return result;
+        }
+    }
+
+    /// <summary>P0-10：刷图收益统计聚合（单一数据源 = ScanLedger 汇总；成交已在记账时写入 ledger，绝不二次叠加）。</summary>
+    public static class FarmStatsMath
+    {
+        public static Dictionary<string, object> BuildFarmStatsDto(
+            Dictionary<string, object> ledgerSummary,
+            int tradeCount,
+            List<Dictionary<string, object>> completedTrades,
+            int elapsedSec,
+            double divineExalted)
+        {
+            Dictionary<string, object> fs = new Dictionary<string, object>();
+            int totalItems = 0;
+            double ledgerEx = 0;
+            if (ledgerSummary != null)
+            {
+                object ti;
+                if (ledgerSummary.TryGetValue("total_items", out ti) && ti != null) { try { totalItems = Convert.ToInt32(ti, CultureInfo.InvariantCulture); } catch { } }
+                object te;
+                if (ledgerSummary.TryGetValue("total_exalted", out te) && te != null) { try { ledgerEx = Convert.ToDouble(te, CultureInfo.InvariantCulture); } catch { } }
+            }
+            if (elapsedSec < 0) elapsedSec = 0;
+            double totalEx = ledgerEx;
+            double hours = elapsedSec >= 30 ? (elapsedSec / 3600.0) : 0.0;
+            double dRate = divineExalted > 0 ? divineExalted : 250.0;
+            fs["elapsed_sec"] = elapsedSec;
+            fs["total_items"] = totalItems;
+            fs["total_exalted"] = Math.Round(totalEx, 2);
+            fs["trade_count"] = tradeCount;
+            fs["divine_per_hour"] = hours > 0 ? Math.Round(totalEx / dRate / hours, 2) : 0;
+            fs["exalted_per_hour"] = hours > 0 ? Math.Round(totalEx / hours, 1) : 0;
+            List<Dictionary<string, object>> recent = new List<Dictionary<string, object>>();
+            if (completedTrades != null)
+            {
+                for (int i = completedTrades.Count - 1; i >= 0 && recent.Count < 12; i--) recent.Add(completedTrades[i]);
+            }
+            fs["recent_trades"] = recent;
+            return fs;
+        }
+    }
+
+    /// <summary>P1-5：密语队列匹配辅助（无玩家名系统成交：优先 Status == "arrived" 买家 → 当前选中项 → 首项）。</summary>
+    public static class WhisperQueueOps
+    {
+        public static int FindIndexForUnnamedTrade(IList<string> statuses, IList<string> ids, string activeId)
+        {
+            if (statuses == null || statuses.Count == 0) return -1;
+            for (int i = 0; i < statuses.Count; i++)
+            {
+                if (string.Equals(statuses[i] ?? "", "arrived", StringComparison.OrdinalIgnoreCase)) return i;
+            }
+            if (!string.IsNullOrEmpty(activeId) && ids != null)
+            {
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    if (string.Equals(ids[i] ?? "", activeId, StringComparison.Ordinal)) return i;
+                }
+            }
+            return 0;
         }
     }
 }

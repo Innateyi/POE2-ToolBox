@@ -110,6 +110,14 @@
         8,
         16
       ]
+    },
+    "affinities.datc64": {
+      "row_count": 97,
+      "row_size": 184,
+      "id_col": null,
+      "text_cols": [
+        20
+      ]
     }
   },
   "compatible_steam_buildids": [

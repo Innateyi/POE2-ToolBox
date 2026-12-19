@@ -2160,6 +2160,499 @@
           "ref_col": 24
         }
       ]
+    },
+    "affinities.datc64": {
+      "ref_id_col": null,
+      "ref_val_cols": [
+        20
+      ],
+      "entries": [
+        {
+          "en": "Lesser Molten Affinity",
+          "cn": "低阶熔火亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Glacial Affinity",
+          "cn": "低阶冰川亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Fulmination Affinity",
+          "cn": "低阶雷爆亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Entropy Affinity",
+          "cn": "低阶熵能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Impact Affinity",
+          "cn": "低阶冲击亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Leadership Affinity",
+          "cn": "低阶统御亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Vitae Affinity",
+          "cn": "低阶生机亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Anima Affinity",
+          "cn": "低阶灵能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Resilience Affinity",
+          "cn": "低阶坚韧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Elusion Affinity",
+          "cn": "低阶规避亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Aegis Affinity",
+          "cn": "低阶庇护亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Menace Affinity",
+          "cn": "低阶威吓亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Agility Affinity",
+          "cn": "低阶灵巧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Influence Affinity",
+          "cn": "低阶势力亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Assault Affinity",
+          "cn": "低阶强攻亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Arcana Affinity",
+          "cn": "低阶奥法亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Defiance Affinity",
+          "cn": "低阶抗争亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Wasting Affinity",
+          "cn": "低阶损耗亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Lesser Bewitchment Affinity",
+          "cn": "低阶蛊惑亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Molten Affinity",
+          "cn": "中阶熔火亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Scorching Affinity",
+          "cn": "中阶灼烧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Infernal Affinity",
+          "cn": "中阶炼狱亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Glacial Affinity",
+          "cn": "中阶冰川亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Arctic Affinity",
+          "cn": "中阶极地亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Gelid Affinity",
+          "cn": "中阶极寒亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Fulmination Affinity",
+          "cn": "中阶雷爆亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Static Affinity",
+          "cn": "中阶静电亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Charged Affinity",
+          "cn": "中阶充能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Entropy Affinity",
+          "cn": "中阶熵能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Viscera Affinity",
+          "cn": "中阶血肉亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Lancing Affinity",
+          "cn": "中阶切削亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Subdual Affinity",
+          "cn": "中阶压制亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Crushing Affinity",
+          "cn": "中阶粉碎亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Osteomancy Affinity",
+          "cn": "中阶骨术亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Root Affinity",
+          "cn": "中阶根须亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Leadership Affinity",
+          "cn": "中阶统御亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Horde Affinity",
+          "cn": "中阶兽群亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Bond Affinity",
+          "cn": "中阶羁绊亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Adjuration Affinity",
+          "cn": "中阶祈令亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Vitae Affinity",
+          "cn": "中阶生机亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Thirst Affinity",
+          "cn": "中阶饥渴亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Hunger Affinity",
+          "cn": "中阶渴望亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Sanguimancy Affinity",
+          "cn": "中阶血咒亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Anima Affinity",
+          "cn": "中阶灵能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Welling Affinity",
+          "cn": "中阶涌动亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Satiety Affinity",
+          "cn": "中阶饱足亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Resilience Affinity",
+          "cn": "中阶坚韧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Elusion Affinity",
+          "cn": "中阶规避亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Aegis Affinity",
+          "cn": "中阶庇护亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Initiative Affinity",
+          "cn": "中阶先机亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Marksman Affinity",
+          "cn": "中阶神射亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Reaper Affinity",
+          "cn": "中阶收割亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Skulking Affinity",
+          "cn": "中阶潜行亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Agility Affinity",
+          "cn": "中阶灵巧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Tumble Affinity",
+          "cn": "中阶翻滚亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Alacrity Affinity",
+          "cn": "中阶迅捷亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Influence Affinity",
+          "cn": "中阶势力亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Vigour Affinity",
+          "cn": "中阶活力亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Morale Affinity",
+          "cn": "中阶士气亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Enhancement Affinity",
+          "cn": "中阶强化亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Bastion Affinity",
+          "cn": "中阶壁垒亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Berserk Affinity",
+          "cn": "中阶盛怒亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Flow Affinity",
+          "cn": "中阶流转亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Boast Affinity",
+          "cn": "中阶夸耀亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Monument Affinity",
+          "cn": "中阶丰碑亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Siege Affinity",
+          "cn": "中阶攻城亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Slinger Affinity",
+          "cn": "中阶投石亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Idolatry Affinity",
+          "cn": "中阶崇拜亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Principle Affinity",
+          "cn": "中阶法则亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Dispersion Affinity",
+          "cn": "中阶弥散亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Insulation Affinity",
+          "cn": "中阶绝缘亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Conduction Affinity",
+          "cn": "中阶传导亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Order Affinity",
+          "cn": "中阶秩序亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Virulence Affinity",
+          "cn": "中阶毒力亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Anemia Affinity",
+          "cn": "中阶贫血亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Bewitchment Affinity",
+          "cn": "中阶蛊惑亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Ruination Affinity",
+          "cn": "中阶毁灭亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Moderate Liturgy Affinity",
+          "cn": "中阶圣礼亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Molten Affinity",
+          "cn": "高阶熔火亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Glacial Affinity",
+          "cn": "高阶冰川亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Fulmination Affinity",
+          "cn": "高阶雷爆亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Entropy Affinity",
+          "cn": "高阶熵能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Impact Affinity",
+          "cn": "高阶冲击亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Leadership Affinity",
+          "cn": "高阶统御亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Vitae Affinity",
+          "cn": "高阶生机亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Anima Affinity",
+          "cn": "高阶灵能亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Resilience Affinity",
+          "cn": "高阶坚韧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Elusion Affinity",
+          "cn": "高阶规避亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Aegis Affinity",
+          "cn": "高阶庇护亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Menace Affinity",
+          "cn": "高阶威吓亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Agility Affinity",
+          "cn": "高阶灵巧亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Influence Affinity",
+          "cn": "高阶势力亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Assault Affinity",
+          "cn": "高阶强攻亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Arcana Affinity",
+          "cn": "高阶奥法亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Defiance Affinity",
+          "cn": "高阶抗争亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Wasting Affinity",
+          "cn": "高阶损耗亲和",
+          "ref_col": 20
+        },
+        {
+          "en": "Greater Bewitchment Affinity",
+          "cn": "高阶蛊惑亲和",
+          "ref_col": 20
+        }
+      ]
     }
   }
 }

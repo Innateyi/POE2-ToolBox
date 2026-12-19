@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -888,7 +889,7 @@ namespace ClientTests
                 Assert(sw.ElapsedMilliseconds >= 60 && sw.ElapsedMilliseconds < 800, "Pre-warm timeout out of range: " + sw.ElapsedMilliseconds + "ms");
 
                 // 22C. ThemeSurface matches styles.css --bg0 exactly and builds ?theme= URLs
-                Assert(ThemeSurface.DarkBgColor.R == 11 && ThemeSurface.DarkBgColor.G == 14 && ThemeSurface.DarkBgColor.B == 20, "DarkBgColor must match #0b0e14");
+                Assert(ThemeSurface.DarkBgColor.R == 9 && ThemeSurface.DarkBgColor.G == 12 && ThemeSurface.DarkBgColor.B == 18, "DarkBgColor must match #090c12 (P2-6 unified anti-flash dark)");
                 Assert(ThemeSurface.LightBgColor.R == 243 && ThemeSurface.LightBgColor.G == 241 && ThemeSurface.LightBgColor.B == 236, "LightBgColor must match #f3f1ec");
                 Assert(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", "light") == "https://app.poe2helper.local/index.html?theme=light", "Light themed URL mismatch");
                 Assert(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", "dark") == "https://app.poe2helper.local/index.html?theme=dark", "Dark themed URL mismatch");
@@ -948,7 +949,7 @@ namespace ClientTests
                 {
                     try { if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true); } catch { }
                 }
-                Console.WriteLine("       -> WebViewInitCoordinator, SessionCookieSync (auto-renew/logout-purge/0-leak), ThemeSurface (#0b0e14/#f3f1ec) & HasLiveCache verified");
+                Console.WriteLine("       -> WebViewInitCoordinator, SessionCookieSync (auto-renew/logout-purge/0-leak), ThemeSurface (#090c12/#f3f1ec) & HasLiveCache verified");
             });
 
             RunTest("23. [RealTest] Desktop UI & Host Regression Gates (Wizard Diag, Auto-Renew, Responsive Layout, Home Market, Init Race, Zero-White-Flash, No-1219 UI, Global Task Bar)", delegate()
@@ -1008,7 +1009,7 @@ namespace ClientTests
                 // Item 6: Zero-white-flash wake (inline theme script, DefaultBackgroundColor, hidden pre-warm)
                 Assert(indexHtml.IndexOf("[?&]theme=(light|dark)", StringComparison.Ordinal) >= 0 &&
                        indexHtml.IndexOf("#f3f1ec", StringComparison.Ordinal) >= 0 &&
-                       indexHtml.IndexOf("#0b0e14", StringComparison.Ordinal) >= 0,
+                       indexHtml.IndexOf("#090c12", StringComparison.Ordinal) >= 0,
                     "index.html must synchronously bootstrap data-theme and backgroundColor before first paint");
                 Assert(mainCs.IndexOf("wv.DefaultBackgroundColor = bgColor;", StringComparison.Ordinal) >= 0 &&
                        mainCs.IndexOf("BuildThemedAppUrl", StringComparison.Ordinal) >= 0 &&
@@ -1148,9 +1149,1539 @@ namespace ClientTests
                 Console.WriteLine("       -> CleanMarketName (6 cases + live CSV), HostUpdateHelper (SHA256/whitelist/traversal/root), 5 new RIFF/WEBP currency icons, art.poe2helper.local, Update Center & clean non-AI copy verified");
             });
 
+            // 25. [Round 7] Bilingual+price strip, Superior/精良的, affinity CN/EN dictionary match, dict v3 metadata
+            RunTest("25. [Round 7] Bilingual+price label strip (苍白王谕), quality prefix, affinity CN/EN match & dict v3 flags", delegate()
+            {
+                string s1 = TrilingualDict.StripToolboxAnnotations("苍白王谕 [13.57D] (Pale Sovereign's Demand)");
+                Assert(s1 == "苍白王谕", "strip [13.57D] bilingual: got " + s1);
+                string s2 = TrilingualDict.StripToolboxAnnotations("苍白王谕 [13.57神圣] (Pale Sovereign's Demand)");
+                Assert(s2 == "苍白王谕", "strip [13.57神圣] bilingual: got " + s2);
+                string mainPart, engPart;
+                Assert(TrilingualDict.TryExtractTrailingBilingual("苍白王谕 [13.57D] (Pale Sovereign's Demand)", out mainPart, out engPart), "bilingual extract failed");
+                Assert(mainPart == "苍白王谕 [13.57D]" && engPart == "Pale Sovereign's Demand", "bilingual parts wrong: " + mainPart + " | " + engPart);
+                string dummyA, dummyB;
+                Assert(!TrilingualDict.TryExtractTrailingBilingual("引路石（ 15 阶） (Tier 15)", out dummyA, out dummyB), "(Tier 15) must stay as annotation");
+                Assert(TrilingualDict.StripQualityPrefix("Superior 双子之弓") == "双子之弓", "Superior prefix strip failed");
+                Assert(TrilingualDict.StripQualityPrefix("精良的 双子之弓") == "双子之弓", "精良的 prefix strip failed");
+
+                // Affinity: CN & EN normalize and resolve to the same explicit.stat_1867001943|18 entry
+                List<double> n1, n2;
+                string normCn = TrilingualDict.NormalizeStatTemplate("获得 低阶损耗亲和", out n1);
+                string normEn = TrilingualDict.NormalizeStatTemplate("Grants Lesser Wasting Affinity", out n2);
+                List<TradeStatEntry> hitsCn, hitsEn;
+                Assert(dict.StatByNormTemplate.TryGetValue(normCn, out hitsCn) && hitsCn.Count > 0, "CN affinity template not indexed: " + normCn);
+                Assert(dict.StatByNormTemplate.TryGetValue(normEn, out hitsEn) && hitsEn.Count > 0, "EN affinity template not indexed: " + normEn);
+                bool cnHit = false, enHit = false;
+                for (int i = 0; i < hitsCn.Count; i++) if (hitsCn[i].Id != null && hitsCn[i].Id.IndexOf("explicit.stat_1867001943|18", StringComparison.OrdinalIgnoreCase) >= 0) cnHit = true;
+                for (int i = 0; i < hitsEn.Count; i++) if (hitsEn[i].Id != null && hitsEn[i].Id.IndexOf("explicit.stat_1867001943|18", StringComparison.OrdinalIgnoreCase) >= 0) enHit = true;
+                Assert(cnHit, "CN affinity did not map to explicit.stat_1867001943|18");
+                Assert(enHit, "EN affinity did not map to explicit.stat_1867001943|18");
+
+                // Parse real clipboard items containing affinity mods (CN + EN)
+                string affCnText = "物品类别: 珠宝\n稀 有 度: 稀有\n王谕\n宝钻\n--------\n物品等级: 80\n--------\n获得 低阶损耗亲和\n";
+                ParsedItem affCn = ItemParser.Parse(affCnText, dict);
+                Assert(affCn.Valid && affCn.Mods.Count >= 1, "affinity CN item parse failed");
+                bool parsedCnId = false;
+                for (int i = 0; i < affCn.Mods.Count; i++) if ((affCn.Mods[i].TradeStatId ?? "").IndexOf("1867001943", StringComparison.Ordinal) >= 0) parsedCnId = true;
+                Assert(parsedCnId, "affinity CN mod TradeStatId missing 1867001943; got " + (affCn.Mods.Count > 0 ? affCn.Mods[0].TradeStatId : "none"));
+                string affEnText = "Item Class: Jewels\nRarity: Rare\nDemand\nDiamond\n--------\nItem Level: 80\n--------\nGrants Lesser Wasting Affinity\n";
+                ParsedItem affEn = ItemParser.Parse(affEnText, dict);
+                Assert(affEn.Valid && affEn.Mods.Count >= 1, "affinity EN item parse failed");
+                bool parsedEnId = false;
+                for (int i = 0; i < affEn.Mods.Count; i++) if ((affEn.Mods[i].TradeStatId ?? "").IndexOf("1867001943", StringComparison.Ordinal) >= 0) parsedEnId = true;
+                Assert(parsedEnId, "affinity EN mod TradeStatId missing 1867001943; got " + (affEn.Mods.Count > 0 ? affEn.Mods[0].TradeStatId : "none"));
+
+                // dict v3 metadata: scope/invert/pipe option ids & class category map
+                int nonGlobalScope = 0, invertCount = 0, pipeIds = 0, cnAffinity = 0, affinityAll = 0;
+                foreach (KeyValuePair<string, TradeStatEntry> kv in dict.StatById)
+                {
+                    TradeStatEntry e = kv.Value;
+                    if (e == null) continue;
+                    if (!string.IsNullOrEmpty(e.Scope) && !string.Equals(e.Scope, "global", StringComparison.OrdinalIgnoreCase)) nonGlobalScope++;
+                    if (e.InvertValue) invertCount++;
+                    if (kv.Key.IndexOf('|') >= 0) pipeIds++;
+                    if (kv.Key.StartsWith("explicit.stat_1867001943|", StringComparison.Ordinal) && !string.IsNullOrEmpty(e.ZhCn) && e.ZhCn.IndexOf("亲和") >= 0) cnAffinity++;
+                    if (kv.Key.IndexOf('|') >= 0 && (e.En ?? "").IndexOf("Affinity", StringComparison.Ordinal) >= 0 && !string.IsNullOrEmpty(e.ZhCn)) affinityAll++;
+                }
+                Assert(nonGlobalScope >= 100, "expected >=100 non-global scope stats, got " + nonGlobalScope);
+                // 字典 v4（P0-3）：仅「中文负向而英文基准正向」才标 invert_value，原生 reduced 词缀不再误标；
+                // 仅剩少量取反变体克隆，绝不再出现旧版 20+ 条误标
+                Assert(invertCount <= 5, "expected <=5 inverted-variant stats (native reduced must not set invert_value), got " + invertCount);
+                Assert(pipeIds >= 3800, "expected >=3800 pipe option stat ids, got " + pipeIds);
+                Assert(cnAffinity >= 19, "expected >=19 lesser affinity option stats, got " + cnAffinity);
+                Assert(affinityAll >= 97, "expected >=97 full affinity (lesser/moderate/greater) option stats, got " + affinityAll);
+                TradeStatEntry affEntry = dict.StatById["explicit.stat_1867001943|18"];
+                Assert(affEntry.ZhCn == "获得 低阶损耗亲和" && affEntry.En == "Grants Lesser Wasting Affinity", "affinity 18 translation mismatch");
+                Assert(dict.ResolveTradeCategory("Bows") == "weapon.bow" && dict.ResolveTradeCategory("弓") == "weapon.bow", "class->trade category mapping failed");
+                Assert(dict.IsLocalPreferredClass("Bows") && !dict.IsLocalPreferredClass("Rings"), "Local/Global preferred class heuristic failed");
+                Assert(dict.ClassToTradeCategory.Count >= 40, "ClassToTradeCategory too small: " + dict.ClassToTradeCategory.Count);
+            });
+
+            // 26. [Round 7] Parse robustness: ◆混沌石, Superior/精良的 base, compact hyphen range, negative/plural, small int lower bound
+            RunTest("26. [Round 7] Parse robustness: ◆混沌石, Superior/精良的, hyphen ranges, plural/negative & small-int thresholds", delegate()
+            {
+                string chaosText = "物品类别: 可堆叠通货\n稀 有 度: 通货\n◆混沌石\n--------\n堆叠数量: 40/40\n";
+                ParsedItem chaos = ItemParser.Parse(chaosText, dict);
+                Assert(chaos.Valid && chaos.Rarity == "Currency" && chaos.BaseTypeEn == "Chaos Orb" && chaos.StackSize == 40, "◆混沌石 parse failed: " + chaos.BaseTypeEn + " stack=" + chaos.StackSize);
+
+                string supText = "物品类别: 弓\n稀 有 度: 普通\n精良的 双子之弓\n--------\n物品等级: 80\n";
+                ParsedItem sup = ItemParser.Parse(supText, dict);
+                Assert(sup.Valid && sup.BaseTypeEn == "Gemini Bow" && sup.Rarity == "Normal", "精良的 双子之弓 parse failed: base=" + sup.BaseTypeEn);
+
+                List<double> nums;
+                string t1 = TrilingualDict.NormalizeStatTemplate("增加 15-32% 物理伤害 (10-15)", out nums);
+                Assert(nums.Count == 2 && Math.Abs(nums[0] - 15.0) < 0.01 && Math.Abs(nums[1] - 32.0) < 0.01, "hyphen range + roll tag numbers wrong: count=" + nums.Count);
+                Assert(t1.IndexOf("to", StringComparison.Ordinal) >= 0, "compact hyphen range not converted to 'to': " + t1);
+                List<double> nP1, nP2;
+                string tp1 = TrilingualDict.NormalizeStatTemplate("+2 to Level of all Skill Gems", out nP1);
+                string tp2 = TrilingualDict.NormalizeStatTemplate("+3 to Level of all Skill Gem", out nP2);
+                Assert(tp1 == tp2, "plural normalization drift: " + tp1 + " != " + tp2);
+                List<double> nNeg;
+                string tNeg = TrilingualDict.NormalizeStatTemplate("减少 10% 移动速度", out nNeg);
+                Assert(tNeg.Length > 0 && nNeg.Count == 1 && Math.Abs(nNeg[0] - 10.0) < 0.01, "negative/reduced numeric normalization wrong");
+                Assert(ItemParser.ComputeMinThreshold(1, 0.85) >= 1.0, "small int threshold 1 collapsed to " + ItemParser.ComputeMinThreshold(1, 0.85));
+                Assert(ItemParser.ComputeMinThreshold(3, 0.85) == 3.0, "small int threshold 3 changed");
+                Assert(ItemParser.ComputeMinThreshold(100, 0.85) == 85.0, "large threshold not scaled");
+                Assert(ItemParser.ComputeMinThreshold(1.5, 0.85) >= 1.0, "fractional threshold collapsed");
+
+                // 20% quality DPS normalisation & open affix count on rare weapon fixture
+                string weaponRaw = File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "08_rare_weapon_dps_ctrl_alt_c.txt"), Encoding.UTF8);
+                ParsedItem wp = ItemParser.Parse(weaponRaw, dict);
+                ModWeightEvaluator.LoadDefault(repoRoot).EvaluateItem(wp);
+                Assert(wp.Valid && wp.TotalDps > 0 && wp.QualityDps20 > 0, "weapon DPS / QualityDps20 missing");
+                Assert(Math.Abs(wp.QualityDps20 - wp.TotalDps) < 0.01, "20% quality weapon should not be re-scaled: " + wp.QualityDps20 + " vs " + wp.TotalDps);
+                Assert(wp.AffixKindsKnown && wp.PrefixCount >= 1 && wp.SuffixCount >= 1 && wp.OpenPrefixes >= 0 && wp.OpenSuffixes >= 0, "affix counts invalid");
+                Assert(wp.EquipmentGrade == "S" || wp.EquipmentGrade == "A" || wp.EquipmentGrade == "B" || wp.EquipmentGrade == "C", "equipment grade missing");
+                for (int i = 0; i < wp.Mods.Count; i++) Assert(!string.IsNullOrEmpty(wp.Mods[i].ValueLabel), "mod value label missing on index " + i);
+                // 0% quality weapon must be boosted to 20% baseline
+                string zeroQ = weaponRaw.Replace("品质: +20%", "品质: +0%");
+                ParsedItem zp = ItemParser.Parse(zeroQ, dict);
+                if (zp.Quality == 0 && zp.TotalDps > 0) Assert(zp.QualityDps20 >= zp.TotalDps, "0%Q QualityDps20 should be >= raw DPS");
+            });
+
+            // 27. [Round 7] Waystone tier & danger scoring + trade query opts / relaxed fallback
+            RunTest("27. [Round 7] Waystone danger rules scoring + TradeSearchOptions default securable & 0-hit relaxation", delegate()
+            {
+                string wsText = "物品类别: 引路石\n稀 有 度: 稀有\nCrimson Path\n引路石（ 15 阶）\n--------\n引路石阶级: 15\n--------\n物品等级: 80\n--------\n物品数量提高 45%\n物品稀有度提高 30%\n引路石掉率提高 25%\n怪群规模提高 20%\n--------\n承受元素伤害反射\n最大抗性降低 10%\n时空锁链\n";
+                ParsedItem ws = ItemParser.Parse(wsText, dict);
+                WaystoneRuleEvaluator evRules = WaystoneRuleEvaluator.LoadDefault(repoRoot);
+                Assert(evRules.Loaded && evRules.Rules.Count >= 20, "waystone rules json not loaded: " + evRules.SourcePath);
+                evRules.EvaluateItem(ws);
+                ModWeightEvaluator evWeights = ModWeightEvaluator.LoadDefault(repoRoot);
+                Assert(evWeights.Loaded, "mod weights json not loaded");
+                evWeights.EvaluateItem(ws);
+                Assert(ws.Valid && ws.WaystoneTier == 15, "waystone parse/tier failed: " + ws.WaystoneTier + " mods=" + ws.Mods.Count);
+                StringBuilder dbg = new StringBuilder();
+                for (int di = 0; di < ws.Mods.Count; di++) dbg.Append("[" + ws.Mods[di].Category + "|" + ws.Mods[di].CleanText + "]");
+                Assert(ws.WaystoneDangerScore > 0 && ws.WaystoneWarnings.Count >= 2, "waystone danger score/warnings missing: score=" + ws.WaystoneDangerScore + " warnings=" + ws.WaystoneWarnings.Count + " mods=" + ws.Mods.Count + " " + dbg.ToString());
+                Assert(ws.WaystoneDangerLevel == "red" || ws.WaystoneDangerLevel == "yellow", "waystone danger level unexpected: " + ws.WaystoneDangerLevel);
+                Assert(!string.IsNullOrEmpty(ws.WaystoneDangerAdvice), "waystone danger advice missing");
+                double qty;
+                Assert(ws.WaystoneSummary.TryGetValue("quantity", out qty) && Math.Abs(qty - 45.0) < 0.5, "waystone summary quantity wrong: " + qty);
+                double pack;
+                Assert(ws.WaystoneSummary.TryGetValue("pack_size", out pack) && Math.Abs(pack - 20.0) < 0.5, "waystone summary pack_size wrong: " + pack);
+
+                string cleanWs = "物品类别: 引路石\n稀 有 度: 稀有\nSafe Path\n引路石（ 10 阶）\n--------\n引路石阶级: 10\n--------\n物品等级: 70\n--------\n物品数量提高 30%\n物品稀有度提高 20%\n";
+                ParsedItem wsSafe = ItemParser.Parse(cleanWs, dict);
+                evRules.EvaluateItem(wsSafe);
+                Assert(wsSafe.Valid && wsSafe.WaystoneDangerScore < ws.WaystoneDangerScore, "clean waystone should have lower danger score");
+                Assert(wsSafe.WaystoneDangerLevel == "none" || wsSafe.WaystoneDangerLevel == "green", "clean waystone danger level unexpected: " + wsSafe.WaystoneDangerLevel);
+
+                TradeSearchOptions defOpts = new TradeSearchOptions();
+                Assert(defOpts.StatusOption == "securable" && defOpts.UseCategory && !defOpts.LockItemLevel && defOpts.UseEquipmentFilters && defOpts.UsePseudo, "TradeSearchOptions defaults wrong");
+                string qDefJson = ItemParser.BuildTrade2QueryJson(ws, null, defOpts, dict);
+                Dictionary<string, object> qDef = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(qDefJson);
+                Dictionary<string, object> qInner = qDef["query"] as Dictionary<string, object>;
+                Dictionary<string, object> stDef = qInner != null && qInner.ContainsKey("status") ? qInner["status"] as Dictionary<string, object> : null;
+                Assert(stDef != null && stDef["option"].ToString() == "securable", "default query status.option must be securable");
+
+                string[] reasons = new string[3];
+                Dictionary<string, object> r1 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, 1, out reasons[0]);
+                Dictionary<string, object> r2 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, 2, out reasons[1]);
+                Dictionary<string, object> r3 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, 3, out reasons[2]);
+                Assert(!string.IsNullOrEmpty(reasons[0]) && !string.IsNullOrEmpty(reasons[1]) && !string.IsNullOrEmpty(reasons[2]), "relax reasons missing");
+                string[] keys = new string[] { "query", "sort" };
+                Assert(r1.ContainsKey(keys[0]) && r1.ContainsKey("sort") && r2.ContainsKey("query") && r3.ContainsKey("query"), "relaxed query shape invalid");
+                string r3Json = new JavaScriptSerializer().Serialize(r3);
+                Assert(r3Json.IndexOf("\"any\"", StringComparison.Ordinal) >= 0, "level-3 relaxed query should use status any: " + r3Json.Substring(0, Math.Min(300, r3Json.Length)));
+
+                // weapon query with equipment filters present
+                string weaponRaw = File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "08_rare_weapon_dps_ctrl_alt_c.txt"), Encoding.UTF8);
+                ParsedItem wp = ItemParser.Parse(weaponRaw, dict);
+                string wqJson = ItemParser.BuildTrade2QueryJson(wp, null, defOpts, dict);
+                Assert(wqJson.IndexOf("equipment_filters", StringComparison.Ordinal) >= 0 || wqJson.IndexOf("dps", StringComparison.Ordinal) >= 0, "weapon query missing DPS filter");
+            });
+
+            // 28. [Round 7] Price labels (CN/abbr/<1C), stack totals, price_history sparkline & overlay HTML features
+            RunTest("28. [Round 7] Price labels CN/abbr, <1C valuation, stack totals, price_history sparkline & overlay widgets", delegate()
+            {
+                double cn = ScanLedger.ParsePriceToExalted("13.57神圣", 250.0, 14.0);
+                double abbr = ScanLedger.ParsePriceToExalted("13.57D", 250.0, 14.0);
+                Assert(Math.Abs(cn - 3392.5) < 0.01 && Math.Abs(abbr - 3392.5) < 0.01, "CN/abbr divine price mismatch: " + cn + " / " + abbr);
+                double ltC = ScanLedger.ParsePriceToExalted("<1C", 250.0, 14.0);
+                Assert(Math.Abs(ltC - 7.0) < 0.01, "<1C should be 0.5*chaos rate: " + ltC);
+                double exCn = ScanLedger.ParsePriceToExalted("15崇高", 250.0, 14.0);
+                Assert(Math.Abs(exCn - 15.0) < 0.01, "CN exalted label wrong: " + exCn);
+
+                LocalMarketIndex mkt = new LocalMarketIndex();
+                mkt.DivineExalted = 250.0;
+                mkt.ChaosExalted = 14.0;
+                double total = mkt.ComputeStackTotalExalted("13.57神圣", 3);
+                Assert(Math.Abs(total - 10177.5) < 0.01, "stack total exalted wrong: " + total);
+
+                string tmpHist = Path.Combine(Path.GetTempPath(), "poe2_hist_" + Guid.NewGuid().ToString("N") + ".json");
+                try
+                {
+                    string histJson = "{\"schema\":1,\"entries\":{\"divine orb\":{\"en_name\":\"Divine Orb\",\"api_id\":\"divine\",\"sparkline_7d\":[1.0,1.1,1.2,1.3,1.25,1.3,1.4],\"sparkline_30d\":[0.9,1.0,1.4],\"change_pct_7d\":5.2}}}";
+                    File.WriteAllText(tmpHist, histJson, new UTF8Encoding(false));
+                    mkt.LoadPriceHistoryFile(tmpHist);
+                    Assert(mkt.HasPriceHistory, "HasPriceHistory should be true after load");
+                    ParsedItem div = new ParsedItem();
+                    div.Valid = true; div.Rarity = "Currency"; div.NameEn = "Divine Orb"; div.BaseTypeEn = "Divine Orb";
+                    Dictionary<string, object> hist = mkt.LookupPriceHistory(div);
+                    Assert(hist != null && hist.ContainsKey("sparkline_7d") && hist.ContainsKey("change_pct_7d"), "LookupPriceHistory failed");
+                }
+                finally
+                {
+                    try { File.Delete(tmpHist); } catch { }
+                }
+
+                string ovHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                string whHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "whisper.html"), Encoding.UTF8);
+                string indexHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                foreach (string token in new string[] { "fmtPriceHtml", "extractPriceCurrency", "renderHistogram", "sparkline_7d", "sparkline_30d", "foldListings", "renderWaystoneBanner", "renderSparkline", "scheduleRequery", "relax-bar", "CURRENCY_META", "renderRegexBuilderHtml" })
+                {
+                    Assert(ovHtml.IndexOf(token, StringComparison.Ordinal) >= 0, "overlay.html missing feature token: " + token);
+                }
+                // dynamic histogram: buckets built from listings rather than fixed static thresholds
+                Assert(ovHtml.IndexOf("bucket", StringComparison.OrdinalIgnoreCase) >= 0, "overlay.html histogram should be dynamic buckets");
+                Assert(whHtml.IndexOf("whisper_queue", StringComparison.Ordinal) >= 0 && whHtml.IndexOf("whisper_locate", StringComparison.Ordinal) >= 0 && whHtml.IndexOf("whisper_trade_done", StringComparison.Ordinal) >= 0, "whisper.html missing queue protocol handlers");
+                foreach (string token in new string[] { "selPriceUnitStyle", "selOverlayTheme", "selOverlayPosMode", "btnResetOverlayPos", "rngWhisperVol", "chkWhisperMute", "btnPreviewWhisperSfx", "rngFilterSfxScale", "btnPreviewFilterSfx", "txtWaystoneRules", "btnSaveWaystoneRules" })
+                {
+                    Assert(indexHtml.IndexOf("id=\"" + token + "\"", StringComparison.Ordinal) >= 0, "index.html missing new settings control: " + token);
+                }
+                Assert(appJs.IndexOf("preview_whisper_sound", StringComparison.Ordinal) >= 0 && appJs.IndexOf("get_waystone_rules", StringComparison.Ordinal) >= 0 && appJs.IndexOf("whisper_sound_volume", StringComparison.Ordinal) >= 0, "app.js missing new settings wiring");
+            });
+
+            // 29. [Round 7] Whisper queue parsing (incoming/outgoing/player area/trade accepted) + stash grid coordinates
+            RunTest("29. [Round 7] Whisper queue events & stash grid cell coordinates", delegate()
+            {
+                TradeWhisperEvent inc = ClientLogParser.TryParseIncomingWhisper(
+                    "2026/12/19 17:00:01 12345 [INFO Client 1] @From BuyerOne: Hi, I would like to buy your Divine Orb listed for 13.57 divine in Conquerors of Wraeclast (stash tab \"Sell\"; position: left 4, top 3)");
+                Assert(inc != null && inc.Direction == "incoming" && inc.PlayerName == "BuyerOne" && inc.ItemName == "Divine Orb", "incoming trade whisper parse failed");
+                Assert(inc.HasStashPosition && inc.StashX == 4 && inc.StashY == 3 && inc.StashPage == "Sell", "stash coordinates wrong: x=" + inc.StashX + " y=" + inc.StashY + " page=" + inc.StashPage);
+
+                TradeWhisperEvent plain = ClientLogParser.TryParseIncomingWhisper("2026/12/19 17:00:02 12345 [INFO Client 1] @From BuyerOne: 1 min please");
+                Assert(plain != null && plain.Direction == "incoming" && plain.PlayerName == "BuyerOne" && plain.Message == "1 min please", "plain incoming whisper failed");
+
+                TradeWhisperEvent outMsg = ClientLogParser.TryParseOutgoingWhisper("2026/12/19 17:00:03 12345 [INFO Client 1] @To BuyerOne: /invite");
+                Assert(outMsg != null && outMsg.Direction == "outgoing" && outMsg.PlayerName == "BuyerOne" && outMsg.Message == "/invite", "outgoing whisper failed");
+
+                PlayerAreaEvent joined = ClientLogParser.TryParsePlayerArea("2026/12/19 17:00:04 12345 [INFO Client 1] : BuyerOne has joined the area.");
+                Assert(joined != null && joined.Joined && joined.PlayerName == "BuyerOne", "player area join parse failed");
+                PlayerAreaEvent left = ClientLogParser.TryParsePlayerArea("2026/12/19 17:00:05 12345 [INFO Client 1] : BuyerOne has left the area.");
+                Assert(left != null && !left.Joined, "player area leave parse failed");
+
+                TradeCompletedEvent done = ClientLogParser.TryParseTradeCompleted("2026/12/19 17:00:06 12345 [INFO Client 1] : Trade accepted.");
+                Assert(done != null, "EN trade completed parse failed");
+                TradeCompletedEvent doneCn = ClientLogParser.TryParseTradeCompleted("2026/12/19 17:00:07 12345 [INFO Client 1] : 与 BuyerOne 的交易已完成。");
+                Assert(doneCn != null && doneCn.PlayerName == "BuyerOne", "CN trade completed parse failed");
+
+                AppSettings st = new AppSettings(repoRoot, null, null, Path.Combine(Path.GetTempPath(), "poe2_stash_" + Guid.NewGuid().ToString("N")));
+                try
+                {
+                    Rectangle client = new Rectangle(0, 0, 1920, 1080);
+                    Rectangle cell12, cell24;
+                    Assert(StashHighlightForm.TryComputeGridCellRect(st, client, 0, 0, false, out cell12), "12x12 cell compute failed");
+                    Assert(StashHighlightForm.TryComputeGridCellRect(st, client, 0, 0, true, out cell24), "24x24 cell compute failed");
+                    Assert(cell12.Width > cell24.Width * 1.8 && cell12.Width <= 120, "12 vs 24 cell width ratio wrong: " + cell12.Width + " / " + cell24.Width);
+                    // P0-16：默认藏身处储藏箱网格标定 0.015 / 0.145 / 0.345 / 0.785（1920×1080 客户区下 12×12 格首格约 (29,157) 53×58）
+                    Assert(cell12.X >= 20 && cell12.X <= 40 && cell12.Y >= 140 && cell12.Y <= 175,
+                        "cell origin outside expected default grid region (0.015/0.145): " + cell12);
+                    Rectangle bad;
+                    Assert(!StashHighlightForm.TryComputeGridCellRect(st, client, 12, 0, false, out bad), "col 12 must be out of bounds for 12x12");
+                    Assert(StashHighlightForm.TryComputeGridCellRect(st, client, 23, 23, true, out cell24) && cell24.Right <= 1920 && cell24.Bottom <= 1080, "24x24 last cell out of client rect");
+                    Rectangle c2;
+                    StashHighlightForm.TryComputeGridCellRect(st, client, 4, 3, false, out c2);
+                    Assert(c2.X > cell12.X && c2.Y > cell12.Y, "cell ordering unexpected");
+                }
+                finally
+                {
+                    try { Directory.Delete(st.DataDir, true); } catch { }
+                }
+            });
+
+            // 30. [Round 7] AppSettings new fields persistence, working-area clamp, new hotkeys, dict fast cache
+            RunTest("30. [Round 7] AppSettings persistence/clamp, new hotkey presets & dict fast cache", delegate()
+            {
+                string tmp = Path.Combine(Path.GetTempPath(), "poe2_r7_cfg_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(tmp);
+                    AppSettings st = new AppSettings(repoRoot, null, null, tmp);
+                    Assert(st.StashWheelEnabled, "StashWheelEnabled should default true");
+                    Assert(st.OverlayTheme == "dark" && st.OverlayPositionMode == "remember" && st.PriceUnitStyle == "cn", "new defaults wrong");
+                    Assert(st.WhisperSoundVolume == 80 && !st.WhisperSoundMuted && Math.Abs(st.FilterSoundVolumeScale - 1.0) < 0.0001, "sound defaults wrong");
+                    st.OverlayTheme = "light";
+                    st.OverlayPositionMode = "cursor";
+                    st.OverlayX = 123; st.OverlayY = 456;
+                    st.WhisperBarX = 77; st.WhisperBarY = 88;
+                    st.WhisperSoundVolume = 55;
+                    st.WhisperSoundMuted = true;
+                    st.FilterSoundVolumeScale = 1.5;
+                    st.PriceUnitStyle = "abbr";
+                    st.StashGridLeft = 0.2; st.StashGridTop = 0.3; st.StashGridRight = 0.8; st.StashGridBottom = 0.9;
+                    st.ActRewardProgress = "a1c1";
+                    st.Save();
+                    AppSettings re = new AppSettings(repoRoot, null, null, tmp);
+                    Assert(re.OverlayTheme == "light" && re.OverlayPositionMode == "cursor", "overlay theme/pos not persisted");
+                    Assert(re.OverlayX == 123 && re.OverlayY == 456 && re.WhisperBarX == 77 && re.WhisperBarY == 88, "overlay coords not remembered");
+                    Assert(re.WhisperSoundVolume == 55 && re.WhisperSoundMuted && Math.Abs(re.FilterSoundVolumeScale - 1.5) < 0.0001, "sound settings not persisted");
+                    Assert(re.PriceUnitStyle == "abbr" && re.ActRewardProgress == "a1c1", "price unit/act reward not persisted");
+                    Assert(Math.Abs(re.StashGridLeft - 0.2) < 0.0001 && Math.Abs(re.StashGridBottom - 0.9) < 0.0001, "stash grid calibration not persisted");
+                    Dictionary<string, object> dto = re.ToClientDto();
+                    foreach (string k in new string[] { "overlay_theme", "overlay_position_mode", "whisper_sound_volume", "whisper_sound_muted", "filter_sound_volume_scale", "price_unit_style", "stash_wheel_enabled" })
+                    {
+                        Assert(dto.ContainsKey(k), "ToClientDto missing key: " + k);
+                    }
+
+                    int cx = 1800, cy = -50;
+                    AppSettings.ClampToWorkingArea(ref cx, ref cy, 500, 400, 0, 0, 1920, 1080);
+                    Assert(cx >= 0 && cx + 500 <= 1920 && cy >= 0 && cy + 400 <= 1080, "clamp right/top failed: " + cx + "," + cy);
+                    int cx2 = -300, cy2 = 900;
+                    AppSettings.ClampToWorkingArea(ref cx2, ref cy2, 500, 400, 0, 0, 1920, 1080);
+                    Assert(cx2 >= 0 && cy2 >= 0 && cy2 + 400 <= 1080, "clamp left/bottom failed: " + cx2 + "," + cy2);
+
+                    Dictionary<string, string> hk1 = AppSettings.BuildDefaultHotkeys("poe_overlay");
+                    Dictionary<string, string> hk2 = AppSettings.BuildDefaultHotkeys("ee2");
+                    foreach (string key in new string[] { "dnd", "remaining", "kick", "next_whisper" })
+                    {
+                        Assert(hk1.ContainsKey(key) && hk2.ContainsKey(key), "hotkey preset missing " + key);
+                    }
+                    Assert(hk1["next_whisper"] == "Alt+X" && hk1["price_check"] == "Alt+E" && hk1["trade_search"] == "Alt+Q", "poe_overlay preset hotkeys changed");
+
+                    // Dict fast cache: cold load writes cache; second load hits cache with same counts
+                    string cacheDir = Path.Combine(tmp, "cache");
+                    string srcPath;
+                    TrilingualDict dCold = TrilingualDict.LoadWithFastCache(repoRoot, cacheDir, out srcPath);
+                    Assert(dCold.StatById.Count >= 9000 && !dCold.LoadedFromFastCache, "cold dict load failed");
+                    TrilingualDict dFast = TrilingualDict.LoadWithFastCache(repoRoot, cacheDir, out srcPath);
+                    Assert(dFast.LoadedFromFastCache, "second dict load should hit fast cache");
+                    Assert(dFast.BaseByKey.Count == dCold.BaseByKey.Count && dFast.StatById.Count == dCold.StatById.Count && dFast.ClassToTradeCategory.Count == dCold.ClassToTradeCategory.Count, "fast cache counts drift");
+                    Assert(dFast.StatById.ContainsKey("explicit.stat_1867001943|18") && dFast.StatById["explicit.stat_1867001943|18"].ZhCn == "获得 低阶损耗亲和", "fast cache lost affinity stat");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmp, true); } catch { }
+                }
+            });
+
+            // 31. [Review Fix v2] 88 CN '# - #' damage affixes, special-item trade queries, pseudo_mods 85%/70% + suppression + overrides, top-4 filters
+            RunTest("31. [Review v2] CN #-# damage affixes (88), Divine/Breachstone/Stellar/Unique queries, pseudo_mods DTO & 85%/70% scaling, top-4 filters", delegate()
+            {
+                // A. 88 条中文 '# - #' 附加伤害模板 + 两条真实词缀命中
+                int dmgTpl = 0;
+                foreach (KeyValuePair<string, TradeStatEntry> kv in dict.StatById)
+                {
+                    TradeStatEntry e = kv.Value;
+                    if (e != null && !string.IsNullOrEmpty(e.ZhCn) && System.Text.RegularExpressions.Regex.IsMatch(e.ZhCn, @"#\s*-\s*#")) dmgTpl++;
+                }
+                Assert(dmgTpl == 88, "expected 88 CN '# - #' added-damage stat templates, got " + dmgTpl);
+
+                string dmgTxt = "物品类别: 弓\n稀 有 度: 稀有\n末日\n双子之弓\n--------\n物品等级: 80\n--------\n攻击附加 15 - 32 物理伤害\n攻击附加 15-32 火焰伤害\n";
+                ParsedItem dmgItem = ItemParser.Parse(dmgTxt, dict);
+                bool physHit = false, fireHit = false;
+                for (int i = 0; i < dmgItem.Mods.Count; i++)
+                {
+                    string sid = dmgItem.Mods[i].TradeStatId ?? "";
+                    if (sid == "explicit.stat_3032590688") physHit = true;
+                    if (sid == "explicit.stat_1573130764") fireHit = true;
+                }
+                Assert(dmgItem.Valid && physHit && fireHit, "CN '# - #' damage affix match failed: " + ModsDbg(dmgItem));
+
+                TradeSearchOptions defOpts = new TradeSearchOptions();
+
+                // B. 通货 Divine Orb / Normal 裂隙石 Breachstone / Normal 白底 Stellar Amulet / Unique 苍白王谕
+                ParsedItem divine = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "01_currency_stack_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                Dictionary<string, object> dq = ItemParser.BuildTrade2Query(divine, null, defOpts, dict);
+                Assert(divine.Rarity == "Currency" && DictStr(QueryOf(dq), "type") == "Divine Orb", "Divine Orb query must carry type=Divine Orb, got " + DictStr(QueryOf(dq), "type"));
+                Assert(StatFiltersOf(dq).Count == 0 && !HasFilterKey(dq, "equipment_filters") && !HasFilterKey(dq, "misc_filters"), "Currency query must not carry equipment/misc/stat filters");
+
+                ParsedItem breach = ItemParser.Parse("物品类别: 裂隙石\n稀 有 度: 普通\n裂隙石\n--------\n物品等级: 80\n", dict);
+                Dictionary<string, object> bq = ItemParser.BuildTrade2Query(breach, null, defOpts, dict);
+                Assert(breach.Valid && breach.Rarity == "Normal" && DictStr(QueryOf(bq), "type") == "Breachstone" && StatFiltersOf(bq).Count == 0,
+                    "Breachstone query must carry type=Breachstone without stat filters, got " + DictStr(QueryOf(bq), "type"));
+
+                ParsedItem stellar = ItemParser.Parse("物品类别: 项链\n稀 有 度: 普通\n星辉项链\n--------\n物品等级: 80\n", dict);
+                Dictionary<string, object> sq = ItemParser.BuildTrade2Query(stellar, null, defOpts, dict);
+                Assert(stellar.Valid && stellar.Rarity == "Normal" && stellar.BaseTypeEn == "Stellar Amulet" && DictStr(QueryOf(sq), "type") == "Stellar Amulet" && StatFiltersOf(sq).Count == 0,
+                    "Normal Stellar Amulet query invalid: base=" + stellar.BaseTypeEn + " type=" + DictStr(QueryOf(sq), "type"));
+
+                ParsedItem pale = ItemParser.Parse("物品类别: 项链\n稀 有 度: 传奇\n苍白王谕\n星辉项链\n--------\n物品等级: 80\n", dict);
+                Dictionary<string, object> pq = ItemParser.BuildTrade2Query(pale, null, defOpts, dict);
+                Assert(pale.Valid && pale.Rarity == "Unique" && DictStr(QueryOf(pq), "name") == "Pale Sovereign's Demand",
+                    "Unique 苍白王谕 query must carry name=Pale Sovereign's Demand, got " + DictStr(QueryOf(pq), "name"));
+                Assert(StatFiltersOf(pq).Count == 0, "Unique item default query must have 0 explicit stat filters, got " + StatFiltersOf(pq).Count);
+
+                // C. 伪词缀：DTO 数组 / 高汇总预选 / 85%·70% 缩放 / 抑制重复显性抗性 / modOverrides 保留伪词缀
+                ParsedItem ar = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                double pEle, pLife;
+                Assert(ar.PseudoMods.TryGetValue("pseudo.pseudo_total_elemental_resistance", out pEle) && Math.Abs(pEle - 120.0) < 0.01,
+                    "pseudo total elemental resistance wrong: " + pEle);
+                Assert(ar.PseudoMods.TryGetValue("pseudo.pseudo_total_life", out pLife) && Math.Abs(pLife - 110.0) < 0.01, "pseudo total life wrong: " + pLife);
+
+                List<Dictionary<string, object>> pdto = ar.ToDto()["pseudo_mods"] as List<Dictionary<string, object>>;
+                Assert(pdto != null && pdto.Count >= 4, "pseudo_mods DTO list missing");
+                bool dtoEle = false, dtoLife = false, dtoTotalRes = false;
+                for (int i = 0; i < pdto.Count; i++)
+                {
+                    Dictionary<string, object> pd = pdto[i];
+                    Assert(pd.ContainsKey("trade_stat_id") && pd.ContainsKey("clean_text") && pd.ContainsKey("primary_value") && pd.ContainsKey("selected"),
+                        "pseudo_mods DTO keys missing at " + i);
+                    string tid = pd["trade_stat_id"].ToString();
+                    if (tid == "pseudo.pseudo_total_elemental_resistance")
+                    {
+                        dtoEle = true;
+                        Assert(Convert.ToBoolean(pd["selected"]) && pd["clean_text"].ToString() == "总元素抗性", "pseudo ele res DTO wrong");
+                    }
+                    if (tid == "pseudo.pseudo_total_life") { dtoLife = true; Assert(Convert.ToBoolean(pd["selected"]), "pseudo life should be preselect"); }
+                    if (tid == "pseudo.pseudo_total_resistance") { dtoTotalRes = true; Assert(!Convert.ToBoolean(pd["selected"]), "pseudo total resistance must NOT be preselected"); }
+                }
+                Assert(dtoEle && dtoLife && dtoTotalRes, "pseudo_mods DTO entries missing");
+
+                Dictionary<string, object> aq85 = ItemParser.BuildTrade2Query(ar, null, defOpts, dict);
+                List<Dictionary<string, object>> sf85 = StatFiltersOf(aq85);
+                Assert(sf85.Count == 2, "rare armour query should preselect exactly 2 pseudo stats, got " + sf85.Count);
+                Assert(StatIdValueMin(sf85, "pseudo.pseudo_total_elemental_resistance") == ItemParser.ComputeMinThreshold(120.0, 0.85),
+                    "pseudo ele res 85% min wrong");
+                Assert(StatIdValueMin(sf85, "pseudo.pseudo_total_life") == ItemParser.ComputeMinThreshold(110.0, 0.85), "pseudo life 85% min wrong");
+                Assert(!StatIdValueMinPresent(sf85, "explicit.stat_3372524247") && !StatIdValueMinPresent(sf85, "explicit.stat_4220027924") && !StatIdValueMinPresent(sf85, "explicit.stat_1671376347") && !StatIdValueMinPresent(sf85, "explicit.stat_3299347043"),
+                    "explicit res/life mods covered by pseudo must be suppressed");
+
+                TradeSearchOptions o70 = new TradeSearchOptions();
+                o70.ValueFactor = 0.70;
+                List<Dictionary<string, object>> sf70 = StatFiltersOf(ItemParser.BuildTrade2Query(ar, null, o70, dict));
+                Assert(StatIdValueMin(sf70, "pseudo.pseudo_total_elemental_resistance") == ItemParser.ComputeMinThreshold(120.0, 0.70) &&
+                       StatIdValueMin(sf70, "pseudo.pseudo_total_elemental_resistance") < StatIdValueMin(sf85, "pseudo.pseudo_total_elemental_resistance"),
+                    "pseudo ele res 70% scaling wrong");
+                Assert(StatIdValueMin(sf70, "pseudo.pseudo_total_life") == ItemParser.ComputeMinThreshold(110.0, 0.70), "pseudo life 70% scaling wrong");
+
+                List<Dictionary<string, object>> ov = new List<Dictionary<string, object>>();
+                Dictionary<string, object> pse = new Dictionary<string, object>();
+                pse["id"] = "pseudo.pseudo_total_elemental_resistance";
+                pse["min"] = 102;
+                pse["enabled"] = true;
+                ov.Add(pse);
+                TradeSearchOptions oNoPseudo = new TradeSearchOptions();
+                oNoPseudo.UsePseudo = false;
+                // P0-4（Round 3 语义修正）：带 modOverrides 时 use_pseudo == false 必须屏蔽所有 pseudo.* 过滤（旧断言期望保留是缺陷本身）
+                List<Dictionary<string, object>> sfOvNoPseudo = StatFiltersOf(ItemParser.BuildTrade2Query(ar, ov, oNoPseudo, dict));
+                Assert(sfOvNoPseudo.Count == 0, "use_pseudo=false must drop pseudo.* overrides (count=" + sfOvNoPseudo.Count + ")");
+                List<Dictionary<string, object>> sfOv = StatFiltersOf(ItemParser.BuildTrade2Query(ar, ov, defOpts, dict));
+                Assert(sfOv.Count == 1 && StatIdValueMin(sfOv, "pseudo.pseudo_total_elemental_resistance") == 102.0,
+                    "modOverrides must retain pseudo pseudo_total_elemental_resistance when use_pseudo=true (count=" + sfOv.Count + ")");
+
+                // D. 顶部 4 筛选端到端：min_item_level / min_quality / min_rune_sockets / corrupted_filter=no
+                TradeSearchOptions o4 = new TradeSearchOptions();
+                o4.MinItemLevel = 80;
+                o4.MinQuality = 15;
+                o4.MinRuneSockets = 2;
+                o4.CorruptedFilter = "no";
+                Dictionary<string, object> q4 = ItemParser.BuildTrade2Query(ar, null, o4, dict);
+                Assert(FilterMinOf(q4, "type_filters", "ilvl") == 80.0, "type_filters.ilvl.min != 80");
+                Assert(FilterMinOf(q4, "misc_filters", "quality") == 15.0, "misc_filters.quality.min != 15");
+                Assert(FilterMinOf(q4, "equipment_filters", "rune_sockets") == 2.0, "equipment_filters.rune_sockets.min != 2");
+                Dictionary<string, object> corr = FilterObjOf(q4, "misc_filters", "corrupted");
+                Assert(corr != null && corr.ContainsKey("option") && corr["option"].ToString() == "false", "corrupted_filter=no must send option=false");
+
+                Dictionary<string, object> qDef4 = ItemParser.BuildTrade2Query(ar, null, defOpts, dict);
+                Assert(!HasFilterKey(qDef4, "type_filters") || FilterObjOf(qDef4, "type_filters", "ilvl") == null, "default query must not lock ilvl");
+                Assert(!HasFilterKey(qDef4, "equipment_filters") || FilterObjOf(qDef4, "equipment_filters", "rune_sockets") == null, "default query must not lock rune_sockets");
+                Assert(!HasFilterKey(qDef4, "misc_filters") || FilterObjOf(qDef4, "misc_filters", "quality") == null, "default query must not lock quality");
+                Assert(!HasFilterKey(qDef4, "misc_filters") || FilterObjOf(qDef4, "misc_filters", "corrupted") == null, "default query must not send corrupted filter");
+
+                Console.WriteLine("       -> 88 CN #-# dmg templates, 4 special queries, pseudo DTO/scaling/suppression/override, top-4 filters verified");
+            });
+
+            // 32. [Review Fix v2] waystone red rules DTO + Section-1 summary, dual-roll avg, CN anoint, gem level/sockets, fast cache, duplicate bases, scopes, whisper prices
+            RunTest("32. [Review v2] Waystone red matched rules, dual-roll avg, CN enchant, gem level/sockets, fast-cache variants, duplicate CN bases, local/global & Flask/Charm/Jewel scopes", delegate()
+            {
+                // A. 引路石红色词缀 + waystone_matched_rules 结构化 + Section-1 收益值
+                string redTxt = "物品类别: 引路石\n稀 有 度: 稀有\nDoom Path\n引路石（ 15 阶）\n--------\n引路石阶级: 15\n--------\n物品等级: 80\n--------\n物品数量提高 45%\n物品稀有度提高 30%\n引路石掉率提高 25%\n怪群规模提高 20%\n--------\n元素反射\n最大抗性降低 10%\n时空锁链\n";
+                ParsedItem wsr = ItemParser.Parse(redTxt, dict);
+                WaystoneRuleEvaluator wr = WaystoneRuleEvaluator.LoadDefault(repoRoot);
+                wr.EvaluateItem(wsr);
+                Assert(wsr.WaystoneDangerLevel == "red" && wsr.WaystoneMatchedRules != null && wsr.WaystoneMatchedRules.Count >= 5,
+                    "waystone red level/matched rules wrong: level=" + wsr.WaystoneDangerLevel + " matched=" + (wsr.WaystoneMatchedRules != null ? wsr.WaystoneMatchedRules.Count : -1));
+                int redMatched = 0;
+                bool hasReflect = false, hasResDown = false, hasChains = false;
+                for (int i = 0; i < wsr.WaystoneMatchedRules.Count; i++)
+                {
+                    WaystoneRuleEvaluator.MatchedRule mr = wsr.WaystoneMatchedRules[i];
+                    Assert(mr.Severity == "red" || mr.Severity == "yellow" || mr.Severity == "green", "matched rule severity invalid: " + mr.Severity);
+                    Assert(!string.IsNullOrEmpty(mr.Label) && !string.IsNullOrEmpty(mr.Text), "matched rule label/text empty");
+                    if (mr.Severity == "red") redMatched++;
+                    if (mr.Label == "元素反射" && mr.Text.IndexOf("元素反射", StringComparison.Ordinal) >= 0) hasReflect = true;
+                    if (mr.Label == "最大抗性降低") hasResDown = true;
+                    if (mr.Label == "时空锁链") hasChains = true;
+                }
+                Assert(redMatched >= 3 && hasReflect && hasResDown && hasChains, "red matched rules incomplete: red=" + redMatched);
+                double qty, rarity, drop, pack;
+                Assert(wsr.WaystoneSummary.TryGetValue("quantity", out qty) && Math.Abs(qty - 45.0) < 0.5, "Section-1 quantity overwritten: " + qty);
+                Assert(wsr.WaystoneSummary.TryGetValue("rarity", out rarity) && Math.Abs(rarity - 30.0) < 0.5, "Section-1 rarity wrong: " + rarity);
+                Assert(wsr.WaystoneSummary.TryGetValue("waystone_drop_chance", out drop) && Math.Abs(drop - 25.0) < 0.5, "Section-1 waystone drop chance wrong: " + drop);
+                Assert(wsr.WaystoneSummary.TryGetValue("pack_size", out pack) && Math.Abs(pack - 20.0) < 0.5, "Section-1 pack size wrong: " + pack);
+                Dictionary<string, object> wdto = wsr.ToDto();
+                Assert(wdto.ContainsKey("waystone_danger_level") && wdto["waystone_danger_level"].ToString() == "red", "ToDto waystone_danger_level != red");
+                List<Dictionary<string, object>> wmrDto = wdto["waystone_matched_rules"] as List<Dictionary<string, object>>;
+                Assert(wmrDto != null && wmrDto.Count >= 5 && wmrDto[0].ContainsKey("severity") && wmrDto[0].ContainsKey("label") && wmrDto[0].ContainsKey("text"),
+                    "ToDto waystone_matched_rules DTO missing");
+
+                // B. 双区间 Roll 取均值
+                ParsedItem rl = ItemParser.Parse("物品类别: 弓\n稀 有 度: 稀有\n风暴\n双子之弓\n--------\n物品等级: 80\n--------\n增加 15-32% 物理伤害 (10-15) (20-30)\n", dict);
+                bool rollOk = false;
+                for (int i = 0; i < rl.Mods.Count; i++)
+                {
+                    ParsedMod m = rl.Mods[i];
+                    if (m.RollMin.HasValue && m.RollMax.HasValue)
+                    {
+                        Assert(Math.Abs(m.RollMin.Value - 15.0) < 0.01 && Math.Abs(m.RollMax.Value - 22.5) < 0.01,
+                            "dual-roll averages wrong: min=" + m.RollMin + " max=" + m.RollMax);
+                        rollOk = true;
+                    }
+                }
+                Assert(rollOk, "dual-roll mod not parsed: " + ModsDbg(rl));
+
+                // C. 中文涂油 (附魔) 不被风味文字过滤丢弃
+                ParsedItem an = ItemParser.Parse("物品类别: 项链\n稀 有 度: 稀有\n风暴\n星辉项链\n--------\n物品等级: 80\n--------\n心念合一 (附魔)\n", dict);
+                bool anointOk = false;
+                for (int i = 0; i < an.Mods.Count; i++)
+                {
+                    if (an.Mods[i].Category == "enchant" && (an.Mods[i].CleanText ?? "").IndexOf("心念合一", StringComparison.Ordinal) >= 0) anointOk = true;
+                }
+                Assert(an.Valid && anointOk, "CN anoint (附魔) dropped or miscategorized: " + ModsDbg(an));
+
+                // D. 技能宝石 GemLevel 不被 Requirements Level 覆盖；GemSockets 归位不写 RuneSockets
+                ParsedItem gemCn = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "12_skill_and_spirit_gem_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                Assert(gemCn.Valid && gemCn.Rarity == "Gem" && gemCn.GemLevel == 20 && gemCn.GemSockets == 0 && gemCn.RuneSockets == 0,
+                    "CN gem parse wrong: level=" + gemCn.GemLevel + " gemSockets=" + gemCn.GemSockets + " runeSockets=" + gemCn.RuneSockets);
+                ParsedItem gemEn = ItemParser.Parse("Item Class: Skill Gems\nRarity: Gem\nArc\n--------\nLevel: 20\n--------\nRequirements:\nLevel: 72\n--------\nSockets: S S\n", dict);
+                Assert(gemEn.Valid && gemEn.GemLevel == 20 && gemEn.GemSockets == 2 && gemEn.RuneSockets == 0,
+                    "gem Requirements Level overwrote GemLevel or sockets misplaced: level=" + gemEn.GemLevel + " gemSockets=" + gemEn.GemSockets + " runeSockets=" + gemEn.RuneSockets);
+
+                // E. 快速缓存往返：保留 \\u001f 分隔的多变体，混语「获得 Lesser Wasting Affinity」命中
+                string tmpDir = Path.Combine(Path.GetTempPath(), "poe2_fastcache_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tmpDir);
+                try
+                {
+                    string srcDict = Path.Combine(repoRoot, "assets", "i18n", "poe2_trilingual_dict.json");
+                    string fastPath = Path.Combine(tmpDir, "dict_fast.bin");
+                    TrilingualDict.SaveFastCache(fastPath, srcDict, dict);
+                    TrilingualDict d2 = TrilingualDict.TryLoadFastCache(fastPath, srcDict);
+                    Assert(d2 != null && d2.StatById.Count == dict.StatById.Count, "fast cache roundtrip failed");
+                    TradeStatEntry origAff = dict.StatById["explicit.stat_1867001943|18"];
+                    TradeStatEntry fastAff = d2.StatById["explicit.stat_1867001943|18"];
+                    Assert(fastAff.VariantsCn.Count == origAff.VariantsCn.Count && fastAff.VariantsCn.Count == 2, "fast cache VariantsCn merged/lost: " + fastAff.VariantsCn.Count);
+                    bool hasSep = false;
+                    for (int i = 0; i < fastAff.VariantsCn.Count; i++) if (fastAff.VariantsCn[i].IndexOf('\u001f') >= 0) hasSep = true;
+                    Assert(!hasSep, "VariantsCn element still contains \\u001f separator");
+                    List<double> fNums;
+                    string normMix = TrilingualDict.NormalizeStatTemplate("获得 Lesser Wasting Affinity", out fNums);
+                    List<TradeStatEntry> fHits;
+                    Assert(d2.StatByNormTemplate.TryGetValue(normMix, out fHits) && fHits.Count > 0, "mixed-language affinity template not indexed after fast-cache load: " + normMix);
+                    bool mixHit = false;
+                    for (int i = 0; i < fHits.Count; i++) if (fHits[i].Id == "explicit.stat_1867001943|18") mixHit = true;
+                    Assert(mixHit, "mixed-language affinity did not resolve to explicit.stat_1867001943|18");
+                    int origVariants = 0, fastVariants = 0;
+                    foreach (KeyValuePair<string, TradeStatEntry> kv in dict.StatById) if (kv.Value.VariantsCn != null) origVariants += kv.Value.VariantsCn.Count;
+                    foreach (KeyValuePair<string, TradeStatEntry> kv in d2.StatById) if (kv.Value.VariantsCn != null) fastVariants += kv.Value.VariantsCn.Count;
+                    Assert(origVariants == fastVariants && origVariants > 1500, "fast cache total variant count drift: " + origVariants + " vs " + fastVariants);
+                }
+                finally
+                {
+                    try { Directory.Delete(tmpDir, true); } catch { }
+                }
+
+                // F. 19 组简中重名底材：BaseEnHint / ItemClass 消歧
+                int dupZhGroups = 0;
+                foreach (KeyValuePair<string, List<BaseItemEntry>> kv in dict.BaseByKey)
+                {
+                    bool hasCjk = false;
+                    for (int c = 0; c < kv.Key.Length; c++) if (kv.Key[c] >= 0x4e00 && kv.Key[c] <= 0x9fff) { hasCjk = true; break; }
+                    if (!hasCjk) continue;
+                    HashSet<string> ens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < kv.Value.Count; i++) if (!string.IsNullOrEmpty(kv.Value[i].En)) ens.Add(kv.Value[i].En);
+                    if (ens.Count > 1) dupZhGroups++;
+                }
+                Assert(dupZhGroups >= 19, "expected >=19 duplicate CN base-name groups, got " + dupZhGroups);
+                ParsedItem dp1 = ItemParser.Parse("物品类别: 单手锤\n稀 有 度: 普通\n战镐 (Battle Pick)\n--------\n物品等级: 80\n", dict);
+                ParsedItem dp2 = ItemParser.Parse("物品类别: 单手锤\n稀 有 度: 普通\n战镐 (Warpick)\n--------\n物品等级: 80\n", dict);
+                Assert(dp1.BaseTypeEn == "Battle Pick" && dp1.BaseEnHint == "Battle Pick" && dp2.BaseTypeEn == "Warpick" && dp2.BaseEnHint == "Warpick",
+                    "duplicate CN base disambiguation failed: " + dp1.BaseTypeEn + " / " + dp2.BaseTypeEn);
+                ParsedItem dp3 = ItemParser.Parse("物品类别: 地图碎片\n稀 有 度: 普通\n神圣之花 (Sacred Bloom)\n--------\n物品等级: 80\n", dict);
+                Assert(dp3.BaseTypeEn == "Sacred Bloom" && dp3.ItemClassEn == "Map Fragments", "Sacred Bloom disambiguation failed: " + dp3.BaseTypeEn + " class=" + dp3.ItemClassEn);
+
+                // G. Local/Global 消歧 + (Charm)/(Flask)/(Jewel) 作用域提示保留
+                Assert(dict.PreferredScopeFor("Gloves", "increasedarmour") == "local" && dict.PreferredScopeFor("Gloves", "increasedattackspeed") == "global", "Gloves local/global heuristic wrong");
+                Assert(dict.PreferredScopeFor("Quivers", "increasedattackspeed") == "global", "Quiver must prefer global");
+                Assert(dict.PreferredScopeFor("Life Flasks", "increasedduration") == "flask" && dict.PreferredScopeFor("Charms", "increasedduration") == "charm",
+                    "Flask/Charm scope heuristic wrong");
+                Assert(TrilingualDict.StripToolboxAnnotations("持续时间延长 10% (Flask)").IndexOf("(Flask)", StringComparison.Ordinal) >= 0, "StripToolboxAnnotations stripped (Flask)");
+                Assert(TrilingualDict.StripToolboxAnnotations("魔力在击败敌人时恢复 20% (Jewel)").IndexOf("(Jewel)", StringComparison.Ordinal) >= 0, "StripToolboxAnnotations stripped (Jewel)");
+                List<double> sn;
+                TradeStatEntry sfH = dict.FindBestStatMatch("#% increased Duration (Flask)", "explicit", "Life Flasks", out sn);
+                TradeStatEntry scH = dict.FindBestStatMatch("#% increased Duration (Charm)", "explicit", "Charms", out sn);
+                Assert(sfH != null && sfH.Id == "explicit.stat_1256719186" && scH != null && scH.Id == "explicit.stat_2541588185",
+                    "Flask vs Charm duration scope disambiguation failed: " + (sfH != null ? sfH.Id : "null") + " / " + (scH != null ? scH.Id : "null"));
+                TradeStatEntry glArmour = dict.FindBestStatMatch("#% increased Armour", "explicit", "Gloves", out sn);
+                TradeStatEntry glAs = dict.FindBestStatMatch("#% increased Attack Speed", "explicit", "Gloves", out sn);
+                TradeStatEntry qvAs = dict.FindBestStatMatch("#% increased Attack Speed", "explicit", "Quivers", out sn);
+                Assert(glArmour != null && glArmour.Scope == "local" && glAs != null && glAs.Scope == "global" && qvAs != null && qvAs.Scope == "global",
+                    "Gloves armour(local)/attack-speed(global)/Quiver(global) selection wrong");
+                TradeStatEntry onKillJewel = dict.FindBestStatMatch("魔力在击败敌人时恢复 20%", "explicit", "Jewels", out sn);
+                TradeStatEntry onKillFlask = dict.FindBestStatMatch("魔力在击败敌人时恢复 20%", "explicit", "Life Flasks", out sn);
+                Assert(onKillJewel != null && onKillJewel.Id == "explicit.stat_1604736568" && onKillFlask != null && onKillFlask.Id == "explicit.stat_1030153674",
+                    "Jewel vs Flask on-kill scope disambiguation failed: " + (onKillJewel != null ? onKillJewel.Id : "null") + " / " + (onKillFlask != null ? onKillFlask.Id : "null"));
+
+                // H. 英文密语价格 & 空玩家名成交 / 聊天行不触发
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("15 exalted", 250.0, 14.0) - 15.0) < 0.01, "EN '15 exalted' parse failed");
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("2 divine", 250.0, 14.0) - 500.0) < 0.01, "EN '2 divine' parse failed");
+                TradeCompletedEvent tcEmpty = ClientLogParser.TryParseTradeCompleted("2026/12/19 20:00:06 12345 [INFO Client 1] : Trade accepted.");
+                Assert(tcEmpty != null && tcEmpty.PlayerName == "", "empty-player ': Trade accepted.' must parse with empty player name");
+                Assert(ClientLogParser.TryParseTradeCompleted("2026/12/19 20:00:06 12345 [INFO Client 1] @From BuyerOne: Trade accepted.") == null, "chat whisper 'Trade accepted' must be rejected");
+                Assert(ClientLogParser.TryParsePlayerArea("2026/12/19 20:00:06 12345 [INFO Client 1] @From BuyerOne: : BuyerOne has joined the area.") == null, "chat whisper 'joined area' must be rejected");
+                TradeCompletedEvent tcMerchant = ClientLogParser.TryParseTradeCompleted("2026/12/19 20:00:06 12345 [INFO Client 1] : Currency Exchange: Purchase completed");
+                Assert(tcMerchant != null, "Currency Exchange purchase completed must count as trade completed");
+                string tmpLog = Path.Combine(Path.GetTempPath(), "poe2_mon_" + Guid.NewGuid().ToString("N") + ".log");
+                try
+                {
+                    string l1 = "2026/12/19 20:00:01 12345 [INFO Client 1] @From BuyerOne: Trade accepted.";
+                    string l2 = "2026/12/19 20:00:02 12345 [INFO Client 1] : Trade accepted.";
+                    string l3 = "2026/12/19 20:00:03 12345 [INFO Client 1] @From BuyerOne: : BuyerOne has joined the area.";
+                    File.WriteAllText(tmpLog, l1 + "\n" + l2 + "\n" + l3 + "\n", new UTF8Encoding(false));
+                    ClientLogMonitor mon = new ClientLogMonitor();
+                    int tradeCount = 0, areaCount = 0;
+                    string lastPlayer = "?";
+                    mon.TradeCompleted += delegate(TradeCompletedEvent ev) { tradeCount++; lastPlayer = ev.PlayerName; };
+                    mon.PlayerAreaChanged += delegate(PlayerAreaEvent ev) { areaCount++; };
+                    mon.StartAtFile(tmpLog, 0, false);
+                    mon.TickOnce();
+                    Assert(tradeCount == 1 && lastPlayer == "" && areaCount == 0 && mon.Offset == new FileInfo(tmpLog).Length,
+                        "log monitor: trade=" + tradeCount + " player='" + lastPlayer + "' area=" + areaCount + " offset=" + mon.Offset);
+                    File.AppendAllText(tmpLog, "2026/12/19 20:00:04 12345 [INFO Client 1] : Trade accepted.", new UTF8Encoding(false));
+                    long beforeOff = mon.Offset;
+                    mon.TickOnce();
+                    Assert(tradeCount == 1 && mon.Offset == beforeOff, "partial trailing line (no newline) must not be consumed");
+                    File.AppendAllText(tmpLog, "\n", new UTF8Encoding(false));
+                    mon.TickOnce();
+                    Assert(tradeCount == 2 && mon.Offset == new FileInfo(tmpLog).Length, "completed line should fire after newline arrives");
+                }
+                finally
+                {
+                    try { File.Delete(tmpLog); } catch { }
+                }
+
+                Console.WriteLine("       -> Waystone red matched DTO + Section-1 summary, dual-roll, CN enchant, gem level/sockets, fast-cache variants, 19 dup bases, scopes, whisper/log verified");
+            });
+
+            // 33. [Review Fix v2] ModWeight skips currency (no C-grade advice), per-mod core label, overlay DPI roundtrip/negative monitors, stash client-area normalization
+            RunTest("33. [Review v2] ModWeight currency skip & per-mod core label, DPI 150% roundtrip, negative monitor, stash client-area normalization & ReleaseForTray ESC gate", delegate()
+            {
+                // A. 通货/魔镜不参与估值、不打 C 级、不给分解建议
+                ModWeightEvaluator we = ModWeightEvaluator.LoadDefault(repoRoot);
+                ParsedItem mirror = new ParsedItem();
+                mirror.Valid = true;
+                mirror.Rarity = "Currency";
+                mirror.NameEn = "Mirror of Kalandra";
+                mirror.BaseTypeEn = "Mirror of Kalandra";
+                Assert(!ModWeightEvaluator.IsEquippableForScoring(mirror), "Mirror of Kalandra must not be equippable for scoring");
+                we.EvaluateItem(mirror);
+                Assert(mirror.EquipmentGrade == "" && mirror.EquipmentAdvice == "" && mirror.EquipmentScore == 0,
+                    "Currency must have empty grade/advice/score, got grade='" + mirror.EquipmentGrade + "' advice='" + mirror.EquipmentAdvice + "' score=" + mirror.EquipmentScore);
+
+                // B. 无显性词缀的白底底材不打综合分
+                ParsedItem whiteItem = ItemParser.Parse("Item Class: Body Armours\nRarity: Normal\nVaal Regalia\n--------\nItem Level: 80\n", dict);
+                we.EvaluateItem(whiteItem);
+                Assert(whiteItem.EquipmentGrade == "" && whiteItem.EquipmentAdvice == "", "white base without explicit mods must not get grade/advice: " + whiteItem.EquipmentGrade);
+
+                // C. per-mod hasCore：源码级防回归（modIsCore 在循环内声明，标签仅受 modIsCore 控制，绝不使用外层 hasCore 打标签）
+                string mweSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "ModWeightEvaluator.cs"), Encoding.UTF8);
+                Assert(mweSrc.IndexOf("bool modIsCore = false;", StringComparison.Ordinal) >= 0 &&
+                       mweSrc.IndexOf("if (modIsCore && score >= coreMin) { label = coreLabel; hasCore = true; }", StringComparison.Ordinal) >= 0,
+                    "per-mod modIsCore label gate missing in ModWeightEvaluator.cs");
+                // 无单字「所有」误命中 key
+                Assert(!File.ReadAllText(Path.Combine(repoRoot, "assets", "rules", "mod_weights.json"), Encoding.UTF8).Contains("\"所有\""), "mod_weights.json must not contain single-token \"所有\"");
+
+                // D. OverlayForm 150% DPI 逻辑尺寸往返无放大爆炸 + 负坐标副屏合法 + ReleaseForTray 释放 ESC
+                Size phys = OverlayGeometry.DipToPx(520, 680, 144);
+                Assert(phys.Width == 780 && phys.Height == 1020, "DipToPx(520x680 @150%) wrong: " + phys);
+                for (int i = 0; i < 5; i++)
+                {
+                    Size logical = OverlayGeometry.PxToDip(phys.Width, phys.Height, 144);
+                    Assert(logical.Width == 520 && logical.Height == 680, "PxToDip drifted at iteration " + i + ": " + logical);
+                    phys = OverlayGeometry.DipToPx(logical.Width, logical.Height, 144);
+                    Assert(phys.Width == 780 && phys.Height == 1020, "DipToPx drifted at iteration " + i + ": " + phys);
+                }
+                AppSettings posSt = new AppSettings(repoRoot, null, null, Path.Combine(Path.GetTempPath(), "poe2_pos_" + Guid.NewGuid().ToString("N")));
+                try
+                {
+                    Assert(!OverlayGeometry.IsSavedPositionUsable(posSt), "fresh settings must not report saved position");
+                    posSt.OverlayX = -1500;
+                    posSt.OverlayY = 120;
+                    posSt.OverlayPosSaved = true;
+                    Assert(OverlayGeometry.IsSavedPositionUsable(posSt), "negative secondary-monitor coordinates must be usable");
+                    posSt.OverlayPosSaved = false;
+                    Assert(!OverlayGeometry.IsSavedPositionUsable(posSt), "sentinel without OverlayPosSaved must be unusable");
+                }
+                finally
+                {
+                    try { Directory.Delete(posSt.DataDir, true); } catch { }
+                }
+                Rectangle negMon = new Rectangle(-1920, 0, 1920, 1040);
+                Rectangle clamped = OverlayGeometry.ClampToWorkingArea(new Rectangle(-460, 300, 780, 1020), negMon);
+                // 副屏坐标区间为 [-1920, 0]：x 超出右边界被夹回 -780（完整落在副屏内），y 夹到 20 满足底边 1040
+                Assert(clamped.X == -780 && clamped.Y == 20 && clamped.Width == 780 && clamped.Height == 1020 && clamped.Right <= 0 && clamped.Left >= -1920,
+                    "negative monitor clamp wrong: " + clamped);
+                Rectangle clampedLeft = OverlayGeometry.ClampToWorkingArea(new Rectangle(-2400, 100, 780, 1020), negMon);
+                Assert(clampedLeft.X == -1920 && clampedLeft.Right <= 0, "negative monitor left clamp wrong: " + clampedLeft);
+
+                string ovSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), Encoding.UTF8);
+                Assert(ovSrc.IndexOf("OverlayGeometry.DipToPx(", StringComparison.Ordinal) >= 0 &&
+                       ovSrc.IndexOf("OverlayGeometry.PxToDip(", StringComparison.Ordinal) >= 0 &&
+                       ovSrc.IndexOf("OverlayGeometry.IsSavedPositionUsable(", StringComparison.Ordinal) >= 0,
+                    "OverlayForm must use OverlayGeometry DIP helpers");
+                int rftIdx = ovSrc.IndexOf("public void ReleaseForTray()", StringComparison.Ordinal);
+                Assert(rftIdx >= 0, "OverlayForm.ReleaseForTray missing");
+                string rftBody = ovSrc.Substring(rftIdx, Math.Min(900, ovSrc.Length - rftIdx));
+                Assert(rftBody.IndexOf("HideCore();", StringComparison.Ordinal) >= 0, "ReleaseForTray must call HideCore()");
+                int hideIdx = ovSrc.IndexOf("private void HideCore()", StringComparison.Ordinal);
+                Assert(hideIdx >= 0, "OverlayForm.HideCore missing");
+                string hideBody = ovSrc.Substring(hideIdx, Math.Min(700, ovSrc.Length - hideIdx));
+                Assert(hideBody.IndexOf("OverlayVisibilityChanged(false)", StringComparison.Ordinal) >= 0, "HideCore must raise OverlayVisibilityChanged(false) to release ESC hook");
+
+                // E. StashCalibrationForm 客户区归一化无标题栏偏移
+                double l, t, r, b;
+                StashCalibrationForm.NormalizeClientArea(new Rectangle(100, 100, 1200, 800), new Point(104, 131), new Size(1192, 769), out l, out t, out r, out b);
+                Assert(Math.Abs(l - 4.0 / 1200.0) < 0.0002 && Math.Abs(t - 31.0 / 800.0) < 0.0002 && Math.Abs(r - 1196.0 / 1200.0) < 0.0002 && Math.Abs(b - 1.0) < 0.0002,
+                    "NormalizeClientArea wrong: l=" + l + " t=" + t + " r=" + r + " b=" + b);
+                double l2, t2, r2, b2;
+                StashCalibrationForm.NormalizeClientArea(new Rectangle(100, 100, 1200, 800), new Point(104, 161), new Size(1192, 769), out l2, out t2, out r2, out b2);
+                Assert(Math.Abs((t2 - t) - 30.0 / 800.0) < 0.0002 && Math.Abs(l2 - l) < 0.00001,
+                    "NormalizeClientArea must depend purely on client-area top-left: " + t + " -> " + t2);
+                string stashSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "StashHighlightForm.cs"), Encoding.UTF8);
+                Assert(stashSrc.IndexOf("PointToScreen(Point.Empty)", StringComparison.Ordinal) >= 0 && stashSrc.IndexOf("NormalizeClientArea(_clientRect, tl, cs", StringComparison.Ordinal) >= 0,
+                    "StashCalibrationForm.SaveCurrent must normalize via PointToScreen(Point.Empty) + ClientSize");
+
+                Console.WriteLine("       -> ModWeight skip/core label, DPI 150% roundtrip, negative monitor, ReleaseForTray ESC gate & stash client-area normalization verified");
+            });
+
+            // 34. [Review Fix v3] Round 3 P0/P1 防回归硬断言
+            RunTest("34. [Review v3] zh_tw/zh_cn dmg TradeStatId, waystone summary keys+accumulate, corrupted_filter, pseudo/modOverrides, Alt+Q category, fractured prefix, charm scope, EN prices, chat spoof, farm stats single-count, stash zero-drift, sandbox rules, web static gates", delegate()
+            {
+                // A. 繁中「攻擊附加 # 至 # 火焰傷害」与简中「徒手近战击中时附加 # 到 # 点闪电伤害」100% 命中 TradeStatId
+                string twTxt = "物品種類: 弓\n稀 有 度: 稀有\nTest Bow\n雙子弓\n--------\n物品等級: 80\n--------\n攻擊附加 15 至 32 火焰傷害\n";
+                ParsedItem twItem = ItemParser.Parse(twTxt, dict);
+                bool twFireHit = false;
+                for (int i = 0; i < twItem.Mods.Count; i++) if (twItem.Mods[i].TradeStatId == "explicit.stat_1573130764") twFireHit = true;
+                Assert(twItem.Valid && twFireHit, "zh_tw 攻擊附加 15 至 32 火焰傷害 must map to explicit.stat_1573130764: " + ModsDbg(twItem));
+
+                string cnUnarmedTxt = "物品类别: 手套\n稀 有 度: 稀有\nTest Gloves\nTest Base\n--------\n物品等级: 80\n--------\n徒手近战击中时附加 10 到 20 点闪电伤害\n";
+                ParsedItem unarmed = ItemParser.Parse(cnUnarmedTxt, dict);
+                bool unarmedHit = false;
+                for (int i = 0; i < unarmed.Mods.Count; i++) if (unarmed.Mods[i].TradeStatId == "explicit.stat_3835522656") unarmedHit = true;
+                Assert(unarmed.Valid && unarmedHit, "zh_cn 徒手近战击中时附加 10 到 20 点闪电伤害 must map to explicit.stat_3835522656: " + ModsDbg(unarmed));
+
+                // B. Section-1 引路石收益属性：写入 quantity / pack_size（绝不产生 item_quantity / monster_pack_size 重复键），多条同键累加
+                string wsTxt = "Item Class: Waystones\nRarity: Rare\nTest Path\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nItem Quantity: +25%\nMonster Pack Size: +18%\n--------\nItem Level: 80\n--------\nItem Quantity: +10%\n";
+                ParsedItem wsItem = ItemParser.Parse(wsTxt, dict);
+                double qv, pv;
+                Assert(wsItem.Valid && wsItem.WaystoneSummary.TryGetValue("quantity", out qv) && Math.Abs(qv - 35.0) < 0.01,
+                    "waystone summary quantity must accumulate 25+10=35, got " + (wsItem.WaystoneSummary.ContainsKey("quantity") ? wsItem.WaystoneSummary["quantity"].ToString() : "<missing>"));
+                Assert(wsItem.WaystoneSummary.TryGetValue("pack_size", out pv) && Math.Abs(pv - 18.0) < 0.01,
+                    "waystone summary pack_size must be 18, got " + (wsItem.WaystoneSummary.ContainsKey("pack_size") ? wsItem.WaystoneSummary["pack_size"].ToString() : "<missing>"));
+                Assert(!wsItem.WaystoneSummary.ContainsKey("item_quantity") && !wsItem.WaystoneSummary.ContainsKey("monster_pack_size"),
+                    "waystone summary must not produce legacy item_quantity/monster_pack_size keys");
+
+                // P0-6（Round 4）：真正喂入同字段显性引路石词缀走 WaystoneRuleEvaluator：
+                //  B1. Section-1 已提供 Item Quantity / Monster Pack Size 时，显性区同字段词缀必须被 section1Keys 去重（不重复累加）
+                //  B2. Section-1 未提供时，两条同字段显性词缀（20% + 15% increased Quantity of Items found）必须累加为 35
+                WaystoneRuleEvaluator evB = WaystoneRuleEvaluator.LoadDefault(repoRoot);
+                Assert(evB.Loaded && evB.Rules.Count > 0, "waystone rules not loaded: " + evB.SourcePath);
+                string wsDedupTxt = "Item Class: Waystones\nRarity: Rare\nTest Path\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nItem Quantity: +25%\nMonster Pack Size: +18%\n--------\nItem Level: 80\n--------\n20% increased Quantity of Items found in this Area\n15% increased Quantity of Items found in this Area\n";
+                ParsedItem wsDedup = ItemParser.Parse(wsDedupTxt, dict);
+                Assert(wsDedup.Valid && wsDedup.WaystoneSummary.ContainsKey("quantity") && wsDedup.WaystoneSummary.ContainsKey("pack_size"),
+                    "wsDedup fixture must carry Section-1 quantity/pack_size; mods=" + ModsDbg(wsDedup));
+                evB.EvaluateItem(wsDedup);
+                double dq;
+                Assert(wsDedup.WaystoneSummary.TryGetValue("quantity", out dq) && Math.Abs(dq - 25.0) < 0.01,
+                    "section1Keys dedupe: Section-1 quantity=25 + explicit 20% + 15% must stay 25 (not 60), got " + (wsDedup.WaystoneSummary.ContainsKey("quantity") ? wsDedup.WaystoneSummary["quantity"].ToString() : "<missing>"));
+                double dp;
+                Assert(wsDedup.WaystoneSummary.TryGetValue("pack_size", out dp) && Math.Abs(dp - 18.0) < 0.01,
+                    "section1Keys dedupe: Section-1 pack_size=18 must stay 18, got " + (wsDedup.WaystoneSummary.ContainsKey("pack_size") ? wsDedup.WaystoneSummary["pack_size"].ToString() : "<missing>"));
+
+                string wsAccTxt = "Item Class: Waystones\nRarity: Rare\nTest Path\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\n--------\nItem Level: 80\n--------\n20% increased Quantity of Items found in this Area\n15% increased Quantity of Items found in this Area\n";
+                ParsedItem wsAcc = ItemParser.Parse(wsAccTxt, dict);
+                Assert(wsAcc.Valid && wsAcc.WaystoneTier == 15, "wsAcc fixture parse failed; mods=" + ModsDbg(wsAcc));
+                evB.EvaluateItem(wsAcc);
+                double aq;
+                Assert(wsAcc.WaystoneSummary.TryGetValue("quantity", out aq) && Math.Abs(aq - 35.0) < 0.01,
+                    "two same-field explicit waystone mods (20% + 15% increased Quantity) must accumulate to 35, got " + (wsAcc.WaystoneSummary.ContainsKey("quantity") ? wsAcc.WaystoneSummary["quantity"].ToString() : "<missing>") + " mods=" + ModsDbg(wsAcc));
+
+                // C. corrupted_filter = corrupted / yes / no / any（腐化物品选 any 绝不发 corrupted:true；auto 按物品状态）
+                ParsedItem corrItem = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                corrItem.Corrupted = true;
+                string[] cfVals = new string[] { "corrupted", "yes", "no", "any" };
+                for (int i = 0; i < cfVals.Length; i++)
+                {
+                    TradeSearchOptions co = new TradeSearchOptions();
+                    co.CorruptedFilter = cfVals[i];
+                    Dictionary<string, object> cq = ItemParser.BuildTrade2Query(corrItem, null, co, dict);
+                    Dictionary<string, object> cObj = FilterObjOf(cq, "misc_filters", "corrupted");
+                    if (cfVals[i] == "corrupted" || cfVals[i] == "yes")
+                        Assert(cObj != null && DictStr(cObj, "option") == "true", "corrupted_filter=" + cfVals[i] + " must send corrupted option=true");
+                    else if (cfVals[i] == "no")
+                        Assert(cObj != null && DictStr(cObj, "option") == "false", "corrupted_filter=no must send corrupted option=false");
+                    else
+                        Assert(cObj == null, "corrupted_filter=any on a corrupted item must NOT send corrupted filter (got " + (cObj != null ? DictStr(cObj, "option") : "null") + ")");
+                }
+                TradeSearchOptions autoCo = new TradeSearchOptions();
+                Dictionary<string, object> autoCq = ItemParser.BuildTrade2Query(corrItem, null, autoCo, dict);
+                Dictionary<string, object> autoCObj = FilterObjOf(autoCq, "misc_filters", "corrupted");
+                Assert(autoCObj != null && DictStr(autoCObj, "option") == "true", "corrupted_filter=auto on corrupted item must send option=true");
+
+                // D. pseudo_mods + modOverrides：use_pseudo=false 屏蔽伪词缀、Unique pseudo.selected=false、稀装被覆盖显性基础抗性 ToDto selected=false
+                ParsedItem ar = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                string explicitId = "";
+                for (int i = 0; i < ar.Mods.Count; i++)
+                {
+                    ParsedMod mm = ar.Mods[i];
+                    if (mm.Selected && !string.IsNullOrEmpty(mm.StatIdBase) && mm.StatIdBase.StartsWith("explicit.", StringComparison.OrdinalIgnoreCase)) { explicitId = mm.StatIdBase; break; }
+                }
+                Assert(explicitId.Length > 0, "rare armour fixture must expose at least one selected explicit stat id");
+                List<Dictionary<string, object>> ovMix = new List<Dictionary<string, object>>();
+                Dictionary<string, object> opse = new Dictionary<string, object>();
+                opse["id"] = "pseudo.pseudo_total_elemental_resistance";
+                opse["min"] = 102;
+                opse["enabled"] = true;
+                ovMix.Add(opse);
+                Dictionary<string, object> oexp = new Dictionary<string, object>();
+                oexp["id"] = explicitId;
+                oexp["min"] = 20;
+                oexp["enabled"] = true;
+                ovMix.Add(oexp);
+                TradeSearchOptions oNoPseudo2 = new TradeSearchOptions();
+                oNoPseudo2.UsePseudo = false;
+                List<Dictionary<string, object>> sfMixNoPseudo = StatFiltersOf(ItemParser.BuildTrade2Query(ar, ovMix, oNoPseudo2, dict));
+                string explicitBase = explicitId.IndexOf('|') > 0 ? explicitId.Substring(0, explicitId.IndexOf('|')) : explicitId;
+                Assert(sfMixNoPseudo.Count == 1 && !StatIdValueMinPresent(sfMixNoPseudo, "pseudo.pseudo_total_elemental_resistance") && sfMixNoPseudo[0]["id"].ToString() == explicitBase,
+                    "use_pseudo=false with modOverrides must drop pseudo.* and keep explicit override (count=" + sfMixNoPseudo.Count + ")");
+                List<Dictionary<string, object>> sfMix = StatFiltersOf(ItemParser.BuildTrade2Query(ar, ovMix, new TradeSearchOptions(), dict));
+                Assert(sfMix.Count == 2 && StatIdValueMinPresent(sfMix, "pseudo.pseudo_total_elemental_resistance"), "use_pseudo=true must keep both pseudo and explicit overrides (count=" + sfMix.Count + ")");
+
+                ParsedItem uniqArmour = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "03_unique_armour_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                List<Dictionary<string, object>> uniqPdto = uniqArmour.ToDto()["pseudo_mods"] as List<Dictionary<string, object>>;
+                Assert(uniqArmour.Rarity == "Unique" && uniqPdto != null && uniqPdto.Count > 0, "unique armour fixture must produce pseudo_mods DTO entries");
+                for (int i = 0; i < uniqPdto.Count; i++)
+                    Assert(!Convert.ToBoolean(uniqPdto[i]["selected"]), "unique pseudo.selected must be false: " + uniqPdto[i]["trade_stat_id"]);
+
+                List<Dictionary<string, object>> arModsDto = ar.ToDto()["mods"] as List<Dictionary<string, object>>;
+                HashSet<string> coveredIds = new HashSet<string>(new string[] { "explicit.stat_3372524247", "explicit.stat_4220027924", "explicit.stat_1671376347", "explicit.stat_3299347043" });
+                int coveredChecked = 0;
+                for (int i = 0; i < arModsDto.Count; i++)
+                {
+                    string mid = arModsDto[i]["trade_stat_id"].ToString();
+                    if (coveredIds.Contains(mid))
+                    {
+                        coveredChecked++;
+                        Assert(!Convert.ToBoolean(arModsDto[i]["selected"]), "rare explicit base res/life covered by pseudo must have ToDto selected=false: " + mid);
+                    }
+                }
+                Assert(coveredChecked >= 3, "expected covered explicit res/life mods in rare armour DTO, got " + coveredChecked);
+
+                // P0-8：手动重查 ov 未显式携带 invert 时，后端从 item.Mods.InvertValue 回退继承，负向词缀提交 {"max": -阈值}
+                ParsedItem invItem = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                string invId = "";
+                for (int i = 0; i < invItem.Mods.Count; i++)
+                {
+                    ParsedMod im = invItem.Mods[i];
+                    if (im.Selected && !string.IsNullOrEmpty(im.StatIdBase) && im.StatIdBase.StartsWith("explicit.", StringComparison.OrdinalIgnoreCase) && im.StatIdBase.IndexOf('|') < 0)
+                    {
+                        im.InvertValue = true;
+                        invId = im.StatIdBase;
+                        break;
+                    }
+                }
+                Assert(invId.Length > 0, "rare armour fixture must expose a plain explicit mod for invert fallback test");
+                List<Dictionary<string, object>> invOv = new List<Dictionary<string, object>>();
+                Dictionary<string, object> invEntry = new Dictionary<string, object>();
+                invEntry["id"] = invId;
+                invEntry["min"] = "15";
+                invEntry["enabled"] = true;
+                invOv.Add(invEntry);
+                List<Dictionary<string, object>> invSf = StatFiltersOf(ItemParser.BuildTrade2Query(invItem, invOv, new TradeSearchOptions(), dict));
+                bool invFound = false;
+                for (int i = 0; i < invSf.Count; i++)
+                {
+                    if (invSf[i] != null && invSf[i].ContainsKey("id") && invSf[i]["id"].ToString() == invId)
+                    {
+                        Dictionary<string, object> vObj = invSf[i].ContainsKey("value") ? invSf[i]["value"] as Dictionary<string, object> : null;
+                        Assert(vObj != null && vObj.ContainsKey("max") && !vObj.ContainsKey("min") && Math.Abs(Convert.ToDouble(vObj["max"], CultureInfo.InvariantCulture) - (-15.0)) < 0.001,
+                            "invert fallback from item.Mods must emit max=-15 (no min), got " + (vObj != null && vObj.ContainsKey("max") ? vObj["max"].ToString() : "none"));
+                        invFound = true;
+                    }
+                }
+                Assert(invFound, "invert fallback stat filter not found for " + invId);
+
+                // E. Alt+Q：新版查询引擎对稀装生成 type_filters.filters.category（不锁死 type）
+                TradeSearchOptions altQOpts = new TradeSearchOptions();
+                Dictionary<string, object> altQ = ItemParser.BuildTrade2Query(ar, null, altQOpts, dict);
+                string expectCat = dict.ResolveTradeCategory(ar.ItemClassEn);
+                Dictionary<string, object> catObj = FilterObjOf(altQ, "type_filters", "category");
+                Assert(!string.IsNullOrEmpty(expectCat) && catObj != null && DictStr(catObj, "option") == expectCat,
+                    "rare item query must carry type_filters.filters.category=" + expectCat + ", got " + (catObj != null ? DictStr(catObj, "option") : "null"));
+                Assert(DictStr(QueryOf(altQ), "type") == "", "rare item query must not lock type: " + DictStr(QueryOf(altQ), "type"));
+                string rlSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "RateLimiter.cs"), Encoding.UTF8);
+                int sqIdx = rlSrc.IndexOf("public async Task<Dictionary<string, object>> SearchQueryOnlyAsync(", StringComparison.Ordinal);
+                Assert(sqIdx >= 0, "SearchQueryOnlyAsync missing");
+                string sqBody = rlSrc.Substring(sqIdx, Math.Min(1500, rlSrc.Length - sqIdx));
+                Assert(sqBody.IndexOf("ItemParser.BuildTrade2QueryJson(item, modOverrides, qOpts, dict)", StringComparison.Ordinal) >= 0,
+                    "SearchQueryOnlyAsync (Alt+Q) must call the new ItemParser.BuildTrade2QueryJson(item, modOverrides, qOpts, dict)");
+
+                // F. Ctrl+Alt+C 破裂前缀 `{ Prefix Modifier ... (Fractured) }` 正确计入 PrefixCount
+                string fracTxt = "Item Class: Body Armours\nRarity: Rare\nTest Shell\nVaal Regalia\n--------\nItem Level: 83\n--------\n{ Prefix Modifier \"Prime\" (Tier: 1) (Fractured) }\n+110 to maximum Life (100-119)\n{ Suffix Modifier \"of the Volcano\" (Tier: 1) }\n+42% to Fire Resistance (42-45)\n";
+                ParsedItem fracItem = ItemParser.Parse(fracTxt, dict);
+                bool fracPrefix = false;
+                for (int i = 0; i < fracItem.Mods.Count; i++)
+                    if (fracItem.Mods[i].Category == "fractured" && fracItem.Mods[i].AffixKind == "prefix") fracPrefix = true;
+                Assert(fracItem.Valid && fracPrefix && fracItem.PrefixCount == 1 && fracItem.SuffixCount == 1,
+                    "fractured prefix must keep both Category=fractured and AffixKind=prefix and count into PrefixCount: prefix=" + fracItem.PrefixCount + " suffix=" + fracItem.SuffixCount + " mods=" + ModsDbg(fracItem));
+
+                // G. 中文咒符「持续时间延长 20%」精确命中 explicit.stat_2541588185（非药剂 stat_1256719186）
+                string charmTxt = "物品类别: 咒符\n稀 有 度: 魔法\nTest Charm\n融冰咒符\n--------\n物品等级: 80\n--------\n持续时间延长 20%\n";
+                ParsedItem charmItem = ItemParser.Parse(charmTxt, dict);
+                bool charmHit = false, flaskHit = false;
+                for (int i = 0; i < charmItem.Mods.Count; i++)
+                {
+                    if (charmItem.Mods[i].TradeStatId == "explicit.stat_2541588185") charmHit = true;
+                    if (charmItem.Mods[i].TradeStatId == "explicit.stat_1256719186") flaskHit = true;
+                }
+                Assert(charmItem.Valid && charmHit && !flaskHit, "CN charm duration mod must hit explicit.stat_2541588185 only: " + ModsDbg(charmItem));
+
+                // H. ScanLedger.ParsePriceToExalted 解析英文多词/复数通货
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("15 exalted orbs", 250, 14) - 15.0) < 0.001, "15 exalted orbs != 15E: " + ScanLedger.ParsePriceToExalted("15 exalted orbs", 250, 14));
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("2 divines", 250, 14) - 500.0) < 0.001, "2 divines != 500E: " + ScanLedger.ParsePriceToExalted("2 divines", 250, 14));
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("30 chaos orbs", 250, 14) - 420.0) < 0.001, "30 chaos orbs != 420E: " + ScanLedger.ParsePriceToExalted("30 chaos orbs", 250, 14));
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("5 vaal", 250, 14) - 2.5) < 0.001, "5 vaal != 2.5E: " + ScanLedger.ParsePriceToExalted("5 vaal", 250, 14));
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("2 annul", 250, 14) - 2.0) < 0.001, "2 annul != 2E: " + ScanLedger.ParsePriceToExalted("2 annul", 250, 14));
+
+                // I. IsChatWhisperLine / IsSystemLogLine 拦截 # / $ / % / & / @ 聊天与无前缀本地聊天伪造系统成交/进图/进出区域；商人页异步成交单独标记
+                string[] chatPrefixes = new string[] { "#", "$", "%", "&", "@" };
+                for (int i = 0; i < chatPrefixes.Length; i++)
+                {
+                    string forgedTrade = "2026/12/20 12:00:00 12345 [INFO Client 1234] " + chatPrefixes[i] + "Global 玩家: Trade accepted.";
+                    Assert(ClientLogParser.IsChatWhisperLine(forgedTrade), "IsChatWhisperLine must intercept prefix " + chatPrefixes[i]);
+                    Assert(!ClientLogParser.IsSystemLogLine(forgedTrade), "IsSystemLogLine must reject chat prefix " + chatPrefixes[i]);
+                    Assert(ClientLogParser.TryParseTradeCompleted(forgedTrade) == null, "chat line with prefix " + chatPrefixes[i] + " must not spawn trade event");
+                    string forgedJoin = "2026/12/20 12:00:00 12345 [INFO Client 1234] " + chatPrefixes[i] + "Global 玩家: 路人 has joined the area";
+                    Assert(ClientLogParser.TryParsePlayerArea(forgedJoin) == null, "chat line with prefix " + chatPrefixes[i] + " must not spawn player area event");
+                    string forgedZone = "2026/12/20 12:00:00 12345 [INFO Client 1234] " + chatPrefixes[i] + "Global 玩家: You have entered The Dark Forest.";
+                    Assert(ClientLogParser.TryParseZoneChange(forgedZone) == null, "chat line with prefix " + chatPrefixes[i] + " must not spawn zone change event");
+                }
+                // 无前缀本地聊天（`PlayerName: ...`，正文不是以 ':' 开头）同样绝不能伪造系统事件
+                string localChatZone = "2026/12/20 12:00:00 12345 [INFO Client 1234] PlayerName: You have entered The Dark Forest.";
+                string localChatJoin = "2026/12/20 12:00:00 12345 [INFO Client 1234] PlayerName: Stranger has joined the area";
+                string localChatTrade = "2026/12/20 12:00:00 12345 [INFO Client 1234] PlayerName: Trade accepted.";
+                Assert(!ClientLogParser.IsSystemLogLine(localChatZone), "local chat line 'PlayerName: ...' must not be a system log line");
+                Assert(ClientLogParser.TryParseZoneChange(localChatZone) == null, "local chat 'PlayerName: You have entered ...' must not spawn zone change event");
+                Assert(ClientLogParser.TryParsePlayerArea(localChatJoin) == null, "local chat 'PlayerName: ... has joined the area' must not spawn player area event");
+                Assert(ClientLogParser.TryParseTradeCompleted(localChatTrade) == null, "local chat 'PlayerName: Trade accepted.' must not spawn trade event");
+                // 真实系统行仍正常解析（防止拦截过严）
+                ZoneChangeEvent realZone = ClientLogParser.TryParseZoneChange("2026/12/20 12:00:00 12345 [INFO Client 1234] : You have entered The Dark Forest.");
+                Assert(realZone != null, "real system zone line ': You have entered ...' must still parse");
+                PlayerAreaEvent realJoin = ClientLogParser.TryParsePlayerArea("2026/12/20 12:00:00 12345 [INFO Client 1234] : BuyerOne has joined the area.");
+                Assert(realJoin != null && realJoin.PlayerName == "BuyerOne", "real system area line ': BuyerOne has joined the area.' must still parse");
+                // 普通无主语成交（英文/中文）→ IsMerchantAsync == false；商人页/通货交易所异步成交（英文/中文）→ IsMerchantAsync == true
+                TradeCompletedEvent plainTrade = ClientLogParser.TryParseTradeCompleted("2026/12/20 12:00:00 12345 [INFO Client 1234] : Trade accepted.");
+                Assert(plainTrade != null && !plainTrade.IsMerchantAsync, "plain ': Trade accepted.' must be a normal (non merchant) trade completion");
+                TradeCompletedEvent cnDone = ClientLogParser.TryParseTradeCompleted("2026/12/20 12:00:00 12345 [INFO Client 1234] : 交易完成。");
+                Assert(cnDone != null && !cnDone.IsMerchantAsync, "CN ': 交易完成。' must be a normal (non merchant) trade completion");
+                TradeCompletedEvent cnAccepted = ClientLogParser.TryParseTradeCompleted("2026/12/20 12:00:00 12345 [INFO Client 1234] : 交易已接受。");
+                Assert(cnAccepted != null && !cnAccepted.IsMerchantAsync, "CN ': 交易已接受。' must be a normal (non merchant) trade completion");
+                TradeCompletedEvent merTrade = ClientLogParser.TryParseTradeCompleted("2026/12/20 12:00:00 12345 [INFO Client 1234] : Currency Exchange trade completed.");
+                Assert(merTrade != null && merTrade.IsMerchantAsync, "': Currency Exchange trade completed.' must be flagged IsMerchantAsync");
+                TradeCompletedEvent merCn = ClientLogParser.TryParseTradeCompleted("2026/12/20 12:00:00 12345 [INFO Client 1234] : 通货交易所兑换完成。");
+                Assert(merCn != null && merCn.IsMerchantAsync, "CN ': 通货交易所兑换完成。' must be flagged IsMerchantAsync");
+
+                // J. CompleteWhisperItem + BuildFarmStats()：1 笔 100E 成交恰好统计 100E / 1 件（非 200E / 2 件）
+                ScanLedger tradeLedger = new ScanLedger();
+                ParsedItem soldItem = new ParsedItem();
+                soldItem.NameCn = "Test Ring";
+                soldItem.BaseTypeCn = "Test Ring";
+                soldItem.BaseTypeEn = "Test Ring";
+                soldItem.Rarity = "Rare";
+                soldItem.ItemLevel = 0;
+                soldItem.StackSize = 1;
+                tradeLedger.AddItem(soldItem, "100 exalted orbs", 250, 14);
+                Dictionary<string, object> tradeSum = tradeLedger.ToSummaryDto(250);
+                Assert(Convert.ToInt32(tradeSum["total_items"], CultureInfo.InvariantCulture) == 1 && Math.Abs(Convert.ToDouble(tradeSum["total_exalted"], CultureInfo.InvariantCulture) - 100.0) < 0.01,
+                    "1 trade @100E must be recorded once in ledger: items=" + tradeSum["total_items"] + " ex=" + tradeSum["total_exalted"]);
+                List<Dictionary<string, object>> tradeList = new List<Dictionary<string, object>>();
+                Dictionary<string, object> trRec = new Dictionary<string, object>();
+                trRec["price"] = "100 exalted orbs";
+                tradeList.Add(trRec);
+                Dictionary<string, object> farmDto = FarmStatsMath.BuildFarmStatsDto(tradeSum, tradeList.Count, tradeList, 3600, 250);
+                Assert(Math.Abs(Convert.ToDouble(farmDto["total_exalted"], CultureInfo.InvariantCulture) - 100.0) < 0.01 &&
+                       Convert.ToInt32(farmDto["total_items"], CultureInfo.InvariantCulture) == 1 &&
+                       Convert.ToInt32(farmDto["trade_count"], CultureInfo.InvariantCulture) == 1,
+                    "BuildFarmStatsDto must not double-count (want 100E/1 item), got ex=" + farmDto["total_exalted"] + " items=" + farmDto["total_items"]);
+                Assert(Math.Abs(Convert.ToDouble(farmDto["divine_per_hour"], CultureInfo.InvariantCulture) - 0.4) < 0.001, "divine_per_hour for 100E/250 in 1h must be 0.4, got " + farmDto["divine_per_hour"]);
+
+                Assert(WhisperQueueOps.FindIndexForUnnamedTrade(new List<string> { "waiting", "waiting", "arrived" }, new List<string> { "a", "b", "c" }, "a") == 2, "unnamed trade must prefer Status=arrived buyer");
+                Assert(WhisperQueueOps.FindIndexForUnnamedTrade(new List<string> { "waiting", "waiting" }, new List<string> { "a", "b" }, "b") == 1, "unnamed trade must fall back to active whisper id");
+                Assert(WhisperQueueOps.FindIndexForUnnamedTrade(new List<string> { "waiting" }, new List<string> { "a" }, "zzz") == 0, "unnamed trade must fall back to first queue item");
+
+                string progSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                Assert(progSrc.IndexOf("WhisperQueueOps.FindIndexForUnnamedTrade", StringComparison.Ordinal) >= 0, "Program.CompleteWhisperItem must use WhisperQueueOps.FindIndexForUnnamedTrade");
+                Assert(progSrc.IndexOf("if (ev.IsMerchantAsync)", StringComparison.Ordinal) >= 0 && progSrc.IndexOf("RecordMerchantTrade(ev);", StringComparison.Ordinal) >= 0,
+                    "Program.OnTradeCompleted must route merchant async trades to RecordMerchantTrade without touching the whisper queue");
+                int rmIdx = progSrc.IndexOf("private void RecordMerchantTrade(TradeCompletedEvent ev)", StringComparison.Ordinal);
+                int rmEnd = rmIdx >= 0 ? progSrc.IndexOf("private void OnZoneChanged", rmIdx) : -1;
+                Assert(rmIdx > 0 && rmEnd > rmIdx, "RecordMerchantTrade body not found");
+                string rmBody = progSrc.Substring(rmIdx, rmEnd - rmIdx);
+                Assert(rmBody.IndexOf("_whisperQueue.RemoveAt", StringComparison.Ordinal) < 0 && rmBody.IndexOf("_whisperQueue.Remove", StringComparison.Ordinal) < 0 &&
+                       rmBody.IndexOf("_ledger.AddItem", StringComparison.Ordinal) < 0 && rmBody.IndexOf("CompleteWhisperItem", StringComparison.Ordinal) < 0,
+                    "RecordMerchantTrade must not remove waiting whisper buyers or double-book ledger income");
+                Assert(progSrc.IndexOf("_tradeIncomeExalted +=", StringComparison.Ordinal) < 0, "Program must not double-count trade income via _tradeIncomeExalted +=");
+                Assert(rlSrc.IndexOf("double totalEx = ledgerEx;", StringComparison.Ordinal) >= 0, "FarmStatsMath must derive totalEx from ledger summary only");
+
+                // K. StashCalibrationForm 客户区↔外框互转零漂移（保存→重开→保存误差 0px）
+                Rectangle ob = StashCalibrationForm.OuterBoundsFromClient(new Rectangle(100, 100, 800, 600), 16, 39);
+                Assert(ob.X == 92 && ob.Y == 61 && ob.Width == 816 && ob.Height == 639, "OuterBoundsFromClient wrong: " + ob);
+                string calDir = Path.Combine(Path.GetTempPath(), "poe2_cal_" + Guid.NewGuid().ToString("N"));
+                Exception staErr = null;
+                try
+                {
+                    AppSettings calSt = new AppSettings(repoRoot, null, null, calDir);
+                    calSt.StashGridLeft = 0.10;
+                    calSt.StashGridTop = 0.20;
+                    calSt.StashGridRight = 0.40;
+                    calSt.StashGridBottom = 0.60;
+                    System.Threading.Thread sta = new System.Threading.Thread(delegate()
+                    {
+                        try
+                        {
+                            StashCalibrationForm cf1 = new StashCalibrationForm(calSt, 24);
+                            try
+                            {
+                                IntPtr hh1 = cf1.Handle;
+                                Rectangle want1 = cf1.DesiredClientRect;
+                                Rectangle got1 = new Rectangle(cf1.PointToScreen(Point.Empty), cf1.ClientSize);
+                                Assert(got1 == want1, "calibration form client rect drift before first save: want " + want1 + " got " + got1);
+                                cf1.SaveCurrent();
+                            }
+                            finally { cf1.Dispose(); }
+                            double l1 = calSt.StashGridLeft, t1 = calSt.StashGridTop, r1 = calSt.StashGridRight, b1 = calSt.StashGridBottom;
+                            StashCalibrationForm cf2 = new StashCalibrationForm(calSt, 24);
+                            try
+                            {
+                                IntPtr hh2 = cf2.Handle;
+                                Rectangle want2 = cf2.DesiredClientRect;
+                                Rectangle got2 = new Rectangle(cf2.PointToScreen(Point.Empty), cf2.ClientSize);
+                                Assert(got2 == want2, "calibration form client rect drift on reopen: want " + want2 + " got " + got2);
+                                cf2.SaveCurrent();
+                            }
+                            finally { cf2.Dispose(); }
+                            Assert(Math.Abs(calSt.StashGridLeft - l1) < 1e-9 && Math.Abs(calSt.StashGridTop - t1) < 1e-9 &&
+                                   Math.Abs(calSt.StashGridRight - r1) < 1e-9 && Math.Abs(calSt.StashGridBottom - b1) < 1e-9,
+                                "save->reopen->save drift: (" + l1 + "," + t1 + "," + r1 + "," + b1 + ") -> (" + calSt.StashGridLeft + "," + calSt.StashGridTop + "," + calSt.StashGridRight + "," + calSt.StashGridBottom + ")");
+                        }
+                        catch (Exception ex) { staErr = ex; }
+                    });
+                    sta.SetApartmentState(System.Threading.ApartmentState.STA);
+                    sta.Start();
+                    Assert(sta.Join(20000), "calibration STA thread timed out");
+                    if (staErr != null) throw new Exception("calibration STA test failed: " + staErr.Message);
+                }
+                finally
+                {
+                    try { Directory.Delete(calDir, true); } catch { }
+                }
+
+                // L. WaystoneRuleEvaluator.LoadDefault(sandboxDir) 绝不穿透读取宿主机 %LocalAppData%
+                string sbDir = Path.Combine(Path.GetTempPath(), "poe2_wr_sandbox_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(sbDir);
+                try
+                {
+                    WaystoneRuleEvaluator sbEv = WaystoneRuleEvaluator.LoadDefault(repoRoot, sbDir);
+                    string expectRulePath = Path.GetFullPath(Path.Combine(repoRoot, "assets", "rules", "waystone_mod_rules.json"));
+                    Assert(sbEv.Loaded && sbEv.Rules.Count > 0, "sandbox LoadDefault must still load repo rules");
+                    Assert(string.Equals(Path.GetFullPath(sbEv.SourcePath), expectRulePath, StringComparison.OrdinalIgnoreCase),
+                        "LoadDefault(sandboxDir) must not read host %LocalAppData% override; got " + sbEv.SourcePath);
+                }
+                finally { try { Directory.Delete(sbDir, true); } catch { } }
+                string wreSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "WaystoneRuleEvaluator.cs"), Encoding.UTF8);
+                Assert(wreSrc.IndexOf("if (string.IsNullOrEmpty(dataDir))", StringComparison.Ordinal) >= 0, "LoadDefault must guard host %LocalAppData% fallback with string.IsNullOrEmpty(dataDir)");
+
+                // M. 前端静态门禁：app.js 无未定义 num( 调用；overlay.html Regex Builder 输出真实 "!" 语法且无 (?! 负向前瞻
+                string appJsSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                Assert(!System.Text.RegularExpressions.Regex.IsMatch(appJsSrc, @"(^|[^A-Za-z0-9_$.])num\s*\("),
+                    "app.js must not call undefined num( (only toNum/numOr defined helpers)");
+                string ovHtmlSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(ovHtmlSrc.IndexOf("(?!") < 0, "overlay.html Regex Builder must not use negative lookahead (?!");
+                Assert(ovHtmlSrc.IndexOf("kept.push('\"!' + exKept.join(\"|\") + '\"')", StringComparison.Ordinal) >= 0,
+                    "overlay.html Regex Builder must emit real GGG negation syntax \"!kw1|kw2\" (packed within 250 budget)");
+
+                Console.WriteLine("       -> zh_tw/zh_cn dmg ids, waystone summary keys+accumulate, corrupted_filter, pseudo/modOverrides/Unique/selected, Alt+Q category, fractured prefix, charm scope, EN prices, chat spoof, farm stats single-count, stash 0px drift, sandbox rules, web static gates verified");
+            });
+
+            // 35. [Review v4] Relax L2 Unique/Normal 不注入伪词缀、前端 modOverrides 丢弃精度、快速缓存 v3、英文密语价格与同名不同价累计、overlay_pos_saved、CloneWithInvert(false)、Web 静态/Node 硬断言
+            RunTest("35. [Review v4] Relax L2 no-pseudo for Unique/Normal, frontend modOverrides (no score / is_pseudo / trailing enabled:false), dict fast-cache v3, EN whisper prices + same-key multi-price ledger 150E, overlay_pos_saved=false, CloneWithInvert(false), overlay/app.js/Program.cs static+Node gates", delegate()
+            {
+                // A. Relax L2 对带抗性/生命基底的 Unique / Normal 物品绝不注入 pseudo.*
+                ParsedItem uniqL2 = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "03_unique_armour_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                Assert(uniqL2.Valid && uniqL2.Rarity == "Unique" && uniqL2.PseudoMods.Count > 0,
+                    "unique armour fixture must expose pseudo mods (so L2 regression is meaningful): pseudo=" + uniqL2.PseudoMods.Count);
+                TradeSearchOptions l2Opts = new TradeSearchOptions();
+                string rsUniq = "";
+                Dictionary<string, object> qUniq = ItemParser.BuildRelaxedTrade2Query(uniqL2, null, l2Opts, dict, 2, out rsUniq);
+                List<Dictionary<string, object>> sfUniq = StatFiltersOf(qUniq);
+                for (int i = 0; i < sfUniq.Count; i++)
+                    Assert(!sfUniq[i]["id"].ToString().StartsWith("pseudo.", StringComparison.OrdinalIgnoreCase),
+                        "Relax L2 on Unique must not inject pseudo.*: " + sfUniq[i]["id"] + " (reason=" + rsUniq + ")");
+                Assert(sfUniq.Count == 0, "Relax L2 on Unique must stay 0 stat filters (no pseudo injected), got " + sfUniq.Count + " reason=" + rsUniq);
+
+                string normTxt = "物品类别: 项链\n稀 有 度: 普通\n星辉项链\n--------\n物品等级: 80\n--------\n所有元素抗性 12% (implicit)\n+30 最大生命 (implicit)\n";
+                ParsedItem normL2 = ItemParser.Parse(normTxt, dict);
+                Assert(normL2.Valid && normL2.Rarity == "Normal" && normL2.PseudoMods.Count > 0,
+                    "Normal Stellar Amulet with res/life implicit must expose pseudo mods: valid=" + normL2.Valid + " rarity=" + normL2.Rarity + " pseudo=" + normL2.PseudoMods.Count + " mods=" + ModsDbg(normL2));
+                string rsNorm = "";
+                Dictionary<string, object> qNorm = ItemParser.BuildRelaxedTrade2Query(normL2, null, l2Opts, dict, 2, out rsNorm);
+                List<Dictionary<string, object>> sfNorm = StatFiltersOf(qNorm);
+                for (int i = 0; i < sfNorm.Count; i++)
+                    Assert(!sfNorm[i]["id"].ToString().StartsWith("pseudo.", StringComparison.OrdinalIgnoreCase),
+                        "Relax L2 on Normal must not inject pseudo.*: " + sfNorm[i]["id"] + " (reason=" + rsNorm + ")");
+                Assert(sfNorm.Count == 0, "Relax L2 on Normal must stay 0 stat filters (no pseudo injected), got " + sfNorm.Count + " reason=" + rsNorm);
+
+                // A2. Relax L2（modOverrides == null）对 InvertValue == true 负向词缀绝不双重取反（必须发 {"max": -14} 而非 {"min": -14}）
+                ParsedItem invRareL2 = new ParsedItem();
+                invRareL2.Valid = true;
+                invRareL2.Rarity = "Rare";
+                invRareL2.ItemClassEn = "Body Armours";
+                invRareL2.BaseTypeEn = "Vaal Regalia";
+                invRareL2.ItemLevel = 82;
+                ParsedMod invKeep = new ParsedMod();
+                invKeep.Category = "explicit";
+                invKeep.TradeStatId = "explicit.stat_inv_l2_test";
+                invKeep.StatIdBase = "explicit.stat_inv_l2_test";
+                invKeep.CleanText = "需求降低 20%";
+                invKeep.PrimaryValue = 20;
+                invKeep.InvertValue = true;
+                invKeep.Selected = true;
+                invKeep.ValueScore = 80;
+                ParsedMod invDrop = new ParsedMod();
+                invDrop.Category = "explicit";
+                invDrop.TradeStatId = "explicit.stat_drop_l2_test";
+                invDrop.StatIdBase = "explicit.stat_drop_l2_test";
+                invDrop.CleanText = "低分待丢词缀";
+                invDrop.PrimaryValue = 10;
+                invDrop.InvertValue = false;
+                invDrop.Selected = true;
+                invDrop.ValueScore = 20;
+                invRareL2.Mods.Add(invKeep);
+                invRareL2.Mods.Add(invDrop);
+                string rsInvL2 = "";
+                Dictionary<string, object> qInvL2 = ItemParser.BuildRelaxedTrade2Query(invRareL2, null, l2Opts, dict, 2, out rsInvL2);
+                List<Dictionary<string, object>> sfInvL2 = StatFiltersOf(qInvL2);
+                Assert(sfInvL2.Count == 1 && sfInvL2[0]["id"].ToString() == "explicit.stat_inv_l2_test",
+                    "Relax L2 with inverted mod must drop low-score mod and keep inverted mod; count=" + sfInvL2.Count + " reason=" + rsInvL2);
+                Dictionary<string, object> invL2Val = sfInvL2[0].ContainsKey("value") ? sfInvL2[0]["value"] as Dictionary<string, object> : null;
+                Assert(invL2Val != null && invL2Val.ContainsKey("max") && !invL2Val.ContainsKey("min") &&
+                       Math.Abs(Convert.ToDouble(invL2Val["max"], CultureInfo.InvariantCulture) - (-14.0)) < 0.001,
+                    "Relax L2 BuildInitialOverrides must NOT double-invert InvertValue mod (want max=-14, no min), got " +
+                    (invL2Val != null ? new JavaScriptSerializer().Serialize(invL2Val) : "null"));
+
+                // B. FindLowestScoreOverrideIndex（经 Relax L2 真实入口）：前端 modOverrides 无 "score"、伪词缀 is_pseudo:true、末尾 enabled:false
+                ParsedItem rareL2 = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                List<Dictionary<string, object>> feOv = new List<Dictionary<string, object>>();
+                Dictionary<string, object> fA = new Dictionary<string, object>();
+                fA["id"] = "explicit.stat_3299347043"; fA["min"] = "100"; fA["enabled"] = true; fA["clean_text"] = "生命上限 A";
+                Dictionary<string, object> fP = new Dictionary<string, object>();
+                fP["id"] = "pseudo.pseudo_total_elemental_resistance"; fP["min"] = "120"; fP["enabled"] = true; fP["is_pseudo"] = true; fP["clean_text"] = "总元素抗性";
+                Dictionary<string, object> fB = new Dictionary<string, object>();
+                fB["id"] = "explicit.stat_3372524247"; fB["min"] = "35"; fB["enabled"] = true; fB["clean_text"] = "火焰抗性 B";
+                Dictionary<string, object> fC = new Dictionary<string, object>();
+                fC["id"] = "explicit.stat_4220027924"; fC["min"] = "30"; fC["enabled"] = false; fC["clean_text"] = "冰霜抗性 C 禁用";
+                feOv.Add(fA); feOv.Add(fP); feOv.Add(fB); feOv.Add(fC);
+                string rsFe = "";
+                Dictionary<string, object> qFe = ItemParser.BuildRelaxedTrade2Query(rareL2, feOv, l2Opts, dict, 2, out rsFe);
+                List<Dictionary<string, object>> sfFe = StatFiltersOf(qFe);
+                Assert(rsFe.IndexOf("火焰抗性 B", StringComparison.Ordinal) >= 0,
+                    "frontend ov (no score, is_pseudo:true, trailing enabled:false) must drop the last enabled non-pseudo override; reason=" + rsFe);
+                Assert(rsFe.IndexOf("冰霜抗性 C", StringComparison.Ordinal) < 0 && rsFe.IndexOf("总元素抗性", StringComparison.Ordinal) < 0,
+                    "must never drop a disabled or pseudo override; reason=" + rsFe);
+                Assert(StatIdValueMinPresent(sfFe, "explicit.stat_3299347043") && StatIdValueMinPresent(sfFe, "pseudo.pseudo_total_elemental_resistance"),
+                    "kept enabled explicit + pseudo override must stay in relaxed query; count=" + sfFe.Count);
+                Assert(!StatIdValueMinPresent(sfFe, "explicit.stat_3372524247") && !StatIdValueMinPresent(sfFe, "explicit.stat_4220027924"),
+                    "dropped explicit must not appear and disabled override must stay excluded; count=" + sfFe.Count);
+
+                // B2. 仅剩 1 条启用词缀（且位于数组末尾，前有 2 条禁用项）→ 绝不能把唯一启用词缀丢空
+                List<Dictionary<string, object>> oneOv = new List<Dictionary<string, object>>();
+                Dictionary<string, object> oneD1 = new Dictionary<string, object>();
+                oneD1["id"] = "explicit.stat_3372524247"; oneD1["min"] = "35"; oneD1["enabled"] = false; oneD1["clean_text"] = "火焰抗性 禁用";
+                Dictionary<string, object> oneD2 = new Dictionary<string, object>();
+                oneD2["id"] = "pseudo.pseudo_total_elemental_resistance"; oneD2["min"] = "120"; oneD2["enabled"] = false; oneD2["is_pseudo"] = true; oneD2["clean_text"] = "总元素抗性 禁用";
+                Dictionary<string, object> oneA = new Dictionary<string, object>();
+                oneA["id"] = "explicit.stat_3299347043"; oneA["min"] = "100"; oneA["enabled"] = true; oneA["clean_text"] = "生命上限 唯一启用";
+                oneOv.Add(oneD1); oneOv.Add(oneD2); oneOv.Add(oneA);
+                string rsOne = "";
+                Dictionary<string, object> qOne = ItemParser.BuildRelaxedTrade2Query(rareL2, oneOv, l2Opts, dict, 2, out rsOne);
+                List<Dictionary<string, object>> sfOne = StatFiltersOf(qOne);
+                Assert(StatIdValueMinPresent(sfOne, "explicit.stat_3299347043"),
+                    "sole enabled override (trailing, after 2 disabled entries) must NOT be dropped; reason=" + rsOne + " count=" + sfOne.Count);
+
+                // C. TrilingualDict 快速缓存版本号为 "3"；旧 "2" 缓存必须被忽略并重建
+                string fcDir = Path.Combine(Path.GetTempPath(), "poe2_fc_v3_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(fcDir);
+                    string fcSrc;
+                    TrilingualDict dCold35 = TrilingualDict.LoadWithFastCache(repoRoot, fcDir, out fcSrc);
+                    Assert(!dCold35.LoadedFromFastCache && dCold35.StatById.Count >= 9000, "cold dict load failed: stats=" + dCold35.StatById.Count);
+                    string[] fcFiles = Directory.GetFiles(fcDir, "dict_fast_cache.bin", SearchOption.AllDirectories);
+                    Assert(fcFiles.Length == 1, "dict_fast_cache.bin must be written once under cache dir, got " + fcFiles.Length);
+                    string fcPath = fcFiles[0];
+                    string[] fcLines = File.ReadAllLines(fcPath, Encoding.UTF8);
+                    Assert(fcLines.Length > 1 && fcLines[0].StartsWith("POE2DICTFAST|3|", StringComparison.Ordinal),
+                        "fast cache header must be POE2DICTFAST|3|, got " + (fcLines.Length > 0 ? fcLines[0] : "<empty>"));
+                    // 伪造旧版 "2" 缓存（源文件 mtime/size 保持完全一致，仅版本号不同）→ 必须被安全忽略并重建
+                    fcLines[0] = "POE2DICTFAST|2|" + fcLines[0].Substring("POE2DICTFAST|3|".Length);
+                    File.WriteAllLines(fcPath, fcLines, new UTF8Encoding(false));
+                    Assert(TrilingualDict.TryLoadFastCache(fcPath, fcSrc) == null, "TryLoadFastCache must reject legacy version 2 cache");
+                    TrilingualDict dRebuilt = TrilingualDict.LoadWithFastCache(repoRoot, fcDir, out fcSrc);
+                    Assert(!dRebuilt.LoadedFromFastCache, "legacy v2 cache must be ignored (LoadedFromFastCache=false) and rebuilt");
+                    Assert(dRebuilt.StatById.Count == dCold35.StatById.Count && dRebuilt.BaseByKey.Count == dCold35.BaseByKey.Count, "rebuilt dict counts drift");
+                    string rebuiltHeader = File.ReadAllLines(fcPath, Encoding.UTF8)[0];
+                    Assert(rebuiltHeader.StartsWith("POE2DICTFAST|3|", StringComparison.Ordinal), "rebuilt fast cache header must be v3, got " + rebuiltHeader);
+                    TrilingualDict dHit35 = TrilingualDict.LoadWithFastCache(repoRoot, fcDir, out fcSrc);
+                    Assert(dHit35.LoadedFromFastCache && dHit35.StatById.Count == dCold35.StatById.Count, "rebuilt v3 fast cache must hit on second load");
+                }
+                finally { try { Directory.Delete(fcDir, true); } catch { } }
+
+                // D. ScanLedger.ParsePriceToExalted 官方英文密语价格全解析 + 同名不同单价两笔成交累计 150E
+                double pAlch = ScanLedger.ParsePriceToExalted("10 orb of alchemy", 250, 14);
+                Assert(Math.Abs(pAlch - 10.0 * 14.0 / 3.0) < 0.01, "10 orb of alchemy != 10*(14/3)E: " + pAlch);
+                double pAnnul = ScanLedger.ParsePriceToExalted("2 orb of annulment", 250, 14);
+                Assert(Math.Abs(pAnnul - 2.0) < 0.001, "2 orb of annulment != 2E: " + pAnnul);
+                double pChance = ScanLedger.ParsePriceToExalted("5 orb of chance", 250, 14);
+                Assert(Math.Abs(pChance - 0.5) < 0.001, "5 orb of chance != 0.5E: " + pChance);
+                double pMirror = ScanLedger.ParsePriceToExalted("1 mirror of kalandra", 250, 14);
+                Assert(Math.Abs(pMirror - 250000.0) < 0.01, "1 mirror of kalandra != 250000E: " + pMirror);
+                double pGcp = ScanLedger.ParsePriceToExalted("2 gemcutter's prism", 250, 14);
+                Assert(Math.Abs(pGcp - 2.0) < 0.001, "2 gemcutter's prism != 2E: " + pGcp);
+
+                ScanLedger sameLedger = new ScanLedger();
+                ParsedItem sameA = new ParsedItem();
+                sameA.NameCn = "Test Divination Ring"; sameA.BaseTypeCn = "Test Divination Ring"; sameA.BaseTypeEn = "Test Divination Ring";
+                sameA.Rarity = "Rare"; sameA.ItemLevel = 80; sameA.StackSize = 1;
+                ParsedItem sameB = new ParsedItem();
+                sameB.NameCn = sameA.NameCn; sameB.BaseTypeCn = sameA.BaseTypeCn; sameB.BaseTypeEn = sameA.BaseTypeEn;
+                sameB.Rarity = "Rare"; sameB.ItemLevel = 80; sameB.StackSize = 1;
+                sameLedger.AddItem(sameA, "100 exalted orbs", 250, 14);
+                sameLedger.AddItem(sameB, "50 exalted orbs", 250, 14);
+                Dictionary<string, object> sameSum = sameLedger.ToSummaryDto(250);
+                Assert(Math.Abs(Convert.ToDouble(sameSum["total_exalted"], CultureInfo.InvariantCulture) - 150.0) < 0.01,
+                    "same-name different-price trades (100E + 50E) must total 150E (never overtaken by 50E), got " + sameSum["total_exalted"]);
+
+                // D2. 同名无价(0E)与有价(100E)混记绝不互相污染合并（无论先后顺序总价均为 100E 而非 200E）
+                ScanLedger mixLedger1 = new ScanLedger();
+                mixLedger1.AddItem(sameA, "", 250, 14);
+                mixLedger1.AddItem(sameB, "100 exalted orbs", 250, 14);
+                Assert(Math.Abs(Convert.ToDouble(mixLedger1.ToSummaryDto(250)["total_exalted"], CultureInfo.InvariantCulture) - 100.0) < 0.01,
+                    "unpriced(0E) + priced(100E) must total 100E (not 200E), got " + mixLedger1.ToSummaryDto(250)["total_exalted"]);
+                ScanLedger mixLedger2 = new ScanLedger();
+                mixLedger2.AddItem(sameA, "100 exalted orbs", 250, 14);
+                mixLedger2.AddItem(sameB, "", 250, 14);
+                Assert(Math.Abs(Convert.ToDouble(mixLedger2.ToSummaryDto(250)["total_exalted"], CultureInfo.InvariantCulture) - 100.0) < 0.01,
+                    "priced(100E) + unpriced(0E) must total 100E (not 200E), got " + mixLedger2.ToSummaryDto(250)["total_exalted"]);
+
+                // E. AppConfig 往返读取 overlay_pos_saved=false / true；CloneWithInvert(false) 从 InvertValue==true 基座还原
+                string posDir = Path.Combine(Path.GetTempPath(), "poe2_pos_saved_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(posDir);
+                    AppSettings ps1 = new AppSettings(repoRoot, null, null, posDir);
+                    ps1.OverlayX = 321; ps1.OverlayY = 654; ps1.OverlayPosSaved = false;
+                    ps1.Save();
+                    AppSettings psRe = new AppSettings(repoRoot, null, null, posDir);
+                    Assert(psRe.OverlayX == 321 && psRe.OverlayY == 654, "overlay coords roundtrip failed: " + psRe.OverlayX + "," + psRe.OverlayY);
+                    Assert(!psRe.OverlayPosSaved, "overlay_pos_saved=false must be read back as false (P2-1: Load must read the persisted key)");
+                    psRe.OverlayPosSaved = true;
+                    psRe.Save();
+                    AppSettings psRe2 = new AppSettings(repoRoot, null, null, posDir);
+                    Assert(psRe2.OverlayPosSaved, "overlay_pos_saved=true must roundtrip as true");
+                }
+                finally { try { Directory.Delete(posDir, true); } catch { } }
+
+                TradeStatEntry invBase = new TradeStatEntry();
+                invBase.Id = "explicit.stat_test_inv_35";
+                invBase.Type = "explicit";
+                invBase.En = "#% reduced Attack Speed";
+                invBase.ZhCn = "攻击速度降低 #%";
+                invBase.Scope = "global";
+                invBase.InvertValue = true;
+                TradeStatEntry invFalse = invBase.CloneWithInvert(false);
+                Assert(invBase.InvertValue && !invFalse.InvertValue && invFalse.Id == invBase.Id && invFalse.ZhCn == invBase.ZhCn && !object.ReferenceEquals(invBase, invFalse),
+                    "CloneWithInvert(false) must restore InvertValue=false from an InvertValue=true base (source untouched)");
+                TradeStatEntry realInv = null;
+                foreach (KeyValuePair<string, TradeStatEntry> kvInv in dict.StatById)
+                {
+                    if (kvInv.Value != null && kvInv.Value.InvertValue) { realInv = kvInv.Value; break; }
+                }
+                if (realInv != null)
+                {
+                    TradeStatEntry realFalse = realInv.CloneWithInvert(false);
+                    Assert(realInv.InvertValue && !realFalse.InvertValue && realFalse.Id == realInv.Id, "CloneWithInvert(false) on real dict inverted stat failed: " + realInv.Id);
+                }
+
+                // F. 静态 + Node 硬断言：overlay.html data-pseudo 切 .mod-chip .disabled、Tab3 用 ratios.alch、app.js localPriceCn/toNum、Regex Builder 真实运行
+                string ovHtml35 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                int psIdx = ovHtml35.IndexOf("this.hasAttribute(\"data-pseudo\")", StringComparison.Ordinal);
+                int psEnd = psIdx >= 0 ? ovHtml35.IndexOf("else if", psIdx) : -1;
+                Assert(psIdx > 0 && psEnd > psIdx, "overlay.html checkbox change handler data-pseudo branch not found");
+                string psBranch = ovHtml35.Substring(psIdx, psEnd - psIdx);
+                Assert(psBranch.IndexOf("closest(\".mod-chip\")", StringComparison.Ordinal) >= 0 &&
+                       psBranch.IndexOf("classList.add(\"disabled\")", StringComparison.Ordinal) >= 0 &&
+                       psBranch.IndexOf("classList.remove(\"disabled\")", StringComparison.Ordinal) >= 0,
+                    "data-pseudo branch must toggle .mod-chip .disabled class: " + psBranch);
+                Assert(psBranch.IndexOf("var lbl = this.closest(\"label\")", StringComparison.Ordinal) < 0 &&
+                       psBranch.IndexOf("closest(\"label\").classList", StringComparison.Ordinal) < 0,
+                    "data-pseudo branch must be split out of closest('label') branch (no label lookup inside): " + psBranch);
+
+                int alchUse = 0, alchPos = 0;
+                while ((alchPos = ovHtml35.IndexOf("lastRates.ratios.alch", alchPos, StringComparison.Ordinal)) >= 0) { alchUse++; alchPos += 10; }
+                Assert(alchUse >= 2, "overlay.html must use lastRates.ratios.alch in both priceUnitFor and Tab3 calcExchange; found " + alchUse);
+                string[] ovLines35 = ovHtml35.Replace("\r\n", "\n").Split('\n');
+                int alchFallback = 0;
+                for (int li = 0; li < ovLines35.Length; li++)
+                {
+                    string tl = ovLines35[li].Trim();
+                    if (tl.StartsWith("//", StringComparison.Ordinal)) continue;
+                    if (tl.IndexOf("alchEx = Math.max(0.01,", StringComparison.Ordinal) >= 0)
+                    {
+                        alchFallback++;
+                        Assert(tl.StartsWith("if (!(alchEx > 0))", StringComparison.Ordinal),
+                            "alch fallback may only run when ratios.alch is missing (guarded), got: " + tl);
+                    }
+                }
+                Assert(alchFallback == 2, "expected 2 guarded alch fallbacks (priceUnitFor + calcExchange), got " + alchFallback);
+                Assert(ovHtml35.IndexOf("('（原始单位 ' + esc(unitTag)", StringComparison.Ordinal) < 0,
+                    "overlay.html unitNote must not double-escape unitTag when esc(unitNote) is applied at output");
+
+                string nodeScript = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const app = fs.readFileSync(path.join(root, 'client', 'web', 'app.js'), 'utf8');
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const code1 = grab(app, 'var CURRENCY_ZH_MAP = {', '// ---------- topbar runtime chips');
+const code2 = grab(app, 'function toNum(v, fallback) {', 'function extractCliError');
+const appApi = new Function(code1 + '\n' + code2 + '\nreturn { localPriceCn: localPriceCn, fmtPriceCn: fmtPriceCn, toNum: toNum };')();
+must(appApi.localPriceCn('30 chaos') === '30 混沌石(C)', 'localPriceCn(30 chaos) = ' + appApi.localPriceCn('30 chaos'));
+must(appApi.localPriceCn('30 chaos orbs') === '30 混沌石(C)', 'localPriceCn(30 chaos orbs) = ' + appApi.localPriceCn('30 chaos orbs'));
+must(appApi.localPriceCn('5 orb of transmutation') === '5 蜕变石(T)', 'localPriceCn(5 orb of transmutation) = ' + appApi.localPriceCn('5 orb of transmutation'));
+must(appApi.fmtPriceCn(5, 'transmutation') === '5 蜕变石(T)', 'fmtPriceCn(5, transmutation) = ' + appApi.fmtPriceCn(5, 'transmutation'));
+must(appApi.toNum('', 100) === 100, 'toNum(,100) = ' + appApi.toNum('', 100));
+must(appApi.toNum(null, 100) === 100 && appApi.toNum('  ', 100) === 100 && appApi.toNum('50', 100) === 50, 'toNum blank/null fallback failed');
+const ovCode = grab(ov, 'var REGEX_PRESETS = [', 'function renderRegexBuilderHtml');
+const num = function (v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); };
+const rxApi = new Function('num', ovCode + '; return { buildRegexResult: buildRegexResult, REGEX_PRESETS: REGEX_PRESETS, buildMinNumRegex: buildMinNumRegex }; ')(num);
+const ex = [];
+for (let pi = 0; pi < rxApi.REGEX_PRESETS.length; pi++) {
+  const terms = rxApi.REGEX_PRESETS[pi].terms;
+  for (let ti = 0; ti < terms.length; ti++) if (ex.indexOf(terms[ti]) < 0) ex.push(terms[ti]);
+}
+must(rxApi.REGEX_PRESETS.length === 7 && ex.length > 0, 'REGEX_PRESETS count=' + rxApi.REGEX_PRESETS.length);
+const res = rxApi.buildRegexResult({ base: '引路石', tier: '15', quant: '50', ilvl: '82', exclude: ex });
+must(res.length <= 250 && res.text.length <= 250, 'regex result exceeds 250: ' + res.length);
+const m = res.text.match(/""![^""]+""/);
+must(m && m[0].length > 2, 'regex result missing non-empty !exclusion token: ' + res.text);
+must(res.excludeCount > 0, 'excludeCount must be > 0');
+must(res.text.indexOf('(?!') < 0, 'regex result must not contain negative lookahead');
+const tierOnly = rxApi.buildRegexResult({ tier: '15' }).text;
+must(tierOnly.length > 0 && res.text.indexOf(tierOnly) >= 0, 'tier token must be kept inside full regex result: ' + tierOnly);
+const tierRe = new RegExp(tierOnly);
+must(tierRe.test('Waystone Tier: 15'), 'tier regex must match Waystone Tier: 15 -> ' + tierOnly);
+must(tierRe.test('引路石阶级: 15'), 'tier regex must match 引路石阶级: 15 -> ' + tierOnly);
+must(tierRe.test('換界石階級: 15'), 'tier regex must match 換界石階級: 15 -> ' + tierOnly);
+must(!tierRe.test('Waystone Tier: 14') && !tierRe.test('Waystone Tier: 9'), 'tier regex must not match 14/9 -> ' + tierOnly);
+console.log('NODE_OK len=' + res.length + ' excl=' + m[0].substring(0, 24) + ' excludeCount=' + res.excludeCount + ' omitted=' + res.omitted.length);
+";
+                string nodeOut, nodeErr;
+                int nodeRc = RunNodeScript(repoRoot, nodeScript, out nodeOut, out nodeErr);
+                Assert(nodeRc == 0 && nodeOut.IndexOf("NODE_OK", StringComparison.Ordinal) >= 0,
+                    "Node gate failed (rc=" + nodeRc + "): out=" + nodeOut.Trim() + " err=" + nodeErr.Trim());
+
+                // G. Program.cs 静态门禁（P1-6 / P1-7 / P2-3 / P1-4）：锁内 CTS 释放、任务代际校验、独立成交计数、商人页玩家名
+                string progSrc35 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                Assert(progSrc35.IndexOf("DisposeCtsDelayedAsync") < 0, "Program.cs must not contain async-void DisposeCtsDelayedAsync");
+                Assert(progSrc35.IndexOf("private readonly object _priceCheckCtsLock = new object();", StringComparison.Ordinal) >= 0 &&
+                       progSrc35.IndexOf("private void DisposePriceCheckCts(CancellationTokenSource cts)", StringComparison.Ordinal) >= 0 &&
+                       progSrc35.IndexOf("if (ReferenceEquals(_priceCheckCts, cts)) _priceCheckCts = null;", StringComparison.Ordinal) >= 0,
+                    "Program.cs CTS dispose must be lock-guarded (P1-7)");
+                Assert(progSrc35.IndexOf("EnsureDictTaskLocked()") >= 0 && progSrc35.IndexOf("EnsureMarketTaskLocked()") >= 0 &&
+                       progSrc35.IndexOf("if (ReferenceEquals(_dictTask, t)) _dict = d;", StringComparison.Ordinal) >= 0 &&
+                       progSrc35.IndexOf("if (ReferenceEquals(_marketTask, t)) _market = m;", StringComparison.Ordinal) >= 0,
+                    "Program.cs dict/market task reuse must use lock + ReferenceEquals generation checks (P1-6)");
+                Assert(progSrc35.IndexOf("_totalCompletedTradeCount++;") >= 0 && progSrc35.IndexOf("completedCount = _totalCompletedTradeCount;", StringComparison.Ordinal) >= 0,
+                    "Program.cs trade_count must use independent _totalCompletedTradeCount snapshot (P2-3)");
+                Assert(progSrc35.IndexOf("? ev.PlayerName.Trim() : \"商人页\"", StringComparison.Ordinal) >= 0,
+                    "RecordMerchantTrade must prefer ev.PlayerName else 商人页 (P1-4)");
+
+                Console.WriteLine("       -> Relax L2 no-pseudo(Unique/Normal), frontend ov drop idx, fast-cache v3 rebuild, EN prices+150E ledger, overlay_pos_saved=false, CloneWithInvert(false), Program.cs lock/CTS gates, node=" + nodeOut.Trim());
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;
+        }
+
+        // ===== helpers for Review Fix v2 tests =====
+        private static int RunNodeScript(string repoRoot, string jsCode, out string stdout, out string stderr)
+        {
+            stdout = ""; stderr = "";
+            string jsPath = Path.Combine(Path.GetTempPath(), "poe2_node_gate_" + Guid.NewGuid().ToString("N") + ".js");
+            try
+            {
+                File.WriteAllText(jsPath, jsCode, new UTF8Encoding(false));
+                string[] exes = new string[] { "node", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe") };
+                for (int i = 0; i < exes.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(exes[i]) || (i == 1 && !File.Exists(exes[i]))) continue;
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo();
+                        psi.FileName = exes[i];
+                        psi.Arguments = "\"" + jsPath + "\" \"" + repoRoot + "\"";
+                        psi.UseShellExecute = false;
+                        psi.CreateNoWindow = true;
+                        psi.RedirectStandardOutput = true;
+                        psi.RedirectStandardError = true;
+                        psi.StandardOutputEncoding = Encoding.UTF8;
+                        psi.StandardErrorEncoding = Encoding.UTF8;
+                        using (Process p = Process.Start(psi))
+                        {
+                            Task<string> errTask = p.StandardError.ReadToEndAsync();
+                            stdout = p.StandardOutput.ReadToEnd();
+                            stderr = errTask.Result;
+                            if (!p.WaitForExit(30000))
+                            {
+                                try { p.Kill(); } catch { }
+                                stderr = stderr + " [node timeout]";
+                                return -1;
+                            }
+                            return p.ExitCode;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        if (i == exes.Length - 1) { stderr = ex.Message; return -2; }
+                    }
+                }
+                return -2;
+            }
+            finally { try { File.Delete(jsPath); } catch { } }
+        }
+
+        private static Dictionary<string, object> QueryOf(Dictionary<string, object> root)
+        {
+            return root != null && root.ContainsKey("query") ? root["query"] as Dictionary<string, object> : null;
+        }
+
+        private static Dictionary<string, object> DictAt(Dictionary<string, object> root, string key)
+        {
+            if (root == null || !root.ContainsKey(key)) return null;
+            return root[key] as Dictionary<string, object>;
+        }
+
+        private static string DictStr(Dictionary<string, object> d, string key)
+        {
+            if (d == null || !d.ContainsKey(key) || d[key] == null) return "";
+            return d[key].ToString();
+        }
+
+        private static List<Dictionary<string, object>> StatFiltersOf(Dictionary<string, object> root)
+        {
+            List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
+            Dictionary<string, object> q = QueryOf(root);
+            if (q == null || !q.ContainsKey("stats") || q["stats"] == null) return list;
+            object[] groups = q["stats"] as object[];
+            if (groups == null) return list;
+            for (int g = 0; g < groups.Length; g++)
+            {
+                Dictionary<string, object> gd = groups[g] as Dictionary<string, object>;
+                if (gd == null || !gd.ContainsKey("filters")) continue;
+                List<Dictionary<string, object>> fs = gd["filters"] as List<Dictionary<string, object>>;
+                if (fs == null) continue;
+                for (int i = 0; i < fs.Count; i++) if (fs[i] != null) list.Add(fs[i]);
+            }
+            return list;
+        }
+
+        private static double StatIdValueMin(List<Dictionary<string, object>> filters, string id)
+        {
+            for (int i = 0; i < filters.Count; i++)
+            {
+                Dictionary<string, object> f = filters[i];
+                if (f == null || !f.ContainsKey("id") || f["id"] == null || f["id"].ToString() != id) continue;
+                Dictionary<string, object> v = f.ContainsKey("value") ? f["value"] as Dictionary<string, object> : null;
+                if (v != null && v.ContainsKey("min") && v["min"] != null) return Convert.ToDouble(v["min"], CultureInfo.InvariantCulture);
+            }
+            return double.NaN;
+        }
+
+        private static bool StatIdValueMinPresent(List<Dictionary<string, object>> filters, string id)
+        {
+            for (int i = 0; i < filters.Count; i++)
+            {
+                Dictionary<string, object> f = filters[i];
+                if (f != null && f.ContainsKey("id") && f["id"] != null && f["id"].ToString() == id) return true;
+            }
+            return false;
+        }
+
+        private static bool HasFilterKey(Dictionary<string, object> root, string filterSection)
+        {
+            Dictionary<string, object> q = QueryOf(root);
+            Dictionary<string, object> filters = DictAt(q, "filters");
+            return filters != null && filters.ContainsKey(filterSection);
+        }
+
+        private static Dictionary<string, object> FilterObjOf(Dictionary<string, object> root, string filterSection, string key)
+        {
+            Dictionary<string, object> q = QueryOf(root);
+            Dictionary<string, object> filters = DictAt(q, "filters");
+            Dictionary<string, object> wrap = DictAt(filters, filterSection);
+            Dictionary<string, object> inner = DictAt(wrap, "filters");
+            return DictAt(inner, key);
+        }
+
+        private static double FilterMinOf(Dictionary<string, object> root, string filterSection, string key)
+        {
+            Dictionary<string, object> obj = FilterObjOf(root, filterSection, key);
+            if (obj == null || !obj.ContainsKey("min") || obj["min"] == null) return double.NaN;
+            return Convert.ToDouble(obj["min"], CultureInfo.InvariantCulture);
+        }
+
+        private static string ModsDbg(ParsedItem p)
+        {
+            if (p == null || p.Mods == null) return "(null)";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < p.Mods.Count; i++)
+                sb.Append("[" + p.Mods[i].Category + "|" + p.Mods[i].TradeStatId + "|" + p.Mods[i].CleanText + "]");
+            return sb.ToString();
         }
 
         private static void VerifyExpectations(string tag, ParsedItem p, Dictionary<string, object> exp)

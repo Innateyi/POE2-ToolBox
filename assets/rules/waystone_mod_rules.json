@@ -1,0 +1,262 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-20",
+  "description": "POE2 引路石 / 先驱石板危险词缀预警规则（红=必躲 / 黄=谨慎 / 绿=高收益）。用户可在 %LocalAppData%/POE2-ToolBox/waystone_mod_rules.json 放置同名结构文件覆盖内置规则。",
+  "override_file": "waystone_mod_rules.json",
+  "severity_levels": {
+    "red": { "label": "危险", "banner": "危险", "action": "建议直接扔掉或重铸（避免暴毙/效率暴跌）", "color": "rgb(239,68,68)" },
+    "yellow": { "label": "谨慎", "banner": "谨慎", "action": "量力而行，视 Build 抗性与回复决定是否挑战", "color": "rgb(250,204,21)" },
+    "green": { "label": "安全高收益", "banner": "安全", "action": "优质词缀，值得刷完并配合过滤器高亮掉落", "color": "rgb(34,197,94)" }
+  },
+  "summary_fields": [
+    {
+      "key": "quantity",
+      "label": "物品数量",
+      "patterns": ["物品数量", "掉落数量", "Item Quantity", "Quantity of Items found"]
+    },
+    {
+      "key": "rarity",
+      "label": "物品稀有度",
+      "patterns": ["物品稀有度", "掉落稀有度", "Item Rarity", "Rarity of Items found"]
+    },
+    {
+      "key": "waystone_drop_chance",
+      "label": "引路石掉率",
+      "patterns": ["引路石掉率", "引路石掉落", "Waystone Drop Chance", "Waystones found"]
+    },
+    {
+      "key": "pack_size",
+      "label": "怪群规模",
+      "patterns": ["怪群规模", "怪物群", "Pack Size", "Monster Pack Size"]
+    }
+  ],
+  "rules": [
+    {
+      "id": "elemental_reflect",
+      "severity": "red",
+      "label": "元素反射",
+      "reason": "元素伤害反弹，元素流派瞬间自爆",
+      "patterns": ["元素反射", "承受元素伤害反射", "Elemental Reflect", "reflect Elemental Damage", "Monsters reflect Elemental"]
+    },
+    {
+      "id": "physical_reflect",
+      "severity": "red",
+      "label": "物理反射",
+      "reason": "物理伤害反弹，近战/物理弓瞬秒",
+      "patterns": ["物理反射", "承受物理伤害反射", "Physical Reflect", "reflect Physical Damage", "Monsters reflect Physical"]
+    },
+    {
+      "id": "max_res_down",
+      "severity": "red",
+      "label": "最大抗性降低",
+      "reason": "最大抗性下降导致元素一击线崩盘",
+      "patterns": ["最大抗性降低", "最大抗性", "to maximum Resistances", "maximum all Resistances", "Maximum Elemental Resistances"]
+    },
+    {
+      "id": "temporal_chains",
+      "severity": "red",
+      "label": "时空锁链",
+      "reason": "行动与技能速度大幅降低，手感极差且易暴毙",
+      "patterns": ["时空锁链", "Temporal Chains", "cursed with Temporal Chains", "受到时空锁链"]
+    },
+    {
+      "id": "no_recovery",
+      "severity": "red",
+      "label": "无法回复",
+      "reason": "生命/魔力/能量护盾无法自然回复",
+      "patterns": ["无法回复", "不能回复", "cannot Recover", "Players cannot Recover", "no Life Regeneration", "无法自然回复"]
+    },
+    {
+      "id": "reduced_recovery",
+      "severity": "red",
+      "label": "回复大幅降低",
+      "reason": "回复速度被大幅削减，续航断裂",
+      "patterns": ["回复速度降低", "回复速率降低", "reduced Recovery Rate", "reduced Life, Mana and Energy Shield Recovery"]
+    },
+    {
+      "id": "monster_penetration",
+      "severity": "red",
+      "label": "怪物穿透抗性",
+      "reason": "怪物穿透元素抗性，等效最大抗性大幅下降",
+      "patterns": ["怪物穿透", "Penetrate", "Monsters Penetrate", "穿透元素抗性"]
+    },
+    {
+      "id": "monster_crit",
+      "severity": "red",
+      "label": "怪物暴击/爆伤",
+      "reason": "怪物暴击几率或暴击伤害加成，易被暴击秒杀",
+      "patterns": ["怪物暴击率提高", "怪物暴击伤害", "Monsters have increased Critical", "increased Critical Damage", "Monsters have Crit"]
+    },
+    {
+      "id": "burning_ground",
+      "severity": "red",
+      "label": "燃烧地面",
+      "reason": "持续火焰地面伤害，站桩即死",
+      "patterns": ["燃烧地面", "Burning Ground"]
+    },
+    {
+      "id": "chilling_ground",
+      "severity": "red",
+      "label": "冰缓地面",
+      "reason": "冰缓地面使行动速度骤降",
+      "patterns": ["冰缓地面", "Chilling Ground"]
+    },
+    {
+      "id": "shocking_ground",
+      "severity": "red",
+      "label": "感电地面",
+      "reason": "感电地面承受额外伤害",
+      "patterns": ["感电地面", "Shocking Ground"]
+    },
+    {
+      "id": "extra_chaos_damage",
+      "severity": "red",
+      "label": "怪物额外混沌伤害",
+      "reason": "怪物附加额外混沌伤害，穿透能量护盾",
+      "patterns": ["额外伤害，作为混沌伤害", "as extra Chaos Damage", "Gain extra Chaos", "额外混沌伤害"]
+    },
+    {
+      "id": "monster_projectiles",
+      "severity": "red",
+      "label": "怪物额外投射物",
+      "reason": "怪物发射额外投射物，弹幕覆盖极难躲避",
+      "patterns": ["怪物发射额外", "additional Projectiles", "Monsters fire", "额外投射物"]
+    },
+    {
+      "id": "reduced_vision",
+      "severity": "yellow",
+      "label": "视野降低",
+      "reason": "视野缩小，容易踩地板技能",
+      "patterns": ["视野降低", "reduced Visibility", "less Visibility", "monsters are harder to see"]
+    },
+    {
+      "id": "monster_speed",
+      "severity": "yellow",
+      "label": "怪物速度提高",
+      "reason": "怪物攻击/移动/施法速度提高",
+      "patterns": ["怪物移动速度提高", "怪物攻击速度提高", "怪物施法速度提高", "Monsters have increased Attack Speed", "increased Monster Speed", "怪物速度提高"]
+    },
+    {
+      "id": "monster_extra_life",
+      "severity": "yellow",
+      "label": "怪物生命提高",
+      "reason": "怪物生命提高，清图变慢",
+      "patterns": ["怪物生命提高", "怪物最大生命提高", "Monsters have increased Life", "increased Monster Life", "额外生命"]
+    },
+    {
+      "id": "rare_extra_modifiers",
+      "severity": "yellow",
+      "label": "稀有怪额外词缀",
+      "reason": "稀有怪物附加额外随机词缀",
+      "patterns": ["稀有怪物额外", "稀有怪物拥有额外", "Rare Monsters have", "additional Rare Modifier", "额外词缀"]
+    },
+    {
+      "id": "monster_extra_elemental_damage",
+      "severity": "yellow",
+      "label": "怪物附加元素伤害",
+      "reason": "怪物攻击附加火焰/冰霜/闪电伤害",
+      "patterns": ["获得额外火焰伤害", "获得额外冰霜伤害", "获得额外闪电伤害", "Gain extra Fire Damage", "Gain extra Cold Damage", "Gain extra Lightning Damage", "造成额外元素伤害"]
+    },
+    {
+      "id": "monster_accuracy_evasion",
+      "severity": "yellow",
+      "label": "怪物命中/闪避/护甲提高",
+      "reason": "怪物命中、闪避或护甲提高，降低输出命中率",
+      "patterns": ["怪物命中", "怪物闪避", "怪物护甲", "Monsters have increased Accuracy", "increased Evasion", "Monsters have increased Armour"]
+    },
+    {
+      "id": "reduced_flask_charges",
+      "severity": "yellow",
+      "label": "药剂充能降低",
+      "reason": "药剂充能获取降低，续航压力增大",
+      "patterns": ["药剂充能", "Flask Charges", "reduced Flask Charges", "less Flask Charges gained"]
+    },
+    {
+      "id": "reduced_cooldown_recovery",
+      "severity": "yellow",
+      "label": "冷却回复降低",
+      "reason": "技能冷却回复速度降低",
+      "patterns": ["冷却回复", "Cooldown Recovery", "reduced Cooldown Recovery Rate"]
+    },
+    {
+      "id": "monster_ailment",
+      "severity": "yellow",
+      "label": "怪物异常状态增强",
+      "reason": "怪物施加的异常状态更强/更持久",
+      "patterns": ["异常状态强度", "Ailment", "增加异常状态", "increased Ailment"]
+    },
+    {
+      "id": "monster_ailment_resistance",
+      "severity": "yellow",
+      "label": "怪物异常抗性提高",
+      "reason": "怪物元素异常/诅咒效果等抗性提高",
+      "patterns": ["怪物异常状态抗性", "Monster Ailment", "Ailment Threshold"]
+    },
+    {
+      "id": "item_quantity",
+      "severity": "green",
+      "label": "物品数量提高",
+      "reason": "掉落数量提高，直接提升收益",
+      "patterns": ["物品数量", "掉落数量提高", "increased Quantity of Items", "Item Quantity"]
+    },
+    {
+      "id": "item_rarity",
+      "severity": "green",
+      "label": "物品稀有度提高",
+      "reason": "掉落稀有度提高，更多暗金/稀有装备",
+      "patterns": ["物品稀有度", "掉落稀有度提高", "increased Rarity of Items", "Item Rarity"]
+    },
+    {
+      "id": "waystone_drop_chance",
+      "severity": "green",
+      "label": "引路石掉率提高",
+      "reason": "引路石产出提高，持续刷图正循环",
+      "patterns": ["引路石掉率", "引路石掉落", "Waystone Drop Chance", "increased Waystones found"]
+    },
+    {
+      "id": "pack_size",
+      "severity": "green",
+      "label": "怪群规模提高",
+      "reason": "怪物数量增多，掉落密度与经验大幅提升",
+      "patterns": ["怪群规模", "怪物群规模", "Pack Size", "increased Pack Size"]
+    },
+    {
+      "id": "extra_rare_monsters",
+      "severity": "green",
+      "label": "额外稀有怪物",
+      "reason": "更多稀有怪，掉落显著提升",
+      "patterns": ["额外稀有怪物", "additional Rare Monsters", "contain additional Rare"]
+    },
+    {
+      "id": "extra_magic_monsters",
+      "severity": "green",
+      "label": "额外魔法怪物",
+      "reason": "更多魔法怪，掉落密度提升",
+      "patterns": ["额外魔法怪物", "additional Magic Monsters", "contain additional Magic"]
+    },
+    {
+      "id": "extra_content",
+      "severity": "green",
+      "label": "额外刷图内容",
+      "reason": "区域包含额外裂隙/精华/神庙/军团/迷雾等机制",
+      "patterns": ["区域包含", "额外裂隙", "额外精华", "额外神庙", "Breach", "Essence", "Delirium", "Ritual", "Expedition"]
+    },
+    {
+      "id": "increased_currency",
+      "severity": "green",
+      "label": "通货掉落提高",
+      "reason": "通货产出提升",
+      "patterns": ["通货掉落", "Currency", "increased Currency"]
+    }
+  ],
+  "regex_builder": {
+    "max_length": 250,
+    "red_patterns": [
+      "元素反射", "物理反射", "最大抗性", "时空锁链", "无法回复", "回复速度降低",
+      "穿透", "暴击", "燃烧地面", "冰缓地面", "感电地面", "混沌伤害", "额外投射物"
+    ],
+    "yellow_patterns": ["视野降低", "怪物速度", "怪物生命", "额外词缀", "药剂充能", "冷却回复"],
+    "green_patterns": ["物品数量", "物品稀有度", "引路石掉率", "怪群规模", "额外稀有怪物", "额外魔法怪物"],
+    "example": "\"!元素反射|!物理反射|!最大抗性|!时空锁链|!无法回复|物品数量|怪群规模|引路石掉率|额外稀有\""
+  }
+}

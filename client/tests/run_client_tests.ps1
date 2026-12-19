@@ -18,8 +18,11 @@ $Sources = @(
     (Join-Path $SrcDir 'CliBridge.cs'),
     (Join-Path $SrcDir 'TrilingualDict.cs'),
     (Join-Path $SrcDir 'ItemParser.cs'),
+    (Join-Path $SrcDir 'ModWeightEvaluator.cs'),
+    (Join-Path $SrcDir 'WaystoneRuleEvaluator.cs'),
     (Join-Path $SrcDir 'RateLimiter.cs'),
     (Join-Path $SrcDir 'ClientLogMonitor.cs'),
+    (Join-Path $SrcDir 'StashHighlightForm.cs'),
     (Join-Path $TestDir 'ClientUnitTests.cs')
 )
 

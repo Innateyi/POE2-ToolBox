@@ -1,215 +1,360 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-  <meta charset="utf-8" />
-  <title>POE2 Overlay</title>
-  <style>
-    :root {
-      --bg: rgba(13, 17, 25, 0.95);
-      --bg-soft: rgba(255, 255, 255, 0.045);
-      --line: rgba(232, 180, 90, 0.28);
-      --line-soft: rgba(255, 255, 255, 0.09);
-      --gold: #e8b45a;
-      --gold-bright: #ffd98a;
-      --text: #edf1f8;
-      --muted: #96a0b3;
-      --ok: #3fb950;
-      --warn: #f0b429;
-      --err: #ff6b6b;
-      --normal: #c8cdd6;
-      --magic: #8888ff;
-      --rare: #f0e05a;
-      --unique: #e08a2e;
-      --gem: #4fd6c8;
-      --currency: #e8b45a;
-    }
-    [data-theme="light"] {
-      --bg: rgba(252, 250, 245, 0.97);
-      --bg-soft: rgba(20, 26, 38, 0.04);
-      --line: rgba(154, 103, 0, 0.35);
-      --line-soft: rgba(20, 26, 38, 0.1);
-      --gold: #9a6700;
-      --gold-bright: #7a5100;
-      --text: #1b2330;
-      --muted: #5b6475;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0; background: transparent !important; overflow: hidden;
-      font-family: "Sarasa UI SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
-      color: var(--text); font-size: 13px;
-    }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-thumb { background: rgba(232, 180, 90, 0.35); border-radius: 3px; }
-    .panel {
-      margin: 8px; padding: 0; border-radius: 14px; overflow: hidden;
-      background: var(--bg);
-      border: 1px solid var(--line);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      height: calc(100vh - 16px); display: flex; flex-direction: column;
-    }
-    .titlebar {
-      display: flex; align-items: center; gap: 7px; padding: 8px 10px;
-      background: linear-gradient(180deg, rgba(232, 180, 90, 0.16), rgba(232, 180, 90, 0.03));
-      border-bottom: 1px solid var(--line); cursor: move; user-select: none; flex: 0 0 auto;
-    }
-    .brand-logo { width: 20px; height: 20px; border-radius: 5px; }
-    .brand-title { font-weight: 700; color: var(--gold-bright); font-size: 13px; letter-spacing: .4px; }
-    .spacer { flex: 1; }
-    .league-chip {
-      font-size: 11px; padding: 2px 7px; border-radius: 999px; color: var(--gold);
-      background: rgba(232, 180, 90, 0.12); border: 1px solid var(--line); max-width: 150px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .icon-btn {
-      width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
-      border-radius: 7px; border: 1px solid var(--line-soft); background: var(--bg-soft);
-      color: var(--text); cursor: pointer; padding: 0;
-    }
-    .icon-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-    .icon-btn.active { background: rgba(232, 180, 90, 0.25); border-color: var(--gold); color: var(--gold-bright); }
-    .icon-btn img { width: 15px; height: 15px; display: block; }
-    .scroll { padding: 12px 14px 14px; overflow-y: auto; flex: 1 1 auto; }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POE2 全能助手 - 悬浮窗</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ov-bg: rgba(11, 14, 21, 0.94);
+    --bg-soft: rgba(255, 255, 255, 0.045);
+    --line-soft: rgba(255, 255, 255, 0.10);
+    --line: rgba(255, 255, 255, 0.20);
+    --text: #f3f1ec;
+    --muted: #a8b2c7;
+    --gold: #e8b04a;
+    --gold-bright: #ffd782;
+    --ok: #5fe08b;
+    --warn: #ffbe4d;
+    --danger: #ff6b6b;
+    --blue: #6fb0ff;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --ov-bg: rgba(246, 242, 233, 0.96);
+    --bg-soft: rgba(20, 24, 34, 0.05);
+    --line-soft: rgba(20, 24, 34, 0.14);
+    --line: rgba(20, 24, 34, 0.26);
+    --text: #171b24;
+    --muted: #55607a;
+    --gold: #9a6b12;
+    --gold-bright: #7c520a;
+    --ok: #0f7a3a;
+    --warn: #8a5a00;
+    --danger: #b32020;
+    --blue: #1a56a8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 13px; color: var(--text); }
+  .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--ov-bg); border: 1px solid rgba(232, 176, 74, 0.42); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
+  .titlebar { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 10px; background: linear-gradient(180deg, rgba(34, 44, 70, 0.96), rgba(17, 22, 36, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
+  html[data-theme="light"] .titlebar { background: linear-gradient(180deg, #efe7d6, #e6dcc6); }
+  .brand-logo { width: 18px; height: 18px; flex: 0 0 auto; }
+  .brand-title { font-weight: 800; color: var(--gold-bright); font-size: 13px; letter-spacing: .5px; white-space: nowrap; }
+  .spacer { flex: 1 1 auto; min-width: 4px; }
+  .league-chip { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(232, 176, 74, 0.45); color: var(--gold-bright); background: rgba(232, 176, 74, 0.10); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tb-btn { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 11px; cursor: pointer; white-space: nowrap; }
+  html[data-theme="light"] .tb-btn { background: rgba(0, 0, 0, 0.04); }
+  .tb-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .tb-btn.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(232, 176, 74, 0.16); }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); cursor: pointer; font-size: 13px; line-height: 1; }
+  .icon-btn img { width: 14px; height: 14px; display: block; }
+  .icon-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .icon-btn.active { border-color: var(--gold); background: rgba(232, 176, 74, 0.2); }
+  .scroll { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 9px 10px 14px; }
+  .icon-btn, .tb-btn { display: inline-flex; align-items: center; justify-content: center; }
+  button:focus-visible, select:focus-visible, input:focus-visible, .pill:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+  .cs-row.star-row .banner-chip.core { box-shadow: 0 0 0 1px var(--gold); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+  .scroll::-webkit-scrollbar { width: 7px; }
+  .scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
 
-    /* rarity banner */
-    .rarity-banner {
-      position: relative; display: flex; align-items: center; gap: 10px;
-      padding: 10px 12px; margin-bottom: 10px; border-radius: 10px;
-      border: 1px solid var(--line-soft); background: var(--bg-soft);
-    }
-    .rarity-banner::before {
-      content: ""; position: absolute; inset: 0; border-radius: 10px; pointer-events: none;
-      background: linear-gradient(90deg, var(--rar-color, #c8cdd6) 0%, transparent 72%); opacity: 0.22;
-    }
-    .rarity-banner.rar-normal { --rar-color: var(--normal); border-color: rgba(200, 205, 214, 0.45); }
-    .rarity-banner.rar-magic { --rar-color: var(--magic); border-color: rgba(136, 136, 255, 0.55); }
-    .rarity-banner.rar-rare { --rar-color: var(--rare); border-color: rgba(240, 224, 90, 0.55); }
-    .rarity-banner.rar-unique { --rar-color: var(--unique); border-color: rgba(224, 138, 46, 0.65); }
-    .rarity-banner.rar-gem { --rar-color: var(--gem); border-color: rgba(79, 214, 200, 0.55); }
-    .rarity-banner.rar-currency { --rar-color: var(--currency); border-color: rgba(232, 180, 90, 0.65); }
-    .rarity-icon { width: 30px; height: 30px; flex: 0 0 auto; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
-    .rarity-text { min-width: 0; position: relative; z-index: 1; }
-    .rarity-name { font-size: 15px; font-weight: 800; color: var(--rar-color, var(--text)); line-height: 1.2; word-break: break-word; }
-    .rarity-sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
-    .rarity-tag {
-      position: absolute; right: 10px; top: 8px; font-size: 10px; font-weight: 800; letter-spacing: 1px;
-      padding: 2px 7px; border-radius: 999px; color: #111; background: var(--rar-color, #c8cdd6);
-    }
+  /* resize handles */
+  .rz-edge { position: absolute; z-index: 30; }
+  #rzRight { top: 34px; right: 0; bottom: 14px; width: 6px; cursor: ew-resize; }
+  #rzBottom { left: 14px; right: 14px; bottom: 0; height: 6px; cursor: ns-resize; }
+  #rzCorner { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
+  #rzCorner::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid rgba(232, 176, 74, 0.75); border-bottom: 2px solid rgba(232, 176, 74, 0.75); border-radius: 0 0 2px 0; }
 
-    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-    .stat-cell { padding: 6px 8px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
-    .stat-cell .k { font-size: 10px; color: var(--muted); }
-    .stat-cell .v { font-size: 13px; font-weight: 700; margin-top: 1px; }
+  .rarity-banner { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-soft); margin-bottom: 8px; background: var(--bg-soft); }
+  .rarity-banner.rar-normal { border-color: #9aa1ad; }
+  .rarity-banner.rar-magic { border-color: #6d8dff; background: rgba(109, 141, 255, 0.12); }
+  .rarity-banner.rar-rare { border-color: #ffd24a; background: rgba(255, 210, 74, 0.10); }
+  .rarity-banner.rar-unique { border-color: #f08a3c; background: rgba(240, 138, 60, 0.12); }
+  .rarity-banner.rar-currency { border-color: #d9c58f; background: rgba(217, 197, 143, 0.10); }
+  .rarity-banner.rar-gem { border-color: #4fd1c5; background: rgba(79, 209, 197, 0.10); }
+  .rarity-icon { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+  .rarity-text { flex: 1 1 auto; min-width: 0; }
+  .rarity-name { font-size: 16px; font-weight: 800; color: var(--gold-bright); line-height: 1.25; word-break: break-word; }
+  .rarity-banner.rar-rare .rarity-name { color: #ffe07a; }
+  .rarity-banner.rar-unique .rarity-name { color: #ffad5c; }
+  .rarity-banner.rar-magic .rarity-name { color: #9fb6ff; }
+  .rarity-sub { font-size: 11px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rarity-tag { flex: 0 0 auto; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 
-    .price-hero {
-      display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px;
-      background: linear-gradient(90deg, rgba(63, 185, 80, 0.16), rgba(63, 185, 80, 0.02));
-      border: 1px solid rgba(63, 185, 80, 0.35); margin-bottom: 8px;
-    }
-    .price-hero .big { font-size: 20px; font-weight: 800; color: var(--ok); }
-    .price-hero .src { font-size: 11px; color: var(--muted); }
-    .warn-box { padding: 7px 10px; border-radius: 8px; font-size: 12px; color: var(--warn);
-      background: rgba(240, 180, 41, 0.1); border: 1px solid rgba(240, 180, 41, 0.35); margin-bottom: 8px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+  .stat-cell { padding: 5px 7px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); min-width: 0; }
+  .stat-cell .k { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-cell .v { font-size: 13px; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .section-title { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: .8px; margin: 10px 0 6px; display: flex; align-items: center; gap: 6px; }
-    .section-title .bar { width: 3px; height: 12px; border-radius: 2px; background: var(--gold); display: inline-block; }
+  .banner-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; }
+  .banner-chip.core { color: #ffd782; border-color: rgba(255, 215, 130, 0.55); background: rgba(255, 215, 130, 0.10); }
+  .banner-chip.t1 { color: #ff9e5c; border-color: rgba(255, 158, 92, 0.55); background: rgba(255, 158, 92, 0.10); }
+  .banner-chip.normal { color: var(--muted); }
+  .banner-chip.low { color: #7f8aa3; border-color: rgba(127, 138, 163, 0.35); opacity: .85; }
+  .grade-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(232, 176, 74, 0.45); background: rgba(232, 176, 74, 0.10); color: var(--gold-bright); font-size: 11px; font-weight: 700; margin-bottom: 8px; }
 
-    /* price distribution */
-    .hist { display: flex; align-items: flex-end; gap: 5px; height: 78px; padding: 6px 8px 0; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
-    .hist .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
-    .hist .n { font-size: 10px; color: var(--muted); }
-    .hist .bar { width: 100%; max-width: 34px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); min-height: 2px; opacity: .9; }
-    .hist .col.hot .bar { background: linear-gradient(180deg, #8ff0a0, var(--ok)); }
-    .hist-labels { display: flex; gap: 5px; padding: 3px 8px 0; }
-    .hist-labels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); }
-    .hist-summary { font-size: 11px; color: var(--muted); margin-top: 5px; }
+  /* waystone danger */
+  .danger-banner { padding: 7px 10px; border-radius: 10px; margin-bottom: 8px; border: 1px solid; }
+  .danger-banner.danger { border-color: rgba(255, 107, 107, 0.65); background: rgba(255, 107, 107, 0.14); color: #ffb3b3; }
+  .danger-banner.warn { border-color: rgba(255, 190, 77, 0.6); background: rgba(255, 190, 77, 0.12); color: #ffe0a8; }
+  .danger-banner.safe { border-color: rgba(95, 224, 139, 0.55); background: rgba(95, 224, 139, 0.10); color: #b9f5cf; }
+  .danger-banner .db-title { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; }
+  .danger-banner .db-advice { font-size: 11px; opacity: .92; margin-top: 2px; line-height: 1.45; }
+  .danger-banner .db-mods { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .wtag { font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid transparent; }
+  .wtag.red { color: #ff9c9c; background: rgba(255, 107, 107, 0.16); border-color: rgba(255, 107, 107, 0.45); }
+  .wtag.yellow { color: #ffd98f; background: rgba(255, 190, 77, 0.14); border-color: rgba(255, 190, 77, 0.42); }
+  .wtag.green { color: #9df0bd; background: rgba(95, 224, 139, 0.14); border-color: rgba(95, 224, 139, 0.42); }
+  .ws-summary { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .ws-summary .cell { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line-soft); }
+  html[data-theme="light"] .ws-summary .cell { background: rgba(0, 0, 0, 0.05); }
+  .ws-summary .cell b { color: var(--gold-bright); }
 
-    /* mods */
-    .mod-chip {
-      border: 1px solid var(--line-soft); border-radius: 9px; padding: 6px 8px; margin-bottom: 5px;
-      background: var(--bg-soft); transition: border-color .12s;
-    }
-    .mod-chip:hover { border-color: var(--line); }
-    .mod-chip.disabled { opacity: .5; }
-    .mod-top { display: flex; align-items: center; gap: 6px; }
-    .mod-top .txt { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; word-break: break-word; }
-    .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 800; margin-right: 4px; vertical-align: 1px; }
-    .tier-1 { background: #ffd24a; color: #3a2600; }
-    .tier-2 { background: #e0702a; color: #2a1000; }
-    .tier-3 { background: #7aa7ff; color: #071a3a; }
-    .tier-n { background: rgba(255,255,255,0.14); color: var(--muted); }
-    .num-in { width: 50px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: inherit; font-size: 11px; text-align: center; }
-    [data-theme="light"] .num-in { background: rgba(0,0,0,0.05); }
-    .rollbar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
-    .rollbar .track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); position: relative; overflow: visible; }
-    [data-theme="light"] .rollbar .track { background: rgba(0,0,0,0.12); }
-    .rollbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7aa7ff, #ffd24a 70%, #ff7a45); }
-    .rollbar .knob { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.6); transform: translateX(-1.5px); }
-    .rollbar .pct { font-size: 10px; font-weight: 700; width: 66px; text-align: right; color: var(--gold-bright); }
-    .rollbar .range { font-size: 10px; color: var(--muted); width: 76px; text-align: right; }
+  .relax-bar { padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.42); line-height: 1.45; }
+  .warn-box { padding: 6px 10px; border-radius: 8px; font-size: 12px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.35); margin-bottom: 8px; line-height: 1.45; }
+  .skel { padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: var(--bg-soft); margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+  .skel .bar-s { height: 9px; border-radius: 5px; margin-top: 6px; background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.18), rgba(255,255,255,.06)); background-size: 200% 100%; animation: shim 1.2s infinite linear; }
+  @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
-    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .btn {
-      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer;
-      background: var(--bg-soft); color: inherit; font-size: 12px; line-height: 1.2;
-    }
-    .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-    .btn-accent { background: linear-gradient(180deg, #f3c66c, #d99f3f); color: #1a1408; border-color: #f3c66c; font-weight: 800; }
-    .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
-    .btn-sm { padding: 3px 7px; font-size: 11px; }
+  /* top switch row */
+  .switch-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 11px; cursor: pointer; user-select: none; color: var(--muted); }
+  .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(232, 176, 74, 0.12); }
+  .pill input { width: 12px; height: 12px; margin: 0; accent-color: #e8b04a; }
+  .opt-in { width: 44px; padding: 1px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 11px; text-align: center; }
+  html[data-theme="light"] .opt-in { background: rgba(0, 0, 0, 0.05); }
 
-    .listing { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line-soft); }
-    .listing:last-child { border-bottom: 0; }
-    .listing .who { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .listing .price { font-weight: 800; color: var(--gold-bright); font-size: 13px; }
-    .muted { opacity: .75; font-size: 11px; }
-    .notice-box { padding: 12px; border-radius: 10px; background: rgba(240, 180, 41, 0.1); border: 1px solid rgba(240, 180, 41, 0.4); line-height: 1.5; }
-    .flash { animation: flash .5s ease; }
-    @keyframes flash { from { background: rgba(232,180,90,.3); } to { background: transparent; } }
-  </style>
+  .price-hero { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 10px; background: linear-gradient(90deg, rgba(95, 224, 139, 0.16), rgba(95, 224, 139, 0.02)); border: 1px solid rgba(95, 224, 139, 0.35); margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; font: inherit; color: inherit; }
+  .price-hero:hover { border-color: var(--ok); }
+  .price-hero .big { font-size: 19px; font-weight: 800; color: var(--ok); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .price-hero .src { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .price-hero .hint { font-size: 10px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .price-sub { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .price-sub .slot { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line-soft); color: var(--muted); }
+  .price-sub .slot b { color: var(--gold-bright); }
+
+  .section-title { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: .8px; margin: 10px 0 6px; display: flex; align-items: center; gap: 6px; }
+  .section-title .bar { width: 3px; height: 12px; border-radius: 2px; background: var(--gold); display: inline-block; }
+  .section-title .spacer { flex: 1; }
+  .section-title .mini-btn { font-size: 10px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
+  .section-title .mini-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+
+  /* histogram */
+  .hist { display: flex; align-items: flex-end; gap: 5px; height: 82px; padding: 6px 8px 0; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
+  .hist .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; min-width: 0; }
+  .hist .n { font-size: 10px; color: var(--muted); }
+  .hist .bar { width: 100%; max-width: 34px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); min-height: 2px; opacity: .9; }
+  .hist .col.hot .bar { background: linear-gradient(180deg, #8ff0a0, var(--ok)); }
+  .hist-labels { display: flex; gap: 5px; padding: 3px 8px 0; }
+  .hist-labels span { flex: 1; text-align: center; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-summary { font-size: 11px; color: var(--muted); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .hist-summary b { color: var(--gold-bright); }
+  .hist-summary .copy-val { cursor: pointer; border-bottom: 1px dashed rgba(232,176,74,.5); }
+
+  /* sparkline */
+  .spark-box { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-top: 6px; }
+  .spark-box svg { flex: 0 0 auto; }
+  .spark-box .chg { font-size: 12px; font-weight: 800; }
+  .spark-box .chg.up { color: var(--ok); }
+  .spark-box .chg.down { color: var(--danger); }
+  .spark-box .meta { font-size: 11px; color: var(--muted); }
+
+  /* mods */
+  .mod-chip { border: 1px solid var(--line-soft); border-radius: 9px; padding: 6px 8px; margin-bottom: 5px; background: var(--bg-soft); transition: border-color .12s; }
+  .mod-chip:hover { border-color: var(--line); }
+  .mod-chip.disabled { opacity: .55; }
+  .mod-chip.pseudo { border-left: 3px solid var(--blue); }
+  .mod-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .mod-top .txt { flex: 1 1 120px; min-width: 0; font-size: 12px; line-height: 1.4; word-break: break-word; }
+  .mod-top .txt .en-sub { display: block; font-size: 10px; color: var(--muted); }
+  .mod-inputs { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .mod-inputs label { font-size: 10px; color: var(--muted); }
+  /* P2-6：词缀复选框 + 文案包 <label> 热区，点击整段文字即可勾选/取消 */
+  .mod-top label.mod-head { display: flex; align-items: center; gap: 5px; flex: 1 1 120px; min-width: 0; cursor: pointer; }
+  .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 800; margin-right: 4px; vertical-align: 1px; }
+  .tier-1 { background: #ffd24a; color: #3a2600; }
+  .tier-2 { background: #e0702a; color: #2a1000; }
+  .tier-3 { background: #7aa7ff; color: #071a3a; }
+  .tier-n { background: rgba(255,255,255,0.14); color: var(--muted); }
+  html[data-theme="light"] .tier-n { background: rgba(0,0,0,0.12); }
+  .num-in { width: 48px; padding: 2px 3px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+  html[data-theme="light"] .num-in { background: rgba(0,0,0,0.05); }
+  .num-in:focus { border-color: var(--gold); }
+  .num-in:focus-visible, .cs-in:focus-visible, .opt-in:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
+  /* P1-16：原生 select/option 显式深色背景与文字色（避免 Windows 白底下拉在暗色悬浮窗刺眼） */
+  select, option { background-color: #141a28; color: #f3f1ec; }
+  html[data-theme="light"] select, html[data-theme="light"] option { background-color: #f6f2e9; color: #171b24; }
+  /* P1-16：价格 / DPS / 三防 / Roll% / 倒计时 / 表格列统一等宽数字 */
+  .price-hero .big, .stat-cell .v, .listing .price, .rollbar .pct, .spark-box .chg, .hist-labels span, .hist .n, .ws-summary .cell, .cs-row, .num-in, .opt-in, .big, .countdown { font-variant-numeric: tabular-nums; }
+  .rx-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; min-height: 16px; }
+  .rx-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .rx-count.over { color: var(--warn); font-weight: 700; }
+  .rx-omitted { color: var(--warn); font-size: 10px; }
+  .rollbar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+  .rollbar .track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); position: relative; overflow: visible; }
+  html[data-theme="light"] .rollbar .track { background: rgba(0,0,0,0.12); }
+  .rollbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7aa7ff, #ffd24a 70%, #ff7a45); }
+  .rollbar .knob { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.6); transform: translateX(-1.5px); }
+  .rollbar .pct { font-size: 10px; font-weight: 700; width: 62px; text-align: right; color: var(--gold-bright); }
+  .rollbar .range { font-size: 10px; color: var(--muted); width: 74px; text-align: right; }
+
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer; background: var(--bg-soft); color: var(--text); font-size: 12px; line-height: 1.2; }
+  .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .btn-accent { background: linear-gradient(180deg, #f3c66c, #d99f3f); color: #1a1408; border-color: #f3c66c; font-weight: 800; }
+  .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
+  .btn-sm { padding: 3px 7px; font-size: 11px; }
+
+  .listing { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line-soft); }
+  .listing:last-child { border-bottom: 0; }
+  .listing .who { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .listing .price { font-weight: 800; color: var(--gold-bright); font-size: 13px; display: flex; align-items: center; gap: 4px; }
+  .listing .price img { width: 15px; height: 15px; }
+  .listing .sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .fold-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 999px; background: rgba(111, 176, 255, 0.16); border: 1px solid rgba(111, 176, 255, 0.45); color: var(--blue); margin-left: 4px; cursor: pointer; font-family: inherit; line-height: 1.5; }
+  button.pill, button.cs-tab, button.fold-badge { font-family: inherit; }
+  button.pill { line-height: 1.5; }
+  button.copy-val { background: transparent; border: 0; border-bottom: 1px dashed rgba(232,176,74,.5); color: var(--gold-bright); font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
+  button.hist-link { background: transparent; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .fold-extra { padding: 2px 0 4px 10px; border-left: 2px solid var(--line-soft); margin: 2px 0 4px 4px; }
+  .fold-extra .listing { border-bottom: 0; padding: 2px 0; }
+  .muted { color: var(--muted); font-size: 11px; }
+  .notice-box { padding: 12px; border-radius: 10px; background: rgba(255, 190, 77, 0.1); border: 1px solid rgba(255, 190, 77, 0.4); line-height: 1.5; }
+  .flash { animation: flash .45s ease; }
+  @keyframes flash { from { background: rgba(232,180,90,.28); } to { background: transparent; } }
+
+  /* cheat sheet tabs */
+  .cs-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cs-tab { font-size: 11px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
+  .cs-tab.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(232, 176, 74, 0.14); font-weight: 700; }
+  .cs-panel { display: none; }
+  .cs-panel.on { display: block; }
+  .cs-row { display: flex; align-items: center; gap: 6px; padding: 4px 2px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .cs-row .grow { flex: 1; min-width: 0; word-break: break-word; }
+  .cs-row.done .grow { text-decoration: line-through; color: var(--muted); }
+  .cs-in { width: 100%; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 12px; margin-bottom: 6px; }
+  html[data-theme="light"] .cs-in { background: rgba(0, 0, 0, 0.05); }
+  .cs-in:focus { border-color: var(--gold); }
+  .cs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 6px; }
+  .cs-lab { font-size: 11px; color: var(--muted); margin: 4px 0 2px; }
+  .regex-out { width: 100%; min-height: 52px; padding: 6px; border-radius: 8px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.3); color: var(--gold-bright); font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
+  .chip-check { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-soft); margin: 0 3px 3px 0; cursor: pointer; }
+  .chip-check input { margin: 0; accent-color: #e8b04a; }
+
+  #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #1d2840; border: 1px solid var(--gold); color: var(--gold-bright); padding: 5px 14px; border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity .18s; pointer-events: none; z-index: 50; max-width: 90%; text-align: center; }
+  #toast.show { opacity: 1; }
+</style>
 </head>
 <body>
 <div class="panel" id="rootPanel">
-  <div class="titlebar" id="titlebar" title="按住拖动悬浮窗">
-    <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo.svg" alt="" onerror="this.style.visibility='hidden'" />
+  <div class="titlebar" id="titlebar" title="按住拖动悬浮窗；拖动右/下/右下角可缩放">
+    <img class="brand-logo" width="18" height="18" src="https://icons.poe2helper.local/brand/logo.svg" alt="" onerror="this.style.visibility='hidden'" />
     <span class="brand-title">POE2 全能助手</span>
-    <span class="spacer"></span>
     <span class="league-chip" id="leagueChip" style="display:none;"></span>
-    <button class="icon-btn" data-interactive data-act="reload" title="按当前勾选重新查价">
-      <img src="https://icons.poe2helper.local/ui/refresh.svg" alt="刷新" onerror="this.replaceWith(document.createTextNode('↻'))" />
-    </button>
-    <button class="icon-btn" id="btnPin" data-interactive data-act="pin" title="图钉锁定（禁止自动隐藏）">
-      <img id="pinImg" src="https://icons.poe2helper.local/ui/pin.svg" alt="固定" onerror="this.replaceWith(document.createTextNode('📌'))" />
-    </button>
-    <button class="icon-btn" data-interactive data-act="close" title="关闭 (ESC)">
-      <img src="https://icons.poe2helper.local/ui/close.svg" alt="关闭" onerror="this.replaceWith(document.createTextNode('✕'))" />
-    </button>
+    <span class="spacer"></span>
+    <button class="tb-btn" data-interactive data-act="posmode" id="btnPosMode" title="切换记忆位置 / 跟随鼠标">记忆位置</button>
+    <button class="tb-btn" data-interactive data-act="resetpos" id="btnResetPos" title="复位悬浮窗位置">复位</button>
+    <button class="icon-btn" data-interactive data-act="reload" id="btnReload" title="刷新 / 按当前勾选重新查价" aria-label="重新查价"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <button class="icon-btn" id="btnPin" data-interactive data-act="pin" title="图钉锁定（禁止自动隐藏）" aria-label="图钉锁定" aria-pressed="false"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 5 3.5 3.5-4.5 1.5-1 8-1-8-4.5-1.5L9 8 9 3Z"/></svg></button>
+    <button class="icon-btn" data-interactive data-act="close" title="关闭 (ESC)" aria-label="关闭悬浮窗"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="scroll" id="content"><div class="muted">等待触发…</div></div>
+  <div class="rz-edge" id="rzRight" data-interactive title="拖动缩放宽度"></div>
+  <div class="rz-edge" id="rzBottom" data-interactive title="拖动缩放高度"></div>
+  <div class="rz-edge" id="rzCorner" data-interactive title="拖动缩放窗口"></div>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 (function () {
   "use strict";
   var ICON_BASE = "https://icons.poe2helper.local/";
   var pinned = false;
+  var interactive = false;
+  var hoverInteractive = false;
+  var focusInteractive = false;
   var lastPayload = null;
   var lastMode = "";
+  var lastEnvelope = {};
+  var positionMode = "remember";
+  var lastRates = { divine_exalted: 250, chaos_exalted: 14, ratios: {} };
+  var tradeStatus = "securable";
+  var activeRequestSeq = -1;      // 由 C# 统一单调分配 request_seq，前端不再自增
+  var pendingRequery = false;     // 重新查价已发出、等待新的 request_seq 期间丢弃旧流式结果
+  var panelOpacity = 0.94;
+  var awaitingStreamTrade = false;
+  var requeryTimer = null;
+  var expandedAccounts = {};
+  var foldAccounts = true;
+  var cheatTab = "rewards";
 
-  function send(obj) {
-    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(obj);
-  }
+  function $(id) { return document.getElementById(id); }
+  function send(obj) { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(obj); }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  function svgIcon(kind, size) {
+    var s = size || 14;
+    var paths = {
+      warn: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor"/>',
+      ok: '<path d="M4 12.5 9.5 18 20 6.5"/>',
+      skull: '<path d="M12 3a7 7 0 0 0-7 7c0 2.6 1.4 4.4 3 5.4V19h8v-3.6c1.6-1 3-2.8 3-5.4a7 7 0 0 0-7-7Z"/><circle cx="9.2" cy="10.4" r="1.2" fill="currentColor"/><circle cx="14.8" cy="10.4" r="1.2" fill="currentColor"/>',
+      star: '<path d="m12 3 2.7 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.3 6.5 20.2l1.1-6.2L3 9.6l6.3-.9L12 3Z"/>',
+      refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+      pin: '<path d="M9 3h6l-1 5 3.5 3.5-4.5 1.5-1 8-1-8-4.5-1.5L9 8 9 3Z"/>',
+      close: '<path d="M6 6l12 12M18 6 6 18"/>'
+    };
+    return '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[kind] || "") + '</svg>';
+  }
   function icon(name) { return ICON_BASE + name; }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d || 0); }
+  // 中文化赛季名（未知赛季保留原文）
+  function leagueZh(name) {
+    var raw = String(name || "").trim();
+    var map = {
+      "rise of the abyssal": "深渊崛起",
+      "dawn of the hunt": "猎手黎明",
+      "secrets of the atlas": "异界秘辛",
+      "standard": "标准",
+      "hardcore": "专家"
+    };
+    var k = raw.toLowerCase();
+    if (map[k]) return map[k];
+    if (/^hardcore\s+/i.test(raw)) return "专家·" + leagueZh(raw.replace(/^hardcore\s+/i, ""));
+    if (/^solo self-found\s+/i.test(raw)) return "独行·" + leagueZh(raw.replace(/^solo self-found\s+/i, ""));
+    return raw;
+  }
+  // 中文化物品类别
+  function itemClassZh(name) {
+    var raw = String(name || "").trim();
+    var map = {
+      "body armours": "胸甲", "helmets": "头盔", "gloves": "手套", "boots": "鞋子", "shields": "盾牌",
+      "bucklers": "小圆盾", "quivers": "箭袋", "rings": "戒指", "amulets": "项链", "belts": "腰带",
+      "jewels": "珠宝", "bows": "弓", "crossbows": "弩", "wands": "法杖", "staves": "长杖",
+      "quarterstaves": "长棍", "spears": "长矛", "flails": "连枷", "sceptres": "权杖", "claws": "爪",
+      "daggers": "匕首", "one hand swords": "单手剑", "two hand swords": "双手剑", "one hand axes": "单手斧",
+      "two hand axes": "双手斧", "one hand maces": "单手锤", "two hand maces": "双手锤", "foci": "副手",
+      "waystones": "引路石", "tablets": "石板", "charms": "咒符", "life flasks": "生命药剂",
+      "mana flasks": "魔力药剂", "utility flasks": "功能药剂", "gold": "金币", "currency": "通货",
+      "stackable currency": "通货", "map fragments": "地图碎片", "sanctum relics": "圣所遗物",
+      "talismans": "魔符", "relics": "遗物", "skill gems": "技能宝石", "support gems": "辅助宝石"
+    };
+    return map[raw.toLowerCase()] || raw;
+  }
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove("show"); }, 1700);
+  }
 
   // ---------- interactive state bridge (WM_MOUSEACTIVATE + WS_EX_NOACTIVATE gate) ----------
-  var interactive = false;
-  var hoverInteractive = false;
-  var focusInteractive = false;
   function isEditableInteractive(el) {
     if (!el || !el.closest || !el.closest("[data-interactive]")) return false;
     var tag = el.tagName;
@@ -262,7 +407,7 @@
   // ---------- dragging (host moves window using Cursor.Position; pointer capture prevents stuck drag) ----------
   var dragging = false;
   var dragPointerId = null;
-  var titlebar = document.getElementById("titlebar");
+  var titlebar = $("titlebar");
   function endDrag() {
     if (!dragging) return;
     dragging = false;
@@ -274,7 +419,7 @@
   }
   titlebar.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
-    if (e.target && e.target.closest && e.target.closest("[data-interactive]")) return;
+    if (e.target && e.target.closest && e.target.closest("button,[data-interactive]")) return;
     dragging = true;
     dragPointerId = e.pointerId;
     if (titlebar.setPointerCapture) {
@@ -283,31 +428,97 @@
     send({ action: "overlay_drag_start" });
     e.preventDefault();
   });
-  titlebar.addEventListener("pointermove", function () {
-    if (dragging) send({ action: "overlay_drag_move" });
-  });
+  titlebar.addEventListener("pointermove", function () { if (dragging) send({ action: "overlay_drag_move" }); });
   titlebar.addEventListener("pointerup", endDrag);
   titlebar.addEventListener("pointercancel", endDrag);
-  window.addEventListener("blur", function () {
-    endDrag();
-    resetInteractive(false);
-  });
+
+  // ---------- resize (right / bottom / corner) with pointer capture ----------
+  function bindResize(el, mode) {
+    if (!el) return;
+    var resizing = false, pid = null, startW = 0, startH = 0, sx = 0, sy = 0;
+    el.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      resizing = true; pid = e.pointerId;
+      startW = document.documentElement.clientWidth;
+      startH = document.documentElement.clientHeight;
+      sx = (e.screenX !== undefined) ? e.screenX : e.clientX;
+      sy = (e.screenY !== undefined) ? e.screenY : e.clientY;
+      if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+      send({ action: "overlay_resize_start" });
+      e.preventDefault(); e.stopPropagation();
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (!resizing) return;
+      var curX = (e.screenX !== undefined) ? e.screenX : e.clientX;
+      var curY = (e.screenY !== undefined) ? e.screenY : e.clientY;
+      var dx = curX - sx;
+      var dy = curY - sy;
+      var w = startW + (mode === "bottom" ? 0 : dx);
+      var h = startH + (mode === "right" ? 0 : dy);
+      send({ action: "overlay_resize_move", width: Math.max(320, Math.round(w)), height: Math.max(240, Math.round(h)) });
+    });
+    function end(e) {
+      if (!resizing) return;
+      resizing = false;
+      if (pid !== null && el.releasePointerCapture) { try { el.releasePointerCapture(pid); } catch (err) {} }
+      send({ action: "overlay_resize_end" });
+    }
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  }
+  bindResize($("rzRight"), "right");
+  bindResize($("rzBottom"), "bottom");
+  bindResize($("rzCorner"), "corner");
+
+  window.addEventListener("blur", function () { endDrag(); resetInteractive(false); });
 
   function updatePinUi() {
-    var b = document.getElementById("btnPin");
+    var b = $("btnPin");
     if (!b) return;
     if (pinned) b.classList.add("active"); else b.classList.remove("active");
+    b.setAttribute("aria-pressed", pinned ? "true" : "false");
     b.title = pinned ? "已锁定（点击取消固定）" : "图钉锁定（禁止自动隐藏）";
   }
-  function togglePin() {
-    pinned = !pinned;
-    updatePinUi();
-    send({ action: "overlay_pin", pinned: pinned });
+  function updatePosModeUi() {
+    var b = $("btnPosMode");
+    if (!b) return;
+    b.textContent = positionMode === "cursor" ? "跟随鼠标" : "记忆位置";
+    b.title = positionMode === "cursor" ? "当前：跟随鼠标弹出（点击切换为记忆位置）" : "当前：记忆位置（点击切换为跟随鼠标）";
   }
 
-  // ---------- helpers (official PoE2/Atlas .webp icons) ----------
+  // ---------- currency meta (全量 Trade2 通货 ID 中文+简写+官方图标) ----------
+  var CURRENCY_META = {
+    mirror: { cn: "卡兰德的魔镜", abbr: "魔镜", icon: "game/poe2-mirror.webp" },
+    "mirror-shard": { cn: "魔镜碎片", abbr: "魔镜碎片", icon: "game/poe2-mirror.webp" },
+    divine: { cn: "神圣石", abbr: "D", icon: "game/poe2-divine.webp" },
+    exalted: { cn: "崇高石", abbr: "E", icon: "game/poe2-exalted.webp" },
+    chaos: { cn: "混沌石", abbr: "C", icon: "game/poe2-chaos.webp" },
+    alch: { cn: "点金石", abbr: "点金", icon: "game/poe2-alchemy.webp" },
+    alchemy: { cn: "点金石", abbr: "点金", icon: "game/poe2-alchemy.webp" },
+    vaal: { cn: "瓦尔宝珠", abbr: "瓦尔", icon: "game/poe2-vaal.webp" },
+    regal: { cn: "富豪石", abbr: "富豪", icon: "game/poe2-regal.webp" },
+    annul: { cn: "剥离石", abbr: "剥离", icon: "game/poe2-annulment.webp" },
+    annulment: { cn: "剥离石", abbr: "剥离", icon: "game/poe2-annulment.webp" },
+    chance: { cn: "机会石", abbr: "机会", icon: "game/poe2-chance.webp" },
+    transmute: { cn: "蜕变石", abbr: "蜕变", icon: "game/poe2-chance.webp" },
+    aug: { cn: "增幅石", abbr: "增幅", icon: "game/poe2-chance.webp" },
+    augmentation: { cn: "增幅石", abbr: "增幅", icon: "game/poe2-chance.webp" },
+    gcp: { cn: "宝石匠的棱镜", abbr: "棱镜", icon: "game/poe2-gcp.webp" },
+    gemcutter: { cn: "宝石匠的棱镜", abbr: "棱镜", icon: "game/poe2-gcp.webp" },
+    "artificers-orb": { cn: "巧匠石", abbr: "巧匠", icon: "game/poe2-artificer.webp" },
+    artificer: { cn: "巧匠石", abbr: "巧匠", icon: "game/poe2-artificer.webp" },
+    "jewellers-orb": { cn: "低等工匠石", abbr: "低等工匠", icon: "game/poe2-jeweller.webp" },
+    jeweller: { cn: "低等工匠石", abbr: "低等工匠", icon: "game/poe2-jeweller.webp" },
+    "greater-jewellers-orb": { cn: "高等工匠石", abbr: "高等工匠", icon: "game/poe2-greater-jeweller.webp" },
+    "perfect-jewellers-orb": { cn: "完美工匠石", abbr: "完美工匠", icon: "game/poe2-perfect-jeweller.webp" },
+    "fracturing-orb": { cn: "破溃宝珠", abbr: "破溃", icon: "game/poe2-fracturing.webp" },
+    fracturing: { cn: "破溃宝珠", abbr: "破溃", icon: "game/poe2-fracturing.webp" },
+    "hinekoras-lock": { cn: "辛格拉的发辫", abbr: "发辫", icon: "game/poe2-hinekora-lock.webp" },
+    hinekora: { cn: "辛格拉的发辫", abbr: "发辫", icon: "game/poe2-hinekora-lock.webp" }
+  };
   var CURRENCY_KEYWORDS = [
     ["CurrencyDuplicate", "game/poe2-mirror.webp"], ["Mirror of Kalandra", "game/poe2-mirror.webp"], ["卡兰德的魔镜", "game/poe2-mirror.webp"],
+    ["CurrencyMirrorShard", "game/poe2-mirror.webp"], ["Mirror Shard", "game/poe2-mirror.webp"], ["魔镜碎片", "game/poe2-mirror.webp"],
     ["HinekorasLock", "game/poe2-hinekora-lock.webp"], ["Hinekora's Lock", "game/poe2-hinekora-lock.webp"], ["辛格拉的发辫", "game/poe2-hinekora-lock.webp"],
     ["CurrencyModValues", "game/poe2-divine.webp"], ["Divine Orb", "game/poe2-divine.webp"], ["神圣石", "game/poe2-divine.webp"],
     ["CurrencyAddModToRare", "game/poe2-exalted.webp"], ["Exalted Orb", "game/poe2-exalted.webp"], ["崇高石", "game/poe2-exalted.webp"],
@@ -321,7 +532,7 @@
     ["CurrencyEssence", "game/poe2-essence.webp"], ["Essence", "game/poe2-essence.webp"], ["精华", "game/poe2-essence.webp"],
     ["Perfect Jeweller", "game/poe2-perfect-jeweller.webp"], ["完美工匠石", "game/poe2-perfect-jeweller.webp"],
     ["Greater Jeweller", "game/poe2-greater-jeweller.webp"], ["高等工匠石", "game/poe2-greater-jeweller.webp"],
-    ["Jeweller", "game/poe2-jeweller.webp"], ["Artificer", "game/poe2-artificer.webp"],
+    ["Jeweller", "game/poe2-jeweller.webp"], ["工匠石", "game/poe2-jeweller.webp"], ["Artificer", "game/poe2-artificer.webp"], ["巧匠石", "game/poe2-artificer.webp"],
     ["Gemcutter", "game/poe2-gcp.webp"], ["Whetstone", "game/poe2-whetstone.webp"], ["Wisdom", "game/poe2-wisdom.webp"],
     ["Catalyst", "game/atlas-breach.webp"], ["催化剂", "game/atlas-breach.webp"],
     ["Omen", "game/atlas-ritual.webp"], ["预兆", "game/atlas-ritual.webp"],
@@ -341,17 +552,7 @@
       }).catch(function () {});
     } catch (e) {}
   })();
-  function resolveOverlayArtUrl(it) {
-    var localCur = currencyIconFor(it);
-    if (localCur && localCur !== "game/item-coin.webp" && localCur !== "game/poe2-gem.webp") return icon(localCur);
-    var uKey = String(it.name_en || "").trim().toLowerCase();
-    var bKey = String(it.base_type_en || "").trim().toLowerCase();
-    var artPath = (uKey && itemArtIndex.uniques[uKey]) || (bKey && itemArtIndex.bases[bKey]) || (uKey && itemArtIndex.bases[uKey]) || "";
-    if (artPath && /^[A-Za-z0-9_' -]+(?:\/[A-Za-z0-9_' -]+)*$/.test(artPath)) {
-      return ART_CDN_PREFIX + artPath + ".webp";
-    }
-    return icon(localCur || rarityIcon(it.rarity));
-  }
+
   function currencyIconFor(it) {
     var hay = [it.metadata_path, it.name_en, it.base_type_en, it.name_cn, it.base_type_cn].join(" | ");
     for (var i = 0; i < CURRENCY_KEYWORDS.length; i++) {
@@ -360,6 +561,55 @@
     if (it.rarity === "Currency") return "game/item-coin.webp";
     if (it.rarity === "Gem") return "game/poe2-gem.webp";
     return null;
+  }
+  function resolveOverlayArtUrl(it) {
+    var localCur = currencyIconFor(it);
+    if (localCur && localCur !== "game/item-coin.webp" && localCur !== "game/poe2-gem.webp") return icon(localCur);
+    var uKey = String(it.name_en || "").trim().toLowerCase();
+    var bKey = String(it.base_type_en || "").trim().toLowerCase();
+    var artPath = (uKey && itemArtIndex.uniques[uKey]) || (bKey && itemArtIndex.bases[bKey]) || (uKey && itemArtIndex.bases[uKey]) || "";
+    if (artPath && /^[A-Za-z0-9_' -]+(?:\/[A-Za-z0-9_' -]+)*$/.test(artPath)) return ART_CDN_PREFIX + artPath + ".webp";
+    return icon(localCur || rarityIcon(it.rarity));
+  }
+  function rarityClass(r) {
+    var k = String(r || "Normal").toLowerCase();
+    if (k === "magic" || k === "rare" || k === "unique" || k === "currency" || k === "gem") return "rar-" + k;
+    return "rar-normal";
+  }
+  function rarityIcon(r) {
+    var k = String(r || "Normal").toLowerCase();
+    var map = { normal: "game/poe2-armour.webp", magic: "game/poe2-weapon.webp", rare: "game/poe2-rarity.webp", unique: "game/poe2-ring.webp", currency: "game/poe2-divine.webp", gem: "game/poe2-gem.webp" };
+    return map[k] || "game/poe2-armour.webp";
+  }
+  function rarityLabel(r) {
+    var map = { Normal: "普通", Magic: "魔法", Rare: "稀有", Unique: "传奇", Currency: "通货", Gem: "宝石" };
+    return map[r] || (r || "物品");
+  }
+
+  // 统一通货 key 归一（支持中文、简写、Trade2 单词）
+  function normCurrency(cur) {
+    var s = String(cur || "").trim();
+    var low = s.toLowerCase();
+    if (low === "d" || low === "div" || low === "divine" || s === "神圣" || s === "神圣石") return "divine";
+    if (low === "e" || low === "ex" || low === "exalt" || low === "exalted" || s === "崇高" || s === "崇高石") return "exalted";
+    if (low === "c" || low === "chaos" || s === "混沌" || s === "混沌石") return "chaos";
+    if (low.indexOf("mirror-shard") >= 0 || s.indexOf("魔镜碎片") >= 0) return "mirror-shard";
+    if (low === "mirror" || low.indexOf("mirror") >= 0 || s === "魔镜" || s === "卡兰德的魔镜") return "mirror";
+    if (low === "alch" || low === "alchemy" || s.indexOf("点金") >= 0) return "alch";
+    if (low === "vaal" || s.indexOf("瓦尔") >= 0) return "vaal";
+    if (low === "regal" || s.indexOf("富豪") >= 0) return "regal";
+    if (low === "annul" || low === "annulment" || s.indexOf("剥离") >= 0) return "annul";
+    if (low === "chance" || s.indexOf("机会") >= 0) return "chance";
+    if (low === "transmute" || s.indexOf("蜕变") >= 0) return "transmute";
+    if (low === "aug" || low === "augmentation" || s.indexOf("增幅") >= 0) return "aug";
+    if (low === "gcp" || low === "gemcutter" || s.indexOf("棱镜") >= 0) return "gcp";
+    if (low === "artificers-orb" || low === "artificer" || s.indexOf("巧匠") >= 0) return "artificers-orb";
+    if (low.indexOf("greater-jeweller") >= 0 || s.indexOf("高等工匠") >= 0) return "greater-jewellers-orb";
+    if (low.indexOf("perfect-jeweller") >= 0 || s.indexOf("完美工匠") >= 0) return "perfect-jewellers-orb";
+    if (low.indexOf("jeweller") >= 0 || s.indexOf("工匠石") >= 0) return "jewellers-orb";
+    if (low.indexOf("fractur") >= 0 || s.indexOf("破溃") >= 0) return "fracturing-orb";
+    if (low.indexOf("hinekora") >= 0 || s.indexOf("辛格拉") >= 0) return "hinekoras-lock";
+    return low;
   }
   function extractPriceCurrency(priceText) {
     var s = String(priceText || "").trim();
@@ -372,13 +622,21 @@
     if (low.indexOf("annul") >= 0 || s.indexOf("剥离") >= 0) return "annul";
     if (low.indexOf("vaal") >= 0 || s.indexOf("瓦尔") >= 0) return "vaal";
     if (low.indexOf("regal") >= 0 || s.indexOf("富豪") >= 0) return "regal";
-    if (low.indexOf("alch") >= 0 || s.indexOf("点金") >= 0) return "alchemy";
-    var m = s.match(/([DEC])(?:\b|[^A-Za-z]|$)/i);
-    if (m) return m[1];
+    if (low.indexOf("alch") >= 0 || s.indexOf("点金") >= 0) return "alch";
+    if (low.indexOf("chance") >= 0 || s.indexOf("机会") >= 0) return "chance";
+    if (low.indexOf("transmute") >= 0 || s.indexOf("蜕变") >= 0) return "transmute";
+    if (low.indexOf("augment") >= 0 || low.indexOf(" aug") >= 0 || s.indexOf("增幅") >= 0) return "aug";
+    if (low.indexOf("gcp") >= 0 || s.indexOf("棱镜") >= 0) return "gcp";
+    if (low.indexOf("fractur") >= 0 || s.indexOf("破溃") >= 0) return "fracturing-orb";
+    if (low.indexOf("hinekora") >= 0 || s.indexOf("辛格拉") >= 0) return "hinekoras-lock";
+    var m = s.match(/([DEC])(?:\b|[^A-Za-z]|$)/);
+    if (m) return m[1] === "D" ? "divine" : (m[1] === "E" ? "exalted" : "chaos");
     return s.slice(-1);
   }
   function inlineCurrencyIcon(cur) {
     var c = String(cur || "").trim().toLowerCase();
+    var k = normCurrency(c);
+    if (CURRENCY_META[k]) return CURRENCY_META[k].icon;
     if (c === "divine" || c === "div" || c === "d" || c === "神圣石") return "game/poe2-divine.webp";
     if (c === "exalted" || c === "exalt" || c === "e" || c === "崇高石") return "game/poe2-exalted.webp";
     if (c === "chaos" || c === "c" || c === "混沌石") return "game/poe2-chaos.webp";
@@ -392,311 +650,1357 @@
     if (c === "gcp" || c === "gemcutter") return "game/poe2-gcp.webp";
     return "game/item-coin.webp";
   }
-  function fmtPriceHtml(amount, currency) {
-    var rel = inlineCurrencyIcon(currency);
-    return '<img src="' + icon(rel) + '" style="width:15px;height:15px;vertical-align:-2px;margin-right:4px;" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + esc(fmtPrice(amount, currency));
+  function currencyDisplayName(cur) {
+    var k = normCurrency(cur);
+    if (CURRENCY_META[k]) return CURRENCY_META[k].cn;
+    var map = { d: "神圣石", e: "崇高石", c: "混沌石", divine: "神圣石", exalted: "崇高石", chaos: "混沌石", mirror: "魔镜" };
+    return map[String(cur || "").toLowerCase()] || String(cur || "");
   }
-  function rarityClass(r) {
-    var k = String(r || "Normal").toLowerCase();
-    if (k === "magic" || k === "rare" || k === "unique" || k === "currency" || k === "gem") return "rar-" + k;
-    return "rar-normal";
-  }
-  function rarityIcon(r) {
-    var k = String(r || "Normal").toLowerCase();
-    var map = {
-      normal: "game/poe2-armour.webp",
-      magic: "game/poe2-weapon.webp",
-      rare: "game/poe2-rarity.webp",
-      unique: "game/poe2-ring.webp",
-      currency: "game/poe2-divine.webp",
-      gem: "game/poe2-gem.webp"
-    };
-    return map[k] || "game/poe2-armour.webp";
-  }
-  function rarityLabel(r) {
-    var map = { Normal: "普通", Magic: "魔法", Rare: "稀有", Unique: "传奇", Currency: "通货", Gem: "宝石" };
-    return map[r] || (r || "物品");
+  function currencyAbbr(cur) {
+    var k = normCurrency(cur);
+    if (CURRENCY_META[k]) return CURRENCY_META[k].abbr;
+    var map = { d: "D", e: "E", c: "C", divine: "D", exalted: "E", chaos: "C" };
+    return map[String(cur || "").toLowerCase()] || String(cur || "");
   }
 
-  function toDivine(amount, currency, rates) {
-    var d = num(rates.divine_exalted, 250), c = num(rates.chaos_exalted, 14), m = num(rates.mirror_divine, 1248);
-    var cur = String(currency || "").trim().toLowerCase();
-    if (cur === "divine" || cur === "div" || cur === "d" || cur === "神圣石") return amount;
-    if (cur === "exalted" || cur === "exalt" || cur === "e" || cur === "崇高石") return d > 0 ? amount / d : 0;
-    if (cur === "chaos" || cur === "c" || cur === "混沌石") return d > 0 ? (amount * c) / d : 0;
-    if (cur === "mirror" || cur === "魔镜" || cur === "卡兰德的魔镜") return amount * m;
+  // ---------- rates & conversion (exalted 基准) ----------
+  function setRates(rates, currencyRates) {
+    var d = num(rates && rates.divine_exalted, 0);
+    var c = num(rates && rates.chaos_exalted, 0);
+    // P1-12：优先使用 C# BuildCurrencyRatesDto 生成的实时 ratios 表（含 mirror/annul/gcp 等），不再丢弃
+    var ratios = {};
+    var srcRatios = (rates && rates.ratios) || (currencyRates && currencyRates.ratios) || null;
+    if (srcRatios && typeof srcRatios === "object") {
+      Object.keys(srcRatios).forEach(function (k) {
+        var rv0 = num(srcRatios[k], 0);
+        if (rv0 > 0) ratios[k] = rv0;
+      });
+    }
+    var flat = currencyRates || (rates && rates.currency_rates) || null;
+    if (flat) {
+      Object.keys(flat).forEach(function (k) {
+        if (k === "divine_exalted" || k === "chaos_exalted" || k === "league" || k === "divine" || k === "exalted" || k === "chaos" || k === "ratios") return;
+        var rv = num(flat[k], 0);
+        if (!(num(ratios[k], 0) > 0) && rv > 0) ratios[k] = rv;
+      });
+      if (!num(d) && num(flat.divine_exalted) > 0) d = num(flat.divine_exalted);
+      if (!num(c) && num(flat.chaos_exalted) > 0) c = num(flat.chaos_exalted);
+    }
+    lastRates = { divine_exalted: d > 0 ? d : 250, chaos_exalted: c > 0 ? c : 14, ratios: ratios };
+  }
+  function toExalted(amount, currency) {
+    var a = num(amount, 0);
+    if (!(a > 0)) return 0;
+    var k = normCurrency(currency);
+    var d = lastRates.divine_exalted, c = lastRates.chaos_exalted;
+    if (k === "divine") return a * d;
+    if (k === "exalted") return a;
+    if (k === "chaos") return a * c;
+    // P1-12：魔镜/碎片优先用实时汇率 ratios["mirror"]（已折算为崇高石），彻底移除旧硬编码汇率
+    if (k === "mirror" || k === "mirror-shard") {
+      var mr = num(lastRates.ratios.mirror, 0);
+      if (!(mr > 0)) mr = num(lastRates.ratios["mirror-of-kalandra"], 0);
+      if (!(mr > 0)) return 0;
+      return k === "mirror" ? a * mr : a * mr / 20;
+    }
+    var ex = num(lastRates.ratios[k], 0);
+    if (ex > 0) return a * ex;
+    if (k === "alch") return a * c * 0.25;
+    if (k === "vaal") return a * c * 0.5;
+    if (k === "regal") return a * c * 0.6;
+    if (k === "chance") return a * 0.25;
+    if (k === "transmute") return a * 0.05;
+    if (k === "aug") return a * 0.08;
+    if (k === "gcp") return a * d * 0.03;
+    if (k === "annul") return a * d * 0.08;
+    if (k === "fracturing-orb") return a * d * 1.2;
+    if (k === "hinekoras-lock") return a * d * 4;
+    if (k === "artificers-orb") return a * d * 0.06;
+    if (k === "jewellers-orb") return a * d * 0.05;
+    if (k === "greater-jewellers-orb") return a * d * 0.18;
+    if (k === "perfect-jewellers-orb") return a * d * 0.7;
     return 0;
   }
-  function fmtPrice(amount, currency) {
-    var cur = String(currency || "").toLowerCase();
-    var sym = { divine: "D", exalted: "E", chaos: "C", mirror: "魔镜" }[cur] || cur;
-    return amount + " " + sym;
+  // P0-14：统一 "数值 + 中文名(英文简写)" 展示；按 1D/1C 阈值平滑切换 神圣石(D)/混沌石(C)/崇高石(E)/点金石
+  function fmtShortNum(v) {
+    if (v >= 100) return String(Math.round(v));
+    return String(Math.round(v * 100) / 100);
+  }
+  function priceUnitFor(ex) {
+    var d = lastRates.divine_exalted, c = lastRates.chaos_exalted;
+    if (!(ex > 0)) return { unit: "exalted", amount: 0 };
+    if (d > 0 && ex >= d) return { unit: "divine", amount: ex / d };
+    if (c > 0 && ex >= c) return { unit: "chaos", amount: ex / c };
+    if (ex >= 0.05 || !(c > 0)) return { unit: "exalted", amount: Math.max(0.01, ex) };
+    // P1-9：点金石优先用实时 ratios.alch（崇高石基准），仅缺失时才回退旧估算 chaos*0.25
+    var alchEx = num(lastRates.ratios.alch, 0);
+    if (!(alchEx > 0)) alchEx = Math.max(0.01, c * 0.25);
+    return { unit: "alch", amount: Math.max(1, Math.round(ex / alchEx)) };
+  }
+  function fmtExaltedValue(ex) {
+    var p = priceUnitFor(ex);
+    if (!(ex > 0)) return "0 崇高石(E)";
+    if (p.unit === "divine") return fmtShortNum(p.amount) + " 神圣石(D)";
+    if (p.unit === "chaos") return fmtShortNum(p.amount) + " 混沌石(C)";
+    if (p.unit === "alch") return p.amount + " 点金石";
+    return fmtShortNum(p.amount) + " 崇高石(E)";
+  }
+  function fmtPriceHtml(amount, currency) {
+    var rel = inlineCurrencyIcon(currency);
+    var cn = currencyDisplayName(currency);
+    var ab = currencyAbbr(currency);
+    var amt = (typeof amount === "number") ? (Math.round(amount * 100) / 100) : amount;
+    return '<img width="15" height="15" src="' + icon(rel) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+      '<span>' + esc(amt) + ' ' + esc(cn) + '</span><span class="muted" style="font-weight:600;">(' + esc(amt) + esc(ab) + ')</span>';
+  }
+  // P0-14：保留 "<1" 与 "~" 前缀；"普10崇高 魔20崇高" 双价碑牌逐段渲染，不再丢弃第二段
+  function fmtOneLocalToken(tk) {
+    var m = String(tk || "").match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (!m) return '<span>' + esc(tk) + '</span>';
+    var lead = String(tk).slice(0, m.index).trim();
+    var pre = (lead === "<" || lead === "＜") ? "<" : ((lead === "~" || lead === "～") ? "~" : lead);
+    var amt = num(m[1], 0);
+    var cur = extractPriceCurrency(tk);
+    return (pre ? '<span class="mp-pre" style="font-weight:700;">' + esc(pre) + '</span> ' : '') + fmtPriceHtml(amt, cur);
+  }
+  function fmtLocalPriceHtml(localPrice) {
+    var s = String(localPrice || "").trim();
+    if (!s) return "";
+    // P1-12：仅双价石板（"普10崇高 魔20崇高" / "普通 10 崇高 魔法 20 崇高"）才拆段渲染；
+    // 单价的 "15 exalted" / "2 divine" 等含空格标价必须整体解析，不能按空格拆坏单位
+    var hasTierWords = /[普魔稀]/.test(s);
+    var segs = hasTierWords ? s.split(/\s+(?=[普魔稀])/) : [];
+    if (hasTierWords && segs.length >= 2) {
+      return segs.map(function (seg) {
+        seg = seg.trim();
+        if (!/[0-9]/.test(seg)) return '<span>' + esc(seg) + '</span>';
+        return fmtOneLocalToken(seg);
+      }).join(" &nbsp; ");
+    }
+    return fmtOneLocalToken(s);
+  }
+  function parseLocalToExalted(localPrice) {
+    var s = String(localPrice || "").trim();
+    var m = s.match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (!m) return 0;
+    var cur = extractPriceCurrency(s);
+    var amt = num(m[1], 0);
+    if (/^[<＜]/.test(s)) amt = amt * 0.5; // "<1神圣"：无法确定下界，按半价保守估算
+    return toExalted(amt, cur);
+  }
+  // 复制标价与界面显示共用 priceUnitFor 阈值、单位与取整规则
+  function makeOfferText(ex) {
+    var p = priceUnitFor(ex);
+    if (!(ex > 0)) return "~price 1 exalted";
+    if (p.unit === "divine") return "~price " + fmtShortNum(Math.max(1, p.amount)) + " divine";
+    if (p.unit === "chaos") return "~price " + fmtShortNum(Math.max(1, p.amount)) + " chaos";
+    if (p.unit === "alch") return "~price " + Math.max(1, p.amount) + " alchemy";
+    return "~price " + fmtShortNum(Math.max(1, p.amount)) + " exalted";
+  }
+  function copyOffer(ex) {
+    var txt = makeOfferText(ex);
+    send({ action: "overlay_copy_text", text: txt });
+    toast("已复制标价：" + txt);
   }
 
-  function renderHistogram(listings, rates, localPrice) {
-    var vals = [];
+  // ---------- relative time & account status ----------
+  function relTimeZh(iso) {
+    if (!iso) return "";
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return String(iso);
+    var sec = Math.max(0, (Date.now() - t) / 1000);
+    if (sec < 60) return "刚刚";
+    if (sec < 3600) return Math.floor(sec / 60) + "分钟前";
+    if (sec < 86400) return Math.floor(sec / 3600) + "小时前";
+    return Math.floor(sec / 86400) + "天前";
+  }
+  // P1-8：秒买 / 在线 / 暂离 / 勿扰 / 离线 五态严格区分（account_status 由 C# 从 Trade2 原始状态透传）
+  function statusZh(l) {
+    var st = String(l.account_status || "").toLowerCase();
+    if (st === "offline" || st === "离线") return "离线";
+    if (st === "afk" || st === "暂离") return "暂离";
+    if (st === "dnd" || st === "do not disturb" || st === "勿扰") return "勿扰";
+    if (st === "online" || st === "在线") return (tradeStatus === "securable" && !l.afk) ? "秒买" : "在线";
+    if (l.online && l.afk) return "暂离";
+    if (l.online) return tradeStatus === "securable" ? "秒买" : "在线";
+    return "离线";
+  }
+
+  // ---------- fold listings by account ----------
+  function foldListings(listings) {
+    var map = {};
+    var order = [];
     for (var i = 0; i < listings.length; i++) {
-      var v = toDivine(num(listings[i].amount, 0), listings[i].currency, rates);
-      if (v > 0) vals.push(v);
+      var l = listings[i];
+      var acct = String(l.account || ("匿名#" + i));
+      var ex = toExalted(l.amount, l.currency);
+      if (!map[acct]) { map[acct] = { account: acct, min: ex, rows: [] }; order.push(acct); }
+      var g = map[acct];
+      g.rows.push(l);
+      if (ex > 0 && (g.min <= 0 || ex < g.min)) g.min = ex;
     }
-    var buckets = [
-      { label: "≤1D", lo: 0, hi: 1 }, { label: "1-3D", lo: 1, hi: 3 }, { label: "3-5D", lo: 3, hi: 5 },
-      { label: "5-10D", lo: 5, hi: 10 }, { label: "10-20D", lo: 10, hi: 20 }, { label: "20D+", lo: 20, hi: Infinity }
-    ];
-    var counts = buckets.map(function () { return 0; });
-    vals.forEach(function (v) {
-      for (var b = 0; b < buckets.length; b++) { if (v > buckets[b].lo && v <= buckets[b].hi || (b === 0 && v <= 1)) { counts[b]++; break; } }
-    });
-    var max = Math.max.apply(null, counts.concat([1]));
-    var html = '<div class="hist">';
-    for (var k = 0; k < buckets.length; k++) {
-      var h = Math.max(3, Math.round((counts[k] / max) * 46));
-      html += '<div class="col' + (counts[k] === max && counts[k] > 0 ? " hot" : "") + '">' +
-        '<span class="n">' + counts[k] + '</span>' +
-        '<div class="bar" style="height:' + h + 'px;"></div></div>';
+    var groups = order.map(function (a) { return map[a]; });
+    groups.sort(function (a, b) { return a.min - b.min; });
+    var folded = [];
+    var allVals = [];
+    for (var g2 = 0; g2 < groups.length; g2++) {
+      var grp = groups[g2];
+      grp.rows.sort(function (a, b) { return toExalted(a.amount, a.currency) - toExalted(b.amount, b.currency); });
+      folded.push(grp);
+      for (var r = 0; r < grp.rows.length; r++) {
+        var v = toExalted(grp.rows[r].amount, grp.rows[r].currency);
+        if (v > 0) allVals.push(v);
+      }
     }
-    html += '</div><div class="hist-labels">' + buckets.map(function (b) { return '<span>' + b.label + '</span>'; }).join("") + '</div>';
-    if (vals.length > 0) {
-      vals.sort(function (a, b) { return a - b; });
-      var med = vals[Math.floor(vals.length / 2)];
-      var sum = vals.reduce(function (a, b) { return a + b; }, 0);
-      html += '<div class="hist-summary">样本 ' + vals.length + ' 条 · 中位 ' + med.toFixed(2) + ' D · 均价 ' + (sum / vals.length).toFixed(2) + ' D</div>';
+    return { groups: folded, vals: allVals };
+  }
+  function medianOf(sorted) {
+    var n = sorted.length;
+    if (!n) return 0;
+    if (n % 2 === 1) return sorted[(n - 1) / 2];
+    return (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  }
+
+  // ---------- dynamic 6-bucket histogram ----------
+  function renderHistogram(listings, localPrice) {
+    var folded = foldListings(listings || []);
+    var statsVals = [];
+    if (foldAccounts) {
+      for (var g = 0; g < folded.groups.length; g++) {
+        if (folded.groups[g].min > 0) statsVals.push(folded.groups[g].min);
+      }
+    } else {
+      statsVals = folded.vals.slice();
+    }
+    statsVals.sort(function (a, b) { return a - b; });
+    var rawCount = statsVals.length;
+    var outlierNote = "";
+    // 离群高价样本截断：上限 = max(P90, 3×中位数)，避免 1 个天价挂单压扁直方图
+    if (statsVals.length >= 6) {
+      var medAll = medianOf(statsVals);
+      var p90 = statsVals[Math.min(statsVals.length - 1, Math.floor((statsVals.length - 1) * 0.9))];
+      var capVal = Math.max(p90, medAll * 3);
+      if (capVal > 0 && statsVals[statsVals.length - 1] > capVal * 1.5) {
+        var kept = statsVals.filter(function (x) { return x <= capVal; });
+        if (kept.length >= 2) {
+          outlierNote = " · 已剔除 " + (rawCount - kept.length) + " 个离群高价样本";
+          statsVals = kept;
+        }
+      }
+    }
+    var html = "";
+    if (statsVals.length > 0) {
+      var mn = statsVals[0], mx = statsVals[statsVals.length - 1];
+      var padded = padFlatRange(mn, mx); mn = padded[0]; mx = padded[1];
+      var span = mx - mn;
+      var buckets = [];
+      for (var b = 0; b < 6; b++) {
+        var lo = mn + span * b / 6;
+        var hi = b === 5 ? mx : mn + span * (b + 1) / 6;
+        buckets.push({ lo: lo, hi: hi, n: 0, label: fmtExaltedValue((lo + hi) / 2) });
+      }
+      for (var v = 0; v < statsVals.length; v++) {
+        var idx = Math.floor((statsVals[v] - mn) / span * 6);
+        if (idx < 0) idx = 0;
+        if (idx > 5) idx = 5;
+        buckets[idx].n++;
+      }
+      var maxN = 1;
+      for (var k = 0; k < buckets.length; k++) if (buckets[k].n > maxN) maxN = buckets[k].n;
+      html += '<div class="hist">';
+      for (var k2 = 0; k2 < buckets.length; k2++) {
+        var bh = buckets[k2].n === 0 ? 0 : Math.max(3, Math.round((buckets[k2].n / maxN) * 46));
+        html += '<div class="col' + (buckets[k2].n === maxN && buckets[k2].n > 0 ? " hot" : "") + '"><span class="n">' + buckets[k2].n + '</span>' +
+          '<div class="bar" style="height:' + bh + 'px;"></div></div>';
+      }
+      html += '</div><div class="hist-labels">' + buckets.map(function (bk) { return '<span>' + esc(bk.label) + '</span>'; }).join("") + '</div>';
+      var med = medianOf(statsVals);
+      var sum = 0;
+      for (var s = 0; s < statsVals.length; s++) sum += statsVals[s];
+      var avg = sum / statsVals.length;
+      html += '<div class="hist-summary">' +
+        '<span>样本 ' + statsVals.length + ' 条' + (foldAccounts ? '（已按同账号折叠）' : '') + outlierNote + '</span>' +
+        '<span>中位 <button type="button" class="copy-val" data-copy-ex="' + med + '" title="点击复制标价">' + esc(fmtExaltedValue(med)) + '</button></span>' +
+        '<span>均价 <button type="button" class="copy-val" data-copy-ex="' + avg + '" title="点击复制标价">' + esc(fmtExaltedValue(avg)) + '</button></span></div>';
     } else if (localPrice) {
-      html += '<div class="hist-summary">暂无实时挂单样本，显示本地估价：' + esc(localPrice) + '</div>';
+      var lex = parseLocalToExalted(localPrice);
+      html += '<div class="hist-summary"><span>暂无实时挂单样本，本地估价：<b>' + esc(fmtExaltedValue(lex)) + '</b></span></div>';
+    } else {
+      html += '<div class="hist-summary"><span>暂无挂单样本</span></div>';
     }
     return html;
   }
 
+  // ---------- SVG sparkline ----------
+  // P0-7：平稳序列（全等，或 (mx-mn)/max(|mx|,|mn|,0.01) ≤ 1.5%）按 ±0.01 缩放；
+  // 绝不再用 ±1 的固定 padding 把 +1.2% 的微涨放大成 +120%。
+  function padFlatRange(mn, mx) {
+    var span = mx - mn;
+    var base = Math.max(Math.abs(mx), Math.abs(mn), 0.01);
+    if (span < 1e-9 || (span / base) <= 0.015) return [mn - 0.01, mx + 0.01];
+    return [mn, mx];
+  }
+  function renderSparkline(hist) {
+    if (!hist) return "";
+    var pts = hist.sparkline_7d && hist.sparkline_7d.length ? hist.sparkline_7d : (hist.sparkline_30d || []);
+    if (!pts || pts.length < 2) return "";
+    var vals = [];
+    for (var i = 0; i < pts.length; i++) {
+      var v = (typeof pts[i] === "object" && pts[i]) ? num(pts[i].price != null ? pts[i].price : (pts[i].value != null ? pts[i].value : pts[i].y), NaN) : num(pts[i], NaN);
+      if (isFinite(v)) vals.push(v);
+    }
+    if (vals.length < 2) return "";
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    var paddedSp = padFlatRange(mn, mx); mn = paddedSp[0]; mx = paddedSp[1];
+    var w = 132, h = 34;
+    var poly = [];
+    for (var p = 0; p < vals.length; p++) {
+      var px = (p / (vals.length - 1)) * (w - 4) + 2;
+      var py = h - 4 - ((vals[p] - mn) / (mx - mn)) * (h - 8);
+      poly.push(px.toFixed(1) + "," + py.toFixed(1));
+    }
+    var last = vals[vals.length - 1], first = vals[0];
+    // 涨跌箭头与配色统一依据 change_pct_7d >= 0（无 change_pct_7d 时回退首尾差）
+    var chg = null;
+    if (hist.change_pct_7d !== undefined && hist.change_pct_7d !== null) chg = num(hist.change_pct_7d, 0);
+    else if (first > 0) chg = ((last - first) / first) * 100;
+    else chg = (last >= first ? 0 : -0.01);
+    var up = chg >= 0;
+    var col = up ? "#5fe08b" : "#ff6b6b";
+    var chgTxt = (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%";
+    // P1-12：末点按 hist.unit 换算（exalted 直接格式化；chaos/divine/alch 等先折算成崇高再格式化；未知单位原样显示不误标）
+    var unitTag = String(hist.unit || "exalted").toLowerCase();
+    var lastTxt;
+    if (unitTag === "exalted") lastTxt = fmtExaltedValue(last);
+    else {
+      var lastEx = toExalted(last, unitTag);
+      lastTxt = (lastEx > 0) ? fmtExaltedValue(lastEx) : (fmtShortNum(last) + " " + unitTag);
+    }
+    var unitNote = (unitTag === "exalted") ? '（已还原为崇高价）' : ('（原始单位 ' + unitTag + '）');
+    return '<div class="spark-box">' +
+      '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="近7日价格走势 ' + esc(chgTxt) + '">' +
+      '<polyline fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + poly.join(" ") + '"/>' +
+      '<circle cx="' + poly[poly.length - 1].split(",")[0] + '" cy="' + poly[poly.length - 1].split(",")[1] + '" r="2.6" fill="' + col + '"/>' +
+      '</svg>' +
+      '<div><div class="chg ' + (up ? "up" : "down") + '" style="color:' + col + ';">' + (up ? "▲ " : "▼ ") + chgTxt + ' <span style="font-weight:600;color:var(--muted);">近7日</span></div>' +
+      '<div class="meta">当前 ' + esc(lastTxt) + ' · ' + vals.length + ' 个历史点' + esc(unitNote) + '</div></div></div>';
+  }
+
+  // ---------- roll bar ----------
   function renderRollBar(m) {
     if (m.roll_min === null || m.roll_min === undefined || m.roll_max === null || m.roll_max === undefined) return "";
     if (m.primary_value === null || m.primary_value === undefined) return "";
     var min = num(m.roll_min, NaN), max = num(m.roll_max, NaN), v = num(m.primary_value, NaN);
     if (!isFinite(min) || !isFinite(max) || !isFinite(v) || !(max > min)) return "";
-    var pct = Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
-    return '<div class="rollbar">' +
-      '<span class="range">' + min + ' ~ ' + max + '</span>' +
+    // P0-17：支持负区间（如 -10 ~ 10）与跨零区间，去掉对负数无意义的 Math.abs 分支
+    var pct = ((v - min) / (max - min)) * 100;
+    pct = Math.max(0, Math.min(100, pct));
+    return '<div class="rollbar"><span class="range">' + min + ' ~ ' + max + '</span>' +
       '<div class="track"><div class="fill" style="width:' + pct.toFixed(1) + '%"></div><div class="knob" style="left:' + pct.toFixed(1) + '%"></div></div>' +
       '<span class="pct">Roll ' + pct.toFixed(0) + '%</span></div>';
   }
 
-  function connectRequery(p) {
-    var btn = document.getElementById("btnRequery");
-    if (!btn) return;
-    btn.addEventListener("click", function () {
-      var box = document.getElementById("content");
-      var ovs = [];
-      var cbs = box.querySelectorAll("input[data-midx]");
-      for (var i = 0; i < cbs.length; i++) {
-        var idx = cbs[i].getAttribute("data-midx");
-        var minEl = box.querySelector('input[data-min="' + idx + '"]');
-        ovs.push({ id: cbs[i].getAttribute("data-sid"), enabled: cbs[i].checked, min: minEl ? minEl.value : "" });
+  // ---------- waystone danger banner ----------
+  function waystoneSummaryLabels() {
+    return {
+      quantity: "掉落数量", item_quantity: "掉落数量", rarity: "物品稀有度", item_rarity: "物品稀有度",
+      pack_size: "怪群规模", monsters: "怪群规模", waystone_drop: "引路石掉率", waystone_drop_chance: "引路石掉率",
+      waystone_tier: "引路石阶位", gold: "金币", experience: "经验", explicit: "词缀数量", mods: "词缀数量"
+    };
+  }
+  function renderWaystoneBanner(it) {
+    var level = String(it.waystone_danger_level || "").trim();
+    var score = num(it.waystone_danger_score, 0);
+    var warns = Array.isArray(it.waystone_warnings) ? it.waystone_warnings : [];
+    var matched = Array.isArray(it.waystone_matched_rules) ? it.waystone_matched_rules : [];
+    var advice = String(it.waystone_danger_advice || "");
+    var isWs = num(it.waystone_tier, 0) > 0 || it.is_tablet || level.length > 0 || warns.length > 0 || matched.length > 0;
+    if (!isWs) return "";
+    var cls = "safe", title = "安全";
+    // P0-6：C# RuleEvaluator 输出的 level 是英文 red / yellow / green（兼容中文旧值 危/谨/安 与 danger/warn/safe）
+    var lv = level.toLowerCase();
+    if (lv === "red" || lv === "danger" || lv.indexOf("危") >= 0 || score >= 60) { cls = "danger"; title = "危险"; }
+    else if (lv === "yellow" || lv === "warn" || lv.indexOf("谨") >= 0 || lv.indexOf("謹") >= 0 || score >= 25) { cls = "warn"; title = "谨慎"; }
+    else if (lv === "green" || lv === "safe" || lv.indexOf("安") >= 0) { cls = "safe"; title = "安全"; }
+    var tags = "";
+    if (matched.length) {
+      // P0-9 / P1-9：直接消费 C# 规则引擎返回的 waystone_matched_rules（severity 决定红/黄/绿，不再按关键词猜测）
+      var hasRed = false, hasYellow = false;
+      for (var mi = 0; mi < matched.length; mi++) {
+        var mr = matched[mi] || {};
+        var sev = String(mr.severity || "yellow").toLowerCase();
+        if (sev === "danger") sev = "red";
+        if (sev === "warn") sev = "yellow";
+        if (sev !== "red" && sev !== "green") sev = "yellow";
+        if (sev === "red") hasRed = true;
+        if (sev === "yellow") hasYellow = true;
+        var mlabel = String(mr.label || "");
+        var mtext = String(mr.text || mlabel || "");
+        tags += '<span class="wtag ' + sev + '"' + (mlabel && mlabel !== mtext ? ' title="' + esc(mlabel) + '"' : '') + '>' + esc(mtext) + '</span>';
       }
-      send({ action: "requery_trade", raw_clipboard: p.raw_clipboard || "", mod_overrides: ovs });
-    });
+      if (hasRed) { cls = "danger"; title = "危险"; }
+      else if (hasYellow) { cls = "warn"; title = "谨慎"; }
+      else if (matched.length) { cls = "safe"; title = "安全"; }
+    } else {
+      for (var i = 0; i < warns.length; i++) {
+        var w = String(warns[i] || "");
+        // P0-6：旧版回退路径按 C# 生成的 "[危险] / [谨慎] / [安全]" 前缀着色（不再用关键词猜测）
+        var wc = (w.indexOf("[危险]") === 0) ? "red" : ((w.indexOf("[安全]") === 0) ? "green" : "yellow");
+        tags += '<span class="wtag ' + wc + '">' + esc(w) + '</span>';
+      }
+    }
+    var sumObj = it.waystone_summary;
+    var sumHtml = "";
+    if (sumObj && typeof sumObj === "object") {
+      var lbls = waystoneSummaryLabels();
+      var parts = [];
+      for (var key in sumObj) {
+        if (!Object.prototype.hasOwnProperty.call(sumObj, key)) continue;
+        var sv = sumObj[key];
+        if (sv === null || sv === undefined || sv === "") continue;
+        var lbl = lbls[key] || key;
+        var txt = String(sv);
+        if ((key === "quantity" || key === "item_quantity" || key === "rarity" || key === "item_rarity" || key === "waystone_drop" || key === "waystone_drop_chance" || key === "pack_size") && txt.indexOf("%") < 0) txt += "%";
+        if (key === "waystone_drop" || key === "waystone_drop_chance") txt = "+" + txt;
+        parts.push('<span class="cell">' + esc(lbl) + ' <b>' + esc(txt) + '</b></span>');
+      }
+      if (parts.length) sumHtml = '<div class="ws-summary">' + parts.join("") + '</div>';
+    }
+    var iconCh = svgIcon(cls === "danger" ? "skull" : (cls === "warn" ? "warn" : "ok"), 15);
+    return '<div class="danger-banner ' + cls + '">' +
+      '<div class="db-title">' + iconCh + ' 引路石/石板危险评估：' + title + '（危险分 ' + Math.round(score) + '/100）' +
+      (num(it.waystone_tier, 0) > 0 ? '<span class="banner-chip normal">T' + it.waystone_tier + '</span>' : '') + '</div>' +
+      (advice ? '<div class="db-advice">' + esc(advice) + '</div>' : '') +
+      (tags ? '<div class="db-mods">' + tags + '</div>' : '') +
+      sumHtml + '</div>';
   }
 
-  function renderPriceCheck(p) {
-    lastPayload = p;
+  // ---------- regex builder ----------
+  var REGEX_PRESETS = [
+    { id: "reflect", label: "必躲红词缀", terms: ["反射", "reflect"] },
+    { id: "noregen", label: "无法回复", terms: ["无法回复", "不能回复", "recovery"] },
+    { id: "maxres", label: "降低最大抗性", terms: ["最大抗性", "maximum resistance"] },
+    { id: "ground", label: "危险地面", terms: ["燃烧地面", "冰缓地面", "感电地面", "burning ground", "chilled ground", "shocked ground"] },
+    { id: "penetrate", label: "怪物穿透", terms: ["穿透", "penetrate"] },
+    { id: "crit", label: "怪物暴击", terms: ["暴击", "critical"] },
+    { id: "chaos", label: "额外混沌伤", terms: ["额外混沌", "extra chaos"] }
+  ];
+  // P0-2：POE2 原生仓库搜索语法 —— 空格即 AND、双引号成短语、前导 ! 为排除、| 为 OR；
+  // 绝不生成 PCRE 的前后瞻/锚点/贪婪通配等 POE2 仓库搜索不支持的语法。
+  var REGEX_MAX_LEN = 250;
+  // 单个数字位集合：rxDigitAtom(8,9) → "[89]"；rxDigitAtom(2,9) → "[2-9]"；rxDigitAtom(9,9) → "9"
+  function rxDigitAtom(lo, hi) {
+    if (lo >= hi) return String(lo);
+    if (hi - lo === 1) return "[" + lo + hi + "]";
+    return "[" + lo + "-" + hi + "]";
+  }
+  // 真实数字区间正则：返回匹配所有整数 >= n 的正则片段
+  //   n=50 → ([5-9]\d|\d{3,}) ；n=80 → ([89]\d|\d{3,}) ；n=15 → (1[5-9]|[2-9]\d|\d{3,})；n=82 → (8[2-9]|9\d|\d{3,})
+  function buildMinNumRegex(n) {
+    n = Math.floor(num(n, 0));
+    if (n <= 0) return "\\d+";
+    if (n <= 9) return "(" + rxDigitAtom(n, 9) + "|\\d{2,})";
+    if (n <= 99) {
+      var t2 = Math.floor(n / 10), o2 = n % 10;
+      if (o2 === 0) return "(" + rxDigitAtom(t2, 9) + "\\d|\\d{3,})";
+      var a2 = [t2 + rxDigitAtom(o2, 9)];
+      if (t2 < 9) a2.push(rxDigitAtom(t2 + 1, 9) + "\\d");
+      return "(" + a2.join("|") + "|\\d{3,})";
+    }
+    if (n <= 999) {
+      var h3 = Math.floor(n / 100), r3 = n % 100;
+      if (r3 === 0) return "(" + rxDigitAtom(h3, 9) + "\\d{2}|\\d{4,})";
+      var sub = [];
+      var t3 = Math.floor(r3 / 10), o3 = r3 % 10;
+      if (o3 === 0) sub.push(rxDigitAtom(t3, 9) + "\\d");
+      else {
+        sub.push(t3 + rxDigitAtom(o3, 9));
+        if (t3 < 9) sub.push(rxDigitAtom(t3 + 1, 9) + "\\d");
+      }
+      var a3 = [h3 + "(" + sub.join("|") + ")"];
+      if (h3 < 9) a3.push(rxDigitAtom(h3 + 1, 9) + "\\d{2}");
+      return "(" + a3.join("|") + "|\\d{4,})";
+    }
+    return "\\d{" + String(n).length + ",}";
+  }
+  // P1-2：用户输入的纯文本必须转义正则元字符（`引路石 (T15+)`、未闭合括号等不得打坏整个正则）；
+  // 仅用于底材 / 排除词条等纯文本，绝不转义 buildMinNumRegex 生成的正则片段。
+  function rxEscape(s) {
+    return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  function rxQuotePhrase(s) {
+    return '"' + String(s || "").replace(/"/g, "").replace(/\s+/g, " ").trim() + '"';
+  }
+  function buildRegexResult(opts) {
+    opts = opts || {};
+    var tokens = [];
+    var base = String(opts.base || "").trim();
+    if (base) tokens.push({ label: "底材 " + base, text: rxQuotePhrase(rxEscape(base)) });
+    var tn = parseInt(opts.tier, 10);
+    // P1-2：POE2 真实引路石文本为 `Waystone Tier: 15` / `引路石阶级: 15` / `換界石階級: 15`（名称/属性里根本没有 "T15"）。
+    // 用中英兼顾的属性行正则（无字面空格，可直接作为单个仓库搜索 token），并兼容「換界石（階級 15）」这类名称写法。
+    if (isFinite(tn) && tn > 0) tokens.push({ label: "阶位≥T" + tn, text: "(Tier|阶[级位]|階級)[:：]?\\s*" + buildMinNumRegex(tn) });
+    var qn = parseInt(opts.quant, 10);
+    if (isFinite(qn) && qn > 0) tokens.push({ label: "数量≥" + qn + "%", text: "(掉落数量|物品数量).*" + buildMinNumRegex(qn) + "%" });
+    var il = parseInt(opts.ilvl, 10);
+    if (isFinite(il) && il > 0) tokens.push({ label: "物等≥" + il, text: rxQuotePhrase("物品等级: " + buildMinNumRegex(il)) });
+    var exTerms = [];
+    var exArr = Array.isArray(opts.exclude) ? opts.exclude : [];
+    for (var i = 0; i < exArr.length; i++) {
+      var term = rxEscape(String(exArr[i] || "").trim().replace(/"/g, ""));
+      if (term && exTerms.indexOf(term) < 0) exTerms.push(term);
+    }
+    var kept = [], omitted = [], curLen = 0;
+    for (var k = 0; k < tokens.length; k++) {
+      // 每个 token 都是自闭合单元（完整引号短语或无空格正则），按 token 边界整段取舍，绝不截断在引号/括号中间
+      var tk = tokens[k].text;
+      var addLen = tk.length + (kept.length ? 1 : 0);
+      if (curLen + addLen <= REGEX_MAX_LEN) {
+        kept.push(tk);
+        curLen += addLen;
+      } else {
+        omitted.push(tokens[k].label);
+      }
+    }
+    // P1-2：避开词缀按「单个词条」贪心打包进同一个否定 OR 短语 "!term1|term2|..." 直到填满 250 字符预算，
+    // 仅把真正放不下的个别词条写入 omitted —— 绝不再因整段超出而清空全部危险排除词缀（连反射都不排除）。
+    var exOmitted = [];
+    if (exTerms.length) {
+      var exKept = [];
+      var exUsed = (kept.length ? 1 : 0) + 3; // 前置空格 + `"!` + 收尾 `"`
+      for (var e = 0; e < exTerms.length; e++) {
+        var exAdd = exTerms[e].length + (exKept.length ? 1 : 0);
+        if (curLen + exUsed + exAdd <= REGEX_MAX_LEN) {
+          exKept.push(exTerms[e]);
+          exUsed += exAdd;
+        } else {
+          exOmitted.push(exTerms[e]);
+        }
+      }
+      if (exKept.length) { kept.push('"!' + exKept.join("|") + '"'); curLen += exUsed; }
+      if (exOmitted.length) omitted.push("避开 " + exOmitted.join("|"));
+    }
+    var text = kept.join(" ");
+    return { text: text, length: text.length, limit: REGEX_MAX_LEN, omitted: omitted, excludeCount: exTerms.length - exOmitted.length };
+  }
+  function buildRegex(opts) {
+    return buildRegexResult(opts).text;
+  }
+  function renderRegexBuilderHtml(prefix, includeWaystoneOpts) {
+    var html = '<div class="cs-lab">选择想避开的危险词缀（生成 ≤250 字符 POE2 仓库搜索正则）</div><div>';
+    for (var i = 0; i < REGEX_PRESETS.length; i++) {
+      html += '<label class="chip-check"><input type="checkbox" data-interactive data-rxex="' + REGEX_PRESETS[i].id + '" ' + (REGEX_PRESETS[i].id === "reflect" || REGEX_PRESETS[i].id === "noregen" ? "checked" : "") + ' />' + esc(REGEX_PRESETS[i].label) + '</label>';
+    }
+    html += '</div>';
+    html += '<div class="cs-grid">' +
+      '<div><div class="cs-lab">底材关键词</div><input class="cs-in" data-interactive id="' + prefix + 'RxBase" aria-label="底材关键词" placeholder="如 引路石 / 石碑 / Waystone" value="' + (includeWaystoneOpts ? "引路石" : "") + '" /></div>' +
+      '<div><div class="cs-lab">最低引路石阶位 T</div><input class="cs-in" data-interactive id="' + prefix + 'RxTier" aria-label="最低引路石阶位" type="number" min="1" max="16" placeholder="可选，如 15" /></div>' +
+      '</div><div class="cs-grid">' +
+      '<div><div class="cs-lab">最低掉落数量 %</div><input class="cs-in" data-interactive id="' + prefix + 'RxQuant" aria-label="最低掉落数量百分比" type="number" min="0" max="200" placeholder="可选，如 50" /></div>' +
+      '<div><div class="cs-lab">最低物品等级</div><input class="cs-in" data-interactive id="' + prefix + 'RxIlvl" aria-label="最低物品等级" type="number" min="1" max="100" placeholder="可选，如 82" /></div>' +
+      '</div><textarea class="regex-out" id="' + prefix + 'RxOut" readonly aria-label="生成的仓库搜索正则"></textarea>' +
+      '<div class="rx-meta"><span class="rx-count" id="' + prefix + 'RxCount" aria-live="polite">0 / ' + REGEX_MAX_LEN + '</span>' +
+      '<span class="rx-omitted" id="' + prefix + 'RxOmit"></span></div>' +
+      '<div class="row" style="margin-top:6px;"><button class="btn btn-accent btn-sm" data-interactive id="' + prefix + 'RxGen">生成正则</button>' +
+      '<button class="btn btn-sm" data-interactive id="' + prefix + 'RxCopy">复制正则</button></div>';
+    return html;
+  }
+  function wireRegexBuilder(prefix, box) {
+    // P2-6：防止「展开 → 收起 → 再展开」在同一 wrap 上重复绑定监听（gen 被触发多次）
+    if (!box || box.dataset.wired) return;
+    box.dataset.wired = "1";
+    function gen() {
+      var excludes = [];
+      var cbs = box.querySelectorAll("input[data-rxex]");
+      for (var i = 0; i < cbs.length; i++) {
+        if (!cbs[i].checked) continue;
+        for (var p = 0; p < REGEX_PRESETS.length; p++) {
+          if (REGEX_PRESETS[p].id === cbs[i].getAttribute("data-rxex")) {
+            // 每个预设的全部中英关键词都并入同一个否定 OR 短语（覆盖双语客户端）
+            for (var t = 0; t < REGEX_PRESETS[p].terms.length; t++) {
+              if (excludes.indexOf(REGEX_PRESETS[p].terms[t]) < 0) excludes.push(REGEX_PRESETS[p].terms[t]);
+            }
+            break;
+          }
+        }
+      }
+      var baseEl = $(prefix + "RxBase"), tierEl = $(prefix + "RxTier"), qEl = $(prefix + "RxQuant"), ilEl = $(prefix + "RxIlvl");
+      var out = $(prefix + "RxOut");
+      var res = buildRegexResult({
+        base: baseEl ? baseEl.value.trim() : "",
+        tier: tierEl ? tierEl.value.trim() : "",
+        quant: qEl ? qEl.value.trim() : "",
+        ilvl: ilEl ? ilEl.value.trim() : "",
+        exclude: excludes
+      });
+      if (out) out.value = res.text;
+      var cnt = $(prefix + "RxCount");
+      if (cnt) {
+        cnt.textContent = res.length + " / " + res.limit;
+        cnt.className = "rx-count" + (res.omitted.length ? " over" : "");
+      }
+      var omit = $(prefix + "RxOmit");
+      if (omit) omit.textContent = res.omitted.length ? ("已安全省略：" + res.omitted.join("、")) : "";
+    }
+    var g = $(prefix + "RxGen");
+    if (g) g.addEventListener("click", gen);
+    var c = $(prefix + "RxCopy");
+    if (c) c.addEventListener("click", function () {
+      var out = $(prefix + "RxOut");
+      if (!out || !out.value) { gen(); out = $(prefix + "RxOut"); }
+      send({ action: "overlay_copy_text", text: out ? out.value : "" });
+      toast("已复制仓库搜索正则");
+    });
+    var inputs = box.querySelectorAll("input[data-rxex]");
+    for (var k = 0; k < inputs.length; k++) inputs[k].addEventListener("change", gen);
+    var allInputs = box.querySelectorAll("input[id$='RxBase'],input[id$='RxTier'],input[id$='RxQuant'],input[id$='RxIlvl']");
+    for (var m = 0; m < allInputs.length; m++) allInputs[m].addEventListener("input", gen);
+    gen();
+  }
+
+  // ---------- build requery payload ----------
+  function collectModOverrides(box) {
+    var ovs = [];
+    // P0-4：伪词缀同样纳入 mod_overrides（is_pseudo:true + pseudo.* id）——取消勾选/调整 Min 后重渲染不再被默认值顶掉
+    var pcs = box.querySelectorAll("input[data-pseudo]");
+    for (var p = 0; p < pcs.length; p++) {
+      var pcb = pcs[p];
+      var pidx = pcb.getAttribute("data-pseudo");
+      var pminEl = box.querySelector('input[data-pmin="' + pidx + '"]');
+      var pid = pcb.getAttribute("data-sid") || "";
+      if (pid && pid.indexOf("pseudo.") !== 0) pid = "pseudo." + pid;
+      ovs.push({
+        id: pid,
+        enabled: !!pcb.checked,
+        min: pminEl ? pminEl.value : "",
+        max: "",
+        invert: false,
+        is_pseudo: true
+      });
+    }
+    var cbs = box.querySelectorAll("input[data-midx]");
+    for (var i = 0; i < cbs.length; i++) {
+      var idx = cbs[i].getAttribute("data-midx");
+      var minEl = box.querySelector('input[data-min="' + idx + '"]');
+      var maxEl = box.querySelector('input[data-max="' + idx + '"]');
+      // P0-8：显性词缀覆写携带 invert（负向词缀如 "减少 30%" 按 max:-阈值 提交）
+      ovs.push({
+        id: cbs[i].getAttribute("data-sid") || "",
+        enabled: cbs[i].checked,
+        min: minEl ? minEl.value : "",
+        max: maxEl ? maxEl.value : "",
+        invert: cbs[i].getAttribute("data-invert") === "1",
+        index: parseInt(idx, 10)
+      });
+    }
+    return ovs;
+  }
+  function collectOpts(box) {
+    function chk(sel) { var el = box.querySelector(sel); return !!(el && el.checked); }
+    function val(sel, def) { var el = box.querySelector(sel); var v = el ? parseInt(el.value, 10) : NaN; return isFinite(v) ? v : (def || 0); }
+    var corrEl = box.querySelector('select[data-opt="corrupted_filter"]');
+    var corrVal = corrEl && corrEl.value ? corrEl.value : "auto";
+    // P0-5：未手动选择时保持 auto（已腐化物品自动带 corrupted:true），只有显式选"不限"才是 any
+    return {
+      status_option: tradeStatus,
+      use_category: chk('input[data-opt="use_category"]'),
+      lock_base_type: chk('input[data-opt="lock_base_type"]'),
+      lock_item_level: chk('input[data-opt="lock_item_level"]'),
+      use_equipment_filters: chk('input[data-opt="use_equipment_filters"]'),
+      use_pseudo: chk('input[data-opt="use_pseudo"]'),
+      min_item_level: val('input[data-opt="min_item_level"]', 0),
+      min_quality: val('input[data-opt="min_quality"]', 0),
+      min_rune_sockets: val('input[data-opt="min_rune_sockets"]', 0),
+      corrupted_filter: corrVal
+    };
+  }
+  function scheduleRequery(delay) {
+    // P1-4：流式查价（awaitingStreamTrade）期间也要允许用户改条件触发重查 —— 新请求会让旧流式请求因 request_seq 过期而自动作废
+    if (requeryTimer) clearTimeout(requeryTimer);
+    requeryTimer = setTimeout(function () {
+      requeryTimer = null;
+      doRequery(false);
+    }, delay === undefined ? 450 : delay);
+  }
+  function doRequery(manual) {
+    if (!lastPayload || lastMode !== "price_check") return;
+    var box = $("content");
+    var ovs = collectModOverrides(box);
+    var opts = collectOpts(box);
+    lastPayload.mod_overrides = ovs;
+    lastPayload.opts = opts;
+    pendingRequery = true;
+    activeRequestSeq = -1;
+    if (requeryTimer) { clearTimeout(requeryTimer); requeryTimer = null; }
+    send({ action: "requery_trade", raw_clipboard: lastPayload.raw_clipboard || "", mod_overrides: ovs, opts: opts });
+    if (manual) toast("正在按当前条件重新查价…");
+  }
+
+  // ---------- price check render ----------
+  function renderPriceCheck(p, preserveEdits) {
+    if (p) lastPayload = p;
+    p = lastPayload || {};
     var it = p.item || {};
     var tr = p.trade || {};
-    var rates = p.rates || { divine_exalted: 250, chaos_exalted: 14 };
-    var box = document.getElementById("content");
-    var leagueChip = document.getElementById("leagueChip");
+    setRates(p.rates, tr.currency_rates || tr.currency_rates_dto);
+    var box = $("content");
+    // P2-6：preserveEdits 时以当前 DOM 为准覆盖未提交的词缀勾选/选项（含 450ms 防抖期内的改动），
+    // 避免流式帧/折叠重绘携带的旧 mod_overrides 把用户刚改的勾选冲掉
+    var prevMods = preserveEdits ? collectModOverrides(box) : null;
+    var prevOpts = preserveEdits ? collectOpts(box) : null;
+    if (preserveEdits && prevMods && prevMods.length) p.mod_overrides = prevMods;
+    if (preserveEdits && prevOpts) p.opts = prevOpts;
+    lastMode = "price_check";
+    var leagueChip = $("leagueChip");
     var league = tr.league || p.league || "";
-    if (league) { leagueChip.textContent = league; leagueChip.style.display = ""; }
-    else leagueChip.style.display = "none";
+    if (league) { leagueChip.textContent = leagueZh(league); leagueChip.title = league; leagueChip.style.display = ""; } else leagueChip.style.display = "none";
 
-    var curIcon = currencyIconFor(it);
     var html = "";
-
-    // 1) rarity title banner
+    // 1) rarity banner
     var bannerSrc = resolveOverlayArtUrl(it);
+    var curIcon = currencyIconFor(it);
     var bannerFallback = icon(curIcon || rarityIcon(it.rarity));
+    var mainName = it.name_cn || it.name_en || it.name_raw || it.base_type_cn || it.base_type_en || "未知物品";
+    var enSub = [];
+    if (it.name_en && it.name_en !== mainName) enSub.push(it.name_en);
+    if (it.base_type_cn && it.base_type_cn !== mainName) enSub.push(it.base_type_cn);
+    else if (it.base_type_en && it.base_type_en !== mainName) enSub.push(it.base_type_en);
+    if (it.item_class) enSub.push(itemClassZh(it.item_class) + (itemClassZh(it.item_class) !== it.item_class ? "（" + it.item_class + "）" : ""));
     html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
-      '<img class="rarity-icon" src="' + esc(bannerSrc) + '" onerror="this.onerror=null;this.src=\'' + esc(bannerFallback) + '\'" alt="" />' +
-      '<div class="rarity-text">' +
-        '<div class="rarity-name">' + esc(it.name_cn || it.name_en || it.name_raw || it.base_type_cn || it.base_type_en || "未知物品") + '</div>' +
-        '<div class="rarity-sub">' + esc([it.name_en, it.base_type_cn || it.base_type_en, it.item_class].filter(Boolean).join(" · ")) + '</div>' +
-      '</div>' +
+      '<img class="rarity-icon" width="40" height="40" src="' + esc(bannerSrc) + '" onerror="this.onerror=null;this.src=\'' + esc(bannerFallback) + '\'" alt="" />' +
+      '<div class="rarity-text"><div class="rarity-name">' + esc(mainName) + '</div>' +
+      '<div class="rarity-sub" title="' + esc(enSub.join(" · ")) + '">' + esc(enSub.join(" · ")) + '</div></div>' +
       '<span class="rarity-tag">' + esc(rarityLabel(it.rarity)) + '</span></div>';
 
-    // 2) key stats
+    // 2) grade & advice
+    if (it.equipment_grade || num(it.equipment_score) > 0) {
+      html += '<div class="grade-chip">' + svgIcon("star", 14) + ' 综合评级 ' + esc(it.equipment_grade || "-") + ' · ' + esc(it.equipment_score || 0) + ' 分' +
+        (it.equipment_advice ? '<span style="font-weight:400;color:var(--text);">｜' + esc(it.equipment_advice) + '</span>' : '') + '</div>';
+    }
+
+    // 3) waystone danger banner
+    html += renderWaystoneBanner(it);
+
+    // 4) relax warning bar
+    var relax = p.relax_reason || tr.relax_reason || tr.relaxation_reason || "";
+    if (!relax && Array.isArray(tr.relaxations) && tr.relaxations.length) relax = tr.relaxations.join("；");
+    if (relax) html += '<div class="relax-bar">' + svgIcon("warn", 14) + ' 已自动放宽条件：' + esc(relax) + '</div>';
+
+    // 5) key stats
     var stats = [];
-    if (num(it.total_dps) > 0) stats.push(["总 DPS", it.total_dps]);
+    if (num(it.total_dps) > 0) stats.push(["总 DPS", it.total_dps + (num(it.quality_dps_20q) > 0 ? " / 20Q " + it.quality_dps_20q : "")]);
     if (num(it.phys_dps) > 0) stats.push(["物理 DPS", it.phys_dps]);
     if (num(it.ele_dps) > 0) stats.push(["元素 DPS", it.ele_dps]);
-    if (num(it.armour) > 0) stats.push(["护甲", it.armour]);
-    if (num(it.evasion) > 0) stats.push(["闪避", it.evasion]);
-    if (num(it.energy_shield) > 0) stats.push(["能量护盾", it.energy_shield]);
+    if (num(it.chaos_dps) > 0) stats.push(["混沌 DPS", it.chaos_dps]);
+    if (num(it.aps) > 0) stats.push(["攻速", it.aps]);
+    if (num(it.crit_chance) > 0) stats.push(["暴击率", it.crit_chance + "%"]);
+    if (num(it.armour) > 0) stats.push(["护甲", it.armour + (num(it.armour_20q) > 0 ? " / 20Q " + it.armour_20q : "")]);
+    if (num(it.evasion) > 0) stats.push(["闪避", it.evasion + (num(it.evasion_20q) > 0 ? " / 20Q " + it.evasion_20q : "")]);
+    if (num(it.energy_shield) > 0) stats.push(["能量护盾", it.energy_shield + (num(it.energy_shield_20q) > 0 ? " / 20Q " + it.energy_shield_20q : "")]);
+    if (num(it.spirit) > 0) stats.push(["精魂", it.spirit]);
     if (num(it.item_level) > 0) stats.push(["物品等级", it.item_level]);
     if (num(it.quality) > 0) stats.push(["品质", "+" + it.quality + "%"]);
     if (num(it.waystone_tier) > 0) stats.push(["引路石阶", "T" + it.waystone_tier]);
-    if (num(it.stack_size) > 0) stats.push(["堆叠", it.stack_size]);
+    if (num(it.rune_sockets) > 0) stats.push(["符文插槽", it.rune_sockets]);
+    if (num(it.gem_level) > 0) stats.push(["宝石等级", it.gem_level]);
+    if (num(it.gem_sockets) > 0) stats.push(["宝石孔", it.gem_sockets]);
+    if (num(it.charm_slots) > 0) stats.push(["咒符栏", it.charm_slots]);
+    if (num(it.stack_size) > 0) stats.push(["堆叠", it.stack_size + (num(it.stack_max) > 0 ? "/" + it.stack_max : "")]);
+    if (it.affix_kinds_known) {
+      // 魔法词缀上限 1 前 / 1 后；珠宝词缀上限 2 前 / 2 后
+      var maxPre = 3, maxSuf = 3;
+      var rLow = String(it.rarity || "").toLowerCase();
+      if (rLow === "magic" || rLow === "魔法") { maxPre = 1; maxSuf = 1; }
+      var cLow = String(it.item_class || "").toLowerCase();
+      if (cLow.indexOf("jewel") >= 0 || cLow.indexOf("珠宝") >= 0) { maxPre = Math.min(maxPre, 2); maxSuf = Math.min(maxSuf, 2); }
+      stats.push(["空前后缀", "前缀 " + Math.max(0, maxPre - num(it.prefix_count)) + "/" + maxPre + " · 后缀 " + Math.max(0, maxSuf - num(it.suffix_count)) + "/" + maxSuf]);
+    }
+    if (it.corrupted) stats.push(["状态", "已腐化"]);
+    if (it.fractured) stats.push(["状态", "破裂"]);
+    if (it.unidentified) stats.push(["状态", "未鉴定"]);
     if (stats.length > 0) {
       html += '<div class="stat-grid">';
-      stats.slice(0, 6).forEach(function (s) {
-        html += '<div class="stat-cell"><div class="k">' + esc(s[0]) + '</div><div class="v">' + esc(s[1]) + '</div></div>';
+      stats.slice(0, 12).forEach(function (s) {
+        html += '<div class="stat-cell"><div class="k">' + esc(s[0]) + '</div><div class="v" title="' + esc(s[1]) + '">' + esc(s[1]) + '</div></div>';
       });
       html += '</div>';
     }
 
-    // 3) price hero
+    // 6) trade status pills + top switches
+    html += '<div class="switch-row">';
+    var statusDefs = [["securable", "仅秒买"], ["available", "秒买+在线"], ["online", "仅在线"], ["any", "全部"]];
+    statusDefs.forEach(function (sd) {
+      html += '<button type="button" class="pill' + (tradeStatus === sd[0] ? " on" : "") + '" data-interactive data-status="' + sd[0] + '" aria-pressed="' + (tradeStatus === sd[0] ? "true" : "false") + '">' + sd[1] + '</button>';
+    });
+    html += '</div>';
+    var opt = p.opts || {};
+    html += '<div class="switch-row">' +
+      '<label class="pill' + (opt.use_category !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_category" ' + (opt.use_category !== false ? "checked" : "") + ' />大类查询</label>' +
+      '<label class="pill' + (opt.lock_base_type ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_base_type" ' + (opt.lock_base_type ? "checked" : "") + ' />锁定底材</label>' +
+      '<label class="pill' + (opt.use_equipment_filters !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_equipment_filters" ' + (opt.use_equipment_filters !== false ? "checked" : "") + ' />DPS/三防</label>' +
+      '<label class="pill' + (opt.use_pseudo !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_pseudo" ' + (opt.use_pseudo !== false ? "checked" : "") + ' />伪词缀</label>' +
+      '<label class="pill' + (opt.lock_item_level ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_item_level" ' + (opt.lock_item_level ? "checked" : "") + ' />物等</label>' +
+      '<span class="pill">≥物等 <input class="opt-in" data-interactive data-opt="min_item_level" type="number" min="0" max="100" value="' + esc(opt.min_item_level || "") + '" aria-label="最低物品等级" /></span>' +
+      '<span class="pill">≥品质 <input class="opt-in" data-interactive data-opt="min_quality" type="number" min="0" max="30" value="' + esc(opt.min_quality || "") + '" aria-label="最低品质" /></span>' +
+      '<span class="pill">≥插槽 <input class="opt-in" data-interactive data-opt="min_rune_sockets" type="number" min="0" max="5" value="' + esc(opt.min_rune_sockets || "") + '" aria-label="最低符文插槽数" /></span>' +
+      (function () {
+        // P0-5：auto（未手动选择：按物品自身腐化状态自动加过滤）| any（显式不限，绝不发送 corrupted）| yes | no
+        var cf = String(opt.corrupted_filter || "auto").toLowerCase();
+        if (cf === "corrupted" || cf === "true") cf = "yes";
+        else if (cf === "false" || cf === "uncorrupted") cf = "no";
+        if (cf !== "auto" && cf !== "any" && cf !== "yes" && cf !== "no") cf = "auto";
+        return '<select class="opt-in" data-interactive data-opt="corrupted_filter" style="width:auto;" aria-label="腐化筛选">' +
+          '<option value="auto"' + (cf === "auto" ? " selected" : "") + '>腐化:自动</option>' +
+          '<option value="any"' + (cf === "any" ? " selected" : "") + '>腐化:不限</option>' +
+          '<option value="yes"' + (cf === "yes" ? " selected" : "") + '>已腐化</option>' +
+          '<option value="no"' + (cf === "no" ? " selected" : "") + '>未腐化</option></select>';
+      })() +
+      '</div>';
+
+    // 7) price hero + skeleton
+    var listings = tr.listings || [];
+    var isLoadingLive = awaitingStreamTrade || p.skeleton === true;
+    var folded = foldListings(listings);
+    var firstPriceEx = 0;
     if (tr.local_price) {
-      var lpCur = extractPriceCurrency(tr.local_price);
-      html += '<div class="price-hero"><div class="big"><img src="' + icon(inlineCurrencyIcon(lpCur)) + '" style="width:20px;height:20px;vertical-align:-3px;margin-right:5px;" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + esc(tr.local_price) + '</div>' +
-        '<div class="src">本地估价 · ' + esc(tr.source_label || "") + '</div></div>';
-    } else if (tr.trade_url && tr.listings && tr.listings.length > 0) {
-      var first = tr.listings[0];
-      html += '<div class="price-hero"><div class="big">' + fmtPriceHtml(first.amount, first.currency) + '</div>' +
-        '<div class="src">' + esc(tr.source_label || "官网实时挂单") + ' · 共 ' + esc(tr.total != null ? tr.total : tr.listings.length) + ' 条</div></div>';
-    } else {
-      html += '<div class="price-hero"><div class="big" style="font-size:15px;">暂无估价</div>' +
-        '<div class="src">' + esc(tr.source_label || "未命中本地行情，可 Alt+Q 打开官网精确搜索") + '</div></div>';
+      html += '<button type="button" class="price-hero" data-interactive id="heroLocal" title="点击复制标价到剪贴板">' +
+        '<span><span class="big" style="display:flex;">' + fmtLocalPriceHtml(tr.local_price) + '</span>' +
+        '<span class="src" style="display:block;">本地实时估价 · ' + esc(tr.source_label || tr.local_price_source || "") +
+        (num(tr.local_total_exalted) > 0 && num(tr.stack_size) > 1 ? ' · 堆叠 ' + tr.stack_size + ' 总价 ' + esc(fmtExaltedValue(num(tr.local_total_exalted))) : '') + '</span></span>' +
+        '<span class="hint">点击复制标价</span></button>';
+      firstPriceEx = parseLocalToExalted(tr.local_price);
+    } else if (folded.groups.length > 0) {
+      var best = folded.groups[0].rows[0];
+      firstPriceEx = toExalted(best.amount, best.currency);
+      html += '<button type="button" class="price-hero" data-interactive id="heroLocal" title="点击复制标价到剪贴板">' +
+        '<span><span class="big" style="display:flex;">' + fmtPriceHtml(best.amount, best.currency) + '</span>' +
+        '<span class="src" style="display:block;">' + esc(tr.source_label || "官网 Trade2 实时挂单") + ' · 共 ' + esc(tr.total != null ? tr.total : listings.length) + ' 条</span></span>' +
+        '<span class="hint">点击复制标价</span></button>';
+    } else if (!isLoadingLive) {
+      html += '<div class="price-hero"><div><div class="big" style="font-size:15px;">暂无估价</div>' +
+        '<div class="src">' + esc(tr.source_label || "未命中本地行情，可按当前条件重新查价或 Alt+Q 官网精确搜索") + '</div></div></div>';
     }
-    if (tr.warning) html += '<div class="warn-box">⚠ ' + esc(tr.warning) + '</div>';
+    if (isLoadingLive) {
+      html += '<div class="skel" id="liveSkeleton" role="status" aria-live="polite">正在异步拉取官网 Trade2 实时挂单…（本地估价立即可用，实时结果将原地流式刷新）' +
+        '<div class="bar-s" style="width:88%"></div><div class="bar-s" style="width:64%"></div><div class="bar-s" style="width:76%"></div></div>';
+    }
+    if (tr.warning) html += '<div class="warn-box">' + svgIcon("warn", 14) + ' ' + esc(tr.warning) + '</div>';
     if (tr.proxy_warning) html += '<div class="warn-box">' + esc(tr.proxy_warning) + '</div>';
 
-    // 4) price distribution histogram
-    var listings = tr.listings || [];
-    html += '<div class="section-title"><span class="bar"></span>价格分布</div>' + renderHistogram(listings, rates, tr.local_price);
+    // 8) histogram
+    html += '<div class="section-title"><span class="bar"></span>价格分布（动态 6 桶）' +
+      '<span class="spacer"></span><button class="mini-btn" data-interactive data-act="foldtoggle">' + (foldAccounts ? "同账号折叠：开" : "同账号折叠：关") + '</button></div>';
+    html += renderHistogram(listings, tr.local_price);
 
-    // 5) mod chips with roll bars (preserve user's checkbox & min-value edits across requery_trade)
+    // 9) sparkline
+    var histData = tr.price_history || (it.price_history || null);
+    if (histData) html += renderSparkline(histData);
+
+    // 10) mod chips
     var mods = it.mods || [];
+    var pseudo = it.pseudo_mods || [];
     var ovList = Array.isArray(p.mod_overrides) ? p.mod_overrides : null;
+    // P0-4：按 id 归位伪词缀覆写、按 index 归位显性词缀覆写（两类混排在同一个数组里，不能再按下标硬取）
+    var pseudoOvMap = {}, modOvMap = {};
+    if (ovList) {
+      ovList.forEach(function (ov) {
+        if (!ov || typeof ov !== "object") return;
+        var oid = String(ov.id || "");
+        if (ov.is_pseudo === true || oid.indexOf("pseudo.") === 0) pseudoOvMap[oid] = ov;
+        else if (typeof ov.index === "number") modOvMap[ov.index] = ov;
+      });
+    }
+    if (pseudo.length > 0) {
+      html += '<div class="section-title"><span class="bar"></span>自动聚合伪词缀（' + pseudo.length + '）</div>';
+      pseudo.forEach(function (pm, pidx) {
+        var psid = String(pm.trade_stat_id || "");
+        var pov = pseudoOvMap[psid] || null;
+        var pcheck = pov ? pov.enabled !== false : pm.selected !== false;
+        var pmin = num(pm.primary_value) > 0 ? String(Math.floor(num(pm.primary_value) * 0.85)) : "";
+        if (pov && pov.min !== undefined && pov.min !== null) pmin = String(pov.min);
+        html += '<div class="mod-chip pseudo' + (pcheck ? "" : " disabled") + '"><div class="mod-top">' +
+          '<label class="mod-head"><input type="checkbox" data-interactive data-pseudo="' + pidx + '" data-sid="' + esc(psid) + '" aria-label="启用伪词缀 ' + esc(pm.clean_text || pm.trade_stat_id || "") + '" ' + (pcheck ? "checked" : "") + ' />' +
+          '<span class="txt"><span class="tier tier-n">伪</span>' + esc(pm.clean_text || pm.en_template || pm.name || "") + '</span></label>' +
+          '<span class="mod-inputs"><label>Min</label><input class="num-in" data-interactive data-pmin="' + pidx + '" aria-label="伪词缀最低值 ' + esc(pm.clean_text || pm.trade_stat_id || "") + '" value="' + esc(pmin) + '" /></span>' +
+          '</div></div>';
+      });
+    }
     if (mods.length > 0) {
       html += '<div class="section-title"><span class="bar"></span>词缀筛选（' + mods.length + '）</div>';
       mods.forEach(function (m, idx) {
-        var ov = (ovList && idx < ovList.length) ? ovList[idx] : null;
+        var ov = modOvMap[idx] || null;
         var isChecked = ov && typeof ov.enabled === "boolean" ? ov.enabled : (m.selected !== false);
-        var minVal = ov && ov.min !== undefined && ov.min !== null ? String(ov.min) : (num(m.primary_value) > 0 ? String(Math.floor(num(m.primary_value) * 0.85)) : "");
+        var defMin = "";
+        if (num(m.primary_value) > 0) {
+          var pv = num(m.primary_value);
+          defMin = (pv >= 1 && pv <= 4) ? String(Math.floor(pv)) : String(Math.max(1, Math.floor(pv * 0.85)));
+        }
+        // 清空 Min 时 ov.min === "" 也要保留（不回弹默认值），仅当从未编辑过（undefined/null）才用 C# 默认
+        var minVal = ov && ov.min !== undefined && ov.min !== null ? String(ov.min) : defMin;
+        var maxVal = ov && ov.max !== undefined && ov.max !== null ? String(ov.max) : "";
         var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
         var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
+        var vl = String(m.value_label || "");
+        var vCls = "normal";
+        if (vl.indexOf("核心") >= 0) vCls = "core";
+        else if (vl.indexOf("T1") >= 0 || vl.indexOf("高阶") >= 0) vCls = "t1";
+        else if (vl.indexOf("低") >= 0) vCls = "low";
+        var vBadge = vl ? '<span class="banner-chip ' + vCls + '">' + esc(vl) + '</span>' : '';
+        var invNote = m.invert_value ? '<span class="muted" style="font-size:10px;">（负向词缀，按 ≤-Min 搜索）</span>' : "";
         html += '<div class="mod-chip' + (!isChecked ? " disabled" : "") + '" data-chip="' + idx + '">' +
           '<div class="mod-top">' +
-            '<input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" ' + (isChecked ? "checked" : "") + ' />' +
-            '<span class="txt">' + tierBadge + esc(m.clean_text) + '</span>' +
-            '<input class="num-in" data-interactive data-min="' + idx + '" value="' + esc(minVal) + '" placeholder="min" title="最低数值筛选" />' +
+            '<label class="mod-head"><input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" data-invert="' + (m.invert_value ? "1" : "0") + '" aria-label="启用词缀 ' + esc(m.clean_text || m.trade_stat_id || "") + '" ' + (isChecked ? "checked" : "") + ' />' +
+            '<span class="txt">' + tierBadge + vBadge + ' ' + esc(m.clean_text) + invNote + '</span></label>' +
+            '<span class="mod-inputs"><label>Min</label><input class="num-in" data-interactive data-min="' + idx + '" aria-label="词缀最低值 ' + esc(m.clean_text || m.trade_stat_id || "") + '" value="' + esc(minVal) + '" title="最低数值（滚轮 ±1，Shift ±5）" />' +
+            '<label>Max</label><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(m.clean_text || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" title="最高数值（滚轮 ±1，Shift ±5）" /></span>' +
           '</div>' + renderRollBar(m) + '</div>';
       });
       html += '<div class="row" style="margin-top:8px;">' +
-        '<button class="btn btn-accent" data-interactive id="btnRequery">按勾选词缀重新查价</button>' +
-        '<button class="btn" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button>' +
+        '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">按勾选词缀重新查价</button>' +
+        '<button class="btn btn-sm" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button>' +
+        (num(it.waystone_tier, 0) > 0 || it.is_tablet ? '<button class="btn btn-sm" data-interactive id="btnRegexToggle">仓库正则生成器</button>' : '') +
         '</div>';
+      if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<div id="priceRegexWrap" style="display:none;margin-top:8px;">' + renderRegexBuilderHtml("pr", true) + '</div>';
     } else {
       html += '<div class="row" style="margin-top:10px;">' +
-        '<button class="btn btn-accent" data-interactive id="btnRequery">重新查价</button>' +
-        '<button class="btn" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button></div>';
+        '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">重新查价</button>' +
+        '<button class="btn btn-sm" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button></div>';
     }
 
-    // 6) live listings
+    // 11) live listings with account folding
     if (listings.length > 0) {
-      html += '<div class="section-title"><span class="bar"></span>实时挂单（前 ' + listings.length + ' 条）</div>';
-      listings.forEach(function (l) {
-        var statusTag = l.afk ? ' · <span style="color:#f0b232;font-weight:700;">AFK</span>' : (l.online ? " · 在线" : "");
+      html += '<div class="section-title"><span class="bar"></span>实时挂单（' + listings.length + ' 条 / ' + folded.groups.length + ' 个账号）</div>';
+      folded.groups.forEach(function (grp) {
+        var head = grp.rows[0];
+        var expanded = !!expandedAccounts[grp.account];
         html += '<div class="listing"><div style="min-width:0;">' +
-          '<div class="price">' + fmtPriceHtml(l.amount, l.currency) + '</div>' +
-          '<div class="who">' + esc(l.account || "") + statusTag + '</div></div>' +
-          '<button class="btn btn-sm" data-interactive data-wh="' + esc(l.whisper || "") + '">复制密语</button></div>';
+          '<div class="price">' + fmtPriceHtml(head.amount, head.currency) +
+          (grp.rows.length > 1 ? '<button type="button" class="fold-badge" data-interactive data-fold="' + esc(grp.account) + '" aria-label="展开或折叠同账号挂单">×' + grp.rows.length + (expanded ? " ▲" : " ▼") + '</button>' : '') + '</div>' +
+          '<div class="who">' + esc(grp.account || "") + ' · ' + esc(statusZh(head)) + (head.indexed ? ' · ' + esc(relTimeZh(head.indexed)) : '') + '</div>' +
+          '<div class="sub">≈ ' + esc(fmtExaltedValue(toExalted(head.amount, head.currency))) + '</div></div>' +
+          '<button class="btn btn-sm" data-interactive data-wh="' + esc(head.whisper || "") + '">复制密语</button></div>';
+        if (expanded && grp.rows.length > 1) {
+          html += '<div class="fold-extra">';
+          for (var r = 1; r < grp.rows.length; r++) {
+            var l = grp.rows[r];
+            html += '<div class="listing"><div>' +
+              '<div class="price">' + fmtPriceHtml(l.amount, l.currency) + '</div>' +
+              '<div class="who">' + esc(statusZh(l)) + (l.indexed ? ' · ' + esc(relTimeZh(l.indexed)) : '') + ' · ≈ ' + esc(fmtExaltedValue(toExalted(l.amount, l.currency))) + '</div></div>' +
+              '<button class="btn btn-sm" data-interactive data-wh="' + esc(l.whisper || "") + '">复制密语</button></div>';
+          }
+          html += '</div>';
+        }
       });
+    } else if (!isLoadingLive) {
+      html += '<div class="muted" style="margin-top:8px;">暂无官网实时挂单（可尝试切换顶部交易状态或放宽词缀）。</div>';
     }
 
     box.innerHTML = html;
-    box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
-    connectRequery(p);
+    box.classList.remove("flash");
+    // P2-6：删除同步强制回流 `void box.offsetWidth`，改到下一帧再加 flash（不阻塞渲染管线）
+    requestAnimationFrame(function () { box.classList.add("flash"); });
+    wirePriceCheckEvents(p, firstPriceEx);
+  }
 
-    var ot = document.getElementById("btnOpenTrade");
+  function wirePriceCheckEvents(p, firstPriceEx) {
+    var box = $("content");
+    var tr = p.trade || {};
+    var it = p.item || {};
+    var league = tr.league || p.league || "";
+    var hero = $("heroLocal");
+    if (hero) hero.addEventListener("click", function () { copyOffer(firstPriceEx || parseLocalToExalted(tr.local_price || "")); });
+    var copies = box.querySelectorAll("[data-copy-ex]");
+    for (var i = 0; i < copies.length; i++) {
+      copies[i].addEventListener("click", function (e) {
+        e.stopPropagation();
+        copyOffer(num(this.getAttribute("data-copy-ex"), 0));
+      });
+    }
+    var rq = $("btnRequery");
+    if (rq) rq.addEventListener("click", function () { doRequery(true); });
+    var ot = $("btnOpenTrade");
     if (ot) ot.addEventListener("click", function () {
       var url = tr.trade_url || ("https://www.pathofexile.com/trade2/search/poe2/" + encodeURIComponent(league || ""));
       send({ action: "open_url", url: url });
     });
     var whs = box.querySelectorAll("button[data-wh]");
     for (var k = 0; k < whs.length; k++) {
-      whs[k].addEventListener("click", function () { send({ action: "copy_whisper", text: this.getAttribute("data-wh") }); });
+      whs[k].addEventListener("click", function () {
+        var wtxt = String(this.getAttribute("data-wh") || "").trim();
+        if (!wtxt) { toast("该挂单暂无密语文本（卖家可能已关闭密语或离线）"); return; }
+        send({ action: "copy_whisper", text: wtxt });
+        toast("已复制交易密语");
+      });
     }
+    var statusPills = box.querySelectorAll("[data-status]");
+    for (var sp = 0; sp < statusPills.length; sp++) {
+      statusPills[sp].addEventListener("click", function () {
+        tradeStatus = this.getAttribute("data-status") || "securable";
+        var all = box.querySelectorAll("[data-status]");
+        for (var q = 0; q < all.length; q++) {
+          if (all[q] === this) { all[q].classList.add("on"); all[q].setAttribute("aria-pressed", "true"); }
+          else { all[q].classList.remove("on"); all[q].setAttribute("aria-pressed", "false"); }
+        }
+        scheduleRequery(60);
+      });
+    }
+    var folds = box.querySelectorAll("[data-fold]");
+    for (var f = 0; f < folds.length; f++) {
+      folds[f].addEventListener("click", function (e) {
+        e.stopPropagation();
+        var a = this.getAttribute("data-fold");
+        expandedAccounts[a] = !expandedAccounts[a];
+        renderPriceCheck(lastPayload, true);
+      });
+    }
+    var foldBtn = box.querySelector('[data-act="foldtoggle"]');
+    if (foldBtn) foldBtn.addEventListener("click", function () {
+      foldAccounts = !foldAccounts;
+      renderPriceCheck(lastPayload, true);
+    });
+    var rxToggle = $("btnRegexToggle");
+    if (rxToggle) rxToggle.addEventListener("click", function () {
+      var wrap = $("priceRegexWrap");
+      if (!wrap) return;
+      wrap.style.display = wrap.style.display === "none" ? "" : "none";
+      if (wrap.style.display !== "none") wireRegexBuilder("pr", wrap);
+    });
+    // mod checkboxes / numeric inputs -> debounced auto requery
     var chips = box.querySelectorAll("input[data-midx]");
     for (var c = 0; c < chips.length; c++) {
       chips[c].addEventListener("change", function () {
         var chip = this.closest(".mod-chip");
         if (chip) { if (this.checked) chip.classList.remove("disabled"); else chip.classList.add("disabled"); }
+        scheduleRequery(450);
       });
+    }
+    var nums = box.querySelectorAll("input[data-min],input[data-max],input[data-opt],select[data-opt],input[data-pseudo],input[data-pmin]");
+    for (var n = 0; n < nums.length; n++) {
+      nums[n].addEventListener("change", function () {
+        var optName = this.getAttribute("data-opt");
+        // 互斥大类查询 / 锁定底材：二选一，开启一个自动关闭另一个并同步 pill 高亮
+        if (optName === "use_category" || optName === "lock_base_type") {
+          var otherName = optName === "use_category" ? "lock_base_type" : "use_category";
+          var other = box.querySelector('input[data-opt="' + otherName + '"]');
+          if (this.checked && other && other.checked) {
+            other.checked = false;
+            var oLbl = other.closest("label");
+            if (oLbl) oLbl.classList.remove("on");
+          }
+        }
+        if (this.type === "checkbox" && this.hasAttribute("data-pseudo")) {
+          // P0-3：伪词缀复选框位于 <div class="mod-chip pseudo"><div class="mod-top"> 内，没有 <label> 祖先，
+          // 必须直接切换 .mod-chip 的 .disabled 灰显态（旧代码并入 closest("label") 分支导致该分支永不执行）
+          var pchip = this.closest(".mod-chip");
+          if (pchip) { if (this.checked) pchip.classList.remove("disabled"); else pchip.classList.add("disabled"); }
+        } else if (this.type === "checkbox" && optName) {
+          var lbl = this.closest("label");
+          if (lbl) { if (this.checked) lbl.classList.add("on"); else lbl.classList.remove("on"); }
+        }
+        scheduleRequery(450);
+      });
+      nums[n].addEventListener("wheel", function (e) {
+        if (this.tagName === "SELECT") return;
+        var isChk = this.type === "checkbox";
+        if (isChk) return;
+        e.preventDefault();
+        var step = (e.shiftKey ? 5 : 1) * (e.deltaY < 0 ? 1 : -1);
+        var cur = parseInt(this.value, 10);
+        if (!isFinite(cur)) cur = 0;
+        var nv = cur + step;
+        if (this.getAttribute("data-opt") === "min_item_level") nv = Math.max(0, Math.min(100, nv));
+        else if (this.getAttribute("data-opt") === "min_quality") nv = Math.max(0, Math.min(30, nv));
+        else if (this.getAttribute("data-opt") === "min_rune_sockets") nv = Math.max(0, Math.min(5, nv));
+        else nv = Math.max(-9999, Math.min(99999, nv));
+        this.value = String(nv);
+        scheduleRequery(450);
+      }, { passive: false });
     }
   }
 
+  // ---------- other modes ----------
   function renderWhisperBar(p) {
-    lastPayload = p;
+    lastMode = "whisper_bar";
     var w = p.whisper || {};
-    var min = Math.floor((p.map_elapsed_sec || 0) / 60);
-    var sec = (p.map_elapsed_sec || 0) % 60;
-    document.getElementById("leagueChip").style.display = "none";
-    document.getElementById("content").innerHTML =
-      '<div class="rarity-banner rar-currency"><img class="rarity-icon" src="' + icon("ui/book.svg") + '" alt="" />' +
+    $("leagueChip").style.display = "none";
+    $("content").innerHTML =
+      '<div class="rarity-banner rar-currency"><img class="rarity-icon" width="40" height="40" src="' + icon("game/poe2-exalted.webp") + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
       '<div class="rarity-text"><div class="rarity-name">交易密语 · ' + esc(w.player) + '</div>' +
-      '<div class="rarity-sub">' + esc(w.timestamp || "") + ' · 刷图计时 ' + min + ':' + (sec < 10 ? "0" : "") + sec + '</div></div>' +
-      '<span class="rarity-tag">WHISPER</span></div>' +
-      '<div class="stat-grid" style="grid-template-columns: 1fr 1fr;">' +
+      '<div class="rarity-sub">' + esc(w.timestamp || "") + '</div></div><span class="rarity-tag">密语</span></div>' +
+      '<div class="stat-grid" style="grid-template-columns:1fr 1fr;">' +
       '<div class="stat-cell"><div class="k">物品</div><div class="v">' + esc(w.item) + '</div></div>' +
-      '<div class="stat-cell"><div class="k">标价</div><div class="v" style="color:var(--gold-bright)">' + esc(w.price) + '</div></div></div>' +
+      '<div class="stat-cell"><div class="k">标价</div><div class="v">' + esc(w.price) + '</div></div></div>' +
       '<div class="row">' +
-        '<button class="btn btn-accent" data-interactive id="wInv">邀请</button>' +
-        '<button class="btn" data-interactive id="wTrd">交易</button>' +
-        '<button class="btn" data-interactive id="wThk">感谢</button>' +
-        '<button class="btn" data-interactive id="wSld">已售</button>' +
-      '</div>';
-    document.getElementById("wInv").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/invite " + w.player }); });
-    document.getElementById("wTrd").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/tradewith " + w.player }); });
-    document.getElementById("wThk").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " " + (p.thank_you || "t4t, gl!") }); });
-    document.getElementById("wSld").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " sorry, already sold" }); });
+        '<button class="btn btn-accent btn-sm" data-interactive id="wInv">邀请</button>' +
+        '<button class="btn btn-sm" data-interactive id="wTrd">交易</button>' +
+        '<button class="btn btn-sm" data-interactive id="wThk">感谢</button>' +
+        '<button class="btn btn-sm" data-interactive id="wSld">已售</button></div>';
+    $("wInv").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/invite " + w.player }); });
+    $("wTrd").addEventListener("click", function () { send({ action: "whisper_cmd", command: "/tradewith " + w.player }); });
+    $("wThk").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " " + (p.thank_you || "t4t, gl!") }); });
+    $("wSld").addEventListener("click", function () { send({ action: "whisper_cmd", command: "@" + w.player + " sorry, sold" }); });
+  }
+
+  // ---------- cheat sheet 6 tabs ----------
+  function renderCheatSheet(p) {
+    lastMode = "cheat_sheet";
+    $("leagueChip").style.display = "none";
+    if (p.rates) setRates(p.rates, null);
+    var box = $("content");
+    var doneMap = {};
+    String(p.act_reward_progress || "").split(",").forEach(function (k) { if (k) doneMap[k] = true; });
+    var tabs = [
+      ["rewards", "剧情奖励"], ["atlas", "异界地图星级"], ["exchange", "通货换算"],
+      ["lookup", "涂油/符文/工艺"], ["regex", "仓库正则"], ["farm", "刷图收益"]
+    ];
+    var html = '<div class="cs-tabs" role="tablist">';
+    tabs.forEach(function (t) { html += '<button type="button" role="tab" aria-selected="' + (cheatTab === t[0] ? "true" : "false") + '" class="cs-tab' + (cheatTab === t[0] ? " on" : "") + '" data-interactive data-cstab="' + t[0] + '">' + t[1] + '</button>'; });
+    html += '</div>';
+
+    // tab 1 rewards
+    var mps = p.mappins_rewards || [];
+    html += '<div class="cs-panel' + (cheatTab === "rewards" ? " on" : "") + '" id="cs_rewards">';
+    html += '<div class="muted" style="margin-bottom:4px;">第 1–6 章永久奖励（共 ' + mps.length + ' 项，勾选完成状态自动持久化）</div>';
+    mps.slice(0, 120).forEach(function (r, idx) {
+      // P1：进度键统一使用唯一 r.id，避免同名中文奖励互相覆盖
+      var key = String(r.id != null && r.id !== "" ? r.id : (r.key || r.en || r.zh_cn || idx));
+      var done = !!doneMap[key];
+      // P2-6：整行包 <label> 作为点击热区（点文字也能勾选）；change 处理器用 closest(".cs-row") 定位行节点不受影响
+      html += '<label class="cs-row' + (done ? " done" : "") + '"><input type="checkbox" data-interactive data-actrw="' + esc(key) + '" aria-label="标记奖励完成：' + esc(r.zh_cn || r.en || "") + '" ' + (done ? "checked" : "") + '/>' +
+        '<span class="grow">' + esc(r.zh_cn || r.en || "") + '</span><span class="banner-chip normal">' + esc(r.reward_tag || r.act || "") + '</span></label>';
+    });
+    html += '</div>';
+
+    // tab 2 atlas (fix star_tag bug + search/filter)
+    var areas = p.world_areas || [];
+    html += '<div class="cs-panel' + (cheatTab === "atlas" ? " on" : "") + '" id="cs_atlas">' +
+      '<input class="cs-in" data-interactive id="csAtlasSearch" placeholder="搜索地图名…" />' +
+      '<div class="cs-grid"><div><select class="cs-in" data-interactive id="csAtlasStar" aria-label="按星级筛选"><option value="">全部星级（带星置顶）</option><option value="any">仅显示带星级（★/☆）</option><option value="solid">★ 必刷重点</option><option value="hollow">☆ 可选关注</option></select></div>' +
+      '<div class="muted" style="align-self:center;">共 ' + areas.length + ' 张异界地图</div></div><div id="csAtlasList"></div></div>';
+
+    // tab 3 exchange
+    html += '<div class="cs-panel' + (cheatTab === "exchange" ? " on" : "") + '" id="cs_exchange">' +
+      '<div class="muted" style="margin-bottom:6px;">实时汇率：1 神圣石 = <b>' + lastRates.divine_exalted + '</b> 崇高石 · 1 混沌石 = <b>' + lastRates.chaos_exalted + '</b> 崇高石</div>' +
+      '<div class="cs-lab">输入数量</div><input class="cs-in" data-interactive id="csExAmount" type="number" min="0" step="0.01" value="1" aria-label="待换算通货数量" />' +
+      '<div class="cs-lab">源通货</div><select class="cs-in" data-interactive id="csExFrom" aria-label="源通货类型"><option value="divine">神圣石 (D)</option><option value="exalted">崇高石 (E)</option><option value="chaos">混沌石 (C)</option><option value="alch">点金石</option><option value="mirror">卡兰德的魔镜</option></select>' +
+      '<div class="cs-lab">换算结果（双向秒算）</div><div id="csExOut" class="cs-in" style="line-height:1.7;"></div></div>';
+
+    // tab 4 lookup
+    html += '<div class="cs-panel' + (cheatTab === "lookup" ? " on" : "") + '" id="cs_lookup">' +
+      '<input class="cs-in" data-interactive id="csLookupSearch" placeholder="输入涂油 / 符文 / 工艺关键词搜索离线词典…" />' +
+      '<div id="csLookupList"></div></div>';
+
+    // tab 5 regex
+    html += '<div class="cs-panel' + (cheatTab === "regex" ? " on" : "") + '" id="cs_regex">' + renderRegexBuilderHtml("cs", true) + '</div>';
+
+    // tab 6 farm
+    var fs = p.farm_stats || {};
+    html += '<div class="cs-panel' + (cheatTab === "farm" ? " on" : "") + '" id="cs_farm">' +
+      '<div class="stat-grid" style="grid-template-columns:1fr 1fr;">' +
+      '<div class="stat-cell"><div class="k">本轮耗时</div><div class="v">' + esc(fs.elapsed_label || "0分") + '</div></div>' +
+      '<div class="stat-cell"><div class="k">记录物品</div><div class="v">' + esc(fs.total_items || 0) + ' 项</div></div>' +
+      '<div class="stat-cell"><div class="k">本轮总收益</div><div class="v">' + esc(fmtExaltedValue(num(fs.total_exalted, 0))) + '</div></div>' +
+      '<div class="stat-cell"><div class="k">成交笔数</div><div class="v">' + esc(fs.trade_count || 0) + ' 笔</div></div>' +
+      '<div class="stat-cell"><div class="k">每小时收益 D/h</div><div class="v">' + esc(fs.divine_per_hour != null ? fs.divine_per_hour : 0) + ' D/h</div></div>' +
+      '<div class="stat-cell"><div class="k">每小时收益 E/h</div><div class="v">' + esc(fs.exalted_per_hour != null ? Math.round(num(fs.exalted_per_hour, 0)) : 0) + ' E/h</div></div>' +
+      '</div>' +
+      '<div class="section-title"><span class="bar"></span>最近成交记录</div>';
+    var trades = fs.recent_trades || [];
+    if (!trades.length) html += '<div class="muted">暂无成交记录（在密语队列点击「成交记账并关闭」后自动统计）。</div>';
+    trades.slice(0, 12).forEach(function (t) {
+      html += '<div class="cs-row"><span class="grow">' + esc(t.player || "") + ' · ' + esc(t.item || "") + '</span><span class="banner-chip normal">' + esc(t.price || "") + '</span></div>';
+    });
+    html += '</div>';
+    box.innerHTML = html;
+
+    // tab switching
+    var tEls = box.querySelectorAll("[data-cstab]");
+    for (var t = 0; t < tEls.length; t++) {
+      tEls[t].addEventListener("click", function () { cheatTab = this.getAttribute("data-cstab"); renderCheatSheet(lastPayload || p); });
+    }
+    // rewards persist
+    var rws = box.querySelectorAll("input[data-actrw]");
+    for (var r = 0; r < rws.length; r++) {
+      rws[r].addEventListener("change", function () {
+        var key = this.getAttribute("data-actrw");
+        var row = this.closest(".cs-row");
+        if (row) { if (this.checked) row.classList.add("done"); else row.classList.remove("done"); }
+        // 同步 lastPayload.act_reward_progress，切换 Tab 重绘后完成状态不丢失
+        var setMap = {};
+        String((lastPayload && lastPayload.act_reward_progress) || p.act_reward_progress || "").split(",").forEach(function (k) { if (k) setMap[k] = true; });
+        if (this.checked) setMap[key] = true; else delete setMap[key];
+        var joined = Object.keys(setMap).join(",");
+        if (lastPayload) lastPayload.act_reward_progress = joined;
+        p.act_reward_progress = joined;
+        send({ action: "overlay_act_reward_toggle", key: key, done: this.checked });
+        toast(this.checked ? "已标记完成" : "已取消完成标记");
+      });
+    }
+    // atlas search/filter：解析 ★/☆ 符号（不再用 replace(/[^0-9]/g,"")），带星地图默认置顶
+    function parseStarTag(st) {
+      var s = String(st || "");
+      var solid = (s.match(/★/g) || []).length;
+      var hollow = (s.match(/☆/g) || []).length;
+      if (!solid && !hollow) {
+        var n = parseInt(s.replace(/[^0-9]/g, ""), 10) || 0;
+        return { solid: n, hollow: 0, level: n, has: n > 0 };
+      }
+      return { solid: solid, hollow: hollow, level: solid + hollow, has: (solid + hollow) > 0 };
+    }
+    var atlasAreas = areas.map(function (a, idx) {
+      return { a: a, idx: idx, st: parseStarTag(a.star_tag || a.stars || a.tag || a.star || "") };
+    });
+    atlasAreas.sort(function (x, y) {
+      if (x.st.has !== y.st.has) return x.st.has ? -1 : 1;
+      if (x.st.solid !== y.st.solid) return y.st.solid - x.st.solid;
+      if (x.st.hollow !== y.st.hollow) return y.st.hollow - x.st.hollow;
+      return x.idx - y.idx;
+    });
+    function renderAtlasList() {
+      var q = String(($("csAtlasSearch") || {}).value || "").trim().toLowerCase();
+      var mode = String(($("csAtlasStar") || {}).value || "");
+      var listBox = $("csAtlasList");
+      if (!listBox) return;
+      var h = "";
+      var shown = 0;
+      for (var i = 0; i < atlasAreas.length; i++) {
+        var a = atlasAreas[i].a, st = atlasAreas[i].st;
+        var nm = String(a.zh_cn || a.en || a.name || "");
+        if (q && nm.toLowerCase().indexOf(q) < 0) continue;
+        if (mode === "any" && !st.has) continue;
+        if (mode === "solid" && !(st.solid > 0)) continue;
+        if (mode === "hollow" && !(st.hollow > 0)) continue;
+        var starsTxt = st.has ? ((new Array(st.solid + 1).join("★")) + (new Array(st.hollow + 1).join("☆"))) : "—";
+        h += '<div class="cs-row' + (st.has ? " star-row" : "") + '"><span class="grow">' + esc(nm) + '</span><span class="banner-chip ' + (st.has ? "core" : "normal") + '">' + esc(starsTxt) + '</span></div>';
+        shown++;
+        if (shown >= 120) break;
+      }
+      if (!shown) h = '<div class="muted">没有匹配的地图（检查是否已导出 world_areas 数据）。</div>';
+      listBox.innerHTML = h;
+    }
+    var as = $("csAtlasSearch"), ast = $("csAtlasStar");
+    if (as) as.addEventListener("input", renderAtlasList);
+    if (ast) ast.addEventListener("change", renderAtlasList);
+    if (cheatTab === "atlas") renderAtlasList();
+
+    // exchange calculator
+    function calcExchange() {
+      var amtEl = $("csExAmount"), fromEl = $("csExFrom"), outEl = $("csExOut");
+      if (!amtEl || !fromEl || !outEl) return;
+      var amt = num(amtEl.value, 0);
+      var from = fromEl.value;
+      var ex = toExalted(amt, from);
+      // P1-11 / P1-12 / P1-9：魔镜/点金石换算一律用实时 ratios（崇高石基准），不再硬编码固定倍率
+      var mirrorEx = num(lastRates.ratios.mirror, 0);
+      if (!(mirrorEx > 0)) mirrorEx = num(lastRates.ratios["mirror-of-kalandra"], 0);
+      var alchEx = num(lastRates.ratios.alch, 0);
+      if (!(alchEx > 0)) alchEx = Math.max(0.01, lastRates.chaos_exalted * 0.25);
+      var alchVal = ex / alchEx;
+      var alchTxt = alchVal >= 10 ? String(Math.round(alchVal)) : String(Math.round(alchVal * 100) / 100);
+      outEl.innerHTML = '<div>' + esc(amt) + ' ' + esc(currencyDisplayName(from)) + ' =</div>' +
+        '<div>• <b>' + esc(fmtExaltedValue(ex)) + '</b>（崇高基准 ' + esc((Math.round(ex * 100) / 100)) + ' E）</div>' +
+        '<div>• 神圣石：<b>' + esc((ex / lastRates.divine_exalted).toFixed(2)) + ' D</b> ｜ 混沌石：<b>' + esc((ex / lastRates.chaos_exalted).toFixed(1)) + ' C</b></div>' +
+        '<div>• 点金石：<b>' + esc(alchTxt) + '</b> ｜ 魔镜：<b>' + esc(mirrorEx > 0 ? (ex / mirrorEx).toFixed(5) : "—") + '</b></div>';
+    }
+    var ea = $("csExAmount"), ef = $("csExFrom");
+    if (ea) { ea.addEventListener("input", calcExchange); ea.addEventListener("change", calcExchange); }
+    if (ef) ef.addEventListener("change", calcExchange);
+    if (cheatTab === "exchange") calcExchange();
+
+    // lookup search (oils/runes/crafts from payload)
+    function renderLookup() {
+      var qEl = $("csLookupSearch"), listEl = $("csLookupList");
+      if (!listEl) return;
+      var q = String(qEl ? qEl.value : "").trim().toLowerCase();
+      var all = [];
+      var src = (p.cheat_sheet && typeof p.cheat_sheet === "object") ? p.cheat_sheet : p;
+      var catZh = { oils: "涂油", anoints: "涂油附魔", runes: "符文", crafts: "工艺" };
+      // P1-11：只遍历 4 个规范分组（lookup 是旧聚合桶，会把同样条目重复拼一遍导致列表翻倍）
+      ["oils", "anoints", "runes", "crafts"].forEach(function (k) {
+        if (!Array.isArray(src[k])) return;
+        src[k].forEach(function (x) {
+          var o = (typeof x === "string") ? { name: x, cat: k } : x;
+          all.push({ o: o, k: k });
+        });
+      });
+      if (!all.length) { listEl.innerHTML = '<div class="muted">离线速查数据尚未提供（词典中 oils/runes/crafts 为空）。</div>'; return; }
+      var h = "", cnt = 0;
+      for (var i = 0; i < all.length; i++) {
+        var itm = all[i].o;
+        var nm = String(itm.zh_cn || itm.name_cn || itm.name || itm.en || "");
+        var en = String(itm.en || itm.en_name || itm.en_us || "");
+        if (q && nm.toLowerCase().indexOf(q) < 0 && en.toLowerCase().indexOf(q) < 0) continue;
+        var grp = String(itm.cat || itm.group || itm.category || "");
+        // P2-6：分类徽章优先显示中文（涂油/符文/工艺…），不再露出 "oils"/"runes" 这类生英文键
+        var badge = catZh[grp] || catZh[all[i].k] || grp || all[i].k;
+        h += '<div class="cs-row"><span class="grow">' + esc(nm) + (en ? ' <span class="muted">' + esc(en) + '</span>' : '') + (itm.desc ? '<div class="muted">' + esc(itm.desc) + '</div>' : '') + '</span><span class="banner-chip normal">' + esc(badge) + '</span></div>';
+        cnt++;
+        if (cnt >= 80) break;
+      }
+      if (!cnt) h = '<div class="muted">没有匹配结果。</div>';
+      listEl.innerHTML = h;
+    }
+    var lk = $("csLookupSearch");
+    if (lk) { lk.addEventListener("input", renderLookup); lk.addEventListener("change", renderLookup); }
+    if (cheatTab === "lookup") renderLookup();
+
+    // regex
+    if (cheatTab === "regex") {
+      var rw = $("cs_regex");
+      if (rw) wireRegexBuilder("cs", rw);
+    }
   }
 
   function renderMessage(mode, p) {
-    lastPayload = p;
-    var box = document.getElementById("content");
-    document.getElementById("leagueChip").style.display = "none";
+    lastPayload = p || {};
+    var box = $("content");
     if (mode === "notice") {
-      box.innerHTML = '<div class="notice-box">⚠ ' + esc(p.message || "提示") +
-        (p.url ? '<div style="margin-top:8px;"><button class="btn btn-accent" data-interactive id="btnNoticeOpen">在浏览器打开基础搜索页</button></div>' : "") +
-        '</div>';
-      var nb = document.getElementById("btnNoticeOpen");
+      $("leagueChip").style.display = "none";
+      box.innerHTML = '<div class="notice-box">' + svgIcon("warn", 14) + ' ' + esc(p.message || "提示") +
+        (p.url ? '<div style="margin-top:8px;"><button class="btn btn-accent btn-sm" data-interactive id="btnNoticeOpen">在浏览器打开基础搜索页</button></div>' : "") + '</div>';
+      var nb = $("btnNoticeOpen");
       if (nb) nb.addEventListener("click", function () { send({ action: "open_url", url: p.url }); });
       return;
     }
-    if (mode === "cheat_sheet") {
-      var mps = (p.mappins_rewards || []).slice(0, 40);
-      var html = '<div class="section-title"><span class="bar"></span>第 1–6 章永久奖励速查（共 ' + (p.mappins_rewards || []).length + ' 项）</div>';
-      mps.forEach(function (r) {
-        html += '<div class="listing"><span>' + esc(r.zh_cn || r.en) + '</span><span class="tier tier-n">' + esc(r.reward_tag || "") + '</span></div>';
-      });
-      var areas = (p.world_areas || []).slice(0, 40);
-      if (areas.length > 0) {
-        html += '<div class="section-title" style="margin-top:10px;"><span class="bar"></span>异界地图星级评价（共 ' + (p.world_areas || []).length + ' 张）</div>';
-        areas.forEach(function (a) {
-          html += '<div class="listing"><span>' + esc(a.zh_cn || a.en || a.name) + '</span><span class="tier tier-2">' + esc(a.stars || a.tag || "") + '</span></div>';
-        });
-      }
-      box.innerHTML = html;
-      return;
-    }
+    if (mode === "cheat_sheet") { renderCheatSheet(p); return; }
     if (mode === "ledger") {
-      var lhtml = '<div class="rarity-banner rar-currency"><img class="rarity-icon" src="' + icon("game/poe2-divine.webp") + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+      $("leagueChip").style.display = "none";
+      var lhtml = '<div class="rarity-banner rar-currency"><img class="rarity-icon" width="40" height="40" src="' + icon("game/poe2-divine.webp") + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
         '<div class="rarity-text"><div class="rarity-name">连扫记账板</div>' +
-        '<div class="rarity-sub">' + (p.total_items || 0) + ' 项 · 总值 ' + (p.total_divine || 0) + ' D（' + (p.total_exalted || 0) + ' E）</div></div></div>';
-      var ents = (p.entries || []).slice(0, 30);
+        '<div class="rarity-sub">' + (p.total_items || 0) + ' 项 · 总值 ' + fmtExaltedValue(num(p.total_exalted, 0)) + '（' + (p.total_divine || 0) + ' D）</div></div></div>';
+      var ents = (p.entries || []).slice(0, 40);
       if (ents.length > 0) {
         lhtml += '<div class="section-title"><span class="bar"></span>已记录明细（前 ' + ents.length + ' 项）</div>';
         ents.forEach(function (e) {
           lhtml += '<div class="listing"><span>' + esc(e.name || e.en_name || "") + ' ×' + esc(e.count || 1) + '</span>' +
-            '<span class="price">' + esc(e.price_label || "—") + ' (' + esc(e.subtotal_exalted || 0) + 'E)</span></div>';
+            '<span class="price">' + esc(e.price_label || "—") + '</span></div>';
         });
       }
       box.innerHTML = lhtml;
       return;
     }
-    if (mode === "price_check") { renderPriceCheck(p); return; }
+    if (mode === "price_check") { renderPriceCheck(p, false); return; }
     if (mode === "whisper_bar") { renderWhisperBar(p); return; }
+    $("leagueChip").style.display = "none";
     box.innerHTML = '<div class="muted">' + esc(p.message || "等待触发…") + '</div>';
   }
 
-  document.getElementById("btnPin").addEventListener("click", togglePin);
+  // ---------- titlebar buttons ----------
+  $("btnPin").addEventListener("click", function () {
+    pinned = !pinned;
+    updatePinUi();
+    send({ action: "overlay_pin", pinned: pinned });
+  });
+  $("btnPosMode").addEventListener("click", function () {
+    positionMode = positionMode === "cursor" ? "remember" : "cursor";
+    updatePosModeUi();
+    send({ action: "overlay_toggle_position_mode" });
+    toast(positionMode === "cursor" ? "已切换：跟随鼠标弹出" : "已切换：记忆窗口位置");
+  });
+  $("btnResetPos").addEventListener("click", function () {
+    send({ action: "overlay_reset_position" });
+    toast("已复位悬浮窗位置");
+  });
   document.addEventListener("click", function (e) {
     var btn = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
     if (!btn) return;
@@ -704,33 +2008,86 @@
     if (act === "close") { resetInteractive(false); send({ action: "close_overlay" }); }
     else if (act === "pin") { /* handled above */ }
     else if (act === "reload") {
-      if (lastMode === "price_check" && lastPayload) {
-        var rq = document.getElementById("btnRequery");
-        if (rq) rq.click();
-      }
+      if (lastMode === "price_check" && lastPayload) doRequery(true);
     }
   });
-  window.addEventListener("keydown", function (e) { if (e.key === "Escape") { resetInteractive(false); send({ action: "close_overlay" }); } });
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { resetInteractive(false); send({ action: "close_overlay" }); }
+  });
 
+  // ---------- host messages ----------
+  function refreshPanelBackground() {
+    var rp = $("rootPanel");
+    if (!rp) return;
+    var isLight = document.documentElement.getAttribute("data-theme") === "light";
+    rp.style.background = isLight ? ("rgba(246,242,233," + panelOpacity + ")") : ("rgba(11,14,21," + panelOpacity + ")");
+  }
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+    refreshPanelBackground(); // 切换主题时同步重算内联底色，避免浅色残留深色/深色残留浅底
+  }
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener("message", function (ev) {
       var msg = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
       if (!msg || !msg.type) return;
       if (msg.type === "theme_changed") {
-        document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
+        applyTheme(msg.theme);
         if (typeof msg.pinned === "boolean") { pinned = msg.pinned; updatePinUi(); }
         return;
       }
+      if (msg.type === "overlay_settings_state") {
+        if (msg.position_mode) { positionMode = msg.position_mode; updatePosModeUi(); }
+        if (msg.theme) applyTheme(msg.theme);
+        return;
+      }
+      if (msg.type === "toast") { toast(msg.message || ""); return; }
+      if (msg.type === "trade_result_update") {
+        if (!lastPayload) return;
+        if (pendingRequery) {
+          if (msg.request_seq === undefined || msg.request_seq === null || msg.request_seq !== activeRequestSeq) return;
+          pendingRequery = false;
+        }
+        if (msg.request_seq !== undefined && msg.request_seq !== null && activeRequestSeq >= 0 && msg.request_seq !== activeRequestSeq) return;
+        awaitingStreamTrade = false;
+        lastPayload.trade = msg.trade || lastPayload.trade;
+        lastPayload.skeleton = false;
+        delete lastPayload.relax_reason;
+        if (lastPayload.trade && lastPayload.trade.relax_reason) lastPayload.relax_reason = lastPayload.trade.relax_reason;
+        if (lastMode === "price_check") renderPriceCheck(lastPayload, true);
+        return;
+      }
+      if (msg.type === "overlay_skeleton") {
+        if (msg.request_seq !== undefined && msg.request_seq !== null) { activeRequestSeq = msg.request_seq; pendingRequery = false; }
+        return;
+      }
       if (msg.type !== "overlay_render") return;
-      document.documentElement.setAttribute("data-theme", msg.theme === "light" ? "light" : "dark");
-      var panel = document.getElementById("rootPanel");
-      if (msg.opacity) panel.style.opacity = String(msg.opacity);
+      lastEnvelope = msg;
+      applyTheme(msg.theme);
+      if (msg.position_mode) { positionMode = msg.position_mode; updatePosModeUi(); }
       if (typeof msg.pinned === "boolean") { pinned = msg.pinned; updatePinUi(); }
-      lastMode = msg.mode || "";
-      renderMessage(lastMode, msg.payload || {});
+      var op = num(msg.opacity, 0.94);
+      if (op > 0.3 && op <= 1) {
+        panelOpacity = op;
+        refreshPanelBackground();
+      }
+      var mode = msg.mode || "";
+      var payload = msg.payload || {};
+      if (mode === "price_check") {
+        awaitingStreamTrade = !!payload.skeleton;
+        if (!payload.skeleton) awaitingStreamTrade = false;
+        if (payload.opts && payload.opts.status_option) tradeStatus = payload.opts.status_option;
+        if (payload.request_seq !== undefined && payload.request_seq !== null) { activeRequestSeq = payload.request_seq; pendingRequery = false; }
+        lastMode = "price_check";
+      } else {
+        awaitingStreamTrade = false;
+        lastMode = mode;
+      }
+      renderMessage(mode, payload);
       resetInteractive(true);
     });
   }
+  updatePinUi();
+  updatePosModeUi();
 })();
 </script>
 </body>

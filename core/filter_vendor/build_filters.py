@@ -17,7 +17,7 @@ POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.2 + Neve
      81+ 经济热销白底与 1.0 新武器/陷阱/盾牌底材、T14-16 腐化 7-8 词满词高爆率引路石、
      `HasVaalUniqueMod True` 瓦尔词缀暗金保护、未知热修新通货显眼兜底 (`RestEx`)。
   5. 本地简体中文语音：`CustomAlertSoundOptional "AA音效/<中文>.mp3" <calibrated_vol>` + 全块 `DisableDropSound`，
-     151 项实测 dB 校准音量（文子/剑心高清重制/曼波唱歌/曼波纯声/剑心音效，0 条 A大语音），100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
+     151 项实测 dB 校准音量（四源 151 条：曼波唱歌 54 / 剑心音效 81 / 文子 14 / 剑心高清重制 2），响度按 200~300 校准倍率，100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
 """
 from __future__ import annotations
 
@@ -39,21 +39,38 @@ DEFAULT_OUT_DIR = TOOLBOX_ROOT / "cache" / "generated_filters"
 # =============================================================================
 # 1. Live Price Loader (Toolbox Sync + Anomaly Guardrail + Snapshot Fallback)
 # =============================================================================
+_PRICE_UNIT_LETTER = {
+    "D": "D", "E": "E", "C": "C",
+    "神圣": "D", "神圣石": "D",
+    "崇高": "E", "崇高石": "E",
+    "混沌": "C", "混沌石": "C",
+}
+# 兼容简中物价后缀（12神圣 / 3.57混沌 / 5崇高）与旧简写（12D），
+# 以及低置信度前缀 `<1神圣` 与合并区间前缀 `~12.5神圣`。
+_PRICE_PARSE_RE = re.compile(
+    r"^([0-9]+(?:\.[0-9]+)?)\s*(神圣石?|崇高石?|混沌石?|[DCE])$",
+    re.IGNORECASE,
+)
+
+
 def parse_price_to_chaos(price_str: str, divine_chaos: float, chaos_exalted: float) -> float:
-    s = (price_str or "").strip()
+    s = (price_str or "").strip().replace("～", "~").replace("＜", "<").replace(" ", "")
     if not s:
         return 0.0
-    if s.startswith("<1"):
-        u = s[-1]
-        if u == "D":
-            return 0.5 * divine_chaos
-        if u == "C":
-            return 0.5
-        return 0.5 / max(chaos_exalted, 1.0)
-    m = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([DCE])", s)
+    # 去掉低置信度 / 合并区间前缀，均按名义价格解析
+    low_confidence = False
+    while s and s[0] in "~<":
+        if s[0] == "<":
+            low_confidence = True
+        s = s[1:]
+    m = _PRICE_PARSE_RE.fullmatch(s)
     if not m:
         return 0.0
-    val, u = float(m.group(1)), m.group(2)
+    val = float(m.group(1))
+    if low_confidence:
+        # `<N` 表示不足 N：取半个单位作为保守代表值（`<1神圣` = 0.5 神圣）
+        val = val * 0.5
+    u = _PRICE_UNIT_LETTER.get(m.group(2).upper()) or _PRICE_UNIT_LETTER.get(m.group(2))
     if u == "D":
         return val * divine_chaos
     if u == "C":
@@ -460,6 +477,23 @@ def qlist(items: list[str]) -> str:
     return " ".join(f'"{x}"' for x in uniq)
 
 
+MAX_SOUND_VOLUME = 300
+MAX_FILTER_SOUND_ENTRIES = 300
+MIN_SOUND_VOLUME_SCALE = 0.5
+MAX_SOUND_VOLUME_SCALE = 2.0
+DEFAULT_SOUND_VOLUME_SCALE = 1.0
+
+
+def clamp_sound_volume_scale(value: Any, default: float = DEFAULT_SOUND_VOLUME_SCALE) -> float:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        v = default
+    if v != v:  # NaN
+        v = default
+    return max(MIN_SOUND_VOLUME_SCALE, min(MAX_SOUND_VOLUME_SCALE, round(v, 3)))
+
+
 class FilterBuilder:
     def __init__(self, tier_id: int, cfg: dict[str, Any], manifest: dict[str, Any]) -> None:
         self.tier = tier_id
@@ -472,6 +506,13 @@ class FilterBuilder:
         }
         self.sfx_folder = cfg["sfx_folder"]
         self.sound_entries = manifest["entries"]
+        # 模块 5：用户音量倍率（0.5~2.0，默认 1.0）与单档音量硬上限 300（音效条目上限 300）
+        try:
+            raw_scale = float(cfg.get("filter_sound_volume_scale", 1.0))
+        except (TypeError, ValueError):
+            raw_scale = 1.0
+        self.sound_volume_scale = max(MIN_SOUND_VOLUME_SCALE, min(MAX_SOUND_VOLUME_SCALE, raw_scale))
+        self.used_sounds: list[str] = []
         self.lines: list[str] = []
 
     def comment(self, text: str) -> None:
@@ -537,7 +578,14 @@ class FilterBuilder:
             if sound not in self.sound_entries:
                 raise KeyError(f"Unknown sound asset '{sound}' in sound_manifest.json")
             ent = self.sound_entries[sound]
-            vol = max(1, min(240, int(ent.get("calibrated_vol", 140))))
+            base_vol = int(ent.get("calibrated_vol", 140))
+            vol = max(1, min(MAX_SOUND_VOLUME, int(round(base_vol * self.sound_volume_scale))))
+            if sound not in self.used_sounds:
+                self.used_sounds.append(sound)
+                if len(self.used_sounds) > MAX_FILTER_SOUND_ENTRIES:
+                    raise ValueError(
+                        f"过滤器引用的音效条目数超过上限 {MAX_FILTER_SOUND_ENTRIES}: {len(self.used_sounds)}"
+                    )
             # Single sound command per block (zero dual-sound overlap!)
             self.lines.append(f'    CustomAlertSoundOptional "{self.sfx_folder}/{sound}" {vol}')
 
@@ -731,14 +779,16 @@ def generate_tier(
     # ---- Header Banner ----
     fb.comment("# ===========================================================================")
     fb.comment(f"# POE2 1.0 AA 混合掉落过滤器 — {tier_cfg['title']}")
-    fb.comment(f"# 版本: {cfg['version']} | 配色: {cfg.get('palette_name', 'vivid')} | 赛季: {price_ctx['league']}")
+    fb.comment(f"# 版本: {cfg['version']} | 配色: {cfg.get('palette_name', 'neversink')} | 赛季: {price_ctx['league']}")
     fb.comment(f"# 档位说明: {tier_cfg['desc']}")
     fb.comment(
         f"# 实时物价同步: {price_ctx['source']} @ {price_ctx['fetched_at']} "
         f"(1D = {price_ctx['divine_exalted']:.1f}E ≈ {price_ctx['divine_chaos']:.1f}C, 1C = {price_ctx['chaos_exalted']:.2f}E)"
     )
-    _pal_name = cfg.get("palette_name", "vivid")
-    if _pal_name == "vivid":
+    _pal_name = cfg.get("palette_name", "neversink")
+    if _pal_name == "neversink":
+        fb.comment("# 配色 neversink 经典优化版(默认): 反转赤红 T0 + 焦糖棕橙暗金 + 炽橙红/翡翠绿/冰青/湛蓝/皇家紫体系 + 分离亮边 × 强对比字号(45/42/40/38/37/Hide 36)")
+    elif _pal_name == "vivid":
         fb.comment("# 配色 v4.0 vivid 鲜艳高亮: 鲜红/电光品红/电光紫/鲜橙/亮天蓝实色阶梯 + 分离亮边(告别闷平无框) × 强对比字号(45/42/40/38/37/Hide 36)")
     else:
         fb.comment("# 配色 velvet 经典丝绒: 低饱和暗金丝绒实底(正红/玫红/皇家紫/焦糖橙/钴蓝) × 强对比字号(45/42/40/38/37/Hide 36)")
@@ -1730,14 +1780,18 @@ def build_all_filters(
     update_snapshot: bool = False,
     quiet: bool = False,
     palette: str | None = None,
+    sound_volume_scale: float | None = None,
 ) -> dict[str, Any]:
     assets_dir = Path(assets_dir)
     out_dir = Path(out_dir)
 
     cfg = json.loads((assets_dir / "filter_config.json").read_text(encoding="utf-8"))
-    # V3 配色方案解析：vivid（默认鲜艳高亮 v4.0）/ velvet（经典丝绒）
+    # 模块 5：掉落音效音量倍率（0.5~2.0，默认 1.0）；显式参数 > filter_config.json 默认
+    scale_src = sound_volume_scale if sound_volume_scale is not None else cfg.get("filter_sound_volume_scale", DEFAULT_SOUND_VOLUME_SCALE)
+    cfg["filter_sound_volume_scale"] = clamp_sound_volume_scale(scale_src)
+    # 配色方案解析：neversink（默认 NeverSink 经典优化版）/ vivid（鲜艳高亮 v4.0）/ velvet（经典丝绒）
     palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
-    pal_name = str(palette or cfg.get("default_palette") or "vivid").strip().lower()
+    pal_name = str(palette or cfg.get("default_palette") or "neversink").strip().lower()
     if palettes:
         if pal_name not in palettes:
             raise ValueError(f"未知过滤器配色方案: {pal_name!r}（可选: {', '.join(sorted(palettes))}）")
@@ -1792,6 +1846,7 @@ def build_all_filters(
         "version": cfg.get("version", ""),
         "palette": cfg.get("palette_name", ""),
         "sfx_folder": cfg.get("sfx_folder", "AA音效"),
+        "sound_volume_scale": cfg.get("filter_sound_volume_scale", DEFAULT_SOUND_VOLUME_SCALE),
         "source": price_ctx["source"],
         "league": price_ctx["league"],
         "fetched_at": price_ctx["fetched_at"],
@@ -1821,7 +1876,8 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--snapshot-only", action="store_true", help="Use local price_snapshot.json without reading toolbox cache")
     parser.add_argument("--update-snapshot", action="store_true", help="Also refresh assets/filter/price_snapshot.json")
-    parser.add_argument("--palette", type=str, default=None, choices=["vivid", "velvet"], help="配色方案：vivid 鲜艳高亮 v4.0（默认）/ velvet 经典丝绒")
+    parser.add_argument("--palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="配色方案：neversink 经典优化版（默认）/ vivid 鲜艳高亮 v4.0 / velvet 经典丝绒")
+    parser.add_argument("--sound-volume-scale", type=float, default=None, help="掉落音效音量倍率 0.5~2.0（默认 1.0，读取 filter_config.json 的 filter_sound_volume_scale）")
     args = parser.parse_args()
 
     build_all_filters(
@@ -1832,6 +1888,7 @@ def main() -> int:
         snapshot_only=args.snapshot_only,
         update_snapshot=args.update_snapshot,
         palette=args.palette,
+        sound_volume_scale=args.sound_volume_scale,
     )
     return 0
 

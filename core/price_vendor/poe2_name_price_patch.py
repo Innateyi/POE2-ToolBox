@@ -25,7 +25,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Iterable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from poe2_price_labels import PRICE_TEXT_RE, STYLED_PRICE_TEXT_RE
+from poe2_price_labels import PRICE_TEXT_RE, STYLED_PRICE_TEXT_RE, normalize_price_unit
 from poe2_tablet_refs import canonical_reference, clean_references, clean_tablet_layer, TYPES as TABLET_TYPES
 
 
@@ -313,10 +313,11 @@ def load_price_rows(path: Path) -> list[dict[str, str]]:
         return rows
 
 
-_PRICE_RE = re.compile(r"^\s*(~?)([0-9]+(?:\.[0-9]+)?)([A-Za-z]+)\s*$")
+_PRICE_RE = re.compile(r"^\s*(~?)([0-9]+(?:\.[0-9]+)?)(神圣|崇高|混沌|[A-Za-z]+)\s*$")
+# 第三组保留原始单位文本（含 神圣/崇高/混沌 与 D/E/C），比较前统一经 normalize_price_unit 归一化
 # [POE2-BRACKET-PRICE-FORMAT-V2]
 _EQUALS_PRICE_SUFFIX = re.compile(rf"(?:={STYLED_PRICE_TEXT_RE}|[ \t]*\[{STYLED_PRICE_TEXT_RE}\])(?=\s*\Z)")
-_COLOR_PRICE_RE = re.compile(r"^\s*(?:~?)(<1|[0-9]+(?:\.[0-9]+)?)([CDE])\s*$")
+_COLOR_PRICE_RE = re.compile(r"^\s*(?:~?)(<1|[0-9]+(?:\.[0-9]+)?)(神圣|崇高|混沌|[CDE])\s*$")
 _DEFAULT_T0_DIVINE = Decimal("10")
 _DEFAULT_HIGH_C_CHAOS = Decimal("10")
 _MIN_DYNAMIC_SAMPLE_SIZE = 8
@@ -432,11 +433,14 @@ def compute_poe1_price_color_thresholds(
     c_values, d_values = [], []
     for price in prices:
         match = _COLOR_PRICE_RE.fullmatch(price)
-        if not match or match[1] == "<1" or match[2] == "E":
+        if not match or match[1] == "<1":
+            continue
+        unit = normalize_price_unit(match[2])
+        if unit == "E":
             continue
         value = float(match[1])
         if math.isfinite(value) and value > 0:
-            (d_values if match[2] == "D" else c_values).append(value)
+            (d_values if unit == "D" else c_values).append(value)
 
     # The C band ends at 0.1D, not 1D. A skewed sample or an expensive
     # outlier should never move the high-C band beyond the switch to D.
@@ -485,6 +489,7 @@ def compute_price_color_thresholds(
         if not match:
             continue
         number_text, unit = match.groups()
+        unit = normalize_price_unit(unit)
         if number_text == "<1":
             continue
         try:
@@ -586,6 +591,7 @@ def format_colored_price(
     if not match:
         return clean
     number_text, unit = match.groups()
+    unit = normalize_price_unit(unit)
     value = Decimal("0") if number_text == "<1" else Decimal(number_text)
     return style_price(clean, unit, value, thresholds or PriceColorThresholds())
 

@@ -28,7 +28,7 @@ namespace Poe2AllInOne
         public int UniqueMinListingCount;
         public string UniqueLowConfidenceMode;
         public bool FilterAutoSync;
-        public string FilterPalette;      // "vivid" (default) | "velvet"
+        public string FilterPalette;      // "neversink" (default 经典优化版) | "vivid" 鲜艳高亮 | "velvet" 经典丝绒
         public string ExtensionSites;     // csv: "trade2,poe_ninja,pobbin,poe2scout"
 
         public string ProxyMode;     // "system" | "custom" | "direct"
@@ -37,6 +37,34 @@ namespace Poe2AllInOne
         public double OverlayOpacity;
         public double OverlayScale;
         public int OverlayIdleDisposeSec;
+        // 模块 3：悬浮窗独立深色主题 + 位置/尺寸记忆
+        public string OverlayTheme;          // "dark" (default) | "light"
+        public string OverlayPositionMode;   // "remember" (default) | "cursor"
+        public int OverlayX;                 // 未保存时等于 int.MinValue（支持副屏负坐标）
+        public int OverlayY;
+        public bool OverlayPosSaved;         // P0-15：位置是否已保存（int.MinValue 哨兵 + 布尔双保险）
+        public int OverlayWidth;             // 96-DPI 逻辑像素（DIP），显示时仅乘一次 dpiFactor
+        public int OverlayHeight;
+        // 模块 4.2：独立密语队列窗坐标/尺寸 + 仓库高亮校准
+        public int WhisperBarX;
+        public int WhisperBarY;
+        public int WhisperBarWidth;
+        public int WhisperBarHeight;
+        public string StashCellSize;         // "12" | "24"
+        public double StashGridLeft;         // 归一化比例 0..1（相对 POE2 客户区）
+        public double StashGridTop;
+        public double StashGridRight;
+        public double StashGridBottom;
+        // 模块 4.2 / 模块 5：提示音与音量
+        public int WhisperSoundVolume;       // 0..100
+        public bool WhisperSoundMuted;
+        public double FilterSoundVolumeScale; // 0.5..2.0
+        // 模块 3 / 4.4：物价后缀风格、剧情奖励勾选进度、单指令聊天命令
+        public string PriceUnitStyle;        // "cn" (default) | "abbr"
+        public string ActRewardProgress;     // csv of completed reward ids
+        public string DndCommand;
+        public string RemainingCommand;
+        public string KickCommand;
         public bool ClipboardSampleCapture;
         public bool AutoStart;
         public bool StashWheelEnabled;
@@ -108,7 +136,7 @@ namespace Poe2AllInOne
             UniqueMinListingCount = 3;
             UniqueLowConfidenceMode = "tilde";
             FilterAutoSync = true;
-            FilterPalette = "vivid";
+            FilterPalette = "neversink";
             ExtensionSites = "trade2,poe_ninja,pobbin,poe2scout";
             ProxyMode = "system";
             CustomProxy = "";
@@ -116,9 +144,35 @@ namespace Poe2AllInOne
             OverlayOpacity = 0.94;
             OverlayScale = 1.0;
             OverlayIdleDisposeSec = 30;
+            OverlayTheme = "dark";
+            OverlayPositionMode = "remember";
+            // P2-3：坐标未设置哨兵统一为 int.MinValue（允许精确 -1 负坐标合法）
+            OverlayX = int.MinValue;
+            OverlayY = int.MinValue;
+            OverlayPosSaved = false;
+            OverlayWidth = 520;
+            OverlayHeight = 680;
+            WhisperBarX = int.MinValue;
+            WhisperBarY = int.MinValue;
+            WhisperBarWidth = 430;
+            WhisperBarHeight = 320;
+            StashCellSize = "12";
+            // P0-16：POE2 真实左侧方形仓库区域比例（12×12 / 24×24）
+            StashGridLeft = 0.015;
+            StashGridTop = 0.145;
+            StashGridRight = 0.345;
+            StashGridBottom = 0.785;
+            WhisperSoundVolume = 80;
+            WhisperSoundMuted = false;
+            FilterSoundVolumeScale = 1.0;
+            PriceUnitStyle = "cn";
+            ActRewardProgress = "";
+            DndCommand = "/dnd";
+            RemainingCommand = "/remaining";
+            KickCommand = "/leave";
             ClipboardSampleCapture = false;
             AutoStart = false;
-            StashWheelEnabled = false;
+            StashWheelEnabled = true;   // 模块 4.4：Ctrl+滚轮切仓默认开启
             ThankYouMessage = "t4t, gl!";
             HotkeyPreset = "poe_overlay";
             LastKnownLeague = "Conquerors of Wraeclast";
@@ -141,6 +195,10 @@ namespace Poe2AllInOne
                 hk["leave_party"] = "";
                 hk["thank_trade"] = "";
                 hk["ledger_add"] = "Alt+Shift+E";
+                hk["dnd"] = "";
+                hk["remaining"] = "";
+                hk["kick"] = "";
+                hk["next_whisper"] = "Alt+X";
             }
             else
             {
@@ -153,6 +211,10 @@ namespace Poe2AllInOne
                 hk["leave_party"] = "";
                 hk["thank_trade"] = "";
                 hk["ledger_add"] = "Alt+Shift+E";
+                hk["dnd"] = "";
+                hk["remaining"] = "";
+                hk["kick"] = "";
+                hk["next_whisper"] = "Alt+X";
             }
             return hk;
         }
@@ -180,6 +242,7 @@ namespace Poe2AllInOne
                 UniqueLowConfidenceMode = GetStr(map, "unique_low_confidence_mode", UniqueLowConfidenceMode);
                 FilterAutoSync = GetBool(map, "filter_auto_sync", FilterAutoSync);
                 FilterPalette = GetStr(map, "filter_palette", FilterPalette);
+                if (FilterPalette != "neversink" && FilterPalette != "vivid" && FilterPalette != "velvet") FilterPalette = "neversink";
                 ExtensionSites = GetStr(map, "extension_sites", ExtensionSites);
                 ProxyMode = GetStr(map, "proxy_mode", ProxyMode);
                 CustomProxy = GetStr(map, "custom_proxy", CustomProxy);
@@ -187,6 +250,45 @@ namespace Poe2AllInOne
                 OverlayOpacity = GetDouble(map, "overlay_opacity", OverlayOpacity);
                 OverlayScale = GetDouble(map, "overlay_scale", OverlayScale);
                 OverlayIdleDisposeSec = GetInt(map, "overlay_idle_dispose_sec", OverlayIdleDisposeSec);
+                OverlayTheme = GetStr(map, "overlay_theme", OverlayTheme);
+                if (string.IsNullOrEmpty(OverlayTheme)) OverlayTheme = "dark";
+                OverlayPositionMode = GetStr(map, "overlay_position_mode", OverlayPositionMode);
+                if (string.IsNullOrEmpty(OverlayPositionMode)) OverlayPositionMode = "remember";
+                OverlayX = GetInt(map, "overlay_x", OverlayX);
+                OverlayY = GetInt(map, "overlay_y", OverlayY);
+                // P2-3：哨兵统一 int.MinValue；仅 <= -32000（旧 -99999 脏值）归一为未保存，-1 是合法副屏负坐标
+                if (OverlayX <= -32000) OverlayX = int.MinValue;
+                if (OverlayY <= -32000) OverlayY = int.MinValue;
+                // P2-1：Load() 必须读回持久化键 overlay_pos_saved（原实现只写不读，GetBool 默认 true 再与坐标哨兵相与）
+                OverlayPosSaved = GetBool(map, "overlay_pos_saved", true) && OverlayX != int.MinValue && OverlayY != int.MinValue;
+                OverlayWidth = GetInt(map, "overlay_width", OverlayWidth);
+                OverlayHeight = GetInt(map, "overlay_height", OverlayHeight);
+                if (OverlayWidth < 320) OverlayWidth = 520;
+                if (OverlayHeight < 240) OverlayHeight = 680;
+                // P2-3：WhisperBarX/Y 同样使用 int.MinValue 哨兵，保留真实 -1 负坐标
+                WhisperBarX = GetInt(map, "whisper_bar_x", WhisperBarX);
+                WhisperBarY = GetInt(map, "whisper_bar_y", WhisperBarY);
+                if (WhisperBarX <= -32000) WhisperBarX = int.MinValue;
+                if (WhisperBarY <= -32000) WhisperBarY = int.MinValue;
+                WhisperBarWidth = GetInt(map, "whisper_bar_width", WhisperBarWidth);
+                WhisperBarHeight = GetInt(map, "whisper_bar_height", WhisperBarHeight);
+                if (WhisperBarWidth < 280) WhisperBarWidth = 430;
+                if (WhisperBarHeight < 180) WhisperBarHeight = 320;
+                StashCellSize = GetStr(map, "stash_cell_size", StashCellSize);
+                if (StashCellSize != "12" && StashCellSize != "24") StashCellSize = "12";
+                StashGridLeft = GetDouble(map, "stash_grid_left", StashGridLeft);
+                StashGridTop = GetDouble(map, "stash_grid_top", StashGridTop);
+                StashGridRight = GetDouble(map, "stash_grid_right", StashGridRight);
+                StashGridBottom = GetDouble(map, "stash_grid_bottom", StashGridBottom);
+                WhisperSoundVolume = ClampInt(GetInt(map, "whisper_sound_volume", WhisperSoundVolume), 0, 100);
+                WhisperSoundMuted = GetBool(map, "whisper_sound_muted", WhisperSoundMuted);
+                FilterSoundVolumeScale = ClampDouble(GetDouble(map, "filter_sound_volume_scale", FilterSoundVolumeScale), 0.5, 2.0);
+                PriceUnitStyle = GetStr(map, "price_unit_style", PriceUnitStyle);
+                if (PriceUnitStyle != "cn" && PriceUnitStyle != "abbr") PriceUnitStyle = "cn";
+                ActRewardProgress = GetStr(map, "act_reward_progress", ActRewardProgress);
+                DndCommand = GetStr(map, "dnd_command", DndCommand);
+                RemainingCommand = GetStr(map, "remaining_command", RemainingCommand);
+                KickCommand = GetStr(map, "kick_command", KickCommand);
                 ClipboardSampleCapture = GetBool(map, "clipboard_sample_capture", ClipboardSampleCapture);
                 AutoStart = GetBool(map, "auto_start", AutoStart);
                 StashWheelEnabled = GetBool(map, "stash_wheel_enabled", StashWheelEnabled);
@@ -240,6 +342,30 @@ namespace Poe2AllInOne
                 outMap["overlay_opacity"] = OverlayOpacity;
                 outMap["overlay_scale"] = OverlayScale;
                 outMap["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
+                outMap["overlay_theme"] = OverlayTheme;
+                outMap["overlay_position_mode"] = OverlayPositionMode;
+                outMap["overlay_x"] = OverlayX;
+                outMap["overlay_y"] = OverlayY;
+                outMap["overlay_pos_saved"] = OverlayPosSaved;
+                outMap["overlay_width"] = OverlayWidth;
+                outMap["overlay_height"] = OverlayHeight;
+                outMap["whisper_bar_x"] = WhisperBarX;
+                outMap["whisper_bar_y"] = WhisperBarY;
+                outMap["whisper_bar_width"] = WhisperBarWidth;
+                outMap["whisper_bar_height"] = WhisperBarHeight;
+                outMap["stash_cell_size"] = StashCellSize;
+                outMap["stash_grid_left"] = StashGridLeft;
+                outMap["stash_grid_top"] = StashGridTop;
+                outMap["stash_grid_right"] = StashGridRight;
+                outMap["stash_grid_bottom"] = StashGridBottom;
+                outMap["whisper_sound_volume"] = WhisperSoundVolume;
+                outMap["whisper_sound_muted"] = WhisperSoundMuted;
+                outMap["filter_sound_volume_scale"] = FilterSoundVolumeScale;
+                outMap["price_unit_style"] = PriceUnitStyle;
+                outMap["act_reward_progress"] = ActRewardProgress;
+                outMap["dnd_command"] = DndCommand;
+                outMap["remaining_command"] = RemainingCommand;
+                outMap["kick_command"] = KickCommand;
                 outMap["clipboard_sample_capture"] = ClipboardSampleCapture;
                 outMap["auto_start"] = AutoStart;
                 outMap["stash_wheel_enabled"] = StashWheelEnabled;
@@ -291,6 +417,30 @@ namespace Poe2AllInOne
             d["overlay_opacity"] = OverlayOpacity;
             d["overlay_scale"] = OverlayScale;
             d["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
+            d["overlay_theme"] = OverlayTheme;
+            d["overlay_position_mode"] = OverlayPositionMode;
+            d["overlay_x"] = OverlayX;
+            d["overlay_y"] = OverlayY;
+            d["overlay_pos_saved"] = OverlayPosSaved;
+            d["overlay_width"] = OverlayWidth;
+            d["overlay_height"] = OverlayHeight;
+            d["whisper_bar_x"] = WhisperBarX;
+            d["whisper_bar_y"] = WhisperBarY;
+            d["whisper_bar_width"] = WhisperBarWidth;
+            d["whisper_bar_height"] = WhisperBarHeight;
+            d["stash_cell_size"] = StashCellSize;
+            d["stash_grid_left"] = StashGridLeft;
+            d["stash_grid_top"] = StashGridTop;
+            d["stash_grid_right"] = StashGridRight;
+            d["stash_grid_bottom"] = StashGridBottom;
+            d["whisper_sound_volume"] = WhisperSoundVolume;
+            d["whisper_sound_muted"] = WhisperSoundMuted;
+            d["filter_sound_volume_scale"] = FilterSoundVolumeScale;
+            d["price_unit_style"] = PriceUnitStyle;
+            d["act_reward_progress"] = ActRewardProgress;
+            d["dnd_command"] = DndCommand;
+            d["remaining_command"] = RemainingCommand;
+            d["kick_command"] = KickCommand;
             d["clipboard_sample_capture"] = ClipboardSampleCapture;
             d["auto_start"] = AutoStart;
             d["stash_wheel_enabled"] = StashWheelEnabled;
@@ -310,6 +460,40 @@ namespace Poe2AllInOne
             d["dpi_awareness"] = DpiHelper.Mode;
             d["hotkey_toggle_main_global"] = true;
             return d;
+        }
+
+        public string ResolveOverlayTheme()
+        {
+            if (string.Equals(OverlayTheme, "light", StringComparison.OrdinalIgnoreCase)) return "light";
+            return "dark";
+        }
+
+        /// <summary>把窗口坐标夹紧到指定工作区内（多显示器/分辨率变化时防止跑出屏幕）。</summary>
+        public static void ClampToWorkingArea(ref int x, ref int y, int w, int h, int waLeft, int waTop, int waRight, int waBottom)
+        {
+            int maxX = waRight - w;
+            if (maxX < waLeft) maxX = waLeft;
+            int maxY = waBottom - h;
+            if (maxY < waTop) maxY = waTop;
+            if (x < waLeft) x = waLeft;
+            if (x > maxX) x = maxX;
+            if (y < waTop) y = waTop;
+            if (y > maxY) y = maxY;
+        }
+
+        public static int ClampInt(int v, int lo, int hi)
+        {
+            if (v < lo) return lo;
+            if (v > hi) return hi;
+            return v;
+        }
+
+        public static double ClampDouble(double v, double lo, double hi)
+        {
+            if (double.IsNaN(v)) return lo;
+            if (v < lo) return lo;
+            if (v > hi) return hi;
+            return v;
         }
 
         public string ResolveEffectiveTheme()

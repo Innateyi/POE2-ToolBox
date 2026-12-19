@@ -1,7 +1,23 @@
 """Shared unique/tablet name labels and cleanup of previously generated forms."""
 import re
 
-PRICE_TEXT_RE = r"~?(?:<1|[0-9]+(?:\.[0-9]+)?)[CDE]"
+# [POE2-CN-PRICE-UNIT-STYLE] 物价单位双兼容：
+#   - 简中风格（默认 "cn"）：神圣 / 崇高 / 混沌，例如 [12神圣]、[50崇高]、[8混沌]、[<1崇高]、[普10崇高 魔20崇高]
+#   - 旧简写风格（"abbr"）：D / E / C
+# 所有剥离正则同时兼容两种写法，确保历史物价标签与新版简中标签都能无损剥离。
+CN_PRICE_UNIT_TO_LETTER = {"神圣": "D", "神圣石": "D", "崇高": "E", "崇高石": "E", "混沌": "C", "混沌石": "C"}
+PRICE_UNIT_RE = r"(?:神圣|崇高|混沌|[CDE])"
+PRICE_TEXT_RE = rf"~?(?:<1|[0-9]+(?:\.[0-9]+)?){PRICE_UNIT_RE}"
+
+
+def normalize_price_unit(unit: str) -> str:
+    """将 神圣/崇高/混沌 或 d/e/c 归一化为 D/E/C 简写。"""
+    u = (unit or "").strip()
+    if u in CN_PRICE_UNIT_TO_LETTER:
+        return CN_PRICE_UNIT_TO_LETTER[u]
+    return u.upper()
+
+
 MARKUP_TAG_RE = r"<[A-Za-z][A-Za-z0-9_:,()+\-\s]*>"
 STYLED_PRICE_TEXT_RE = (
     rf"(?:{PRICE_TEXT_RE}"

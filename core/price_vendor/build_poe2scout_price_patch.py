@@ -1518,6 +1518,14 @@ def build_poe_ninja_currency_prices(
                     price_exalted = primary_value * divine_exalted
                 if price_exalted <= 0:
                     continue
+                record_sparkline(
+                    api_id,
+                    name,
+                    str(item.get("category") or item_type),
+                    line,
+                    unit=primary_unit or "divine",
+                    price_exalted=price_exalted,
+                )
                 best[api_id] = PriceObservation(
                     api_id=api_id,
                     en_name=name,
@@ -1555,6 +1563,14 @@ def build_poe_ninja_currency_prices(
                 continue
             api_id = f"unique:{normalize_name(details_id)}"
             name_key = normalize_name(name)
+            record_sparkline(
+                api_id,
+                name,
+                f"unique:{item_type}",
+                line,
+                unit=primary_unit or "divine",
+                price_exalted=price_exalted,
+            )
             observation = PriceObservation(
                 api_id=api_id,
                 en_name=name,
@@ -2391,6 +2407,159 @@ def to_decimal(value: Any, default: Decimal = Decimal("0")) -> Decimal:
         return default
 
 
+# =============================================================================
+# [POE2-SPARKLINE-HISTORY] 7天/30天历史价格走势（price_history.json）
+# poe.ninja 的 sparkline.data 是相对涨跌幅序列（允许 0 与负数），
+# 必须结合当前真实 price_exalted 反推每日历史崇高价，绝不能丢弃下跌日。
+# =============================================================================
+SPARKLINE_HISTORY: dict[str, dict[str, Any]] = {}
+
+
+def reset_sparkline_history() -> None:
+    """每次构建物价前清空全局累积表，避免上一轮条目残留混入新快照。"""
+    SPARKLINE_HISTORY.clear()
+
+
+def _sparkline_points(raw: Any) -> list[float | None]:
+    """解析 sparkline.data：保留 0 与负数（相对涨跌幅），仅剔除 None/布尔/非数值。"""
+    if isinstance(raw, dict):
+        raw = raw.get("data")
+    if not isinstance(raw, list):
+        return []
+    points: list[float | None] = []
+    for value in raw:
+        if value is None or isinstance(value, bool):
+            points.append(None)
+            continue
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            points.append(None)
+            continue
+        if not math.isfinite(num):
+            points.append(None)
+            continue
+        points.append(round(num, 6))
+    return points
+
+
+def record_sparkline(
+    api_id: str,
+    en_name: str,
+    category: str,
+    line: dict[str, Any],
+    *,
+    unit: str,
+    price_exalted: Decimal,
+) -> None:
+    """从 poe.ninja 行对象提取 sparkline（7天/30天点位 + 7日涨跌幅）并写入全局累积表。
+
+    还原公式：
+      - 相对涨跌幅序列（含 0 / 负数或末点与 totalChange 吻合）：
+            hist_i = cur_exalted * (1 + pct_i) / (1 + pct_last)
+      - 绝对正数价格序列：
+            hist_i = cur_exalted * abs_i / abs_last
+    所有记录统一落盘为崇高(exalted) 价格，`unit` 恒为 "exalted"。
+    """
+    if not api_id or not isinstance(line, dict):
+        return
+    raw_sparkline = line.get("sparkline")
+    points = _sparkline_points(raw_sparkline)
+    total_change = None
+    if isinstance(raw_sparkline, dict):
+        try:
+            tc = raw_sparkline.get("totalChange")
+            if tc is not None and not isinstance(tc, bool):
+                tc_f = float(tc)
+                if math.isfinite(tc_f):
+                    total_change = round(tc_f, 2)
+        except (TypeError, ValueError):
+            total_change = None
+    valid = [p for p in points if p is not None]
+    if not valid and total_change is None:
+        return
+    cur_ex = float(price_exalted)
+    if cur_ex <= 0 and valid and valid[-1] > 0:
+        cur_ex = valid[-1]
+
+    # 判定数据源是「相对涨跌幅」还是「绝对价格序列」
+    is_relative = any(p <= 0 for p in valid)
+    if not is_relative and total_change is not None and valid:
+        if abs(valid[-1] - total_change) <= max(1.0, 0.02 * abs(total_change)):
+            is_relative = True
+    if not is_relative and valid and len(valid) >= 2:
+        # 绝对价格序列通常全为正且首点不接近 0；若全序列 ≤ 100 且首点很小，仍视作涨跌幅
+        if valid[0] == 0 or (abs(valid[0]) <= 1.0 and max(abs(v) for v in valid) <= 100.0):
+            is_relative = True
+
+    hist_points: list[float | None] = []
+    if valid and cur_ex > 0:
+        if is_relative:
+            # P0-2（Round 4）：全仓库 record_sparkline 的 4 个调用方 100% 来自 poe.ninja，
+            # 其 sparkline.data 恒为百分点刻度（0.04 即 +0.04%，1.2 即 +1.2%），统一固定 ×0.01。
+            # 旧逻辑 `scale = 1.0 if 0 < max_abs <= 0.05 else 0.01` 会把极稳物品（如 +0.04%）放大 100 倍
+            # 成 +4.0%，并在 0.05/0.06 之间制造 100× 断崖 —— 已彻底删除该猜测分支。
+            scale = 0.01
+            last = valid[-1] * scale
+            denom = 1.0 + last
+            if denom <= 0.01:
+                denom = 1.0
+            for p in points:
+                if p is None:
+                    hist_points.append(None)
+                else:
+                    v = cur_ex * (1.0 + p * scale) / denom
+                    hist_points.append(round(v, 6) if v > 0 else None)
+        else:
+            last_abs = valid[-1] if valid[-1] > 0 else 0.0
+            for p in points:
+                if p is None or p <= 0 or last_abs <= 0:
+                    hist_points.append(None)
+                else:
+                    hist_points.append(round(cur_ex * p / last_abs, 6))
+    else:
+        hist_points = [None] * len(points)
+
+    hist_7d = hist_points[-7:] if len(hist_points) >= 7 else hist_points[:]
+    hist_30d = hist_points[-30:] if len(hist_points) >= 30 else hist_points[:]
+    change_pct_7d = total_change
+    if change_pct_7d is None:
+        v7 = [x for x in hist_7d if isinstance(x, (int, float)) and x > 0]
+        if len(v7) >= 2 and v7[0] > 0:
+            change_pct_7d = round((v7[-1] - v7[0]) / v7[0] * 100.0, 2)
+    SPARKLINE_HISTORY[api_id] = {
+        "api_id": api_id,
+        "en_name": en_name,
+        "category": category,
+        "unit": "exalted",
+        "price_exalted": str(price_exalted),
+        "points": hist_points,
+        "sparkline_7d": hist_7d,
+        "sparkline_30d": hist_30d,
+        "change_pct_7d": change_pct_7d,
+        "total_change_pct": total_change,
+        "point_count": len([p for p in hist_points if p is not None]),
+        "data_kind": "relative" if is_relative else "absolute",
+        "source_unit": unit or "",
+    }
+
+
+def write_sparkline_history(out_dir: Path, league: str) -> int:
+    """把本轮抓取到的 sparkline 落盘为 price_history.json（供 LocalMarketIndex 读取绘制走势图）。"""
+    if not SPARKLINE_HISTORY:
+        return 0
+    payload = {
+        "schema_version": 1,
+        "updated_at": datetime.now().isoformat(timespec="seconds"),
+        "league": league or "",
+        "count": len(SPARKLINE_HISTORY),
+        "entries": SPARKLINE_HISTORY,
+    }
+    config_path = Path(out_dir) / "price_history.json"
+    config_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return len(SPARKLINE_HISTORY)
+
+
 def normalize_market_name(value: str) -> str:
     value = html.unescape(str(value)).strip().lower()
     value = value.replace("（", "(").replace("）", ")")
@@ -2535,10 +2704,12 @@ def poecurrency_raw_unit(item: dict[str, Any]) -> str:
 
 def poecurrency_item_unit(item: dict[str, Any]) -> str:
     raw_unit = poecurrency_raw_unit(item).lower()
-    if raw_unit in {"d", "divine", "divine orb", "divine_orb", "神圣石", "神圣宝珠"}:
+    if raw_unit in {"d", "divine", "divine orb", "divine_orb", "神圣", "神圣石", "神圣宝珠"}:
         return "d"
-    if raw_unit in {"e", "exalted", "exalted orb", "exalted_orb", "崇高石", "崇高宝珠"}:
+    if raw_unit in {"e", "exalted", "exalted orb", "exalted_orb", "崇高", "崇高石", "崇高宝珠"}:
         return "e"
+    if raw_unit in {"混沌", "混沌石", "c", "chaos"}:
+        return "c"
     if raw_unit:
         return ""
 
@@ -2548,8 +2719,10 @@ def poecurrency_item_unit(item: dict[str, Any]) -> str:
         or item.get("price_display")
         or ""
     ).strip().lower()
-    if display.endswith("d"):
+    if display.endswith("d") or display.endswith("神圣") or display.endswith("神圣石"):
         return "d"
+    if display.endswith("混沌") or display.endswith("混沌石"):
+        return "c"
     return "e"
 
 
@@ -3258,7 +3431,7 @@ def format_price(price_exalted: Decimal, divine_exalted: Decimal, chaos_exalted:
 
 
 from poe2_tablet_refs import clean_tablet_layer, ENGLISH_BASEITEMS
-from poe2_tablet_display import format_value
+from poe2_tablet_display import format_value, set_unit_style as _set_price_unit_style, resolve_unit_style as _resolve_price_unit_style
 from fractions import Fraction
 
 UNIQUE_TABLET_NAMES = frozenset({
@@ -3405,6 +3578,14 @@ def fetch_poe_ninja_precursor_tablets(
         price_ex = pv if primary_unit in {"exalted", "exalts", "e"} else pv * div_ex
         if price_ex <= 0:
             continue
+        record_sparkline(
+            f"tablet:{normalize_name(metadata_path)}",
+            en_name,
+            "PrecursorTablets",
+            line,
+            unit=primary_unit or "divine",
+            price_exalted=price_ex,
+        )
         variant = str(line.get("variant") or "Normal").strip()
         lc = int(to_decimal(line.get("listingCount")))
         bucket = grouped.setdefault(
@@ -3484,6 +3665,14 @@ def fetch_poe_ninja_unique_tablets(
         price_ex = pv if primary_unit in {"exalted", "exalts", "e"} else pv * div_ex
         if price_ex <= 0:
             continue
+        record_sparkline(
+            f"tablet:{normalize_name(name)}",
+            name,
+            "UniqueTablets",
+            line,
+            unit=primary_unit or "divine",
+            price_exalted=price_ex,
+        )
         lc = int(to_decimal(line.get("listingCount")))
         price_text = format_value(price_ex, rates)
         key = name.casefold()
@@ -4385,6 +4574,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--price-palette", type=parse_price_palette, default=DEFAULT_PALETTE)
     parser.add_argument(
+        "--price-unit-style",
+        choices=["cn", "abbr"],
+        default=None,
+        help="物价单位风格：cn=简中后缀（神圣/崇高/混沌，默认，读 config.json 的 price_unit_style）；abbr=D/E/C 旧简写",
+    )
+    parser.add_argument(
         "--no-colorize-price",
         action="store_true",
         help="disable inline colors for item, unique and tablet prices",
@@ -4434,6 +4629,7 @@ def derive_words_game_path(game_path: str) -> str:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    args.price_unit_style = _set_price_unit_style(_resolve_price_unit_style(args.price_unit_style))
     if args.check_words is not None and args.clean_words is not None:
         raise SystemExit("--check-words and --clean-words cannot be used together")
     if args.check_words is not None:
@@ -4619,6 +4815,7 @@ def _load_tablet_markets(args, client, pool, core_ready):
 
 
 def _build_price_patch(args, client, pool, core_ready) -> int:
+    reset_sparkline_history()
     fallback_price_sources = parse_fallback_sources(args.fallback_price_sources)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     patch_base_items = args.patch_scope in {"all", "currency"}
@@ -5248,6 +5445,7 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
         "unique_words_patched": unique_words_patched,
         "unique_words_preserved": args.preserve_words,
         "unique_price_label_mode": args.unique_price_label_mode,
+        "price_unit_style": args.price_unit_style,
         "unique_words_clean_passthrough": False,
         "matched_items": len(rows),
         "local_match_ratio": local_match_gate["ratio"],
@@ -5569,8 +5767,12 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
         )
     summary["fallback_unique_words_patched"] = fallback_unique_words_patched
     summary["unique_price_label_mode"] = args.unique_price_label_mode
+    summary["price_unit_style"] = args.price_unit_style
     summary["missing_unique_word_prices"] = len(unique_word_missing)
     summary.setdefault("tablet_affixes", {"status": "disabled"})
+    summary["price_history_sparklines"] = write_sparkline_history(
+        args.out_dir, str(summary.get("poe_ninja_league") or summary.get("league") or "")
+    )
     progress("写出构建报告")
     (args.out_dir / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"

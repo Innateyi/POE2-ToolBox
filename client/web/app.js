@@ -14,7 +14,7 @@
     windowMode: "not_running",
     iconManifest: null,
     itemArt: { bases: {}, uniques: {} },
-    palette: "vivid",
+    palette: "neversink",
     marketLoaded: false,
     marketItems: [],
     homeMarket: null,
@@ -44,8 +44,23 @@
     chkSiteCraftOfExile: "craftofexile"
   };
   var PALETTES = {
+    neversink: {
+      title: "NeverSink 经典（默认）",
+      desc: "NeverSink 1.0.1a 优化版配色：通货红底白字，精华/符文青、远征/底材翠绿、预兆紫，长时间刷图不刺眼。",
+      // P2-6：色块与 filter_config.json 默认调色板（assets/filter/filter_config.json → palette）对齐：红/暗红 + 青(精华/符文) + 翠绿(远征/高价值底材) + 紫(预兆)
+      swatches: ["rgb(196,14,34)", "rgb(180,12,38)", "rgb(140,24,12)", "rgb(132,60,8)", "rgb(8,100,132)", "rgb(16,104,66)", "rgb(104,24,140)", "rgb(110,245,148)"],
+      lines: [
+        ["T0 卡兰德的魔镜 [12D]", "rgb(196,14,34)", "rgb(255,255,255)", "rgb(255,255,255)"],
+        ["T0 神圣石 [1D]", "rgb(180,12,38)", "rgb(255,255,255)", "rgb(255,224,224)"],
+        ["T1 传奇 · 猎首 [85D]", "rgb(168,18,22)", "rgb(255,242,200)", "rgb(255,236,120)"],
+        ["T2 精华 · 裂隙 [3C]", "rgb(8,100,132)", "rgb(255,255,255)", "rgb(255,240,200)"],
+        ["T2 远征 · 碑牌 [4C]", "rgb(16,104,66)", "rgb(255,252,235)", "rgb(230,196,120)"],
+        ["T1 预兆 · 命运 [1D]", "rgb(104,24,140)", "rgb(255,255,255)", "rgb(255,214,150)"],
+        ["T2 顶级白底 [82+]", "rgb(110,245,148)", "rgb(18,24,34)", "rgb(255,255,255)"]
+      ]
+    },
     vivid: {
-      title: "鲜艳高亮（默认）",
+      title: "鲜艳高亮",
       desc: "高饱和鲜艳底色配亮边框，明暗地图背景与价格后缀均清晰醒目。",
       swatches: ["rgb(224,14,38)", "rgb(212,8,104)", "rgb(184,22,10)", "rgb(96,18,188)", "rgb(168,54,8)", "rgb(154,18,92)", "rgb(16,104,200)", "rgb(110,245,148)"],
       lines: [
@@ -78,7 +93,13 @@
     return ICON_BASE + String(rel || "").replace(/^\/+/, "");
   }
 
+  var _lastToastMsg = "";
+  var _lastToastAt = 0;
   function toast(msg) {
+    var now = Date.now();
+    if (msg === _lastToastMsg && now - _lastToastAt < 600) return;
+    _lastToastMsg = msg;
+    _lastToastAt = now;
     var bar = document.getElementById("toastBar");
     var el = document.createElement("div");
     el.className = "toast";
@@ -275,6 +296,13 @@
     });
   }
 
+  function toNum(v, fallback) {
+    // P1-10：空串 / null / undefined / 纯空白必须回退 fallback（旧实现 Number("") === 0 会错返回 0 而非 fallback）
+    if (v === null || v === undefined || String(v).trim() === "") return Number(fallback) || 0;
+    var n = Number(v);
+    return isFinite(n) ? n : (Number(fallback) || 0);
+  }
+
   function extractCliError(r, fallback) {
     var last = parseLastCliResult(r);
     if (last && last.msg) return last.msg;
@@ -388,7 +416,77 @@
   function applyTheme(resolvedTheme) {
     var t = resolvedTheme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
-    document.documentElement.style.backgroundColor = t === "light" ? "#f3f1ec" : "#0b0e14";
+    document.documentElement.style.backgroundColor = t === "light" ? "#f3f1ec" : "#090c12";
+  }
+
+  // ---------- P1-12：简体中文展示辅助（稀有度 / 通货名+简写） ----------
+  function rarityZh(r) {
+    var k = String(r || "").trim().toLowerCase();
+    if (k === "normal" || k === "普通") return "普通";
+    if (k === "magic" || k === "魔法") return "魔法";
+    if (k === "rare" || k === "稀有") return "稀有";
+    if (k === "unique" || k === "传奇" || k === "傳奇") return "传奇";
+    if (k === "currency" || k === "通货") return "通货";
+    if (k === "gem" || k === "宝石") return "宝石";
+    if (k === "divination") return "命运卡";
+    return r ? String(r) : "未知";
+  }
+  // P1-1：与 overlay.html CURRENCY_META 对齐的通货中英文映射（[中文名, 简写]）
+  var CURRENCY_ZH_MAP = {
+    exalted: ["崇高石", "E"], exalt: ["崇高石", "E"], ex: ["崇高石", "E"], e: ["崇高石", "E"],
+    divine: ["神圣石", "D"], div: ["神圣石", "D"], d: ["神圣石", "D"],
+    chaos: ["混沌石", "C"], c: ["混沌石", "C"],
+    alch: ["点金石", "A"], alchemy: ["点金石", "A"], al: ["点金石", "A"],
+    vaal: ["瓦尔宝珠", "V"], regal: ["富豪石", "R"],
+    annul: ["剥离石", "Ann"], annulment: ["剥离石", "Ann"],
+    chance: ["机会石", "Ch"],
+    transmute: ["蜕变石", "T"], transmutation: ["蜕变石", "T"], aug: ["增幅石", "Aug"], augmentation: ["增幅石", "Aug"],
+    gcp: ["宝石匠的棱镜", "GCP"], gemcutter: ["宝石匠的棱镜", "GCP"],
+    mirror: ["卡兰德的魔镜", "M"], "mirror-shard": ["魔镜碎片", "魔镜碎片"],
+    artificer: ["巧匠石", "巧匠"], "artificers-orb": ["巧匠石", "巧匠"],
+    jeweller: ["低等工匠石", "低等工匠"], "jewellers-orb": ["低等工匠石", "低等工匠"],
+    "greater-jewellers-orb": ["高等工匠石", "高等工匠"],
+    "perfect-jewellers-orb": ["完美工匠石", "完美工匠"],
+    fracturing: ["破溃宝珠", "破溃"], "fracturing-orb": ["破溃宝珠", "破溃"],
+    hinekora: ["辛格拉的发辫", "发辫"], "hinekoras-lock": ["辛格拉的发辫", "发辫"]
+  };
+  function currencyZhMeta(c) {
+    var k = String(c || "").trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(CURRENCY_ZH_MAP, k)) return CURRENCY_ZH_MAP[k];
+    return [String(c || ""), String(c || "")];
+  }
+  function fmtPriceCn(amount, currency) {
+    var m = currencyZhMeta(currency);
+    var a = (typeof amount === "number") ? (Math.round(amount * 100) / 100) : amount;
+    return a + " " + m[0] + "(" + m[1] + ")";
+  }
+  function localPriceCn(lp) {
+    var s = String(lp || "").trim();
+    if (!s) return "";
+    // "15 exalted" / "2 divines" / "30 chaos orbs" → "15 崇高石(E)"；已是中文（"15崇高"）原样返回
+    var m = s.match(/^([<~＜～]?\s*\d+(?:\.\d+)?)\s*([A-Za-z][A-Za-z'\.\-\s]*)$/);
+    if (!m) return s;
+    var raw = m[2].trim().toLowerCase().replace(/\s+/g, " ");
+    // 去掉尾部 orb/orbs（"15 exalted orbs" → "exalted"、"30 chaos orbs" → "chaos"）
+    var base = raw.replace(/\s*orbs?\b.*$/, "").trim();
+    var cands = [];
+    function pushCand(v) { v = String(v || "").trim(); if (v && cands.indexOf(v) < 0) cands.push(v); }
+    pushCand(base);
+    // Trade2 官方长名兼容：orb of alchemy / mirror of kalandra / gemcutter's prism / hinekora's lock
+    if (/^orbs? of /.test(raw)) pushCand(raw.replace(/^orbs? of /, ""));
+    if (/^mirror of kalandra/.test(raw)) pushCand("mirror");
+    if (/^gemcutter'?s?(\s+prism)?$/.test(raw) || /^gemcutter'?s prism/.test(raw)) pushCand("gemcutter");
+    if (/^hinekora'?s?(\s+lock)?$/.test(raw) || /^hinekora'?s lock/.test(raw)) { pushCand("hinekoras-lock"); pushCand("hinekora"); }
+    // P1-1：仅当未命中且长度 > 3 且以 s 结尾且不是 chaos 时才去尾 s 再查（"divines"→"divine"），
+    // 绝不再把 "chaos" 截成 "chao" —— 旧实现导致 localPriceCn("30 chaos") 输出乱码 "30 chao(chao)"。
+    if (base.length > 3 && base.slice(-1) === "s" && base !== "chaos") pushCand(base.slice(0, -1));
+    var meta = null;
+    for (var ci = 0; ci < cands.length && !meta; ci++) {
+      if (Object.prototype.hasOwnProperty.call(CURRENCY_ZH_MAP, cands[ci])) meta = CURRENCY_ZH_MAP[cands[ci]];
+    }
+    // 用布尔命中标记判定：未命中直接原样返回 s，不再比对 meta[0] === 原词
+    if (!meta) return s;
+    return m[1].replace(/\s+/g, "") + " " + meta[0] + "(" + meta[1] + ")";
   }
 
   // ---------- topbar runtime chips (V2 顶栏运行状态) ----------
@@ -417,7 +515,7 @@
     var chip = document.getElementById("chipProxyWarn");
     var box = document.getElementById("proxyWarnBox");
     if (chip) {
-      if (text) { chip.textContent = "⚠ 代理提示"; chip.style.display = ""; chip.title = text; }
+      if (text) { chip.textContent = "代理提示"; chip.style.display = ""; chip.title = text; }
       else { chip.style.display = "none"; chip.title = ""; }
     }
     if (box) {
@@ -449,7 +547,7 @@
       var lines = p.lines.map(function (l) {
         return '<div class="pl" style="background:' + l[1] + ';color:' + l[2] + ';border:2px solid ' + l[3] + ';border-radius:4px;padding:2px 8px;margin-bottom:4px;font-weight:700;display:inline-block;margin-right:6px;">' + escapeHtml(l[0]) + '</div>';
       }).join("");
-      return '<div class="palette-card' + (active ? " active" : "") + '" data-palette="' + k + '">' +
+      return '<div class="palette-card' + (active ? " active" : "") + '" data-palette="' + k + '" role="button" tabindex="0" aria-pressed="' + (active ? "true" : "false") + '" aria-label="选择配色：' + escapeHtml(p.title) + '">' +
         '<h4><span>' + escapeHtml(p.title) + '</span>' + (active ? '<span class="badge badge-ok">当前使用</span>' : '') + '</h4>' +
         '<div class="palette-swatches">' + sw + '</div>' +
         '<div class="palette-preview">' + lines + '</div>' +
@@ -460,6 +558,15 @@
       cards[i].addEventListener("click", function () {
         state.palette = this.getAttribute("data-palette");
         renderPalettes();
+      });
+      cards[i].addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          state.palette = this.getAttribute("data-palette");
+          renderPalettes();
+          var again = bar.querySelector('.palette-card[data-palette="' + state.palette + '"]');
+          if (again) again.focus();
+        }
       });
     }
     var hint = document.getElementById("paletteHint");
@@ -571,23 +678,31 @@
     var ico = resolveMarketIcon(it, cat);
     var fullCls = ico.isFlask ? (cls + " flask-crop") : cls;
     if (ico.src === ico.fallback) {
-      return '<img class="' + fullCls + '" src="' + escapeHtml(ico.src) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />';
+      return '<img class="' + fullCls + '" src="' + escapeHtml(ico.src) + '" width="22" height="22" alt="" aria-hidden="true" onerror="this.onerror=null;this.style.display=\'none\'" />';
     }
-    return '<img class="' + fullCls + '" src="' + escapeHtml(ico.src) + '" data-fb="' + escapeHtml(ico.fallback) + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.dataset.fb;}else{this.onerror=null;this.style.display=\'none\';}" alt="" />';
+    return '<img class="' + fullCls + '" src="' + escapeHtml(ico.src) + '" width="22" height="22" alt="" aria-hidden="true" data-fb="' + escapeHtml(ico.fallback) + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.dataset.fb;}else{this.onerror=null;this.style.display=\'none\';}" />';
   }
   function cleanMarketLabel(s) {
+    var PRICE = "[<~]?\\d+(?:\\.\\d+)?\\s*(?:[DECdec]|神圣石?|崇高石?|混沌石?)";
+    var reBracket = new RegExp("\\s*\\[[^\\]]*(?:<[^>]+>|" + PRICE + ")[^\\]]*\\][^\\[]*$", "g");
+    var reTilt = new RegExp("\\s*◆\\s*" + PRICE + ".*$", "g");
+    var reTail = new RegExp("\\s*" + PRICE + "\\s*$", "g");
     var out = String(s || "");
-    for (var p = 0; p < 4; p++) {
+    for (var p = 0; p < 5; p++) {
       var next = out
-        .replace(/\s*\[[^\]]*(?:<[^>]+>|~?\d+(?:\.\d+)?[DECdec])\][^\[]*$/g, "")
+        .replace(reBracket, "")
         .replace(/\s*<[^>]+>\{.*$/g, "")
+        .replace(reTilt, "")
+        .replace(reTail, "")
         .trim();
       if (next === out) break;
       out = next;
     }
     return out
-      .replace(/^[♥★☆\s]+/g, "")
+      .replace(/^[♥★☆◆\s]+/g, "")
+      .replace(/\s*◆\s*/g, " ")
       .replace(/\s*\[L[1-4]\]\s*$/i, "")
+      .replace(/\s{2,}/g, " ")
       .trim();
   }
   function renderMarketResults(data, query, totalMatched) {
@@ -627,6 +742,12 @@
     var unit = document.getElementById("selMktBudgetUnit").value;
     var cat = document.getElementById("selMktCategory").value;
     var sort = document.getElementById("selMktSort").value;
+    var tbSkel = document.getElementById("mktBody");
+    if (tbSkel) {
+      var sk = "";
+      for (var s = 0; s < 5; s++) sk += '<tr><td colspan="5"><span class="skel" style="display:inline-block;width:' + (34 + s * 7) + '%;height:12px;">.</span></td></tr>';
+      tbSkel.innerHTML = sk;
+    }
     var r = await callHost("search_market", { query: q, limit: 2000, reload: !!forceReload });
     if (!r.ok) { toast("行情查询失败：" + ((r.data && r.data.error) || "请重试")); return; }
     var meta = r.data || {};
@@ -667,10 +788,10 @@
     var icoStyle = 'width:18px;height:18px;vertical-align:-3px;margin-right:3px;';
     var dStr = divE ? (Number(divE) % 1 === 0 ? String(Number(divE)) : Number(divE).toFixed(1)) : "?";
     var cStr = chaosE ? (Number(chaosE) % 1 === 0 ? String(Number(chaosE)) : Number(chaosE).toFixed(1)) : "?";
-    return '<img src="' + iconUrl("game/poe2-divine.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="D" />1D = ' +
-      '<img src="' + iconUrl("game/poe2-exalted.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="E" />' + escapeHtml(dStr) + 'E' +
+    return '<img src="' + iconUrl("game/poe2-divine.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="D" />1D = ' +
+      '<img src="' + iconUrl("game/poe2-exalted.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="E" />' + escapeHtml(dStr) + 'E' +
       ' &nbsp;|&nbsp; ' +
-      '<img src="' + iconUrl("game/poe2-chaos.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="C" />1C = ' + escapeHtml(cStr) + 'E' +
+      '<img src="' + iconUrl("game/poe2-chaos.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="C" />1C = ' + escapeHtml(cStr) + 'E' +
       (sourceBadge ? (' ' + sourceBadge) : '');
   }
 
@@ -722,15 +843,15 @@
       var divVal = Number(it.divine || 0);
       var divTxt = divVal >= 0.05 ? (divVal.toFixed(divVal >= 10 ? 1 : 2) + " D") : (Number(it.exalted || 0).toFixed(1) + " E");
       var queryKey = it.en || label;
-      return '<div class="home-hot-row" data-jump-q="' + escapeHtml(queryKey) + '">' +
-        '<div class="home-hot-left">' +
+      return '<button type="button" class="home-hot-row" data-jump-q="' + escapeHtml(queryKey) + '">' +
+        '<span class="home-hot-left">' +
           renderMarketImgTag("mkt-icon", it, cat) +
           '<span class="home-hot-name">' + escapeHtml(label) + '</span>' +
-        '</div>' +
-        '<div class="home-hot-right">' +
+        '</span>' +
+        '<span class="home-hot-right">' +
           '<span class="mkt-price">' + escapeHtml(it.price || "—") + '</span>' +
           '<span class="muted mono">' + escapeHtml(divTxt) + '</span>' +
-        '</div></div>';
+        '</span></button>';
     }).join("");
     var rows = box.querySelectorAll(".home-hot-row");
     for (var i = 0; i < rows.length; i++) {
@@ -776,7 +897,7 @@
       }
       cards.push(
         '<button type="button" class="home-curr-card" data-jump-q="' + escapeHtml(spec.en) + '" title="点击在找货工作台定位 ' + escapeHtml(spec.cn) + '">' +
-          '<img class="home-curr-ico" src="' + iconUrl(spec.icon) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+          '<img class="home-curr-ico" src="' + iconUrl(spec.icon) + '" width="32" height="32" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
           '<div class="home-curr-info">' +
             '<div class="home-curr-name">' + escapeHtml(cleanMarketLabel(hit.cn || spec.cn)) + '</div>' +
             '<div class="home-curr-en mono">' + escapeHtml(spec.en) + '</div>' +
@@ -896,6 +1017,19 @@
     await searchMarket();
   }
 
+  async function loadWaystoneRules(showToast) {
+    try {
+      var r = await callHost("get_waystone_rules");
+      if (!r.ok || !r.data) return;
+      var box = document.getElementById("txtWaystoneRules");
+      if (box) box.value = r.data.text || "";
+      var hint = document.getElementById("waystoneRulesHint");
+      if (hint) hint.textContent = r.data.has_user_override ? ("当前生效：用户覆盖（" + (r.data.user_path || "") + "）") : "当前生效：内置默认规则（assets/rules/waystone_mod_rules.json）";
+      state.waystoneRulesLoaded = true;
+      if (showToast) toast("已读取当前引路石危险词缀规则");
+    } catch (e) {}
+  }
+
   function switchToPage(target) {
     var btns = document.querySelectorAll(".nav-item");
     for (var j = 0; j < btns.length; j++) {
@@ -907,6 +1041,7 @@
     var el = document.getElementById("page-" + target);
     if (el) el.classList.add("active");
     if (target === "filters" && state.sfxItems.length === 0) loadSfxList();
+    if (target === "settings" && !state.waystoneRulesLoaded) loadWaystoneRules();
     if (target === "farm") ensureMarketLoaded();
     if (target === "backups") loadBackups();
   }
@@ -926,7 +1061,7 @@
   }
 
   async function refreshStatus() {
-    if (!state.globalTaskActive) setProgress(15, "正在读取补丁、物价与过滤状态...");
+    if (!state.globalTaskActive) setProgress(15, "正在读取补丁、物价与过滤状态…");
     var r = await runCli(["--status"]);
     var last = parseLastCliResult(r);
     if (!state.globalTaskActive) setProgress(100, "状态已刷新");
@@ -1027,10 +1162,32 @@
     document.getElementById("numScale").value = s.overlay_scale || 1.0;
     document.getElementById("chkSampleCapture").checked = !!s.clipboard_sample_capture;
     document.getElementById("chkAutoStart").checked = !!s.auto_start;
-    document.getElementById("chkStashWheel").checked = !!s.stash_wheel_enabled;
+    document.getElementById("chkStashWheel").checked = s.stash_wheel_enabled !== false;
+    var pushSel = function (id, val) { var el = document.getElementById(id); if (el) el.value = val; };
+    pushSel("selOverlayTheme", s.overlay_theme === "light" ? "light" : "dark");
+    pushSel("selOverlayPosMode", s.overlay_position_mode === "cursor" ? "cursor" : "remember");
+    pushSel("selPriceUnitStyle", s.price_unit_style === "abbr" ? "abbr" : "cn");
+    pushSel("selPriceUnitStyle2", s.price_unit_style === "abbr" ? "abbr" : "cn");
+    var wv = (typeof s.whisper_sound_volume === "number") ? s.whisper_sound_volume : 80;
+    var rngW = document.getElementById("rngWhisperVol");
+    if (rngW) { rngW.value = wv; rngW.disabled = !!s.whisper_sound_muted; }
+    var lblW = document.getElementById("lblWhisperVol");
+    if (lblW) lblW.textContent = (s.whisper_sound_muted ? "静音" : (wv + "%"));
+    var chkM = document.getElementById("chkWhisperMute");
+    if (chkM) chkM.checked = !!s.whisper_sound_muted;
+    var fsc = (typeof s.filter_sound_volume_scale === "number") ? s.filter_sound_volume_scale : 1.0;
+    var rngF = document.getElementById("rngFilterSfxScale");
+    if (rngF) rngF.value = Math.round(fsc * 100);
+    var lblF = document.getElementById("lblFilterSfxScale");
+    if (lblF) lblF.textContent = Math.round(fsc * 100) + "%";
 
-    state.palette = (s.filter_palette === "velvet") ? "velvet" : "vivid";
+    state.palette = (s.filter_palette === "vivid" || s.filter_palette === "velvet") ? s.filter_palette : "neversink";
     renderPalettes();
+    var cmdPairs = [["txtDndCommand", "/dnd"], ["txtRemainingCommand", "/remaining"], ["txtKickCommand", "/leave"]];
+    cmdPairs.forEach(function (pr) {
+      var el = document.getElementById(pr[0]);
+      if (el) el.value = s[pr[0].replace("txt", "").replace("Command", "").toLowerCase() + "_command"] || pr[1];
+    });
     var sites = String(s.extension_sites || "trade2,poe_ninja,pobbin,poe2scout").split(",");
     Object.keys(SITE_CHECKBOX_MAP).forEach(function (id) {
       var el = document.getElementById(id);
@@ -1094,14 +1251,20 @@
       cheat_sheet: "速查表 (奖励/星级)",
       leave_party: "退出队伍 (/leave)",
       thank_trade: "发送感谢语",
-      ledger_add: "加入连扫记账板"
+      ledger_add: "加入连扫记账板",
+      dnd: "勿扰 (/dnd)",
+      remaining: "剩余怪物 (/remaining)",
+      kick: "踢出队员（默认 /leave，可改 /kick <角色名>）",
+      next_whisper: "下一条交易密语"
     };
     var html = "";
     Object.keys(labels).forEach(function (k) {
       html += '<div class="toggle-row"><span>' + labels[k] + '</span>' +
-        '<input type="text" data-hk="' + k + '" value="' + escapeHtml(hk[k] || "") + '" style="width:130px;text-align:center;" /></div>';
+        '<input type="text" data-hk="' + k + '" aria-label="热键：' + escapeHtml(labels[k]) + '" value="' + escapeHtml(hk[k] || "") + '" style="width:130px;text-align:center;" /></div>';
     });
     document.getElementById("hotkeyEditorBox").innerHTML = html;
+    // P1-16：重绘热键编辑器后重跑可访问性增强（为全部 13 个热键输入框补齐 aria-label/说明）
+    if (typeof enhanceA11y === "function") enhanceA11y();
 
     var cKeys = Object.keys(conflicts || {});
     var cBox = document.getElementById("hotkeyConflictBox");
@@ -1176,7 +1339,7 @@
     tb.innerHTML = rows.map(function (it) {
       var badge = it.is_custom ? '<span class="badge badge-warn">自定义</span>' : '<span class="badge badge-ok">官方</span>';
       return '<tr>' +
-        '<td><span class="sfx-name"><img class="sfx-ico" src="' + escapeHtml(renderSfxIcon(it.filename)) + '" onerror="this.style.display=\'none\'" alt="" /><span class="mono">' + escapeHtml(it.filename) + '</span></span></td>' +
+        '<td><span class="sfx-name"><img class="sfx-ico" src="' + escapeHtml(renderSfxIcon(it.filename)) + '" width="22" height="22" alt="" aria-hidden="true" onerror="this.style.display=\'none\'" /><span class="mono">' + escapeHtml(it.filename) + '</span></span></td>' +
         '<td>' + escapeHtml(it.source_pack) + '</td>' +
         '<td>' + escapeHtml(it.calibrated_vol) + '</td>' +
         '<td>' + badge + '</td>' +
@@ -1200,7 +1363,7 @@
       resBtns[j].addEventListener("click", async function () {
         var fn = this.getAttribute("data-restore");
         var rr = await runCliGuarded(this, ["--restore-sfx", fn], "已恢复官方版：" + fn, "恢复失败");
-        if (rr) loadSfxList();
+        if (rr && rr.ok) loadSfxList();
       });
     }
     var drops = tb.querySelectorAll(".dropzone");
@@ -1245,7 +1408,7 @@
       btns[i].addEventListener("click", async function () {
         var name = this.getAttribute("data-bkp");
         var rr = await runCliGuarded(this, ["--restore", name], "已恢复备份：" + name, "恢复失败");
-        if (rr) refreshStatus();
+        if (rr && rr.ok) refreshStatus();
       });
     }
   }
@@ -1267,8 +1430,8 @@
       var it = h.item || {};
       var tr = h.trade || {};
       var label = it.name_cn || it.base_type_cn || it.base_type_en || "";
-      var price = tr.local_price || ((tr.listings && tr.listings[0]) ? (tr.listings[0].amount + " " + tr.listings[0].currency) : (tr.source_label || ""));
-      return '<div class="toggle-row"><span>[' + escapeHtml(h.time) + '] <b>' + escapeHtml(label) + '</b> (' + escapeHtml(it.rarity) + ')</span><span class="badge badge-info">' + escapeHtml(price) + '</span></div>';
+      var price = tr.local_price ? localPriceCn(tr.local_price) : ((tr.listings && tr.listings[0]) ? fmtPriceCn(tr.listings[0].amount, tr.listings[0].currency) : (tr.source_label || ""));
+      return '<div class="toggle-row"><span>[' + escapeHtml(h.time) + '] <b>' + escapeHtml(label) + '</b> (' + escapeHtml(rarityZh(it.rarity)) + ')</span><span class="badge badge-info">' + escapeHtml(price) + '</span></div>';
     }).join("");
   }
 
@@ -1346,7 +1509,7 @@
     var chipU = document.getElementById("chipUpdateAvail");
     if (!box || !chk) return;
     state.lastUpdateCheck = chk;
-    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.0.0";
+    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.1.0";
     var rv = (chk.remote_version && chk.remote_version.toolbox_version) || lv;
     var hasCode = !!chk.code_update_available;
     var hasBins = !!chk.patch_bins_update_available;
@@ -1441,8 +1604,9 @@
     var hotPills = document.querySelectorAll("#homeHotTabs .pill");
     for (var hp = 0; hp < hotPills.length; hp++) {
       hotPills[hp].addEventListener("click", function () {
-        for (var j = 0; j < hotPills.length; j++) hotPills[j].classList.remove("active");
+        for (var j = 0; j < hotPills.length; j++) { hotPills[j].classList.remove("active"); hotPills[j].setAttribute("aria-pressed", "false"); }
         this.classList.add("active");
+        this.setAttribute("aria-pressed", "true");
         state.homeHotTab = this.getAttribute("data-hottab") || "hot";
         renderHomeHotTab();
       });
@@ -1470,29 +1634,29 @@
     if (btnRestartForUpdate) btnRestartForUpdate.addEventListener("click", triggerRestartForHostUpdate);
     document.getElementById("btnDailySync").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--daily-sync"], "每日一键同步完成！", "每日同步失败");
-      if (r) { await loadHomeMarket(true); refreshStatus(); }
+      if (r && r.ok) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnApplyPatch").addEventListener("click", async function () {
       var fv = document.querySelector('input[name="fontVariant"]:checked').value;
       var r = await runCliGuarded(this, ["--apply-patch", "--font", fv], "安全融合补丁安装完成！", "补丁安装失败");
-      if (r) { await loadHomeMarket(true); refreshStatus(); }
+      if (r && r.ok) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnApplyPatchNoPrice").addEventListener("click", async function () {
       var fv = document.querySelector('input[name="fontVariant"]:checked').value;
       var r = await runCliGuarded(this, ["--apply-patch", "--font", fv, "--no-prices"], "纯汉化补丁安装完成！", "纯汉化安装失败");
-      if (r) refreshStatus();
+      if (r && r.ok) refreshStatus();
     });
     document.getElementById("btnPriceOnly").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--price-only"], "三项实时物价更新完成！", "物价更新失败");
-      if (r) { await loadHomeMarket(true); refreshStatus(); }
+      if (r && r.ok) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnCleanPrice").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--clean-price"], "三张表物价层已无损清除！", "清除物价失败");
-      if (r) { await loadHomeMarket(true); refreshStatus(); }
+      if (r && r.ok) { await loadHomeMarket(true); refreshStatus(); }
     });
     document.getElementById("btnRestoreBaseline").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--restore", "baseline"], "已完全还原到首次基线！", "还原失败");
-      if (r) refreshStatus();
+      if (r && r.ok) refreshStatus();
     });
     document.getElementById("btnSavePriceCfg").addEventListener("click", async function () {
       var patch = {
@@ -1502,22 +1666,44 @@
         price_patch_tablets: document.getElementById("chkPriceTablets").checked,
         price_patch_island_rumours: document.getElementById("chkPriceRumours").checked,
         unique_min_listing_count: parseInt(document.getElementById("numMinListings").value, 10) || 3,
-        unique_low_confidence_mode: document.getElementById("selLowConfMode").value
+        unique_low_confidence_mode: document.getElementById("selLowConfMode").value,
+        price_unit_style: document.getElementById("selPriceUnitStyle").value
       };
       var r = await callHost("save_settings", { patch: patch });
-      if (r.ok) toast("物价配置已保存！");
+      if (r.ok) {
+        var s1 = document.getElementById("selPriceUnitStyle"), s2 = document.getElementById("selPriceUnitStyle2");
+        if (s1) s1.value = patch.price_unit_style;
+        if (s2) s2.value = patch.price_unit_style;
+        if (r.data && r.data.settings) state.settings = r.data.settings;
+        toast("物价配置已保存！");
+      } else {
+        toast("物价配置保存失败：" + extractCliError(r, "请重试"));
+      }
     });
     document.getElementById("btnSyncFilters").addEventListener("click", async function () {
-      if (state.palette && state.settings && state.palette !== state.settings.filter_palette) {
-        var sr = await callHost("save_settings", { patch: { filter_palette: state.palette } });
-        if (sr && sr.ok && sr.data && sr.data.settings) state.settings = sr.data.settings;
+      var pal = state.palette || "neversink";
+      var rngScale = document.getElementById("rngFilterSfxScale");
+      var scalePct = rngScale ? Math.round(toNum(rngScale.value, 100)) : 100;
+      if (scalePct < 50) scalePct = 50;
+      if (scalePct > 200) scalePct = 200;
+      var scaleVal = Math.round(scalePct) / 100;
+      var patch = { filter_palette: pal, filter_sound_volume_scale: scaleVal };
+      var savedScale = state.settings ? toNum(state.settings.filter_sound_volume_scale, 1) : 1;
+      if (state.settings && (pal !== state.settings.filter_palette || Math.abs(scaleVal - savedScale) > 1e-6)) {
+        var sr = await callHost("save_settings", { patch: patch });
+        if (!sr || !sr.ok) { toast("保存配色/响度设置失败：" + extractCliError(sr, "请重试")); return; }
+        if (sr.data && sr.data.settings) state.settings = sr.data.settings;
       }
-      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", state.palette || "vivid"], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
-      if (r) { loadSfxList(); refreshStatus(); }
+      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", pal, "--filter-sound-volume-scale", String(scaleVal)], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
+      // P1-10：忙碌/失败的 toast 统一交由 runCliGuarded 处理（旧实现又手写第二次文案不同的 toast，绕过 600ms 去重导致双弹窗）
+      if (r && r.ok) {
+        loadSfxList();
+        refreshStatus();
+      }
     });
     document.getElementById("btnUninstallFilters").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--uninstall-filters"], "已安全卸载托管过滤与官方语音（保留用户自改）", "卸载失败");
-      if (r) refreshStatus();
+      if (r && r.ok) refreshStatus();
     });
     document.getElementById("chkAutoSyncFilter").addEventListener("change", function () {
       callHost("save_settings", { patch: { filter_auto_sync: this.checked } });
@@ -1526,17 +1712,28 @@
     var pills = document.querySelectorAll("#sfxSourcePills .pill");
     for (var i = 0; i < pills.length; i++) {
       pills[i].addEventListener("click", function () {
-        for (var j = 0; j < pills.length; j++) pills[j].classList.remove("active");
+        for (var j = 0; j < pills.length; j++) { pills[j].classList.remove("active"); pills[j].setAttribute("aria-selected", "false"); }
         this.classList.add("active");
+        this.setAttribute("aria-selected", "true");
         state.sfxSourceFilter = this.getAttribute("data-src");
         renderSfxTable();
       });
+      pills[i].addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); }
+      });
     }
+    var syncPriceStyleSel = function (src, dst) {
+      var a = document.getElementById(src), b = document.getElementById(dst);
+      if (!a || !b) return;
+      a.addEventListener("change", function () { b.value = a.value; });
+    };
+    syncPriceStyleSel("selPriceUnitStyle", "selPriceUnitStyle2");
+    syncPriceStyleSel("selPriceUnitStyle2", "selPriceUnitStyle");
     document.getElementById("txtSfxSearch").addEventListener("input", renderSfxTable);
 
     document.getElementById("btnSyncDictExt").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--export-dict", "--sync-extension"], "三语词典与轻量运行词库已导出并同步到扩展！", "词典同步失败");
-      if (r) refreshStatus();
+      if (r && r.ok) refreshStatus();
     });
     document.getElementById("btnCopyExtPath").addEventListener("click", function () {
       callHost("copy_text", { text: state.extensionDir });
@@ -1546,7 +1743,7 @@
     document.getElementById("btnReloadBackups").addEventListener("click", loadBackups);
     document.getElementById("btnRunAudit").addEventListener("click", async function () {
       var r = await runCliGuarded(this, ["--audit"], "只读审计完成！", "审计失败");
-      if (!r) return;
+      if (!r || !r.ok) return;
       var last = parseLastCliResult(r);
       document.getElementById("auditOutputBox").textContent = JSON.stringify(last ? last.data : r, null, 2);
     });
@@ -1570,7 +1767,7 @@
       var netBox = document.getElementById("netDiagBox");
       if (netBox) netBox.innerHTML = loadingHtml;
       var r = await runCliGuarded(this, ["--net-diag"], null, "网络测速失败");
-      if (!r) return;
+      if (!r || !r.ok) return;
       applyNetDiagResult(r, false);
     });
     document.getElementById("btnOfficialLogin").addEventListener("click", function () { callHost("open_official_login"); });
@@ -1580,6 +1777,11 @@
           theme: document.getElementById("selTheme").value,
           overlay_opacity: parseFloat(document.getElementById("numOpacity").value) || 0.94,
           overlay_scale: parseFloat(document.getElementById("numScale").value) || 1.0,
+          overlay_theme: document.getElementById("selOverlayTheme").value,
+          overlay_position_mode: document.getElementById("selOverlayPosMode").value,
+          whisper_sound_volume: parseInt(document.getElementById("rngWhisperVol").value, 10) || 0,
+          whisper_sound_muted: document.getElementById("chkWhisperMute").checked,
+          price_unit_style: document.getElementById("selPriceUnitStyle2").value,
           clipboard_sample_capture: document.getElementById("chkSampleCapture").checked,
           auto_start: document.getElementById("chkAutoStart").checked,
           stash_wheel_enabled: document.getElementById("chkStashWheel").checked
@@ -1587,9 +1789,115 @@
       });
       if (r.ok && r.data && r.data.settings) {
         applyTheme(r.data.settings.resolved_theme);
+        populateSettingsUi(r.data.settings, r.data.hotkey_conflicts || r.data.settings.hotkey_conflicts || {});
         toast("界面与系统设置已保存！");
+      } else {
+        toast("界面设置保存失败：" + extractCliError(r, "请重试"));
       }
     });
+    var btnResetOverlayPos = document.getElementById("btnResetOverlayPos");
+    if (btnResetOverlayPos) {
+      btnResetOverlayPos.addEventListener("click", async function () {
+        var r = await callHost("reset_overlay_position");
+        if (r.ok) toast("悬浮窗与密语栏位置已复位！");
+      });
+    }
+    var rngWhisperVol = document.getElementById("rngWhisperVol");
+    if (rngWhisperVol) {
+      rngWhisperVol.addEventListener("input", function () {
+        var lbl = document.getElementById("lblWhisperVol");
+        if (lbl) lbl.textContent = this.value + "%";
+      });
+      rngWhisperVol.addEventListener("change", function () {
+        callHost("save_settings", { patch: { whisper_sound_volume: parseInt(this.value, 10) || 0 } });
+      });
+    }
+    var chkWhisperMute = document.getElementById("chkWhisperMute");
+    if (chkWhisperMute) {
+      chkWhisperMute.addEventListener("change", async function () {
+        var muted = this.checked;
+        var rng = document.getElementById("rngWhisperVol");
+        if (rng) rng.disabled = muted;
+        var lbl = document.getElementById("lblWhisperVol");
+        if (lbl) lbl.textContent = muted ? "静音" : (rng ? rng.value + "%" : "80%");
+        await callHost("save_settings", { patch: { whisper_sound_muted: muted } });
+      });
+    }
+    var btnPreviewWhisperSfx = document.getElementById("btnPreviewWhisperSfx");
+    if (btnPreviewWhisperSfx) {
+      btnPreviewWhisperSfx.addEventListener("click", async function () {
+        await callHost("save_settings", {
+          patch: {
+            whisper_sound_volume: parseInt(document.getElementById("rngWhisperVol").value, 10) || 0,
+            whisper_sound_muted: document.getElementById("chkWhisperMute").checked
+          }
+        });
+        await callHost("preview_whisper_sound");
+        toast("已播放密语提示音试听");
+      });
+    }
+    var rngFilterSfxScale = document.getElementById("rngFilterSfxScale");
+    if (rngFilterSfxScale) {
+      rngFilterSfxScale.addEventListener("input", function () {
+        var lbl = document.getElementById("lblFilterSfxScale");
+        if (lbl) lbl.textContent = this.value + "%";
+      });
+    }
+    var btnSaveFilterSfxScale = document.getElementById("btnSaveFilterSfxScale");
+    if (btnSaveFilterSfxScale) {
+      btnSaveFilterSfxScale.addEventListener("click", async function () {
+        var val = (parseInt(document.getElementById("rngFilterSfxScale").value, 10) || 100) / 100;
+        var r = await callHost("save_settings", { patch: { filter_sound_volume_scale: val } });
+        if (r.ok) toast("掉落音效倍率已保存为 " + Math.round(val * 100) + "%，重新同步过滤后生效");
+      });
+    }
+    var btnPreviewFilterSfx = document.getElementById("btnPreviewFilterSfx");
+    if (btnPreviewFilterSfx) {
+      btnPreviewFilterSfx.addEventListener("click", async function () {
+        var val = (parseInt(document.getElementById("rngFilterSfxScale").value, 10) || 100) / 100;
+        await callHost("save_settings", { patch: { filter_sound_volume_scale: val } });
+        await callHost("preview_filter_sound");
+        toast("已按 " + Math.round(val * 100) + "% 倍率播放掉落音效试听");
+      });
+    }
+    var btnLoadWaystoneRules = document.getElementById("btnLoadWaystoneRules");
+    if (btnLoadWaystoneRules) {
+      btnLoadWaystoneRules.addEventListener("click", function () { loadWaystoneRules(true); });
+    }
+    var btnSaveWaystoneRules = document.getElementById("btnSaveWaystoneRules");
+    if (btnSaveWaystoneRules) {
+      btnSaveWaystoneRules.addEventListener("click", async function () {
+        var txt = document.getElementById("txtWaystoneRules").value;
+        var hint = document.getElementById("waystoneRulesHint");
+        var r = null;
+        try {
+          r = await callHostWithTimeout("save_waystone_rules", { text: txt }, 8000);
+        } catch (e) {
+          if (hint) hint.textContent = "保存失败：请求超时，请检查规则 JSON 或稍后重试";
+          toast("规则保存失败：请求超时");
+          return;
+        }
+        if (r && r.ok && r.data) {
+          state.waystoneRulesLoaded = true;
+          if (hint) hint.textContent = "已保存用户覆盖：" + (r.data.path || "");
+          toast("引路石危险词缀规则已保存并立即生效！");
+        } else {
+          var why = (r && r.error) ? r.error : extractCliError(r, "请检查 JSON 格式");
+          if (hint) hint.textContent = "保存失败：" + why;
+          toast("规则保存失败：" + why);
+        }
+      });
+    }
+    var btnResetWaystoneRules = document.getElementById("btnResetWaystoneRules");
+    if (btnResetWaystoneRules) {
+      btnResetWaystoneRules.addEventListener("click", async function () {
+        var r = await callHost("reset_waystone_rules");
+        if (r.ok) {
+          toast("已清除用户覆盖，恢复内置危险词缀规则");
+          loadWaystoneRules(true);
+        }
+      });
+    }
     document.getElementById("btnPresetOverlay").addEventListener("click", async function () {
       var r = await callHost("apply_hotkey_preset", { preset: "poe_overlay" });
       if (r.ok) { populateSettingsUi(r.data.settings, r.data.hotkey_conflicts); toast("已切换到 PoE Overlay II 热键预设"); }
@@ -1602,11 +1910,27 @@
       var hk = {};
       var ins = document.querySelectorAll("input[data-hk]");
       for (var i = 0; i < ins.length; i++) hk[ins[i].getAttribute("data-hk")] = ins[i].value.trim();
-      var r = await callHost("save_settings", { patch: { hotkeys: hk } });
+      var normCmd = function (id, def) {
+        var el = document.getElementById(id);
+        var v = el ? String(el.value || "").trim() : "";
+        if (!v) v = def;
+        if (v.charAt(0) !== "/") v = "/" + v;
+        return v;
+      };
+      var patch = {
+        hotkeys: hk,
+        dnd_command: normCmd("txtDndCommand", "/dnd"),
+        remaining_command: normCmd("txtRemainingCommand", "/remaining"),
+        kick_command: normCmd("txtKickCommand", "/leave")
+      };
+      var r = await callHost("save_settings", { patch: patch });
       if (r.ok) {
         renderHotkeys(r.data.settings.hotkeys, r.data.hotkey_conflicts);
         renderHomeHotkeys(r.data.settings.hotkeys);
-        toast("快捷键已保存并完成冲突检测！");
+        populateSettingsUi(r.data.settings, r.data.hotkey_conflicts);
+        toast("快捷键与自定义单指令已保存并完成冲突检测！");
+      } else {
+        toast("快捷键保存失败：" + extractCliError(r, "请检查按键格式"));
       }
     });
     document.getElementById("btnCheckUpdate").addEventListener("click", async function () {
@@ -1705,6 +2029,7 @@
         if (wizBox) wizBox.innerHTML = '<div class="banner banner-warn" style="margin:0;">已有后台任务正在运行，请等待当前任务完成后重试。</div>';
         return;
       }
+      if (!r.ok) return;
       applyNetDiagResult(r, true);
     });
 
@@ -1716,14 +2041,14 @@
       var it = r.data.item || {};
       var tr = r.data.trade || {};
       var html = '<div class="banner banner-ok"><b>' + escapeHtml(it.name_cn || it.base_type_cn || it.base_type_en) +
-        '</b> (' + escapeHtml(it.base_type_en) + ') · ' + escapeHtml(it.rarity) + ' · 语言=' + escapeHtml(it.language) + ' · 格式=' + escapeHtml(it.clipboard_format) + '</div>';
+        '</b> (' + escapeHtml(it.base_type_en) + ') · ' + escapeHtml(rarityZh(it.rarity)) + ' · 语言=' + escapeHtml(it.language) + ' · 格式=' + escapeHtml(it.clipboard_format) + '</div>';
       if (it.total_dps > 0) html += '<div class="muted">总 DPS: <b>' + it.total_dps + '</b> (物理 ' + it.phys_dps + ' / 元素 ' + it.ele_dps + ')</div>';
       if (it.armour || it.evasion || it.energy_shield) html += '<div class="muted">防御: 护甲 ' + it.armour + ' / 闪避 ' + it.evasion + ' / 护盾 ' + it.energy_shield + '</div>';
-      if (tr.local_price) html += '<div style="margin-top:6px;"><b>估价：</b><span class="badge badge-ok">' + escapeHtml(tr.local_price) + '</span> (' + escapeHtml(tr.source_label) + ')</div>';
+      if (tr.local_price) html += '<div style="margin-top:6px;"><b>估价：</b><span class="badge badge-ok">' + escapeHtml(localPriceCn(tr.local_price)) + '</span> (' + escapeHtml(tr.source_label) + ')</div>';
       if (tr.warning) html += '<div class="muted" style="margin-top:4px;">' + escapeHtml(tr.warning) + '</div>';
       if (tr.listings && tr.listings.length > 0) {
         html += '<div style="margin-top:8px;">' + tr.listings.slice(0, 6).map(function (l) {
-          return '<div class="toggle-row"><span>' + escapeHtml(l.amount + " " + l.currency) + ' · ' + escapeHtml(l.account) + '</span>' +
+          return '<div class="toggle-row"><span>' + escapeHtml(fmtPriceCn(l.amount, l.currency)) + ' · ' + escapeHtml(l.account) + '</span>' +
             '<button class="btn btn-sm" data-wh="' + escapeHtml(l.whisper) + '">复制密语</button></div>';
         }).join("") + '</div>';
       }
@@ -1731,7 +2056,9 @@
       var whBtns = box.querySelectorAll("button[data-wh]");
       for (var i = 0; i < whBtns.length; i++) {
         whBtns[i].addEventListener("click", function () {
-          callHost("copy_text", { text: this.getAttribute("data-wh") });
+          var whText = String(this.getAttribute("data-wh") || "").trim();
+          if (!whText) { toast("该挂单暂无密语文本（卖家可能已下线或关闭密语）"); return; }
+          callHost("copy_text", { text: whText });
           toast("已复制交易密语！");
         });
       }
@@ -1770,11 +2097,20 @@
 
     var btnApplyPalette = document.getElementById("btnApplyPalette");
     if (btnApplyPalette) btnApplyPalette.addEventListener("click", async function () {
-      var sr = await callHost("save_settings", { patch: { filter_palette: state.palette } });
-      if (!sr.ok) { toast("保存配色失败"); return; }
-      toast("已保存配色「" + state.palette + "」，正在重新生成 5 档过滤器…");
-      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", state.palette], "5 档过滤器已按「" + state.palette + "」配色重新生成并部署！", "过滤器重新生成失败");
-      if (r) refreshStatus();
+      var pal = state.palette || "neversink";
+      var palTitle = (PALETTES[pal] && PALETTES[pal].title) || pal;
+      // P2-6：同步保存未保存的响度倍率（50%–200% → 0.5–2.0，与 P0-1「同步过滤与音效」同一套 clamp 口径）
+      var rngScaleAp = document.getElementById("rngFilterSfxScale");
+      var scalePctAp = rngScaleAp ? Math.round(toNum(rngScaleAp.value, 100)) : 100;
+      if (scalePctAp < 50) scalePctAp = 50;
+      if (scalePctAp > 200) scalePctAp = 200;
+      var scaleValAp = Math.round(scalePctAp) / 100;
+      var sr = await callHost("save_settings", { patch: { filter_palette: pal, filter_sound_volume_scale: scaleValAp } });
+      if (!sr || !sr.ok) { toast("保存配色失败：" + extractCliError(sr, "请重试")); return; }
+      if (sr.data && sr.data.settings) state.settings = sr.data.settings;
+      toast("已保存配色「" + palTitle + "」，正在重新生成 5 档过滤器…");
+      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", pal, "--filter-sound-volume-scale", String(scaleValAp)], "5 档过滤器已按「" + palTitle + "」配色重新生成并部署！", "过滤器重新生成失败");
+      if (r && r.ok) refreshStatus();
     });
 
     var btnSaveExtSites = document.getElementById("btnSaveExtSites");
@@ -1837,9 +2173,51 @@
     }
   }
 
+  function enhanceA11y() {
+    var els = document.querySelectorAll("input, select, textarea");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")) continue;
+      if (el.id) {
+        try { if (document.querySelector('label[for="' + el.id + '"]')) continue; } catch (e) {}
+      }
+      var row = el.closest ? el.closest(".toggle-row, .row, .between") : null;
+      var txt = "";
+      if (row) {
+        var cands = row.querySelectorAll("b, .toggle-desc, span, label");
+        for (var c = 0; c < cands.length; c++) {
+          if (cands[c] === el || cands[c].contains(el)) continue;
+          var s = (cands[c].textContent || "").trim();
+          if (s) { txt = s; break; }
+        }
+      }
+      if (txt) el.setAttribute("aria-label", txt.slice(0, 40));
+    }
+    var toastBar = document.getElementById("toastBar");
+    if (toastBar && !toastBar.getAttribute("aria-live")) { toastBar.setAttribute("role", "status"); toastBar.setAttribute("aria-live", "polite"); }
+    // 纯开关行：由 <label> 包裹形成单一完整热区（含输入框的行保持 div）
+    var trows = document.querySelectorAll("div.toggle-row");
+    for (var r = 0; r < trows.length; r++) {
+      var row = trows[r];
+      var chk = row.querySelector(':scope > input[type="checkbox"]');
+      if (!chk) continue;
+      if (row.querySelector('input:not([type="checkbox"]), select, textarea, button')) continue;
+      var lab = document.createElement("label");
+      lab.className = row.className;
+      while (row.firstChild) lab.appendChild(row.firstChild);
+      row.parentNode.replaceChild(lab, row);
+      if (!chk.getAttribute("aria-label")) {
+        var txtEl = lab.querySelector("b, span, div");
+        var t = txtEl ? (txtEl.textContent || "").trim() : "";
+        if (t) chk.setAttribute("aria-label", t.slice(0, 40));
+      }
+    }
+  }
+
   async function boot() {
     bindNav();
     bindEvents();
+    enhanceA11y();
     renderPalettes();
     renderHomeHotkeys({});
     try {

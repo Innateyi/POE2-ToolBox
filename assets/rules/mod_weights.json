@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-20",
+  "description": "POE2 智能词缀价值权重表：结合 Tier(T1/T2/T3)、Roll 百分比、20% 满品质 DPS/三防折算、空前后缀数量与高价值核心词缀，为每条词缀打价值标签（核心加价 / 高阶T1 / 一般 / 低价值）并输出综合装备评级与留/卖/工艺建议。",
+  "override_file": "mod_weights.json",
+  "tier_base_scores": {
+    "T1": 100,
+    "T2": 70,
+    "T3": 45,
+    "T4": 25,
+    "T5": 12,
+    "unknown": 50
+  },
+  "roll_weight": 0.35,
+  "labels": {
+    "core": { "label": "核心加价", "min_score": 88, "color": "rgb(255,122,69)" },
+    "high_tier": { "label": "高阶T1", "min_score": 70, "color": "rgb(250,204,21)" },
+    "normal": { "label": "一般", "min_score": 42, "color": "rgb(148,163,184)" },
+    "low": { "label": "低价值", "min_score": 0, "color": "rgb(100,116,139)" }
+  },
+  "core_mods": [
+    { "id": "spirit_flat", "label": "精魂上限", "base_score": 96, "patterns": ["精魂上限", "最大精魂", "to maximum Spirit", "maximum Spirit"] },
+    { "id": "spirit_percent", "label": "精魂提高", "base_score": 90, "patterns": ["精魂", "Spirit"] },
+    { "id": "all_elemental_res", "label": "全元素抗性", "base_score": 92, "patterns": ["所有元素抗性", "全元素抗性", "to all Elemental Resistances", "All Elemental Resistances"] },
+    { "id": "chaos_res", "label": "混沌抗性", "base_score": 86, "patterns": ["混沌抗性", "Chaos Resistance"] },
+    { "id": "movement_speed", "label": "移动速度", "base_score": 95, "patterns": ["移动速度", "Movement Speed"] },
+    { "id": "attack_speed", "label": "攻击速度", "base_score": 88, "patterns": ["攻击速度", "Attack Speed"] },
+    { "id": "cast_speed", "label": "施法速度", "base_score": 86, "patterns": ["施法速度", "Cast Speed"] },
+    { "id": "life_flat", "label": "生命上限", "base_score": 88, "patterns": ["最大生命", "生命上限", "to maximum Life", "maximum Life"] },
+    { "id": "life_percent", "label": "生命提高", "base_score": 84, "patterns": ["生命提高", "increased maximum Life", "increased Life"] },
+    { "id": "energy_shield", "label": "能量护盾", "base_score": 86, "patterns": ["能量护盾", "Energy Shield"] },
+    { "id": "mana", "label": "魔力", "base_score": 80, "patterns": ["最大魔力", "maximum Mana"] },
+    { "id": "skill_levels", "label": "技能等级 +", "base_score": 94, "patterns": ["技能等级", "Level of all", "Skill Levels", "等级 +"] },
+    { "id": "critical_chance", "label": "暴击率", "base_score": 86, "patterns": ["暴击率", "Critical Hit Chance", "Critical Chance"] },
+    { "id": "critical_damage", "label": "暴击伤害", "base_score": 86, "patterns": ["暴击伤害", "Critical Damage Bonus", "Critical Strike Multiplier"] },
+    { "id": "added_damage", "label": "附加伤害", "base_score": 85, "patterns": ["附加", "Adds", "extra Damage", "额外伤害"] },
+    { "id": "increased_damage", "label": "伤害提高", "base_score": 78, "patterns": ["伤害提高", "increased Damage", "Damage"] },
+    { "id": "physical_damage_percent", "label": "物理伤害提高", "base_score": 82, "patterns": ["物理伤害", "Physical Damage"] },
+    { "id": "elemental_damage_percent", "label": "元素伤害提高", "base_score": 82, "patterns": ["元素伤害", "Elemental Damage"] },
+    { "id": "item_rarity", "label": "物品稀有度", "base_score": 80, "patterns": ["物品稀有度", "Rarity"] },
+    { "id": "item_quantity", "label": "物品数量", "base_score": 90, "patterns": ["物品数量", "Quantity"] },
+    { "id": "flask_charges", "label": "药剂充能", "base_score": 70, "patterns": ["药剂充能", "Flask Charges"] },
+    { "id": "rune_sockets", "label": "符文插槽", "base_score": 84, "patterns": ["插槽", "Sockets"] },
+    { "id": "resistance_generic", "label": "抗性", "base_score": 76, "patterns": ["火焰抗性", "冰霜抗性", "闪电抗性", "Resistance"] },
+    { "id": "attributes", "label": "属性点", "base_score": 68, "patterns": ["力量", "敏捷", "智慧", "Strength", "Dexterity", "Intelligence"] },
+    { "id": "stun_threshold", "label": "眩晕门槛", "base_score": 55, "patterns": ["眩晕阈值", "眩晕门槛", "Stun Threshold"] },
+    { "id": "accuracy", "label": "命中", "base_score": 60, "patterns": ["命中", "Accuracy"] }
+  ],
+  "low_value_patterns": [
+    "照明", "Light Radius", "减少属性需求", "Reduced Attribute Requirements", "法力回复",
+    "Mana Regeneration", "生命回复", "Life Regeneration", "Thorns", "荆棘"
+  ],
+  "defense_weights": {
+    "armour": 0.9,
+    "evasion": 0.9,
+    "energy_shield": 1.0,
+    "spirit": 1.1
+  },
+  "quality_scaling": {
+    "full_quality_percent": 20,
+    "note": "20% 满品质折算：DPS 与三防按 quality/100 的乘区线性折算后再与同部位基准比较"
+  },
+  "empty_slot_bonuses": {
+    "open_prefix": { "1": 6, "2": 14, "3": 24 },
+    "open_suffix": { "1": 6, "2": 14, "3": 24 }
+  },
+  "grades": {
+    "S": { "min_score": 85, "label": "极品", "advice": "高价值成品：建议直接摆价出售或重铸冲极品" },
+    "A": { "min_score": 68, "label": "优质", "advice": "优质可用：建议标价出售，或用崇高石加工空余词缀" },
+    "B": { "min_score": 45, "label": "过渡", "advice": "过渡可用：自用或低价速出" },
+    "C": { "min_score": 0, "label": "低价值", "advice": "低价值：建议分解 / 重铸 / 忽略" }
+  },
+  "advice_rules": [
+    { "when": "open_suffix_ge_1_and_grade_in_AB", "advice": "有空余后缀，可用崇高石搏一条核心词缀" },
+    { "when": "open_prefix_ge_1_and_grade_in_AB", "advice": "有空余前缀，可用崇高石搏生命/精魂/伤害核心词缀" },
+    { "when": "grade_S", "advice": "极品装备：建议直接上架高价或收藏" },
+    { "when": "grade_B", "advice": "过渡装备：可自用或低价速出，空余词缀可用崇高石补强" },
+    { "when": "grade_C", "advice": "低价值：分解或重铸" }
+  ]
+}

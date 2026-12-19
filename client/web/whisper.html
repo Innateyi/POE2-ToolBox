@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POE2 交易密语队列</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: rgba(11, 14, 21, 0.96);
+    --panel: #121826;
+    --panel2: #0e1420;
+    --line: #26314a;
+    --text: #f3f1ec;
+    --muted: #9aa6bd;
+    --gold: #e8b04a;
+    --gold2: #ffd782;
+    --green: #4fd18b;
+    --red: #ff6b6b;
+    --amber: #ffb84d;
+    --blue: #61a8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; color: var(--text); font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 13px; overflow: hidden; }
+  body { border: 1px solid #3a4662; border-radius: 10px; background: var(--bg); display: flex; flex-direction: column; }
+  #topbar { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: linear-gradient(180deg, #1a2236, #121826); border-bottom: 1px solid var(--line); cursor: move; user-select: none; flex: 0 0 auto; }
+  #topbar .title { font-weight: 700; color: var(--gold2); font-size: 13px; white-space: nowrap; }
+  #topbar .zone { color: var(--muted); font-size: 11px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-btn { border: 1px solid var(--line); background: #182238; color: var(--text); border-radius: 6px; padding: 3px 7px; font-size: 12px; cursor: pointer; }
+  .tb-btn:hover { border-color: var(--gold); color: var(--gold2); }
+  #tabs { display: flex; gap: 5px; padding: 6px 8px; overflow-x: auto; flex: 0 0 auto; border-bottom: 1px solid var(--line); background: var(--panel2); }
+  #tabs::-webkit-scrollbar { height: 4px; }
+  .tab { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: #151d30; color: var(--muted); cursor: pointer; font-size: 12px; max-width: 170px; font-family: inherit; }
+  .tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: 0 0 auto; }
+  .tab.waiting .dot { background: var(--amber); }
+  .tab.invited .dot { background: var(--blue); }
+  .tab.arrived .dot { background: var(--green); }
+  .tab.done .dot { background: #6b7385; }
+  .tab.active { border-color: var(--gold); color: var(--gold2); background: #202b44; }
+  .tab .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab .timer { font-size: 11px; color: var(--muted); }
+  .tab.sel .dot { box-shadow: 0 0 8px currentColor; }
+  #body { flex: 1 1 auto; overflow: auto; padding: 10px 12px; overscroll-behavior: contain; }
+  button:focus-visible, .tab:focus-visible { outline: 2px solid var(--gold2); outline-offset: 2px; }
+  .timer, .val, .chip, #waitVal { font-variant-numeric: tabular-nums; }
+  select, option { background-color: #141a28; color: #f3f1ec; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+  #body::-webkit-scrollbar { width: 6px; }
+  #body::-webkit-scrollbar-thumb { background: #2d3a55; border-radius: 3px; }
+  #empty { color: var(--muted); text-align: center; padding: 32px 8px; line-height: 1.8; }
+  .row { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .label { color: var(--muted); font-size: 11px; width: 58px; flex: 0 0 auto; }
+  .val { color: var(--text); font-weight: 600; word-break: break-all; }
+  .val.gold { color: var(--gold2); }
+  .val.green { color: var(--green); }
+  .val.amber { color: var(--amber); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; }
+  .stash-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); background: #172036; color: var(--text); }
+  .chip.gold { border-color: rgba(232,176,74,.55); color: var(--gold2); }
+  .chip.green { border-color: rgba(79,209,139,.55); color: var(--green); }
+  .chip.amber { border-color: rgba(255,184,77,.55); color: var(--amber); }
+  .chip.blue { border-color: rgba(97,168,255,.55); color: var(--blue); }
+  .btns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+  .btn { border: 1px solid var(--line); background: #1a2438; color: var(--text); border-radius: 7px; padding: 6px 4px; font-size: 12px; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn:hover { border-color: var(--gold); color: var(--gold2); }
+  .btn.primary { background: linear-gradient(180deg, #3b5d9a, #2a4270); border-color: #4a70b5; color: #fff; font-weight: 700; }
+  .btn.green { background: #1d3b2d; border-color: #2f7a55; color: #b6f2d1; font-weight: 700; }
+  .btn.red { background: #3d1f24; border-color: #8a3c46; color: #ffc6cc; }
+  .btn.gold { background: #3a2f14; border-color: #a07c2e; color: var(--gold2); }
+  .btn.wide { grid-column: span 2; }
+  .btn.wide4 { grid-column: span 4; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 4px; line-height: 1.5; }
+  #resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
+  #resize::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid #55627f; border-bottom: 2px solid #55627f; }
+  #toast { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: #1f2a42; border: 1px solid var(--gold); color: var(--gold2); padding: 5px 12px; border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+  <div id="topbar">
+    <span class="title"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><path d="M14.5 3.5 20.5 9.5M4 20l4.5-1 9.5-9.5-4.5-4.5L4 14.5 4 20Z"/></svg>交易密语队列</span>
+    <span class="zone" id="zoneText"></span>
+    <button class="tb-btn" id="btnCal24" title="校准 24×24 大仓库页网格">校准24</button>
+    <button class="tb-btn" id="btnClose" title="隐藏密语条" aria-label="隐藏密语条"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-1px;" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="tabs" role="tablist" aria-label="交易密语队列"></div>
+  <div id="body"><div id="empty">暂无交易密语<br><span style="font-size:11px;">收到买家密语后将自动在此排队显示</span></div></div>
+  <div id="resize" title="拖动缩放"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  var items = [];
+  var state = {};
+  var activeId = "";
+  var expanded = {};
+  var sizeMode = "12";
+  var lastDragSend = 0;
+  var lastResizeSend = 0;
+  var dragging = false;
+  var resizing = false;
+
+  function send(obj) {
+    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(obj);
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove("show"); }, 1600);
+  }
+  function fmtElapsed(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    if (sec < 60) return sec + "秒";
+    var m = Math.floor(sec / 60), s = sec % 60;
+    if (m < 60) return m + "分" + (s < 10 ? "0" : "") + s + "秒";
+    var h = Math.floor(m / 60); m = m % 60;
+    return h + "时" + (m < 10 ? "0" : "") + m + "分";
+  }
+  function statusLabel(st) {
+    if (st === "invited") return "已进组";
+    if (st === "arrived") return "已到藏身处";
+    if (st === "done") return "已完成";
+    return "等待中";
+  }
+  function statusClass(st) { return st || "waiting"; }
+  function activeItem() {
+    for (var i = 0; i < items.length; i++) { if (items[i].id === activeId) return items[i]; }
+    return items.length ? items[0] : null;
+  }
+  function selectItem(id) { activeId = id; render(); }
+
+  function renderTabs() {
+    var box = $("tabs");
+    if (!items.length) { box.innerHTML = ""; return; }
+    var h = "";
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var st = statusClass(it.status);
+      var el = it.received_epoch ? (Date.now() / 1000 - it.received_epoch) : (it.elapsed_sec || 0);
+      if (st === "done") el = it.done_elapsed_sec || el;
+      h += '<button type="button" role="tab" aria-selected="' + (it.id === activeId ? "true" : "false") + '" class="tab ' + st + (it.id === activeId ? ' active' : '') + '" data-id="' + esc(it.id) + '" data-tidx="' + i + '">' +
+        '<span class="dot"></span><span class="pname">' + esc(it.player || "?") + '</span>' +
+        '<span class="timer">' + (st === "done" ? "完成" : fmtElapsed(el)) + '</span></button>';
+    }
+    box.innerHTML = h;
+    var els = box.querySelectorAll(".tab");
+    for (var k = 0; k < els.length; k++) {
+      els[k].addEventListener("click", function () { selectItem(this.getAttribute("data-id")); });
+    }
+  }
+
+  function renderDetail() {
+    var body = $("body");
+    var it = activeItem();
+    if (!it) {
+      body.innerHTML = '<div id="empty">暂无交易密语<br><span style="font-size:11px;">收到买家密语后将自动在此排队显示</span></div>';
+      return;
+    }
+    var st = statusClass(it.status);
+    var el = it.received_epoch ? (Date.now() / 1000 - it.received_epoch) : (it.elapsed_sec || 0);
+    if (st === "done") el = it.done_elapsed_sec || el;
+    var buyHtml = (it.buyer_messages && it.buyer_messages.length)
+      ? it.buyer_messages.map(function (m) { return '<div class="hint" style="color:#cfd6e6;">· ' + esc(m) + '</div>'; }).join("")
+      : "";
+    var hasPos = it.has_stash && it.stash_x >= 1 && it.stash_y >= 1;
+    var stashHtml = "";
+    if (hasPos) {
+      stashHtml = '<div class="row"><span class="label">仓库位置</span><span class="val gold">' +
+        esc(it.stash_page || "仓库") + ' · (' + it.stash_x + ', ' + it.stash_y + ')</span></div>' +
+        '<div class="stash-line">' +
+        '<button class="btn gold" data-act="locate" data-size="' + sizeMode + '">定位仓库格 (' + sizeMode + '×' + sizeMode + ')</button>' +
+        '<button class="btn" id="btnToggleSize">切到 ' + (sizeMode === "12" ? "24×24 大仓" : "12×12 普通") + '</button>' +
+        '<button class="btn" id="btnCalibrate">校准网格</button>' +
+        '</div>';
+    } else {
+      stashHtml = '<div class="row"><span class="label">仓库位置</span><span class="val" style="color:#9aa6bd;font-weight:400;">密语未包含坐标（悬停物品可确认）</span></div>';
+    }
+    var html =
+      '<div class="card">' +
+        '<div class="row"><span class="label">买家</span><span class="val">' + esc(it.player || "?") + '</span>' +
+          '<span class="chip ' + (st === "arrived" ? "green" : st === "invited" ? "blue" : st === "done" ? "" : "amber") + '" style="margin-left:auto;">' + statusLabel(st) + '</span></div>' +
+        '<div class="row"><span class="label">物品</span><span class="val gold">' + esc(it.item || "（未识别）") + '</span></div>' +
+        '<div class="row"><span class="label">标价</span><span class="val green">' + esc(it.price || "未报价") + '</span></div>' +
+        '<div class="row"><span class="label">等待</span><span class="val" id="waitVal">' + (st === "done" ? "已完成" : fmtElapsed(el)) + '</span></div>' +
+        buyHtml +
+      '</div>' +
+      '<div class="card">' + stashHtml + '</div>' +
+      '<div class="btns">' +
+        '<button class="btn primary" data-act="invite">邀请</button>' +
+        '<button class="btn primary" data-act="trade">交易</button>' +
+        '<button class="btn" data-act="wait">稍等</button>' +
+        '<button class="btn" data-act="thank">感谢</button>' +
+        '<button class="btn red" data-act="sold">已售</button>' +
+        '<button class="btn red" data-act="kick">踢出</button>' +
+        '<button class="btn green wide" data-act="done">成交记账并关闭</button>' +
+        '<button class="btn wide" data-act="dismiss">关闭本条</button>' +
+      '</div>' +
+      '<div class="hint">邀请/交易/稍等/感谢/已售/踢出均为 1 键 1 指令（发送前自动回焦游戏窗口）；成交记账会自动写入扫货账本。</div>';
+    body.innerHTML = html;
+
+    var actBtns = body.querySelectorAll("[data-act]");
+    for (var i = 0; i < actBtns.length; i++) {
+      actBtns[i].addEventListener("click", function () { onAction(this.getAttribute("data-act"), this); });
+    }
+    var ts = $("btnToggleSize");
+    if (ts) ts.addEventListener("click", function () {
+      sizeMode = sizeMode === "12" ? "24" : "12";
+      state.stash_cell_size = sizeMode;
+      send({ action: "whisper_set_cell_size", size: sizeMode }); // 双向持久化到 AppConfig.StashCellSize
+      render();
+    });
+    var cb = $("btnCalibrate");
+    if (cb) cb.addEventListener("click", function () { send({ action: "whisper_calibrate", size: sizeMode }); toast("已进入网格校准模式（拖动/缩放后按 Enter 保存）"); });
+  }
+
+  function onAction(act, btn) {
+    var it = activeItem();
+    if (!it) return;
+    var p = it.player || "";
+    var ty = state.thank_you || "t4t, gl!";
+    if (act === "invite") { send({ action: "whisper_cmd", command: "/invite " + p }); toast("已发送：/invite " + p); }
+    else if (act === "trade") { send({ action: "whisper_cmd", command: "/tradewith " + p }); toast("已发送：/tradewith " + p); }
+    else if (act === "wait") { send({ action: "whisper_cmd", command: "@" + p + " 1 min" }); toast("已发送：稍等 1 分钟"); }
+    else if (act === "thank") { send({ action: "whisper_cmd", command: "@" + p + " " + ty }); toast("已发送感谢密语"); }
+    else if (act === "sold") { send({ action: "whisper_cmd", command: "@" + p + " sorry, sold" }); toast("已发送：已售出"); }
+    else if (act === "kick") { send({ action: "whisper_cmd", command: "/kick " + p }); toast("已发送：/kick " + p); }
+    else if (act === "locate") {
+      var sz = btn.getAttribute("data-size") || sizeMode;
+      send({ action: "whisper_locate", id: it.id, player: p, page: it.stash_page || "", x: it.stash_x || 0, y: it.stash_y || 0, size: sz, item: it.item || "" });
+      toast("已高亮仓库格 (" + (it.stash_x || 0) + ", " + (it.stash_y || 0) + ")");
+    }
+    else if (act === "done") {
+      send({ action: "whisper_trade_done", id: it.id, player: p, item: it.item || "", price: it.price || "" });
+      toast("已成交记账：" + (it.item || "") + " " + (it.price || ""));
+    }
+    else if (act === "dismiss") {
+      send({ action: "whisper_dismiss", id: it.id, player: p });
+    }
+  }
+
+  function render() {
+    if (!activeId && items.length) activeId = items[0].id;
+    renderTabs();
+    renderDetail();
+    $("zoneText").textContent = state.current_zone ? ("区域：" + state.current_zone) : "";
+  }
+
+  function onWebMessage(ev) {
+    var msg = ev.data;
+    if (!msg) return;
+    if (msg.type === "toast") { toast(msg.message || ""); return; }
+    if (msg.type !== "whisper_queue") return;
+    items = Array.isArray(msg.items) ? msg.items : [];
+    state = msg.state || {};
+    if (state.active_id && items.some(function (x) { return x.id === state.active_id; })) activeId = state.active_id;
+    if (items.length && !items.some(function (x) { return x.id === activeId; })) activeId = items[0].id;
+    // size_guess ↔ StashCellSize 双向同步：已保存的配置优先，否则用当前条目的 size_guess 推断
+    if (state.stash_cell_size === "12" || state.stash_cell_size === "24") sizeMode = state.stash_cell_size;
+    else {
+      var cur = activeItem();
+      if (cur && (cur.size_guess === "12" || cur.size_guess === "24")) sizeMode = cur.size_guess;
+    }
+    render();
+  }
+  // 详情等待时间每秒刷新（含底部等待行），无 WebView 宿主时安全跳过
+  // P1-13：每秒只原地更新各 tab 的 .timer 文本，绝不重建 #tabs.innerHTML（否则用户点击/滚动/焦点每秒被打断）
+  function tickWait() {
+    var box = $("tabs");
+    if (box && items.length) {
+      var tabEls = box.querySelectorAll(".tab");
+      for (var i = 0; i < tabEls.length && i < items.length; i++) {
+        var tit = items[i];
+        var tst = statusClass(tit.status);
+        var tel = tit.received_epoch ? (Date.now() / 1000 - tit.received_epoch) : (tit.elapsed_sec || 0);
+        if (tst === "done") tel = tit.done_elapsed_sec || tel;
+        var tm = tabEls[i].querySelector(".timer");
+        if (tm) {
+          var txt = (tst === "done") ? "完成" : fmtElapsed(tel);
+          if (tm.textContent !== txt) tm.textContent = txt;
+        }
+      }
+    }
+    var wv = $("waitVal");
+    var it = activeItem();
+    if (wv && it) {
+      var st = statusClass(it.status);
+      var el = it.received_epoch ? (Date.now() / 1000 - it.received_epoch) : (it.elapsed_sec || 0);
+      var wTxt = (st === "done") ? "已完成" : fmtElapsed(el);
+      if (wv.textContent !== wTxt) wv.textContent = wTxt;
+    }
+  }
+  if (window.chrome && window.chrome.webview && window.chrome.webview.addEventListener) {
+    window.chrome.webview.addEventListener("message", onWebMessage);
+  }
+  setInterval(tickWait, 1000);
+
+  // Title bar drag with pointer capture
+  var topbar = $("topbar");
+  try {
+    topbar.addEventListener("pointerdown", function (e) {
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      if (e.button !== 0) return;
+      dragging = true;
+      try { topbar.setPointerCapture(e.pointerId); } catch (err) { }
+      send({ action: "whisper_drag_start" });
+      e.preventDefault();
+    });
+    topbar.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var now = Date.now();
+      if (now - lastDragSend < 16) return;
+      lastDragSend = now;
+      send({ action: "whisper_drag_move" });
+    });
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      try { topbar.releasePointerCapture(e.pointerId); } catch (err) { }
+      send({ action: "whisper_drag_end" });
+    }
+    topbar.addEventListener("pointerup", endDrag);
+    topbar.addEventListener("pointercancel", endDrag);
+  } catch (err) { }
+
+  // Resize handle (bottom-right)
+  var rh = $("resize");
+  try {
+    rh.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      resizing = true;
+      try { rh.setPointerCapture(e.pointerId); } catch (err) { }
+      send({ action: "whisper_resize_start" });
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    rh.addEventListener("pointermove", function (e) {
+      if (!resizing) return;
+      var now = Date.now();
+      if (now - lastResizeSend < 16) return;
+      lastResizeSend = now;
+      send({ action: "whisper_resize_move" });
+    });
+    function endResize(e) {
+      if (!resizing) return;
+      resizing = false;
+      try { rh.releasePointerCapture(e.pointerId); } catch (err) { }
+      send({ action: "whisper_resize_end" });
+    }
+    rh.addEventListener("pointerup", endResize);
+    rh.addEventListener("pointercancel", endResize);
+  } catch (err) { }
+
+  $("btnClose").addEventListener("click", function () { send({ action: "whisper_close" }); });
+  $("btnCal24").addEventListener("click", function () { send({ action: "whisper_calibrate", size: "24" }); toast("已进入 24×24 仓库网格校准模式"); });
+  // P1-13：移除全局 Esc 关窗按键监听（密语条不再抢 Esc，Esc 仅服务于查价悬浮窗）；关闭请点右上角「隐藏密语条」按钮
+  send({ action: "whisper_ready" });
+  render();
+</script>
+</body>
+</html>

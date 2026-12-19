@@ -12,6 +12,7 @@ import http.server
 import io
 import json
 import os
+import re
 import shutil
 import socketserver
 import struct
@@ -687,10 +688,16 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     assert all("A大" not in str(v.get("source_pack", "")) for v in sm["entries"].values())
     assert sm["entries"]["完美崇高石.mp3"]["source_pack"] == "曼波唱歌"
     ref_pex = Path(r"D:\code\POE2\补丁及过滤器参考\1219\Poe2 - 剑心过滤 - 1.0赛季 - 2026.12.19\剑心.曼波唱歌\完美崇高石.mp3")
+    disk_pex_sha = hashlib.sha256((config.ASSETS_FILTER_DIR / "AA音效" / "完美崇高石.mp3").read_bytes()).hexdigest()
+    assert disk_pex_sha == sm["entries"]["完美崇高石.mp3"]["sha256"], "完美崇高石.mp3 磁盘 SHA 与清单不一致"
     if ref_pex.is_file():
-        disk_pex_sha = hashlib.sha256((config.ASSETS_FILTER_DIR / "AA音效" / "完美崇高石.mp3").read_bytes()).hexdigest()
         ref_pex_sha = hashlib.sha256(ref_pex.read_bytes()).hexdigest()
-        assert disk_pex_sha == ref_pex_sha, "完美崇高石.mp3 SHA 与曼波唱歌源文件不一致"
+        # 模块 5 响度标准化后：源文件原始 SHA 必须进入 retired_official_sha256s 以支持旧版自动升级
+        assert ref_pex_sha in set(sm.get("retired_official_sha256s") or []), "曼波唱歌源文件 SHA 未进入 retired_official_sha256s"
+    # 全部 151 条均已响度标准化（-12 LUFS 目标）且 calibrated_vol 位于 200~300 清晰饱满区间
+    assert all(200 <= int(v.get("calibrated_vol", 0)) <= 300 for v in sm["entries"].values()), "存在越界 calibrated_vol"
+    assert all(v.get("loudness_normalized") is True for v in sm["entries"].values()), "存在未响度标准化的语音"
+    assert all(float(v.get("measured_max_db", 0)) <= -0.5 for v in sm["entries"].values()), "存在削波风险语音"
 
     # Verify deterministic tier transitions on Tier 3, 4, 5!
     _, _, b3 = validate_filters.parse_filter(out_dir / "AA_3_异界进阶.filter")
@@ -721,7 +728,8 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     _, _, ch_sz, ch_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Chaos Orb"})
     _, _, ex_sz, ex_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1})
     assert div_sz == 45 and ann_sz == 42 and ch_sz == 40 and ex_sz == 38, (div_sz, ann_sz, ch_sz, ex_sz)
-    assert div_bg == (212, 8, 104, 255) and ann_bg == (96, 18, 188, 255) and ch_bg == (168, 54, 8, 255) and ex_bg == (16, 104, 200, 255), (div_bg, ann_bg, ch_bg, ex_bg)
+    # 默认配色 neversink：T0 魔镜 196 14 34 255 / T1 140 24 12 255 / T2 132 60 8 255 / T3 98 66 18 255
+    assert div_bg == (180, 12, 38, 255) and ann_bg == (140, 24, 12, 255) and ch_bg == (132, 60, 8, 255) and ex_bg == (98, 66, 18, 255), (div_bg, ann_bg, ch_bg, ex_bg)
     assert validate_filters.simulate_drop(b4, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Show"
     assert validate_filters.simulate_drop(b5, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Hide"
     assert validate_filters.simulate_drop(b5, {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Normal", "AlwaysShow": True})[0] == "Show"
@@ -1110,36 +1118,54 @@ def test_16_trilingual_dict_schema_and_stat_gate(tmp: Path) -> str:
     return f"三语词典 Schema 0 错误，trade2 stats 对齐率 {rate_pct:.2f}% ({rep['matched_trade_stats']}/{rep['total_trade_stats']} >= 95%)，简/繁/英映射完备"
 
 
-def test_17_vivid_v4_palettes_and_dual_build(tmp: Path) -> str:
-    """V3: vivid 鲜艳高亮 v4.0 默认调色板 + velvet 经典丝绒双调色板：78 组对比度/边框分离/双方案生成与全量校验 0 错误。"""
+def test_17_neversink_vivid_velvet_palettes_and_triple_build(tmp: Path) -> str:
+    """需求 1：neversink（默认）+ vivid + velvet 三套 78 槽位配色门禁 + 三方案生成校验 0 错误 + 预览页更新。"""
     cfg = json.loads((config.ASSETS_FILTER_DIR / "filter_config.json").read_text(encoding="utf-8"))
-    assert cfg.get("default_palette") == "vivid", f"default_palette 应为 vivid，实际 {cfg.get('default_palette')!r}"
+    assert cfg.get("default_palette") == "neversink", f"default_palette 应为 neversink，实际 {cfg.get('default_palette')!r}"
     palettes = cfg.get("palettes") or {}
-    assert isinstance(palettes.get("vivid"), dict) and isinstance(palettes.get("velvet"), dict), "缺少 vivid/velvet 双调色板"
-    assert len(palettes["vivid"]) == 78 and len(palettes["velvet"]) == 78, (len(palettes["vivid"]), len(palettes["velvet"]))
-    assert cfg.get("palette") == palettes["vivid"], "顶层 palette 应与默认 vivid 一致"
+    for pal in ("neversink", "vivid", "velvet"):
+        assert isinstance(palettes.get(pal), dict), f"缺少 {pal} 调色板"
+        assert len(palettes[pal]) == 78, (pal, len(palettes[pal]))
+    assert set(palettes["neversink"]) == set(palettes["vivid"]) == set(palettes["velvet"]), "三套调色板槽位键不一致"
+    assert cfg.get("palette") == palettes["neversink"], "顶层 palette 应与默认 neversink 一致"
 
     def _rgb(s: str):
         return tuple(int(x) for x in str(s).split()[:3])
 
-    vivid = palettes["vivid"]
-    flat = []
-    low = []
-    for k, st in vivid.items():
-        tx, bd, bg = _rgb(st["text"]), _rgb(st["border"]), _rgb(st["bg"])
-        if validate_filters.wcag_contrast(tx, bg) < 4.2:
-            low.append(k)
-        if bd == bg or validate_filters.rgb_distance(bd, bg) < 48:
-            flat.append(k)
-    assert not low, f"vivid 样式正文/背景对比度 < 4.2: {low}"
-    assert not flat, f"vivid 样式边框与背景未分离（闷平）: {flat}"
-    # 关键档位底色鲜明（拒绝暗褐/暗紫/暗钢蓝）：T0 >= 180（校验器门禁），T1/T3 >= 180，T2 鲜橙 >= 160
-    for k in ("t0_mega", "t0_divine", "t1_currency", "t3_currency"):
-        assert max(_rgb(vivid[k]["bg"])) >= 180, f"vivid.{k} 底色过暗: {vivid[k]['bg']}"
-    assert max(_rgb(vivid["t2_currency"]["bg"])) >= 160, f"vivid.t2_currency 底色过暗: {vivid['t2_currency']['bg']}"
+    # neversink（NeverSink 1.0.1a 经典优化版）关键槽位：T0 深红底白字白框 / T0 神圣 / T0 传奇金框 / T1-T3 暗金渐变
+    ns = palettes["neversink"]
+    assert ns["t0_mega"]["bg"] == "196 14 34 255" and ns["t0_mega"]["border"] == "255 255 255" and ns["t0_mega"]["text"] == "255 255 255", ns["t0_mega"]
+    assert ns["t0_divine"]["bg"] == "180 12 38 255", ns["t0_divine"]
+    assert ns["t0_unique"]["bg"] == "168 18 22 255" and ns["t0_unique"]["border"] == "255 236 120", ns["t0_unique"]
+    assert ns["t1_currency"]["bg"] == "140 24 12 255" and ns["t1_currency"]["border"] == "255 240 200", ns["t1_currency"]
+    assert ns["t2_currency"]["bg"] == "132 60 8 255" and ns["t3_currency"]["bg"] == "98 66 18 255", (ns["t2_currency"], ns["t3_currency"])
+    # vivid 鲜艳高亮保留原关键色
+    assert palettes["vivid"]["t0_mega"]["bg"] == "224 14 38 255" and palettes["vivid"]["t0_mega"]["border"] == "255 236 60"
 
+    # 三套 78 槽位全部通过 WCAG 对比度门禁 + 边框色距门禁（neversink/vivid 禁止 border==bg，velvet 允许丝绒闷平）
+    min_cr_gate = {"neversink": 4.2, "vivid": 4.2, "velvet": 4.0}
+    palette_stats = {}
+    for pal in ("neversink", "vivid", "velvet"):
+        palette = palettes[pal]
+        low = []
+        flat = []
+        min_cr = 99.0
+        for k, st in palette.items():
+            tx, bd, bg = _rgb(st["text"]), _rgb(st["border"]), _rgb(st["bg"])
+            cr = validate_filters.wcag_contrast(tx, bg)
+            min_cr = min(min_cr, cr)
+            if cr < min_cr_gate[pal]:
+                low.append(k)
+            if pal in ("neversink", "vivid") and (bd == bg or validate_filters.rgb_distance(bd, bg) < 48):
+                flat.append(k)
+        assert not low, f"{pal} 样式正文/背景对比度 < {min_cr_gate[pal]}: {low}"
+        assert not flat, f"{pal} 样式边框与背景未分离（闷平）: {flat}"
+        palette_stats[pal] = f"{pal}(minCR={min_cr:.2f})"
+
+    # 三方案逐一生成 + validate_all_filters 全量校验（含 5 色 [价格] 标签门禁、0 错误、151 音效全使用）
     details = []
-    for pal in ("vivid", "velvet"):
+    snapshots = {}
+    for pal in ("neversink", "vivid", "velvet"):
         out = tmp / pal
         rep = build_filters.build_all_filters(
             assets_dir=config.ASSETS_FILTER_DIR,
@@ -1160,15 +1186,21 @@ def test_17_vivid_v4_palettes_and_dual_build(tmp: Path) -> str:
             palette=pal,
         )
         assert val["ok"], f"{pal} 生成过滤器校验失败: {val['errors'][:5]}"
-        assert val["filters_validated"] == 5 and val["used_sfx_count"] == 151
+        assert val["filters_validated"] == 5 and val["used_sfx_count"] == 151, (pal, val["filters_validated"], val["used_sfx_count"])
+        snapshots[pal] = (out / "AA_1_剧情开荒.filter").read_text(encoding="utf-8")
         details.append(f"{pal}: 5 档 0 错 0 警，{val['sim_passed']}/{val['sim_total']} 模拟通过")
-    a1 = (tmp / "vivid" / "AA_1_剧情开荒.filter").read_text(encoding="utf-8")
-    b1 = (tmp / "velvet" / "AA_1_剧情开荒.filter").read_text(encoding="utf-8")
-    assert a1 != b1 and "| 配色: vivid" in a1 and "| 配色: velvet" in b1, (a1[:200], b1[:200])
-    assert "SetBackgroundColor 224 14 38 255" in a1 and "SetBorderColor 255 236 60" in a1, "vivid T0 魔镜应为鲜红底 + 亮金粗框"
+    a_ns, a_vv, a_vl = snapshots["neversink"], snapshots["vivid"], snapshots["velvet"]
+    assert a_ns != a_vv and a_vv != a_vl and a_ns != a_vl, "三套配色生成的过滤器内容应互不相同"
+    assert "| 配色: neversink" in a_ns and "| 配色: vivid" in a_vv and "| 配色: velvet" in a_vl
+    assert "SetBackgroundColor 196 14 34 255" in a_ns and "SetBorderColor 255 255 255" in a_ns, "neversink T0 魔镜应为 (196,14,34) 底 + 白框"
+    assert "SetBackgroundColor 224 14 38 255" in a_vv and "SetBorderColor 255 236 60" in a_vv, "vivid T0 魔镜应为鲜红底 + 亮金粗框"
+
     prev = config.TOOLBOX_ROOT / "reports" / "filter_palette_preview.html"
     assert prev.is_file() and prev.stat().st_size > 20000, "缺少 reports/filter_palette_preview.html"
-    return "vivid 78/78 对比度>=4.2 且边框色距>=48；" + "；".join(details) + "；预览页已生成"
+    html = prev.read_text(encoding="utf-8")
+    for marker in ("pv-neversink", "pv-vivid", "pv-velvet"):
+        assert marker in html, f"预览页缺少 {marker} 配色区块"
+    return "neversink/vivid/velvet 78 槽位对比度与边框色距全过关（" + "、".join(palette_stats.values()) + "）；" + "；".join(details) + "；预览页三配色 tab 已更新"
 
 
 # =============================================================================
@@ -1623,10 +1655,567 @@ def test_21_staged_host_update_and_rich_price_strip(tmp: Path) -> str:
     return "两阶段宿主.exe暂存/SHA256与白名单防篡改/原子替换+清理/延后回滚、以及暗金/碑牌CSV富文本标签清洗全通过"
 
 
+# =============================================================================
+# 22. [Round 7] affinities.datc64 97 条亲和补译 · 双底板冷读回校验
+# =============================================================================
+def test_22_affinities_97_translation_and_patch_verify(tmp: Path) -> str:
+    expect_sha = "a057fffc216192c8991894c46dc2473ff1ca619cd1557c11b31766dedda42005"
+    mt = json.loads((config.ASSETS_RULES_DIR / "missing_translations.json").read_text(encoding="utf-8"))
+    tbl = mt["tables"]["affinities.datc64"]
+    assert tbl.get("ref_id_col") is None and tbl.get("ref_val_cols") == [20], tbl.keys()
+    entries = tbl["entries"]
+    assert len(entries) == 97, len(entries)
+    assert all(e.get("ref_col") == 20 for e in entries)
+    assert all(e.get("cn") and "亲和" in e["cn"] for e in entries), "存在未含「亲和」的译名"
+    assert all(e["cn"] != e["en"] for e in entries), "存在未翻译条目"
+    want_cn = {e["cn"] for e in entries}
+    # 三档数量：Lesser 19 / Moderate 59 / Greater 19
+    tiers = {
+        "Lesser": sum(1 for e in entries if str(e["en"]).startswith("Lesser ")),
+        "Moderate": sum(1 for e in entries if str(e["en"]).startswith("Moderate ")),
+        "Greater": sum(1 for e in entries if str(e["en"]).startswith("Greater ")),
+    }
+    assert tiers == {"Lesser": 19, "Moderate": 59, "Greater": 19}, tiers
+    assert ("低阶损耗亲和" in want_cn) and ("高阶损耗亲和" in want_cn), "缺少损耗亲和译名"
+
+    schema = json.loads((config.ASSETS_RULES_DIR / "baseline_1_0_0c_schema.json").read_text(encoding="utf-8"))
+    at = schema["tables"]["affinities.datc64"]
+    assert at["row_count"] == 97 and at["row_size"] == 184 and at["text_cols"] == [20] and at["id_col"] is None, at
+
+    inner = "data/balance/traditional chinese/affinities.datc64"
+    for rel in ("patches/1.0.0c", "patches/1.0.0c_original"):
+        pdir = config.TOOLBOX_ROOT / rel
+        meta = json.loads((pdir / "patch_meta.json").read_text(encoding="utf-8"))
+        assert len(meta.get("files") or {}) == 2, f"{rel} 应仅含 2 个 bundle 键"
+        ve = meta["verify_entries"][inner]
+        assert ve["size"] == 24608 and ve["sha256"] == expect_sha, (rel, ve)
+        raw = bundles.extract_files_batch(pdir / "_.index.bin", [inner])[inner]
+        assert len(raw) == 24608 and hashlib.sha256(raw).hexdigest() == expect_sha, f"{rel} 冷读回 SHA 不一致"
+        ed = datc64.DatC64Editor(raw, "affinities.datc64")
+        assert ed.rc == 97, (rel, ed.rc)
+        names = {ed.get_str(r, 20) for r in range(ed.rc)}
+        assert names == want_cn, f"{rel} 冷读回译名与 missing_translations 不一致: 缺 {len(want_cn - names)} 多 {len(names - want_cn)}"
+    return f"affinities 97 条(Lesser/Moderate/Greater=19/59/19)补译注册一致，双底板冷读回 97 行译名全等且 SHA256={expect_sha[:12]}… 一致"
+
+
+# =============================================================================
+# 23. [Round 7] 简中物价后缀(神圣/崇高/混沌) 生成 / 切换 / 剥离
+# =============================================================================
+def test_23_cn_price_suffix_render_and_strip(tmp: Path) -> str:
+    from core.price_vendor import poe2_tablet_display as td
+    from decimal import Decimal
+    rates = {"exalted": Decimal("1"), "chaos": Decimal("14"), "divine": Decimal("250")}
+    assert td.UNITS_CN["divine"] == "神圣" and td.UNITS_CN["exalted"] == "崇高" and td.UNITS_CN["chaos"] == "混沌"
+    old = td.get_unit_style()
+    try:
+        td.set_unit_style("cn")
+        assert td.get_unit_style() == "cn"
+        assert td.unit_label("divine", "cn") == "神圣" and td.unit_label("exalted", "abbr") == "E" and td.unit_label("chaos", "abbr") == "C" and td.unit_label("chaos", "cn") == "混沌"
+        assert td.format_value(Decimal("3392.5"), rates, "cn") == "13.57神圣", td.format_value(Decimal("3392.5"), rates, "cn")
+        assert td.format_value(Decimal("3392.5"), rates, "abbr") == "13.57D"
+        assert td.format_value(Decimal("3392.5"), rates) == "13.57神圣"  # 跟随当前全局风格 cn
+        assert td.format_value(Decimal("50"), rates, "cn") == "3.57混沌"
+        assert td.format_value(Decimal("8"), rates, "cn") == "8崇高"
+        assert td.format_value(Decimal("0.5"), rates, "cn") == "0.5崇高"
+        td.set_unit_style("abbr")
+        assert td.format_value(Decimal("3392.5"), rates) == "13.57D"
+    finally:
+        td.set_unit_style(old if old in ("cn", "abbr") else "cn")
+    # resolve_unit_style 读取 config.json / 显式优先
+    cfgp = tmp / "config.json"
+    cfgp.write_text(json.dumps({"price_unit_style": "abbr"}), encoding="utf-8")
+    assert td.resolve_unit_style("cn", cfgp) == "cn" and td.resolve_unit_style(None, cfgp) == "abbr"
+    cfgp.write_text(json.dumps({"price_unit_style": "bogus"}), encoding="utf-8")
+    assert td.resolve_unit_style(None, cfgp) == "cn", "非法值应回退默认 cn"
+
+    # price_labels 渲染 + 剥离简中/简写后缀
+    assert price_labels.format_unique_price_name("苍白王谕", "13.57神圣") == "苍白王谕 [13.57神圣]"
+    strip_cases = [
+        ("苍白王谕 [13.57神圣]", "苍白王谕"),
+        ("苍白王谕 [13.57D]", "苍白王谕"),
+        ("猎首 [<rare>{~2D}]", "猎首"),
+        ("神圣石 [50崇高]", "神圣石"),
+        ("混沌石 [<1崇高]", "混沌石"),
+        ("高阶心灵精华 [8混沌]", "高阶心灵精华"),
+        ("[L3] 高阶心灵精华 [3C]", "[L3] 高阶心灵精华"),
+    ]
+    for raw, exp in strip_cases:
+        got = price_labels.strip_existing_price(raw)
+        assert got == exp, f"strip_existing_price({raw!r}) => {got!r}, expected {exp!r}"
+    return "简中物价后缀 13.57神圣/3.57混沌/8崇高/0.5崇高/13.57D 渲染、全局风格切换与 config 解析、简中标签无损剥离全通过"
+
+
+# =============================================================================
+# 24. [Round 7] 音效 151 条指纹 · 响度标准化报告 · 音量上限 300 与倍率夹紧
+# =============================================================================
+def test_24_sfx_fingerprints_and_filter_volume_cap_scale(tmp: Path) -> str:
+    fm = config.ASSETS_FILTER_DIR / "sound_manifest.json"
+    manifest = json.loads(fm.read_text(encoding="utf-8"))
+    entries = manifest["entries"]
+    assert len(entries) == 151 and len(set(entries)) == 151
+    retired_set = set(manifest.get("retired_official_sha256s") or [])
+    assert len(retired_set) == 244, f"retired_official_sha256s 应为 244 条，实际 {len(retired_set)}"
+    # 需求 2：source_counts 严格为 曼波唱歌=54 / 剑心音效=81 / 文子=14 / 剑心高清重制=2 且 曼波纯声=0
+    assert manifest.get("source_counts") == {"曼波唱歌": 54, "剑心音效": 81, "文子": 14, "剑心高清重制": 2, "曼波纯声": 0}, manifest.get("source_counts")
+    pack_counts = {}
+    for ent in entries.values():
+        pack_counts[ent.get("source_pack")] = pack_counts.get(ent.get("source_pack"), 0) + 1
+    assert pack_counts == {"曼波唱歌": 54, "剑心音效": 81, "文子": 14, "剑心高清重制": 2}, pack_counts
+    assert all(ent.get("source_pack") != "曼波纯声" for ent in entries.values()), "存在未替换的曼波纯声条目"
+    norm = manifest.get("loudness_normalization") or {}
+    assert float(norm.get("target_lufs", 0)) == -12.0 and float(norm.get("target_tp_db", 0)) == -1.0 and norm.get("mp3_bitrate") == "192k", norm
+    # 旧 42 条曼波纯声 SHA256 全部登记进 retired_official_sha256s，且不再是任何现行条目的 sha256
+    reorg = json.loads((config.ASSETS_FILTER_DIR / "sfx_reorg_report.json").read_text(encoding="utf-8"))
+    assert reorg["summary"]["replaced"] == 42 and len(reorg["files"]) == 42, reorg["summary"]
+    current_shas = {ent["sha256"] for ent in entries.values()}
+    old_shas = set()
+    _VALID_PACKS = ("曼波唱歌", "剑心音效", "文子", "剑心高清重制")
+    for item in reorg["files"]:
+        assert item["status"] == "replaced" and item["new_source_pack"] in _VALID_PACKS, item
+        assert item["old_sha256"] in retired_set, f"旧曼波纯声 SHA 未进 retired: {item['file']}"
+        assert item["old_sha256"] not in current_shas, f"旧曼波纯声 SHA 仍被现行条目引用: {item['file']}"
+        old_shas.add(item["old_sha256"])
+    assert len(old_shas) == 42, f"旧 42 条 SHA 应互不相同，实际 {len(old_shas)}"
+    sfx_dir = config.ASSETS_FILTER_DIR / "AA音效"
+    for name, ent in entries.items():
+        fp = sfx_dir / name
+        assert fp.is_file(), f"缺少音频 {name}"
+        assert fp.stat().st_size == int(ent["size_bytes"]) and fp.stat().st_size > 0, f"{name} size 不一致"
+        assert hashlib.sha256(fp.read_bytes()).hexdigest() == ent["sha256"], f"{name} SHA256 与清单不一致"
+        assert ent.get("loudness_normalized") is True
+        assert 200 <= int(ent["calibrated_vol"]) <= 300
+        assert float(ent["measured_mean_db"]) > -40 and float(ent["measured_max_db"]) <= -0.5
+
+    rep = json.loads((config.ASSETS_FILTER_DIR / "sfx_loudness_report.json").read_text(encoding="utf-8"))
+    sm = rep["summary"]
+    assert sm["total_entries"] == 151 and sm["normalized"] + sm["already_normalized"] == 151
+    assert sm["normalized"] == 42 and sm["already_normalized"] == 109 and sm["failed"] == 0 and sm["missing"] == 0, sm
+    assert sm["retired_sha256_count"] == 244 and len(rep["files"]) == 151
+    for item in rep["files"]:
+        ent = entries[item["file"]]
+        assert item.get("new_sha256") == ent["sha256"] or item.get("old_sha256") == ent["sha256"], item["file"]
+        assert int(item["new_calibrated_vol"]) == int(ent["calibrated_vol"])
+
+    # 音量上限 / 倍率夹紧
+    assert build_filters.MAX_SOUND_VOLUME == 300 and build_filters.MAX_FILTER_SOUND_ENTRIES == 300
+    assert build_filters.MIN_SOUND_VOLUME_SCALE == 0.5 and build_filters.MAX_SOUND_VOLUME_SCALE == 2.0
+    cl = build_filters.clamp_sound_volume_scale
+    assert cl(0.1) == 0.5 and cl(9.0) == 2.0 and cl("junk") == 1.0 and cl(float("nan")) == 1.0 and cl(1.23456) == 1.235 and cl(None) == 1.0
+    cfgp = tmp / "cfg.json"
+    cfgp.write_text(json.dumps({"filter_sound_volume_scale": 99}), encoding="utf-8")
+    assert filter_engine.resolve_sound_volume_scale(cfgp, None) == 2.0
+    assert filter_engine.resolve_sound_volume_scale(cfgp, 0.2) == 0.5
+    assert filter_engine.resolve_sound_volume_scale(cfgp, 1.5) == 1.5
+
+    # FilterBuilder 实际输出：round(base * scale) 夹紧至 [1, 300]
+    style = {"text": "255 255 255", "border": "255 0 0", "bg": "10 10 10 255", "size": 40, "icon": "", "beam": ""}
+    base_cfg = {"palette": {"k": style}, "hide_style": {"border": "0 0 0", "bg": "0 0 0 255", "size": 36},
+                "sfx_folder": "AA音效", "filter_sound_volume_scale": 1.0}
+    seen = {}
+    for snd in ("神圣石.mp3", "三孔传奇.mp3"):
+        base_vol = int(entries[snd]["calibrated_vol"])
+        for scale, expect in ((0.5, max(1, min(300, round(base_vol * 0.5)))), (1.0, base_vol), (2.0, max(1, min(300, round(base_vol * 2.0)))), (9.0, 300)):
+            cfg = dict(base_cfg)
+            cfg["filter_sound_volume_scale"] = scale
+            fb = build_filters.FilterBuilder(5, cfg, manifest)
+            fb.block("Show", "vol-test", ['BaseType == "Divine Orb"'], "k", sound=snd)
+            snd_lines = [ln for ln in fb.lines if "CustomAlertSoundOptional" in ln]
+            assert len(snd_lines) == 1, snd_lines
+            want_line = f'    CustomAlertSoundOptional "AA音效/{snd}" {expect}'
+            assert snd_lines[0] == want_line, f"{snd} scale={scale}: {snd_lines[0]!r} != {want_line!r}"
+            assert len(fb.used_sounds) == 1
+            seen[f"{snd}@{scale}"] = expect
+    # 条目数 > 300 必须抛错
+    fb = build_filters.FilterBuilder(5, base_cfg, manifest)
+    fb.used_sounds = [f"x{i}.mp3" for i in range(300)]
+    try:
+        fb.block("Show", "overflow", ['BaseType == "Divine Orb"'], "k", sound="神圣石.mp3")
+        raise AssertionError("第 301 个音效条目未触发上限异常")
+    except ValueError as vex:
+        assert "300" in str(vex), vex
+    return f"151 条 MP3 指纹全等；source_counts=54/81/14/2 且曼波纯声=0；旧 42 条纯声 SHA 全进 retired(总 {len(retired_set)})；响度报告 normalized=42+already=109；scale 夹紧 0.5~2.0，vol=max(1,min(300,round(base*scale))) 实测 {len(seen)} 组全等，第 301 条抛错"
+
+
+# =============================================================================
+# 25. [Round 7] 三语词典 v3：选项词缀 / 亲和词缀 / 物品类别 / 世界区域 / Mappin 奖励
+# =============================================================================
+def test_25_dict_v3_option_affinity_and_trade_expansion(tmp: Path) -> str:
+    doc = json.loads((config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json").read_text(encoding="utf-8"))
+    assert doc.get("schema_version") == 1 and int(doc["counts"]["base_items"]) >= 5500 and int(doc["counts"]["uniques"]) >= 631
+    tsi = doc["trade_stats_index"]
+    assert len(tsi) == 9094 and doc["counts"]["trade_stats_indexed"] == 9094, (len(tsi), doc["counts"].get("trade_stats_indexed"))
+    pipe_ids = [k for k in tsi if "|" in k]
+    opt_pat = [k for k, v in tsi.items() if v.get("match_method") == "option_pattern"]
+    assert len(pipe_ids) >= 3800 and len(opt_pat) >= 3750, (len(pipe_ids), len(opt_pat))
+    non_global = [v for v in tsi.values() if str(v.get("scope") or "global") != "global"]
+    inv = [v for k, v in tsi.items() if v.get("invert_value") is True]
+    assert len(non_global) >= 100 and len(inv) <= 5, (len(non_global), len(inv))
+    # P0-3①：Trade2 原生 reduced/less 词条绝不标 invert_value（仅当基准为 increased/more 而变体为负向时才允许反转）
+    native_reduced_inv = [
+        k for k, v in tsi.items()
+        if re.search(r"\b(?:reduced|less)\b", str(v.get("en") or ""), re.I) and v.get("invert_value") is True
+    ]
+    assert not native_reduced_inv, f"Trade2 原生 reduced/less 词条被误标 invert_value: {native_reduced_inv[:8]}"
+    # P0-3②：variants_cn 零怪物/辅助污染（基准不含 Monsters/Enemies/Supported Skills 时，变体拒绝 怪物/周围敌人/敌人/被辅助技能）
+    poll_en = re.compile(r"\bmonsters?\b|\benemies\b|\bsupported skills?\b", re.I)
+    poll_cn = re.compile(r"怪物|周围敌人|周圍敵人|敌人|敵人|被辅助技能|被輔助技能")
+    polluted = []
+    for k, v in tsi.items():
+        base_polluted = bool(poll_en.search(str(v.get("en") or ""))) or bool(poll_cn.search(str(v.get("zh_cn") or "")))
+        if base_polluted:
+            continue
+        for vc in (v.get("variants_cn") or []):
+            if poll_cn.search(str(vc)):
+                polluted.append((k, vc))
+    assert not polluted, f"variants_cn 混入怪物/辅助污染: {polluted[:8]}"
+    for k, v in tsi.items():
+        if v.get("en") == "#% to Cold Resistance":
+            assert not any("周围敌人" in str(x) for x in (v.get("variants_cn") or [])), k
+        if v.get("en") == "#% increased Cast Speed":
+            assert not any(("怪物" in str(x) or "被辅助技能" in str(x)) for x in (v.get("variants_cn") or [])), k
+    for k in pipe_ids[:50]:
+        v = tsi[k]
+        assert v.get("zh_cn") and v.get("en"), k
+    # 亲和 97 条分布于 3 个 base id
+    aff_by_base = {}
+    for k, v in tsi.items():
+        if "Affinity" in str(v.get("en") or ""):
+            base = k.split("|")[0]
+            aff_by_base.setdefault(base, []).append(v)
+    assert len(aff_by_base) == 3 and sum(len(x) for x in aff_by_base.values()) == 97, {k: len(v) for k, v in aff_by_base.items()}
+    for base, lst in aff_by_base.items():
+        assert all(v.get("match_method") == "option_pattern" and "亲和" in str(v.get("zh_cn") or "") for v in lst), base
+    assert len(aff_by_base["explicit.stat_1867001943"]) == 19 and len(aff_by_base["explicit.stat_2541588780"]) == 19 and len(aff_by_base["explicit.stat_3850797892"]) == 59
+    assert tsi["explicit.stat_1867001943|18"]["en"] == "Grants Lesser Wasting Affinity"
+    assert tsi["explicit.stat_1867001943|18"]["zh_cn"] == "获得 低阶损耗亲和"
+
+    cat = doc.get("item_class_to_trade_category") or {}
+    assert len(cat) >= 48 and cat.get("Bows") == "weapon.bow", (len(cat), cat.get("Bows"))
+    # P0-2：武器大类 ID 零下划线，且为官方精确值；补全 Bucklers/Talismans/Claws/Relics
+    for k, want in (
+        ("One Hand Swords", "weapon.onesword"), ("Two Hand Swords", "weapon.twosword"),
+        ("One Hand Axes", "weapon.oneaxe"), ("Two Hand Axes", "weapon.twoaxe"),
+        ("One Hand Maces", "weapon.onemace"), ("Two Hand Maces", "weapon.twomace"),
+        ("Bucklers", "armour.buckler"), ("Talismans", "weapon.talisman"),
+        ("Claws", "weapon.claw"), ("Relics", "sanctum.relic"),
+    ):
+        assert cat.get(k) == want, f"{k}: {cat.get(k)!r} != {want!r}"
+    underscored = [(k, v) for k, v in cat.items() if "_" in str(v)]
+    assert not underscored, f"item_class_to_trade_category 存在带下划线的非法 ID: {underscored}"
+    # 需求 3 Tab 4：涂油 / 符文 / 工艺 从词典真实导出（非空占位）
+    cs = doc.get("cheat_sheet") or {}
+    for key, min_len in (("oils", 20), ("anoints", 15), ("runes", 250), ("crafts", 100)):
+        lst = cs.get(key) or []
+        assert len(lst) >= min_len, f"cheat_sheet.{key} 条目不足: {len(lst)} < {min_len}"
+        assert all(isinstance(it, dict) and it.get("group") and it.get("name_cn") and it.get("name_en") for it in lst), f"cheat_sheet.{key} 缺 group/name_cn/name_en"
+    tab4_total = sum(len(cs.get(k) or []) for k in ("oils", "anoints", "runes", "crafts"))
+    assert len(doc["world_areas"]) >= 500 and all("star_tag" in w for w in doc["world_areas"])
+    assert doc["world_areas"][0].get("id") == "CharacterSelect" and doc["world_areas"][0]["star_tag"] == ""
+    mappins = doc["mappins_rewards"]
+    assert len(mappins) >= 70 and all(("reward_tag" in m and "zh_cn_raw" in m) for m in mappins)
+    assert any("冰抗" in str(m.get("reward_tag") or "") for m in mappins)
+    with_tids = sum(1 for s in doc["stats"] if s.get("trade_stat_ids"))
+    assert with_tids >= 2300, with_tids
+    return f"词典 v3：pipe={len(pipe_ids)} option_pattern={len(opt_pat)} non_global={len(non_global)} invert={len(inv)}（原生 reduced 零误标 / variants_cn 零怪物·辅助污染）；亲和 97 条 (19/19/59) 含 获得 低阶损耗亲和；类别映射 {len(cat)} 条零下划线武器 ID 且补全四职业；Tab4 真实导出 oils/runes/crafts/anoints 共 {tab4_total} 条；world_areas star_tag / mappins {len(mappins)} 条 reward_tag / {with_tids} stats 带 trade_stat_ids"
+
+
+# =============================================================================
+# 26. [Round 7] 1.0.0c 规则资产 · 危险词缀规则/词缀权重/Sparkline 落盘
+# =============================================================================
+def test_26_waystone_mod_rules_and_sparkline_history(tmp: Path) -> str:
+    ws = json.loads((config.ASSETS_RULES_DIR / "waystone_mod_rules.json").read_text(encoding="utf-8"))
+    assert len(ws["rules"]) >= 30 and set(ws["severity_levels"]) >= {"red", "yellow", "green"}
+    for sev in ("red", "yellow", "green"):
+        assert ws["severity_levels"][sev].get("label") and ws["severity_levels"][sev].get("action")
+    assert {"quantity", "rarity", "waystone_drop_chance", "pack_size"} <= {f["key"] for f in ws["summary_fields"]}
+    assert all(f.get("label") and f.get("patterns") for f in ws["summary_fields"])
+    ids = {r["id"] for r in ws["rules"]}
+    for rid in ("elemental_reflect", "physical_reflect", "max_res_down"):
+        assert rid in ids, f"缺少危险词缀规则 {rid}"
+    for r in ws["rules"]:
+        assert r.get("severity") in ("red", "yellow", "green"), r
+        pats = r.get("patterns")
+        assert pats, f"规则 {r.get('id')} 缺少 patterns"
+
+    mw = json.loads((config.ASSETS_RULES_DIR / "mod_weights.json").read_text(encoding="utf-8"))
+    assert len(mw.get("core_mods") or {}) >= 25 and mw.get("tier_base_scores", {}).get("T1") == 100, mw.keys()
+    assert mw.get("roll_weight") == 0.35 and set(mw.get("labels") or {}) >= {"core", "high_tier", "normal", "low"}
+
+    # Sparkline（P0-10）：poe.ninja 相对涨跌幅序列（允许 0 与负数）必须按现价还原为正数崇高历史价
+    price_builder.SPARKLINE_HISTORY.clear()
+    pct = [-15.0 + 0.4 * i for i in range(36)]  # -15.0 .. -1.0（全段负跌幅 + totalChange=-18.5）
+    line = {"sparkline": {"data": list(pct), "totalChange": -18.5}}
+    price_builder.record_sparkline("divine", "Divine Orb", "currency", line, unit="divine", price_exalted=price_builder.Decimal("250"))
+    ent = price_builder.SPARKLINE_HISTORY["divine"]
+    assert ent["unit"] == "exalted" and ent["data_kind"] == "relative", ent
+    assert len(ent["sparkline_7d"]) == 7 and len(ent["sparkline_30d"]) == 30 and ent["point_count"] == 36
+    assert all(isinstance(x, (int, float)) and x > 0 for x in ent["points"]), "还原后的历史崇高价必须全为正数"
+    # hist_i = cur_exalted * (1 + pct_i/100) / (1 + pct_last/100)
+    denom = 1.0 + pct[-1] / 100.0
+    want_7d = [round(250.0 * (1.0 + p / 100.0) / denom, 6) for p in pct[-7:]]
+    want_30d = [round(250.0 * (1.0 + p / 100.0) / denom, 6) for p in pct[-30:]]
+    assert ent["sparkline_7d"] == want_7d, (ent["sparkline_7d"], want_7d)
+    assert ent["sparkline_30d"] == want_30d
+    assert ent["sparkline_7d"][-1] == 250.0, "末点应等于当前真实崇高价"
+    assert ent["change_pct_7d"] == -18.5 and ent["total_change_pct"] == -18.5
+    assert ent["price_exalted"] == "250" and ent["source_unit"] == "divine"
+    # 负跌幅 + 无 totalChange：在还原后的正数历史价上精确计算真实负涨跌幅（末点 -14.5%，近 7 日继续走低）
+    pct2 = [-0.5 * i for i in range(30)]  # 0.0 .. -14.5
+    price_builder.record_sparkline("annul", "Orb of Annulment", "currency", {"sparkline": {"data": list(pct2)}}, unit="chaos", price_exalted=price_builder.Decimal("100"))
+    ent_a = price_builder.SPARKLINE_HISTORY["annul"]
+    assert ent_a["unit"] == "exalted" and ent_a["data_kind"] == "relative" and ent_a["total_change_pct"] is None, ent_a
+    assert len(ent_a["points"]) == 30 and all(x > 0 for x in ent_a["points"]), "全段负跌幅也必须还原为正数崇高价"
+    assert ent_a["sparkline_7d"][-1] == 100.0
+    w7 = ent_a["sparkline_7d"]
+    assert ent_a["change_pct_7d"] == round((w7[-1] - w7[0]) / w7[0] * 100.0, 2), ent_a["change_pct_7d"]
+    assert ent_a["change_pct_7d"] < 0, f"负跌幅应还原为负涨跌幅: {ent_a['change_pct_7d']}"
+    # 纯度下跌 poe.ninja 用例（含 -20% 跌幅点与 0 终点）：直观对应旧实现会丢弃全部点的回归场景
+    price_builder.record_sparkline("falling", "Falling", "currency", {"sparkline": {"data": [-20.0, -18.0, -12.0, -9.0, -5.0, -2.0, 0.0], "totalChange": -22.5}}, unit="divine", price_exalted=price_builder.Decimal("40"))
+    ent_f = price_builder.SPARKLINE_HISTORY["falling"]
+    assert ent_f["change_pct_7d"] == -22.5 and ent_f["unit"] == "exalted" and ent_f["data_kind"] == "relative", ent_f
+    assert len(ent_f["points"]) == 7 and all(x > 0 for x in ent_f["sparkline_7d"]) and ent_f["sparkline_7d"][-1] == 40.0, ent_f["sparkline_7d"]
+    assert ent_f["sparkline_7d"][0] == 32.0, ent_f["sparkline_7d"]
+    # 数据源本身已是绝对正数价格序列：按末点等比缩放到当前崇高价
+    price_builder.record_sparkline("abs", "Abs", "currency", {"sparkline": {"data": [20.0, 22.0, 25.0]}}, unit="exalted", price_exalted=price_builder.Decimal("250"))
+    ent_abs = price_builder.SPARKLINE_HISTORY["abs"]
+    assert ent_abs["data_kind"] == "absolute" and ent_abs["points"] == [200.0, 220.0, 250.0] and ent_abs["unit"] == "exalted", ent_abs
+    # 非法/空点被过滤，totalChange 回退：None/布尔/非数值剔除；0 与 -3 作为相对涨跌幅保留并还原为正数崇高价
+    price_builder.record_sparkline("exalted", "Exalted Orb", "currency", {"sparkline": {"data": [None, 0, -3, True, "x", 2.0], "totalChange": 7.0}}, unit="exalted", price_exalted=price_builder.Decimal("1"))
+    ent2 = price_builder.SPARKLINE_HISTORY["exalted"]
+    assert ent2["point_count"] == 3 and ent2["change_pct_7d"] == 7.0, ent2
+    assert ent2["point_count"] + ent2["sparkline_7d"].count(None) == len(ent2["sparkline_7d"]), ent2["sparkline_7d"]
+    assert ent2["points"][0] is None and ent2["points"][3] is None and ent2["points"][4] is None, ent2["points"]
+    assert ent2["points"][1] > 0 and ent2["points"][2] > 0 and ent2["points"][5] == 1.0, ent2["points"]
+    price_builder.record_sparkline("empty", "Empty", "currency", {"sparkline": {"data": [None], "totalChange": None}}, unit="divine", price_exalted=price_builder.Decimal("0"))
+    assert "empty" not in price_builder.SPARKLINE_HISTORY
+    n = price_builder.write_sparkline_history(tmp, "Test League")
+    out = json.loads((tmp / "price_history.json").read_text(encoding="utf-8"))
+    assert n == 5 and out["count"] == 5 and out["league"] == "Test League", (n, out.get("count"))
+    assert all(k in out["entries"] for k in ("divine", "annul", "falling", "abs", "exalted"))
+    assert len(out["entries"]["divine"]["sparkline_7d"]) == 7 and len(out["entries"]["divine"]["sparkline_30d"]) == 30
+    assert out["entries"]["divine"]["unit"] == "exalted" and all(x > 0 for x in out["entries"]["divine"]["points"])
+    price_builder.SPARKLINE_HISTORY.clear()
+    return f"waystone 规则 {len(ws['rules'])} 条(red/yellow/green 齐备, 反射+降抗存在)、mod_weights core_mods {len(mw['core_mods'])} 条；Sparkline 负跌幅 poe.ninja 相对序列→正数崇高历史价还原 + 真实负涨跌幅 + 绝对序列缩放 + price_history.json 落盘 {n} 条"
+
+
+# =============================================================================
+# 27. [Review v2] 简中价格解析 · audit 重点表包含 affinities.datc64
+# =============================================================================
+def test_27_cn_price_parse_and_audit_focus_tables(tmp: Path) -> str:
+    # 27A. build_filters.parse_price_to_chaos 完整解析 12神圣 / 3.57混沌 / 5崇高 / <1神圣 / ~1.5神圣
+    pc = build_filters.parse_price_to_chaos
+    div_c, chaos_e = 200.0, 10.0  # 1 神圣 = 200 混沌；1 混沌 = 10 崇高
+    cases = [
+        ("12神圣", 12 * div_c),
+        ("3.57混沌", 3.57),
+        ("5崇高", 5 / chaos_e),
+        ("<1神圣", 0.5 * div_c),
+        ("~1.5神圣", 1.5 * div_c),
+        ("~12神圣", 12 * div_c),
+        ("12神圣石", 12 * div_c),
+        ("5崇高石", 5 / chaos_e),
+        ("3.57混沌石", 3.57),
+        ("12D", 12 * div_c),
+        ("5E", 5 / chaos_e),
+        ("3.57C", 3.57),
+        ("＜1神圣", 0.5 * div_c),
+        ("～1.5混沌", 1.5),
+        ("", 0.0),
+        ("abc", 0.0),
+    ]
+    for raw, want in cases:
+        got = pc(raw, div_c, chaos_e)
+        assert abs(got - want) < 1e-9, f"parse_price_to_chaos({raw!r}) => {got}, expected {want}"
+    # 默认物价风格应为简中（cn）、默认过滤器配色为 neversink，且 price_engine 的价格正则支持 ~ 与 < 前缀
+    assert config.DEFAULT_CONFIG.get("price_unit_style") == "cn", config.DEFAULT_CONFIG.get("price_unit_style")
+    assert config.DEFAULT_CONFIG.get("filter_palette") == "neversink", config.DEFAULT_CONFIG.get("filter_palette")
+    src_pe = (TOOLBOX_ROOT / "core" / "price_engine.py").read_text(encoding="utf-8")
+    assert "_PRICE_VAL_RE" in src_pe and "~" in src_pe and "<" in src_pe
+    # 27B. audit.py focus_untranslated_tables 包含 affinities.datc64
+    src_audit = (TOOLBOX_ROOT / "core" / "audit.py").read_text(encoding="utf-8")
+    m = re.search(r"focus_untranslated_tables\s*=\s*\{(.*?)\}", src_audit, re.S)
+    assert m, "未找到 audit.focus_untranslated_tables 定义"
+    focus_block = m.group(1)
+    for tname in ("activeskills.datc64", "worldareas.datc64", "baseitemtypes.datc64",
+                  "keywordpopups.datc64", "passiveskills.datc64", "mappins.datc64", "affinities.datc64"):
+        assert f'"{tname}"' in focus_block, f"focus_untranslated_tables 缺少 {tname}"
+    return "parse_price_to_chaos 16 组格式（12神圣/3.57混沌/5崇高/<1神圣/~1.5神圣/全称/简写/全角）全等；price_unit_style 默认 cn；audit focus_untranslated_tables 含 affinities.datc64 共 7 表"
+
+
+# =============================================================================
+# 28. [Review v3] Sparkline 平稳序列 0.01 缩放 · affinities 行宽不符安全拒绝
+#                · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope
+# =============================================================================
+def test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope(tmp: Path) -> str:
+    import struct as _struct
+
+    # 28A. P0-7：平稳相对涨跌幅序列 [0, 0.5, -0.8, 1.2, -1.0] 必须按 0.01 缩放（绝不放大 100 倍）
+    price_builder.SPARKLINE_HISTORY.clear()
+    flat = [0, 0.5, -0.8, 1.2, -1.0]
+    price_builder.record_sparkline("flat_pct", "Flat", "currency", {"sparkline": {"data": list(flat)}}, unit="divine", price_exalted=price_builder.Decimal("100"))
+    ent = price_builder.SPARKLINE_HISTORY["flat_pct"]
+    assert ent["data_kind"] == "relative", ent
+    denom = 1.0 + flat[-1] * 0.01  # 0.99
+    want = [round(100.0 * (1.0 + p * 0.01) / denom, 6) for p in flat]
+    assert ent["points"] == want, (ent["points"], want)
+    assert ent["points"][3] == round(100.0 * 1.012 / 0.99, 6) and ent["points"][3] < 110.0, f"平稳 +1.2% 被错误放大: {ent['points'][3]}"
+    assert ent["sparkline_7d"][-1] == 100.0, ent["sparkline_7d"]
+    # P0-2：极小比例序列 [0.0, 0.01, -0.02, 0.03, 0.02] 同样严格按 scale=0.01（+0.02% 只能是 ×1.0002，绝不能放大 100 倍成 +2%）
+    tiny = [0.0, 0.01, -0.02, 0.03, 0.02]
+    price_builder.record_sparkline("tiny_pct", "Tiny", "currency", {"sparkline": {"data": list(tiny)}}, unit="divine", price_exalted=price_builder.Decimal("100"))
+    ent_t = price_builder.SPARKLINE_HISTORY["tiny_pct"]
+    assert ent_t["data_kind"] == "relative", ent_t
+    denom_t = 1.0 + tiny[-1] * 0.01  # 1.0002
+    want_t = [round(100.0 * (1.0 + p * 0.01) / denom_t, 6) for p in tiny]
+    assert ent_t["points"] == want_t, (ent_t["points"], want_t)
+    assert ent_t["points"][3] == round(100.0 * (1.0 + 0.03 * 0.01) / denom_t, 6), ent_t["points"][3]
+    assert ent_t["points"][3] < 100.5, f"tiny +0.03% 被错误当成 +3% 放大: {ent_t['points'][3]}"
+    assert ent_t["sparkline_7d"][-1] == 100.0, ent_t["sparkline_7d"]
+    src_pb_lines = [ln.strip() for ln in (TOOLBOX_ROOT / "core" / "price_vendor" / "build_poe2scout_price_patch.py").read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    assert any(ln == "scale = 0.01" for ln in src_pb_lines), "record_sparkline 未固定 scale = 0.01"
+    assert not any(("scale = 1.0 if" in ln or "max_abs <= 0.05" in ln) for ln in src_pb_lines), "record_sparkline 仍残留 max_abs<=0.05 的 100 倍猜测分支（非注释代码）"
+    price_builder.SPARKLINE_HISTORY.clear()
+
+    # 28B. P0-1：build_affinities_hotpatch_entry 严格校验 EN/TC 行数行宽（en_190 必须 None），仅对含未译英文的表原地补译
+    from core import bundles
+    inner = "data/balance/traditional chinese/affinities.datc64"
+    raw_tc = bundles.extract_files_batch(config.TOOLBOX_ROOT / "patches" / "1.0.0c_original" / "_.index.bin", [inner])[inner]
+    rc, rl, _ = datc64.parse_datc64(raw_tc)
+    assert (rc, rl) == (97, 184), (rc, rl)
+    patched_tc = bundles.extract_files_batch(config.TOOLBOX_ROOT / "patches" / "1.0.0c" / "_.index.bin", [inner])[inner]
+    assert datc64.parse_datc64(patched_tc)[:2] == (97, 184), datc64.parse_datc64(patched_tc)[:2]
+    expect_sha = "a057fffc216192c8991894c46dc2473ff1ca619cd1557c11b31766dedda42005"
+    assert hashlib.sha256(patched_tc).hexdigest() == expect_sha, "1.0.0c 已汉化 97×184 底板指纹变化"
+
+    # (a) en_190（行宽 190 != 184）+ 真实 tc_pat（97×184）→ 必须直接返回 None，且不得走底板提取回退
+    bad_rows = 190
+    en_190 = _struct.pack("<I", rc) + (b"\x00" * (rc * bad_rows)) + (b"\xbb" * 8) + b"\x00" * 16
+    assert datc64.parse_datc64(en_190)[:2] == (97, 190)
+    extract_calls: list[str] = []
+    orig_extract = price_engine.bundles.extract_files_batch
+
+    def _spy_extract(index_bin, paths, allow_missing=False, **kw):
+        extract_calls.append(str(index_bin))
+        return orig_extract(index_bin, paths, allow_missing=allow_missing, **kw)
+
+    try:
+        price_engine.bundles.extract_files_batch = _spy_extract
+        got_bad = price_engine.build_affinities_hotpatch_entry(en_190, patched_tc)
+    finally:
+        price_engine.bundles.extract_files_batch = orig_extract
+    assert got_bad is None, f"(a) en_190(rl=190)+真实 tc_pat 必须返回 None，实际 {len(got_bad) if got_bad else got_bad} bytes"
+    assert not extract_calls, f"(a) 行宽不符必须立即拒绝，不得跌落到补丁底板提取: {extract_calls}"
+
+    # (b) en_aff=None + 真实已汉化 tc_pat（或 1.0.0c_original 已汉化 TC 表）→ 必须返回 None
+    assert price_engine.build_affinities_hotpatch_entry(None, patched_tc) is None, "(b) en_aff=None + 真实 tc_pat 必须返回 None"
+    assert price_engine.build_affinities_hotpatch_entry(None, raw_tc) is None, "(b) en_aff=None + 已汉化 TC 原表必须返回 None"
+
+    # (c) 真实未译英文 tc_aff + 匹配 en_aff → 路径 1 原地补译成功且 (rc, rl) 保持 (97, 184)
+    en_real = None
+    real_en_from_game = False
+    for cand in config.detect_game_directories():
+        gidx = Path(str(cand.get("path") or "")) / "Bundles2" / "_.index.bin"
+        if not gidx.is_file():
+            continue
+        try:
+            ex = bundles.extract_files_batch(gidx, ["data/balance/affinities.datc64"], allow_missing=True)
+            cand_raw = ex.get("data/balance/affinities.datc64")
+            if cand_raw and datc64.parse_datc64(cand_raw)[:2] == (rc, rl):
+                en_real = cand_raw
+                real_en_from_game = True
+                break
+        except Exception:
+            pass
+    if en_real is None:
+        # 无游戏环境回退：用规则 entries 的英文原串按行合成 97×184 未译英文表（与真实 EN 表同构，仅作测试输入）
+        rules_mt = json.loads((config.ASSETS_RULES_DIR / "missing_translations.json").read_text(encoding="utf-8"))
+        entries_en = rules_mt["tables"]["affinities.datc64"]["entries"]
+        ed_en = datc64.DatC64Editor(patched_tc, "aff_en")
+        for i in range(ed_en.rc):
+            ed_en.set_str(i, 20, entries_en[i]["en"])
+        en_real = ed_en.to_bytes()
+    assert datc64.parse_datc64(en_real)[:2] == (rc, rl), datc64.parse_datc64(en_real)[:2]
+    got_fix = price_engine.build_affinities_hotpatch_entry(en_real, en_real)
+    assert got_fix is not None, "(c) 未译英文表 + 匹配 en_aff 必须经路径 1 原地补译成功"
+    assert datc64.parse_datc64(got_fix)[:2] == (rc, rl), f"(c) 补译后 (rc, rl) 必须保持 {(rc, rl)}，实际 {datc64.parse_datc64(got_fix)[:2]}"
+    ed_fix = datc64.DatC64Editor(got_fix, "aff_fix")
+    zh_fix = sum(1 for i in range(rc) if any("\u4e00" <= ch <= "\u9fff" for ch in (ed_fix.get_str(i, 20) or "")))
+    assert zh_fix == rc, f"(c) 补译后 97 行应全部为中文，实际 {zh_fix}"
+    if real_en_from_game:
+        assert got_fix == patched_tc, "(c) 真实英文表原地补译结果应与 1.0.0c 补丁底板逐字节一致"
+    assert price_engine.build_affinities_hotpatch_entry(en_real, patched_tc) is None, "(d) 行数行宽一致但 TC 已是中文 → 必须返回 None（绝不重写）"
+
+    # (e) strict_aligned=True 时，连 preferred_col 也必须满足 >=90% UTF-16LE 起始边界（防止列漂移后旧偏移单行偶发碰撞）
+    bad_pref_rows = b"".join(_struct.pack("<Q", 8 if i == 0 else 9) for i in range(20))
+    bad_pref_dat = _struct.pack("<I", 20) + bad_pref_rows + (b"\xbb" * 8) + "AnchorText".encode("utf-16-le") + b"\x00\x00\x00\x00"
+    assert datc64.find_string_col_by_anchors(bad_pref_dat, {"AnchorText"}, preferred_col=0, min_hits=1, strict_aligned=True) is None, \
+        "(e) strict_aligned=True 时非法未对齐 preferred_col 必须被拒绝"
+
+    # 28C. P1-15：validate_filters 拒绝「曼波纯声」回退 + 音效对照表.md 不含「曼波纯声」且为 151 条四源口径
+    src_vf = (TOOLBOX_ROOT / "core" / "filter_vendor" / "validate_filters.py").read_text(encoding="utf-8")
+    m = re.search(r"valid_source_packs\s*=\s*\{([^}]*)\}", src_vf)
+    assert m, "valid_source_packs 定义未找到"
+    packs = set(re.findall(r'"([^"]+)"', m.group(1)))
+    assert packs == {"文子", "剑心高清重制", "曼波唱歌", "剑心音效"} and "曼波纯声" not in packs, packs
+    tam = tmp / "tampered_assets"
+    tam.mkdir(parents=True, exist_ok=True)
+    for fn in ("filter_config.json", "item_metadata_map.json"):
+        shutil.copy2(config.ASSETS_FILTER_DIR / fn, tam / fn)
+    mf = json.loads((config.ASSETS_FILTER_DIR / "sound_manifest.json").read_text(encoding="utf-8"))
+    first_key = next(iter(mf["entries"]))
+    mf["entries"][first_key]["source_pack"] = "曼波纯声"
+    (tam / "sound_manifest.json").write_text(json.dumps(mf, ensure_ascii=False), encoding="utf-8")
+    res = validate_filters.validate_all_filters(
+        filter_dir=config.TOOLBOX_ROOT / "cache" / "generated_filters",
+        assets_dir=tam,
+        sfx_root=config.ASSETS_FILTER_DIR,
+        quiet=True,
+    )
+    hits = [e for e in res["errors"] if "invalid source_pack" in e and "曼波纯声" in e]
+    assert hits, f"validate_filters 必须拒绝 曼波纯声 回退: {res['errors'][:5]}"
+    doc = (config.ASSETS_FILTER_DIR / "docs" / "音效对照表.md").read_text(encoding="utf-8")
+    assert "曼波纯声" not in doc, "音效对照表.md 仍含已废止的 曼波纯声"
+    for cat in ("曼波唱歌（54 槽", "剑心音效（81 槽", "文子（14 槽", "剑心高清重制（2 槽"):
+        assert cat in doc, f"音效对照表.md 缺少分节 {cat}"
+    doc_rows = re.findall(r"^\| `[^`]+\.mp3` \|", doc, re.M)
+    assert len(doc_rows) == 151, f"音效对照表.md 应有 151 条音效行，实际 {len(doc_rows)}"
+    assert "200~300" in doc and "-12 LUFS" in doc, "音效对照表.md 缺少响度/校准音量口径说明"
+
+    # 28D. P1-14：繁中「召喚物」只切 3 字不截断错字；charm / flask scope 精确
+    assert dict_exporter.strip_minion_suffix_zh("骷髏牧師召喚物") == "骷髏牧師", dict_exporter.strip_minion_suffix_zh("骷髏牧師召喚物")
+    assert dict_exporter.strip_minion_suffix_zh("魔侍纯洁者召唤生物") == "魔侍纯洁者"
+    assert dict_exporter.strip_minion_suffix_zh("骷髅战士召唤物") == "骷髅战士"
+    assert dict_exporter.strip_minion_suffix_zh("火球") == "火球" and dict_exporter.strip_minion_suffix_zh("") == ""
+    src_de = (TOOLBOX_ROOT / "core" / "dict_exporter.py").read_text(encoding="utf-8")
+    assert "strip_minion_suffix_zh" in src_de and 'tw_sk[: -4] if tw_sk.endswith("召喚物")' not in src_de
+    d = json.loads((TOOLBOX_ROOT / "assets" / "i18n" / "poe2_trilingual_dict.json").read_text(encoding="utf-8"))
+    tw_minions = [s for s in d["skills"] if str(s.get("zh_tw") or "").endswith("召喚物")]
+    assert len(tw_minions) >= 10, len(tw_minions)
+    for s in tw_minions:
+        stripped = dict_exporter.strip_minion_suffix_zh(s["zh_tw"])
+        assert stripped == s["zh_tw"][:-3] and len(stripped) == len(s["zh_tw"]) - 3 and stripped, (s["en"], s["zh_tw"], stripped)
+        assert not stripped.endswith("召"), f"繁中召喚物切片截断: {s['zh_tw']} -> {stripped}"
+    for s in d["skills"]:
+        zc = str(s.get("zh_cn") or "")
+        if zc.endswith("召唤生物"):
+            assert dict_exporter.strip_minion_suffix_zh(zc) == zc[:-4], (s["en"], zc)
+    ti = d["trade_stats_index"]
+    assert ti["explicit.stat_2541588185"]["scope"] == "charm", ti["explicit.stat_2541588185"]
+    assert ti["explicit.stat_1256719186"]["scope"] == "flask", ti["explicit.stat_1256719186"]
+    ext_dict = json.loads((TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json").read_text(encoding="utf-8"))
+    assert ext_dict["trade_stats_index"]["explicit.stat_2541588185"]["scope"] == "charm", "扩展词典副本 charm scope 未同步"
+    return (
+        "sparkline 平稳 [0,0.5,-0.8,1.2,-1.0] 与极小 [0,0.01,-0.02,0.03,0.02] 均严格按 0.01 缩放(+1.2%→+1.21% 非 +121%)；"
+        "affinities en_190+tc_pat 返回 None（不走底板回退）、en=None+tc_pat 返回 None、未译英文+匹配 en 路径1 原地补译保持 97×184；"
+        "validate_filters 拒绝 曼波纯声 回退、音效对照表.md 0 处曼波纯声且 151 条四源；"
+        f"召喚物 {len(tw_minions)} 条繁中技能名按 3 字切片无截断；charm/flask scope 与扩展词典副本一致"
+    )
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (21 项)")
+    print("POE2 全能助手 —— 单元测试套件 (28 项)")
     print("=" * 78)
 
     tests = [
@@ -1646,11 +2235,18 @@ def main() -> int:
         ("14. 统一 bracket 渲染、[~价格] 护栏与全格式剥离", test_14_price_labels_bracket_tilde_and_strip),
         ("15. retired_official_sha256s 旧官方替换与自改音频保护", test_15_retired_sfx_upgrade_and_custom_protection),
         ("16. 三语词典 JSON Schema 与 >=95% stats 对齐门禁", test_16_trilingual_dict_schema_and_stat_gate),
-        ("17. [V3] vivid 鲜艳高亮 v4.0 / velvet 双调色板对比度边框审计与双方案生成校验", test_17_vivid_v4_palettes_and_dual_build),
+        ("17. [Review v2] neversink(默认)/vivid/velvet 三套 78 槽位配色审计与三方案生成校验", test_17_neversink_vivid_velvet_palettes_and_triple_build),
         ("18. [V4] 纯安装版数据目录分离 / 自更新回滚目录 / Inno Setup 安装工程与白名单脚本", test_18_installed_layout_and_installer_assets),
         ("19. [Audit] M1 沙箱隔离 / 只读不写盘 / Updater 预检白名单 / 暗金碑牌价格对比度", test_19_deep_audit_m1_and_palette_regressions),
         ("20. [Review] 自更新大归档上限 / --cache-root配置隔离 / --export-dict修复 / 暗金碑牌缓存CSV", test_20_review_m1_updater_scale_cli_cache_and_price_overlay),
         ("21. [Round 6] 两阶段宿主二进制替换(.exe/DLL) + SHA256/白名单防护 + 延后回滚 + 富文本物价标签清洗", test_21_staged_host_update_and_rich_price_strip),
+        ("22. [Round 7] affinities.datc64 97 条亲和补译 · 双底板冷读回校验", test_22_affinities_97_translation_and_patch_verify),
+        ("23. [Round 7] 简中物价后缀(神圣/崇高/混沌) 生成 / 切换 / 剥离", test_23_cn_price_suffix_render_and_strip),
+        ("24. [Round 7] 音效 151 条指纹 · 响度报告 · 音量上限 300 与倍率夹紧", test_24_sfx_fingerprints_and_filter_volume_cap_scale),
+        ("25. [Round 7] 三语词典 v3 选项/亲和词缀/物品类别/世界区域/Mappin 奖励", test_25_dict_v3_option_affinity_and_trade_expansion),
+        ("26. [Round 7] 危险词缀规则 · 词缀权重 · Sparkline 7d/30d 落盘", test_26_waystone_mod_rules_and_sparkline_history),
+        ("27. [Review v2] 简中价格解析 12神圣/3.57混沌/5崇高/<1神圣/~1.5神圣 · audit 重点表含 affinities.datc64", test_27_cn_price_parse_and_audit_focus_tables),
+        ("28. [Review v3/v4] Sparkline 平稳/极小序列 0.01 缩放 · affinities 行宽不符拒绝+未译英文原地补译 · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope", test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope),
     ]
 
     passed = 0

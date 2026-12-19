@@ -23,12 +23,12 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142933187,
-      "sha256": "de6d6cd64c91affa30f3ed30e02de3de57bb36db6d8290b3cbc5224fcd0a98c6"
+      "size": 142933100,
+      "sha256": "020899ac452689aec0a34cc9970d9ca1b23f9f84a76fdc8387067bd7b7a14e4d"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 59197804,
-      "sha256": "cb468e2f3e18bfaa3e1db383734fadacce0f983d6bc76d90a519a694a606093c"
+      "size": 59202917,
+      "sha256": "5427daf738501c985f7c9249e6bf2c5c875dd1fb07577234932400c221633149"
     }
   },
   "verify_entries": {
@@ -111,6 +111,10 @@
     "data/balance/traditional chinese/words.datc64": {
       "size": 491496,
       "sha256": "f0f6b98aed6ff9bd0662d7010f84b000a30fa14fef946bc339b04c23945258cf"
+    },
+    "data/balance/traditional chinese/affinities.datc64": {
+      "size": 24608,
+      "sha256": "a057fffc216192c8991894c46dc2473ff1ca619cd1557c11b31766dedda42005"
     }
   },
   "font_variant": "sarasa",

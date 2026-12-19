@@ -514,6 +514,46 @@ namespace Poe2AllInOne
             }
             return new System.Drawing.Rectangle(x, y, w, h);
         }
+
+        /// <summary>DPI 缩放系数（96 = 100%，144 = 150%，越界回退 1.0）。</summary>
+        public static double DpiFactor(int deviceDpi)
+        {
+            return deviceDpi >= 96 && deviceDpi <= 384 ? (deviceDpi / 96.0) : 1.0;
+        }
+
+        /// <summary>96-DPI 逻辑像素（DIP）→ 物理像素：仅乘一次 DpiFactor。</summary>
+        public static System.Drawing.Size DipToPx(int dipW, int dipH, int deviceDpi)
+        {
+            double f = DpiFactor(deviceDpi);
+            return new System.Drawing.Size((int)Math.Round(dipW * f), (int)Math.Round(dipH * f));
+        }
+
+        /// <summary>物理像素 → 96-DPI 逻辑像素（DIP），与 DipToPx 往返稳定（杜绝高 DPI 下保存后逐次翻倍放大）。</summary>
+        public static System.Drawing.Size PxToDip(int pxW, int pxH, int deviceDpi)
+        {
+            double f = DpiFactor(deviceDpi);
+            return new System.Drawing.Size((int)Math.Round(pxW / f), (int)Math.Round(pxH / f));
+        }
+
+        /// <summary>P0-15：持久化坐标是否可用（OverlayPosSaved=true 且非 int.MinValue 哨兵；副屏负坐标合法）。</summary>
+        public static bool IsSavedPositionUsable(AppSettings settings)
+        {
+            return settings != null && settings.OverlayPosSaved
+                && settings.OverlayX != int.MinValue && settings.OverlayY != int.MinValue;
+        }
+
+        /// <summary>把期望矩形安全夹紧到指定工作区（支持副屏负坐标，如 [-1920, 0, 1920, 1080]）。</summary>
+        public static System.Drawing.Rectangle ClampToWorkingArea(System.Drawing.Rectangle desired, System.Drawing.Rectangle workingArea)
+        {
+            int w = desired.Width;
+            int h = desired.Height;
+            if (w > workingArea.Width) w = Math.Max(1, workingArea.Width);
+            if (h > workingArea.Height) h = Math.Max(1, workingArea.Height);
+            int x = desired.X;
+            int y = desired.Y;
+            AppSettings.ClampToWorkingArea(ref x, ref y, w, h, workingArea.Left, workingArea.Top, workingArea.Right, workingArea.Bottom);
+            return new System.Drawing.Rectangle(x, y, w, h);
+        }
     }
 
     /// <summary>
@@ -522,7 +562,8 @@ namespace Poe2AllInOne
     /// </summary>
     internal static class ThemeSurface
     {
-        public static readonly System.Drawing.Color DarkBgColor = System.Drawing.Color.FromArgb(11, 14, 20);      // #0b0e14
+        // P2-6：与 web 端（index.html 同步引导 / styles.css --bg0 / app.js）统一为防闪屏暗色 #090c12
+        public static readonly System.Drawing.Color DarkBgColor = System.Drawing.Color.FromArgb(9, 12, 18);       // #090c12
         public static readonly System.Drawing.Color LightBgColor = System.Drawing.Color.FromArgb(243, 241, 236);  // #f3f1ec
         public static readonly System.Drawing.Color DarkFgColor = System.Drawing.Color.FromArgb(238, 241, 247);   // #eef1f7
         public static readonly System.Drawing.Color LightFgColor = System.Drawing.Color.FromArgb(27, 35, 48);     // #1b2330

@@ -44,6 +44,8 @@ namespace Poe2AllInOne
         public event Action CliTaskCompleted;
         public event Action MarketReloadRequested;
         public event Action RestartForUpdateRequested;
+        // P1-11：Program 注入的刷图收益构造委托（show_cheat_sheet Tab 6 使用）
+        public Func<Dictionary<string, object>> FarmStatsProvider;
 
         public uint WebViewBrowserPid
         {
@@ -73,8 +75,10 @@ namespace Poe2AllInOne
             _ledger = ledger;
             _hotkeys = hotkeys;
             _overlay = overlay;
+            // P1-10：碑牌危险词缀规则表统一从 AppSettings.RepoRoot / DataDir 解析（沙箱运行也一致）
+            try { WaystoneRuleEvaluator.ConfigureDefault(_settings.RepoRoot, _settings.DataDir); } catch { }
 
-            this.Text = "POE2 全能助手 v3.0.0";
+            this.Text = "POE2 全能助手 v3.1.0";
             this.Size = new Size(1220, 790);
             this.MinimumSize = new Size(980, 660);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -734,7 +738,7 @@ namespace Poe2AllInOne
                 int limit = 200;
                 if (req.ContainsKey("limit") && req["limit"] != null)
                 {
-                    int.TryParse(req["limit"].ToString(), out limit);
+                    int.TryParse(req["limit"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out limit);
                 }
                 if (limit <= 0) limit = 200;
                 if (limit > 2000) limit = 2000;
@@ -815,6 +819,7 @@ namespace Poe2AllInOne
                     if (!string.Equals(oldTheme, _settings.Theme, StringComparison.OrdinalIgnoreCase)) themeChanged = true;
                 }
                 ApplyThemeNow();
+                try { _overlay.RefreshTheme(); _overlay.PushSettingsState(); } catch { }
                 if (themeChanged)
                 {
                     _overlay.RefreshTheme();
@@ -921,7 +926,9 @@ namespace Poe2AllInOne
                 }
                 LocalMarketIndex market = _getMarket();
                 string league = !string.IsNullOrEmpty(_settings.LastKnownLeague) ? _settings.LastKnownLeague : market.League;
-                Dictionary<string, object> tradeRes = await _tradeClient.SearchAndFetchAsync(league, item, overrides, market);
+                // P1-10：Alt+Q / parse_and_price 统一走新查价引擎（TradeSearchOptions + 伪词缀 + 类目/装备筛选 + 0 命中阶梯放宽）
+                TradeSearchOptions pOpts = TradeOptsParser.FromMessage(req);
+                Dictionary<string, object> tradeRes = await _tradeClient.SearchAndFetchAdvancedAsync(league, item, overrides, market, pOpts, dict, true);
                 RecordPriceHistory(item, tradeRes);
                 Dictionary<string, object> outData = new Dictionary<string, object>();
                 outData["item"] = item.ToDto();
@@ -1076,12 +1083,100 @@ namespace Poe2AllInOne
 
             if (cmd == "show_cheat_sheet")
             {
+                // P1-9：与 Alt+C 共用统一 6-tab 构造器（含 Tab4 涂油/符文/工艺）
                 TrilingualDict dict = _getDict();
-                Dictionary<string, object> payload = new Dictionary<string, object>();
-                payload["mappins_rewards"] = dict.MappinsRewards;
-                payload["world_areas"] = dict.WorldAreas;
+                LocalMarketIndex mktCheat = _getMarket();
+                // P1-11：通过委托注入 Program.BuildFarmStats()，补齐 Tab 6 刷图收益（此前传 null 导致入口丢数据）
+                Dictionary<string, object> farmStatsCheat = FarmStatsProvider != null ? FarmStatsProvider() : null;
+                Dictionary<string, object> payload = CheatSheetPayloads.Build(dict, mktCheat, farmStatsCheat, _settings.ActRewardProgress ?? "");
                 await _overlay.ShowOverlayPayloadAsync("cheat_sheet", payload, null);
                 SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                return;
+            }
+
+            if (cmd == "preview_whisper_sound")
+            {
+                try { SfxPlayer.PlayWhisper(_settings.RepoRoot, _settings.WhisperSoundMuted ? 0 : _settings.WhisperSoundVolume); } catch { }
+                SendReply(reqId, true, new Dictionary<string, object>());
+                return;
+            }
+            if (cmd == "preview_filter_sound")
+            {
+                try { SfxPlayer.PlayFilterPreview(_settings.RepoRoot, _settings.FilterSoundVolumeScale); } catch { }
+                SendReply(reqId, true, new Dictionary<string, object>());
+                return;
+            }
+            if (cmd == "reset_overlay_position")
+            {
+                // P0-15：坐标哨兵 int.MinValue，位置复位同时复位尺寸 520×680 DIP
+                _settings.OverlayX = int.MinValue;
+                _settings.OverlayY = int.MinValue;
+                _settings.OverlayPosSaved = false;
+                _settings.OverlayWidth = 520;
+                _settings.OverlayHeight = 680;
+                _settings.WhisperBarX = int.MinValue;
+                _settings.WhisperBarY = int.MinValue;
+                _settings.Save();
+                try { _overlay.PushSettingsState(); } catch { }
+                SendReply(reqId, true, BuildSettingsDto());
+                return;
+            }
+
+            if (cmd == "get_waystone_rules")
+            {
+                // P1-10：统一从 _settings.DataDir 解析规则表与用户覆盖（沙箱运行绝不读/写真实用户目录）
+                string basePath = Path.Combine(Path.Combine(_settings.DataDir, "assets"), Path.Combine("rules", "waystone_mod_rules.json"));
+                if (!File.Exists(basePath)) basePath = Path.Combine(_settings.RepoRoot, "assets", "rules", "waystone_mod_rules.json");
+                string userPath = Path.Combine(_settings.DataDir, "waystone_mod_rules.json");
+                bool hasUser = false;
+                string text = "";
+                try
+                {
+                    if (File.Exists(userPath)) { hasUser = true; text = File.ReadAllText(userPath, Encoding.UTF8); }
+                    else if (File.Exists(basePath)) text = File.ReadAllText(basePath, Encoding.UTF8);
+                }
+                catch (Exception ex) { text = "// 读取失败：" + ex.Message; }
+                Dictionary<string, object> rd = new Dictionary<string, object>();
+                rd["text"] = text;
+                rd["has_user_override"] = hasUser;
+                rd["user_path"] = userPath;
+                SendReply(reqId, true, rd);
+                return;
+            }
+            if (cmd == "save_waystone_rules")
+            {
+                string text = req.ContainsKey("text") && req["text"] != null ? req["text"].ToString() : "";
+                try
+                {
+                    JavaScriptSerializer vser = new JavaScriptSerializer();
+                    vser.MaxJsonLength = 4 * 1024 * 1024;
+                    Dictionary<string, object> parsed = vser.Deserialize<Dictionary<string, object>>(text);
+                    if (parsed == null || !parsed.ContainsKey("rules")) throw new Exception("缺少 rules 数组");
+                    string userPath = Path.Combine(_settings.DataDir, "waystone_mod_rules.json");
+                    Directory.CreateDirectory(Path.GetDirectoryName(userPath));
+                    File.WriteAllText(userPath, text, new UTF8Encoding(false));
+                    WaystoneRuleEvaluator.ResetDefault();
+                    Dictionary<string, object> okd = new Dictionary<string, object>();
+                    okd["saved"] = true;
+                    okd["path"] = userPath;
+                    SendReply(reqId, true, okd);
+                }
+                catch (Exception ex)
+                {
+                    SendReply(reqId, false, MakeError("规则 JSON 无效：" + ex.Message));
+                }
+                return;
+            }
+            if (cmd == "reset_waystone_rules")
+            {
+                try
+                {
+                    string userPath = Path.Combine(_settings.DataDir, "waystone_mod_rules.json");
+                    if (File.Exists(userPath)) File.Delete(userPath);
+                    WaystoneRuleEvaluator.ResetDefault();
+                }
+                catch (Exception) { }
+                SendReply(reqId, true, new Dictionary<string, object>());
                 return;
             }
 
@@ -1167,21 +1262,47 @@ namespace Poe2AllInOne
             if (p.ContainsKey("price_patch_uniques")) _settings.PricePatchUniques = Convert.ToBoolean(p["price_patch_uniques"]);
             if (p.ContainsKey("price_patch_tablets")) _settings.PricePatchTablets = Convert.ToBoolean(p["price_patch_tablets"]);
             if (p.ContainsKey("price_patch_island_rumours")) _settings.PricePatchIslandRumours = Convert.ToBoolean(p["price_patch_island_rumours"]);
-            if (p.ContainsKey("unique_min_listing_count")) _settings.UniqueMinListingCount = Convert.ToInt32(p["unique_min_listing_count"]);
+            if (p.ContainsKey("unique_min_listing_count")) _settings.UniqueMinListingCount = Convert.ToInt32(p["unique_min_listing_count"], CultureInfo.InvariantCulture);
             if (p.ContainsKey("unique_low_confidence_mode") && p["unique_low_confidence_mode"] != null) _settings.UniqueLowConfidenceMode = p["unique_low_confidence_mode"].ToString();
             if (p.ContainsKey("filter_auto_sync")) _settings.FilterAutoSync = Convert.ToBoolean(p["filter_auto_sync"]);
             if (p.ContainsKey("filter_palette") && p["filter_palette"] != null)
             {
                 string pal = p["filter_palette"].ToString().Trim().ToLowerInvariant();
-                if (pal == "vivid" || pal == "velvet") _settings.FilterPalette = pal;
+                // P1-10：neversink 设为默认配色（vivid / velvet 保留为可选项）
+                if (pal == "neversink" || pal == "vivid" || pal == "velvet") _settings.FilterPalette = pal;
             }
             if (p.ContainsKey("extension_sites") && p["extension_sites"] != null) _settings.ExtensionSites = p["extension_sites"].ToString().Trim();
             if (p.ContainsKey("proxy_mode") && p["proxy_mode"] != null) _settings.ProxyMode = p["proxy_mode"].ToString();
             if (p.ContainsKey("custom_proxy") && p["custom_proxy"] != null) _settings.CustomProxy = p["custom_proxy"].ToString().Trim();
             if (p.ContainsKey("theme") && p["theme"] != null) _settings.Theme = p["theme"].ToString();
-            if (p.ContainsKey("overlay_opacity")) _settings.OverlayOpacity = Convert.ToDouble(p["overlay_opacity"]);
-            if (p.ContainsKey("overlay_scale")) _settings.OverlayScale = Convert.ToDouble(p["overlay_scale"]);
-            if (p.ContainsKey("overlay_idle_dispose_sec")) _settings.OverlayIdleDisposeSec = Convert.ToInt32(p["overlay_idle_dispose_sec"]);
+            if (p.ContainsKey("overlay_opacity")) _settings.OverlayOpacity = Convert.ToDouble(p["overlay_opacity"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("overlay_scale")) _settings.OverlayScale = Convert.ToDouble(p["overlay_scale"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("overlay_idle_dispose_sec")) _settings.OverlayIdleDisposeSec = Convert.ToInt32(p["overlay_idle_dispose_sec"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("overlay_theme") && p["overlay_theme"] != null)
+            {
+                string ot = p["overlay_theme"].ToString() == "light" ? "light" : "dark";
+                _settings.OverlayTheme = ot;
+            }
+            if (p.ContainsKey("overlay_position_mode") && p["overlay_position_mode"] != null)
+            {
+                string pm = p["overlay_position_mode"].ToString().ToLowerInvariant();
+                _settings.OverlayPositionMode = pm == "cursor" ? "cursor" : "remember";
+            }
+            if (p.ContainsKey("whisper_sound_volume")) _settings.WhisperSoundVolume = Math.Max(0, Math.Min(100, Convert.ToInt32(p["whisper_sound_volume"], CultureInfo.InvariantCulture)));
+            if (p.ContainsKey("whisper_sound_muted")) _settings.WhisperSoundMuted = Convert.ToBoolean(p["whisper_sound_muted"]);
+            if (p.ContainsKey("filter_sound_volume_scale")) _settings.FilterSoundVolumeScale = Math.Max(0.5, Math.Min(2.0, Convert.ToDouble(p["filter_sound_volume_scale"], CultureInfo.InvariantCulture)));
+            if (p.ContainsKey("price_unit_style") && p["price_unit_style"] != null)
+            {
+                string pus = p["price_unit_style"].ToString().ToLowerInvariant();
+                _settings.PriceUnitStyle = pus == "abbr" ? "abbr" : "cn";
+            }
+            if (p.ContainsKey("stash_grid_left")) _settings.StashGridLeft = Convert.ToDouble(p["stash_grid_left"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("stash_grid_top")) _settings.StashGridTop = Convert.ToDouble(p["stash_grid_top"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("stash_grid_right")) _settings.StashGridRight = Convert.ToDouble(p["stash_grid_right"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("stash_grid_bottom")) _settings.StashGridBottom = Convert.ToDouble(p["stash_grid_bottom"], CultureInfo.InvariantCulture);
+            if (p.ContainsKey("dnd_command") && p["dnd_command"] != null) _settings.DndCommand = p["dnd_command"].ToString().Trim();
+            if (p.ContainsKey("remaining_command") && p["remaining_command"] != null) _settings.RemainingCommand = p["remaining_command"].ToString().Trim();
+            if (p.ContainsKey("kick_command") && p["kick_command"] != null) _settings.KickCommand = p["kick_command"].ToString().Trim();
             if (p.ContainsKey("clipboard_sample_capture")) _settings.ClipboardSampleCapture = Convert.ToBoolean(p["clipboard_sample_capture"]);
             if (p.ContainsKey("stash_wheel_enabled")) { _settings.StashWheelEnabled = Convert.ToBoolean(p["stash_wheel_enabled"]); hotkeysChanged = true; }
             if (p.ContainsKey("thank_you_message") && p["thank_you_message"] != null) _settings.ThankYouMessage = p["thank_you_message"].ToString();

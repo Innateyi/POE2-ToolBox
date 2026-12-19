@@ -220,19 +220,37 @@ class DatC64Editor:
 # =============================================================================
 # 跨版本动态列定位工具（零硬编码行号）
 # =============================================================================
+def is_valid_u16_string_start(data: bytes, sep: int, heap_len: int, off: int) -> bool:
+    """
+    判断指针 off 是否为字符串堆内合法的 UTF-16LE 字符串起始边界：
+    - 2 字节对齐、位于堆内且落在 8 字节堆头之后
+    - 指向堆开头（off == 8）或紧邻前一个 UTF-16LE 字符串的 `\\x00\\x00` 终止符
+    """
+    if off < 8 or off % 2 != 0 or off + 2 > heap_len:
+        return False
+    if off == 8:
+        return True
+    return data[sep + off - 2] == 0 and data[sep + off - 1] == 0
+
+
 def find_string_col_by_anchors(
     data: bytes,
     anchors: set[str],
     preferred_col: int | None = None,
     min_hits: int = 1,
+    *,
+    strict_aligned: bool = False,
 ) -> int | None:
     """
     通过英文锚点字符串动态定位 .datc64 中的字符串列偏移。
     优先验证 preferred_col，若列偏移在大更新后漂移则扫描全行宽自动重定位。
+    strict_aligned=True 时（无 EN 表可交叉校验的 TC 表扫描），回退候选列必须满足
+    >= 90% 的行均为合法 UTF-16LE 字符串起始边界指针，杜绝把非对齐字节偏移误判为字符串列。
     """
     rc, rl, sep = parse_datc64(data)
     if rc == 0 or rl < 8 or not anchors:
         return None
+    heap_len = len(data) - sep
 
     def count_hits(col: int) -> int:
         if col < 0 or col + 8 > rl:
@@ -247,16 +265,27 @@ def find_string_col_by_anchors(
                 hits += 1
         return hits
 
+    def aligned_boundary_ratio(col: int) -> float:
+        """整列中「合法 UTF-16LE 字符串起始边界指针」的行占比。"""
+        valid = 0
+        for r in range(rc):
+            off, = struct.unpack_from("<Q", data, 4 + r * rl + col)
+            if is_valid_u16_string_start(data, sep, heap_len, off):
+                valid += 1
+        return valid / float(rc)
+
     if preferred_col is not None and preferred_col + 8 <= rl:
-        if count_hits(preferred_col) >= min_hits:
+        if (not strict_aligned or aligned_boundary_ratio(preferred_col) >= 0.9) and count_hits(preferred_col) >= min_hits:
             return preferred_col
 
     # 大表提速：先抽样前 64 行预筛包含合法 UTF-16LE 指针的候选列，避免全行宽 × 万行暴力扫描
     sample_n = min(rc, 64)
-    heap_len = len(data) - sep
     candidate_cols: list[int] = []
+
     for col in range(0, rl - 7):
         if col == preferred_col:
+            continue
+        if strict_aligned and aligned_boundary_ratio(col) < 0.9:
             continue
         valid_ptr_seen = False
         for r in range(sample_n):
@@ -405,6 +434,7 @@ def apply_mappins_rewards(
         set(pins_by_id.keys()),
         preferred_col=ref_cols.get("id", 0),
         min_hits=min(5, len(pins_by_id)),
+        strict_aligned=not use_en,
     )
     if id_col is None:
         return tc_bytes, {
@@ -432,6 +462,7 @@ def apply_mappins_rewards(
             cn_anchors,
             preferred_col=ref_cols.get("name", 40),
             min_hits=2,
+            strict_aligned=True,
         )
 
     if name_col is None:
@@ -559,7 +590,7 @@ def apply_missing_translations(
     id_anchors = {item["id"] for item in entries if item.get("id")}
     if ref_id_col is not None and id_anchors:
         scan_for_id = en_bytes if use_en else tc_bytes
-        id_col = find_string_col_by_anchors(scan_for_id, id_anchors, preferred_col=ref_id_col, min_hits=1)
+        id_col = find_string_col_by_anchors(scan_for_id, id_anchors, preferred_col=ref_id_col, min_hits=1, strict_aligned=not use_en)
 
     # 定位值列：按各条目记录的 ref_col 独立分组锚点进行定位，防止多列表列偏移后全部坍缩到同一列！
     ref_val_cols = table_rule.get("ref_val_cols", [])
@@ -574,7 +605,11 @@ def apply_missing_translations(
     active_val_cols: list[int] = []
     for ref_c in ref_val_cols:
         col_anchors = anchors_by_ref_col.get(int(ref_c)) or all_en_strings
-        found_c = find_string_col_by_anchors(scan_for_val, col_anchors, preferred_col=ref_c, min_hits=1)
+        # P0-1：无 EN 表可交叉校验（use_en == False）时，回退扫描必须满足 >=90% 合法 UTF-16LE 字符串起始边界，
+        # 彻底杜绝非对齐字节偏移（如 affinities col=27）被误判为字符串列并写坏数值列。
+        found_c = find_string_col_by_anchors(
+            scan_for_val, col_anchors, preferred_col=ref_c, min_hits=1, strict_aligned=not use_en
+        )
         if found_c is not None and found_c not in active_val_cols:
             active_val_cols.append(found_c)
 

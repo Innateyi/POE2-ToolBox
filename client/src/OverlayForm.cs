@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,11 +13,12 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Poe2AllInOne
 {
     /// <summary>
-    /// Transparent non-activating WebView2 overlay:
-    /// - ShowWithoutActivation + WS_EX_NOACTIVATE (no WS_EX_LAYERED) so first popup never steals PoE2 focus.
-    /// - WM_MOUSEACTIVATE activates only when the pointer is over an interactive control (reported by the page).
-    /// - Supports title-bar dragging, pin-to-lock (disables auto-hide), ESC / outside-click dismissal, idle dispose.
-    /// - SemaphoreSlim(1,1) + epoch guard serialize init/dispose so rapid hotkey spam never races or throws.
+    /// 深色高对比、非激活、游戏感知常驻热备的 WebView2 查价悬浮窗：
+    /// - 独立深色主题（OverlayTheme 默认 dark，与主控台/Windows 浅色模式解耦）
+    /// - 记住窗口坐标与宽高（OverlayPositionMode=remember）或跟随鼠标（cursor），支持标题栏拖动与右/下/右下角缩放
+    /// - 游戏运行期间关闭仅 Hide() 保留 WebView2 热备，绝不 GC.Collect/TrimWorkingSet；退游后由 Program 释放
+    /// - 两阶段流式刷新：先骨架弹窗，再通过 UpdateTradeResultAsync 原地刷新实时挂单
+    /// - 可见时挂载 ESC 吞键钩子 + <60ms 低级鼠标外部点击检测 + 防抖持久化
     /// </summary>
     internal sealed class OverlayForm : Form
     {
@@ -31,21 +33,36 @@ namespace Poe2AllInOne
         private bool _pinned;
         private bool _mouseDownOutside;
         private bool _dragging;
+        private bool _resizing;
         private Point _dragStartCursor;
         private Point _dragStartLocation;
+        private Size _resizeStartSize;
+        private Point _resizeStartCursor;
         private readonly System.Windows.Forms.Timer _idleTimer;
+        private readonly System.Windows.Forms.Timer _saveDebounceTimer;
         private DateTime _lastActivityUtc = DateTime.UtcNow;
         private bool _pendingHiddenDispose;
         private DateTime _hiddenDisposeUtc = DateTime.MaxValue;
         private string _pendingJsonMessage;
+        private bool _preWarmed;
+        /// <summary>仅冒烟测试用：覆盖“游戏正在运行”判定，用于验证热备复用而无需真的启动 POE2。</summary>
+        internal static bool? ForceGameRunningForTests;
+
+        internal static bool IsGameRunningNow()
+        {
+            return ForceGameRunningForTests.HasValue ? ForceGameRunningForTests.Value : NativeMethods.IsPoe2Running();
+        }
 
         public bool IsPinned { get { return _pinned; } }
         public bool IsInteractive { get { return _interactive; } }
         public bool IsWebViewAlive { get { return _webView != null; } }
         public uint WebViewBrowserPid { get { return _browserPid; } }
+        public bool IsPreWarmed { get { return _preWarmed; } }
 
         public event Action<Dictionary<string, object>> OverlayActionRequested;
         public event Action<bool> LoginStateSynced;
+        /// <summary>悬浮窗显示/隐藏状态变化（true=可见，false=隐藏），供 Program 挂载/卸载 ESC 钩子与外部点击检测。</summary>
+        public event Action<bool> OverlayVisibilityChanged;
 
         public OverlayForm(AppSettings settings) : this(settings, null)
         {
@@ -59,13 +76,22 @@ namespace Poe2AllInOne
             this.StartPosition = FormStartPosition.Manual;
             this.TopMost = true;
             this.ShowInTaskbar = false;
-            this.BackColor = Color.Black;
-            this.Size = new Size(480, 620);
+            this.BackColor = ThemeSurface.ResolveBgColor(_settings != null ? _settings.ResolveOverlayTheme() : "dark");
+            this.Size = new Size(520, 680);
             this.KeyPreview = true;
+            this.DoubleBuffered = true;
 
             _idleTimer = new System.Windows.Forms.Timer();
-            _idleTimer.Interval = 400;
+            _idleTimer.Interval = 100;
             _idleTimer.Tick += OnIdleTick;
+
+            _saveDebounceTimer = new System.Windows.Forms.Timer();
+            _saveDebounceTimer.Interval = 350;
+            _saveDebounceTimer.Tick += delegate(object s, EventArgs e)
+            {
+                _saveDebounceTimer.Stop();
+                SaveBoundsToSettings();
+            };
         }
 
         protected override bool ShowWithoutActivation
@@ -121,7 +147,7 @@ namespace Poe2AllInOne
             }
             if (m.Msg == NativeMethods.WM_KEYDOWN && m.WParam.ToInt32() == NativeMethods.VK_ESCAPE)
             {
-                HideAndDisposeNow();
+                HideAndScheduleDispose();
                 return;
             }
             base.WndProc(ref m);
@@ -140,20 +166,15 @@ namespace Poe2AllInOne
 
             if (!preserveLocation || !this.Visible)
             {
-                Point refPoint = anchor.HasValue ? anchor.Value : Cursor.Position;
-                Rectangle wa = Screen.FromPoint(refPoint).WorkingArea;
-                int dpi = DpiHelper.GetDpiForPoint(refPoint);
-                Rectangle targetBounds = OverlayGeometry.ComputeBounds(wa, _settings.OverlayScale, dpi, mode, anchor);
+                Rectangle targetBounds = ResolveTargetBounds(mode, anchor);
                 this.Bounds = targetBounds;
             }
+            if (_settings != null)
+            {
+                this.BackColor = ThemeSurface.ResolveBgColor(_settings.ResolveOverlayTheme());
+            }
 
-            Dictionary<string, object> env = new Dictionary<string, object>();
-            env["type"] = "overlay_render";
-            env["mode"] = mode;
-            env["theme"] = _settings.ResolveEffectiveTheme();
-            env["opacity"] = _settings.OverlayOpacity;
-            env["pinned"] = _pinned;
-            env["payload"] = payload;
+            Dictionary<string, object> env = BuildRenderEnvelope(mode, payload);
             JavaScriptSerializer ser = new JavaScriptSerializer();
             ser.MaxJsonLength = 16 * 1024 * 1024;
             string json = ser.Serialize(env);
@@ -163,6 +184,10 @@ namespace Poe2AllInOne
                 _interactive = false;
                 SetNoActivateStyle(true);
                 this.Show();
+                if (OverlayVisibilityChanged != null)
+                {
+                    try { OverlayVisibilityChanged(true); } catch { }
+                }
             }
             else if (!preserveLocation)
             {
@@ -182,14 +207,66 @@ namespace Poe2AllInOne
             }
         }
 
-        public void RefreshTheme()
+        private Dictionary<string, object> BuildRenderEnvelope(string mode, Dictionary<string, object> payload)
+        {
+            Dictionary<string, object> env = new Dictionary<string, object>();
+            env["type"] = "overlay_render";
+            env["mode"] = mode;
+            env["theme"] = _settings != null ? _settings.ResolveOverlayTheme() : "dark";
+            env["opacity"] = _settings != null ? _settings.OverlayOpacity : 0.94;
+            env["pinned"] = _pinned;
+            env["position_mode"] = _settings != null ? _settings.OverlayPositionMode : "remember";
+            env["price_unit_style"] = _settings != null ? _settings.PriceUnitStyle : "cn";
+            env["payload"] = payload;
+            return env;
+        }
+
+        /// <summary>
+        /// 两阶段流式刷新第二阶段：拿到官网实时挂单后在原地流式刷新挂单/直方图/均价/链接，绝不重排窗口或抢焦点。
+        /// </summary>
+        public void UpdateTradeResultAsync(int requestSeq, Dictionary<string, object> trade)
         {
             if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
             try
             {
                 Dictionary<string, object> msg = new Dictionary<string, object>();
+                msg["type"] = "trade_result_update";
+                msg["request_seq"] = requestSeq;
+                msg["trade"] = trade;
+                JavaScriptSerializer ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = 16 * 1024 * 1024;
+                _webView.CoreWebView2.PostWebMessageAsJson(ser.Serialize(msg));
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>向浮窗推送任意控制消息（如 warning_changed / theme_changed / toast）。</summary>
+        public void PostOverlayMessage(Dictionary<string, object> msg)
+        {
+            if (msg == null || !_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            try
+            {
+                JavaScriptSerializer ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = 4 * 1024 * 1024;
+                _webView.CoreWebView2.PostWebMessageAsJson(ser.Serialize(msg));
+            }
+            catch
+            {
+            }
+        }
+
+        public void RefreshTheme()
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            try
+            {
+                string overlayTheme = _settings != null ? _settings.ResolveOverlayTheme() : "dark";
+                this.BackColor = ThemeSurface.ResolveBgColor(overlayTheme);
+                Dictionary<string, object> msg = new Dictionary<string, object>();
                 msg["type"] = "theme_changed";
-                msg["theme"] = _settings.ResolveEffectiveTheme();
+                msg["theme"] = overlayTheme;
                 msg["pinned"] = _pinned;
                 JavaScriptSerializer ser = new JavaScriptSerializer();
                 _webView.CoreWebView2.PostWebMessageAsJson(ser.Serialize(msg));
@@ -205,7 +282,93 @@ namespace Poe2AllInOne
             _lastActivityUtc = DateTime.UtcNow;
         }
 
-        private async Task EnsureWebViewAsync()
+        /// <summary>后台静默预热：创建句柄与 WebView2 并加载 overlay.html，但不显示窗口。</summary>
+        public Task PreWarmAsync()
+        {
+            _lastActivityUtc = DateTime.UtcNow;
+            return EnsureWebViewAsync();
+        }
+
+        /// <summary>计算目标窗口矩形：remember 模式优先复用持久化坐标（安全夹紧到所在显示器 WorkingArea），cursor 模式跟随鼠标锚点。</summary>
+        public Rectangle ResolveTargetBounds(string mode, Point? anchor)
+        {
+            Point refPoint = anchor.HasValue ? anchor.Value : Cursor.Position;
+            Rectangle wa = Screen.FromPoint(refPoint).WorkingArea;
+            int dpi = DpiHelper.GetDpiForPoint(refPoint);
+            // P0-15：OverlayWidth/Height 存的是 96-DPI 逻辑像素（DIP），显示时只乘一次 dpiFactor（OverlayGeometry.DipToPx）
+            int dipW = _settings != null && _settings.OverlayWidth >= 320 ? _settings.OverlayWidth : 520;
+            int dipH = _settings != null && _settings.OverlayHeight >= 240 ? _settings.OverlayHeight : 680;
+            Size pxSize = OverlayGeometry.DipToPx(dipW, dipH, dpi);
+            int w = pxSize.Width;
+            int h = pxSize.Height;
+            bool remember = _settings == null || !string.Equals(_settings.OverlayPositionMode, "cursor", StringComparison.OrdinalIgnoreCase);
+            if (remember && OverlayGeometry.IsSavedPositionUsable(_settings))
+            {
+                Point saved = new Point(_settings.OverlayX, _settings.OverlayY);
+                Rectangle sMon = Screen.FromPoint(saved).WorkingArea;
+                // P2-3：记忆模式按「保存坐标所在显示器」的 DPI 还原 DIP 尺寸，跨屏不同缩放不再错位
+                int savedDpi = DpiHelper.GetDpiForPoint(saved);
+                Size savedPx = OverlayGeometry.DipToPx(dipW, dipH, savedDpi);
+                int sw = savedPx.Width;
+                int sh = savedPx.Height;
+                if (sw > sMon.Width - 8) sw = Math.Max(260, sMon.Width - 8);
+                if (sh > sMon.Height - 8) sh = Math.Max(160, sMon.Height - 8);
+                return OverlayGeometry.ClampToWorkingArea(new Rectangle(saved.X, saved.Y, sw, sh), sMon);
+            }
+            Rectangle geom = OverlayGeometry.ComputeBounds(wa, _settings != null ? _settings.OverlayScale : 1.0, dpi, mode, anchor);
+            if (w > wa.Width - 8) w = Math.Max(260, wa.Width - 8);
+            if (h > wa.Height - 8) h = Math.Max(160, wa.Height - 8);
+            return OverlayGeometry.ClampToWorkingArea(new Rectangle(geom.X, geom.Y, w, h), wa);
+        }
+
+        private void SaveBoundsToSettings()
+        {
+            if (_settings == null || this.IsDisposed) return;
+            try
+            {
+                int dpi = DpiHelper.GetDpiForPoint(this.Location);
+                _settings.OverlayX = this.Left;
+                _settings.OverlayY = this.Top;
+                _settings.OverlayPosSaved = true;
+                // 像素 → 96-DPI 逻辑像素（DIP）后持久化，杜绝高 DPI 下每次保存翻倍放大
+                Size dip = OverlayGeometry.PxToDip(this.Width, this.Height, dpi);
+                if (this.Width >= 260) _settings.OverlayWidth = Math.Max(320, dip.Width);
+                if (this.Height >= 160) _settings.OverlayHeight = Math.Max(240, dip.Height);
+                _settings.Save();
+            }
+            catch
+            {
+            }
+        }
+
+        private void ScheduleSaveBounds()
+        {
+            if (_saveDebounceTimer == null) return;
+            _saveDebounceTimer.Stop();
+            _saveDebounceTimer.Start();
+        }
+
+        public void PushSettingsState()
+        {
+            PushOverlaySettingsState();
+        }
+
+        private void PushOverlaySettingsState()
+        {
+            if (_settings == null) return;
+            Dictionary<string, object> msg = new Dictionary<string, object>();
+            msg["type"] = "overlay_settings_state";
+            msg["position_mode"] = _settings.OverlayPositionMode;
+            msg["theme"] = _settings.ResolveOverlayTheme();
+            msg["overlay_x"] = _settings.OverlayX;
+            msg["overlay_y"] = _settings.OverlayY;
+            msg["overlay_width"] = _settings.OverlayWidth;
+            msg["overlay_height"] = _settings.OverlayHeight;
+            msg["price_unit_style"] = _settings.PriceUnitStyle;
+            PostOverlayMessage(msg);
+        }
+
+        public async Task EnsureWebViewAsync()
         {
             await _gate.WaitAsync();
             WebView2 wv = null;
@@ -215,6 +378,11 @@ namespace Poe2AllInOne
             {
                 if (_webView != null && _webReady) return;
                 if (this.IsDisposed) return;
+                if (!this.IsHandleCreated)
+                {
+                    IntPtr forceHandle = this.Handle;
+                    if (forceHandle == IntPtr.Zero) return;
+                }
                 if (_webView != null)
                 {
                     // Previous navigation failed or timed out; clean up stale WebView2 before recreating.
@@ -302,6 +470,7 @@ namespace Poe2AllInOne
                 {
                     if (epoch != _disposeEpoch || this.IsDisposed) return;
                     _webReady = args.IsSuccess;
+                    _preWarmed = args.IsSuccess;
                     tcs.TrySetResult(args.IsSuccess);
                     if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage) && wv.CoreWebView2 != null)
                     {
@@ -372,6 +541,7 @@ namespace Poe2AllInOne
             {
                 string raw = e.WebMessageAsJson;
                 JavaScriptSerializer ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = 16 * 1024 * 1024;
                 Dictionary<string, object> msg = ser.Deserialize<Dictionary<string, object>>(raw);
                 if (msg == null) return;
                 string act = msg.ContainsKey("action") && msg["action"] != null ? msg["action"].ToString() : "";
@@ -419,6 +589,125 @@ namespace Poe2AllInOne
                 if (act == "overlay_drag_end")
                 {
                     _dragging = false;
+                    ScheduleSaveBounds();
+                    return;
+                }
+                if (act == "overlay_resize_start")
+                {
+                    _resizing = true;
+                    _resizeStartCursor = Cursor.Position;
+                    _resizeStartSize = this.Size;
+                    return;
+                }
+                if (act == "overlay_resize_move")
+                {
+                    if (_resizing)
+                    {
+                        int wantW = ToInt(msg.ContainsKey("width") ? msg["width"] : null, 0);
+                        int wantH = ToInt(msg.ContainsKey("height") ? msg["height"] : null, 0);
+                        Rectangle wa = Screen.FromRectangle(this.Bounds).WorkingArea;
+                        int dpi = DpiHelper.GetDpiForPoint(this.Location);
+                        double dpiFactor = dpi >= 96 && dpi <= 384 ? (dpi / 96.0) : 1.0;
+                        // width/height from the page are CSS logical pixels；拖拽增量 _resizeStartSize 本身已是物理像素，绝不再乘一次 dpiFactor
+                        int pxW;
+                        int pxH;
+                        if (wantW <= 0) pxW = _resizeStartSize.Width + (Cursor.Position.X - _resizeStartCursor.X);
+                        else pxW = (int)Math.Round(wantW * dpiFactor);
+                        if (wantH <= 0) pxH = _resizeStartSize.Height + (Cursor.Position.Y - _resizeStartCursor.Y);
+                        else pxH = (int)Math.Round(wantH * dpiFactor);
+                        int maxW = wa.Width - 8;
+                        int maxH = wa.Height - 8;
+                        int minW = (int)Math.Round(320 * dpiFactor);
+                        int minH = (int)Math.Round(240 * dpiFactor);
+                        if (pxW < minW) pxW = minW;
+                        if (pxH < minH) pxH = minH;
+                        if (pxW > maxW) pxW = Math.Max(260, maxW);
+                        if (pxH > maxH) pxH = Math.Max(160, maxH);
+                        int nx = this.Left;
+                        int ny = this.Top;
+                        AppSettings.ClampToWorkingArea(ref nx, ref ny, pxW, pxH, wa.Left, wa.Top, wa.Right, wa.Bottom);
+                        this.Bounds = new Rectangle(nx, ny, pxW, pxH);
+                    }
+                    return;
+                }
+                if (act == "overlay_resize_end")
+                {
+                    _resizing = false;
+                    ScheduleSaveBounds();
+                    return;
+                }
+                if (act == "overlay_toggle_position_mode")
+                {
+                    if (_settings != null)
+                    {
+                        _settings.OverlayPositionMode = string.Equals(_settings.OverlayPositionMode, "cursor", StringComparison.OrdinalIgnoreCase) ? "remember" : "cursor";
+                        _settings.Save();
+                        PushOverlaySettingsState();
+                    }
+                    return;
+                }
+                if (act == "overlay_reset_position")
+                {
+                    if (_settings != null)
+                    {
+                        // P0-15：复位同时复位坐标（回到 int.MinValue 哨兵）与默认尺寸 520×680 DIP
+                        _settings.OverlayX = int.MinValue;
+                        _settings.OverlayY = int.MinValue;
+                        _settings.OverlayPosSaved = false;
+                        _settings.OverlayWidth = 520;
+                        _settings.OverlayHeight = 680;
+                        _settings.Save();
+                        Rectangle target = ResolveTargetBounds("price_check", Cursor.Position);
+                        this.Bounds = target;
+                        PushOverlaySettingsState();
+                    }
+                    return;
+                }
+                if (act == "overlay_set_theme")
+                {
+                    if (_settings != null)
+                    {
+                        string want = msg.ContainsKey("theme") && msg["theme"] != null ? msg["theme"].ToString() : "";
+                        if (want != "dark" && want != "light")
+                        {
+                            want = _settings.ResolveOverlayTheme() == "dark" ? "light" : "dark";
+                        }
+                        _settings.OverlayTheme = want;
+                        _settings.Save();
+                        RefreshTheme();
+                        PushOverlaySettingsState();
+                    }
+                    return;
+                }
+                if (act == "overlay_copy_text")
+                {
+                    string txt = msg.ContainsKey("text") && msg["text"] != null ? msg["text"].ToString() : "";
+                    try { Clipboard.SetText(txt); } catch { }
+                    return;
+                }
+                if (act == "overlay_act_reward_toggle")
+                {
+                    if (_settings != null)
+                    {
+                        string key = msg.ContainsKey("key") && msg["key"] != null ? msg["key"].ToString() : "";
+                        bool done = ToBool(msg.ContainsKey("done") ? msg["done"] : null);
+                        if (key.Length > 0)
+                        {
+                            List<string> keys = new List<string>();
+                            if (!string.IsNullOrEmpty(_settings.ActRewardProgress))
+                            {
+                                string[] parts = _settings.ActRewardProgress.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                                for (int i = 0; i < parts.Length; i++)
+                                {
+                                    string k = parts[i].Trim();
+                                    if (k.Length > 0 && k != key && !keys.Contains(k)) keys.Add(k);
+                                }
+                            }
+                            if (done) keys.Add(key);
+                            _settings.ActRewardProgress = string.Join(",", keys.ToArray());
+                            _settings.Save();
+                        }
+                    }
                     return;
                 }
                 if (OverlayActionRequested != null)
@@ -439,6 +728,32 @@ namespace Poe2AllInOne
             return bool.TryParse(o.ToString(), out b) && b;
         }
 
+        private static int ToInt(object o, int def)
+        {
+            if (o == null) return def;
+            int n;
+            if (int.TryParse(o.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) return n;
+            try { return Convert.ToInt32(o, CultureInfo.InvariantCulture); } catch { return def; }
+        }
+
+        /// <summary>低级鼠标钩子回调（Program 转发）：<60ms 检测悬浮窗外点击并立即关闭。</summary>
+        public void HandleGlobalMouseDown(int screenX, int screenY)
+        {
+            if (!this.Visible || _pinned || _dragging || _resizing) return;
+            Point p = new Point(screenX, screenY);
+            if (!this.Bounds.Contains(p))
+            {
+                HideAndScheduleDispose();
+            }
+        }
+
+        /// <summary>低级键盘钩子回调（Program 转发）：ESC 已吞键，关闭悬浮窗，绝不触发 POE2 暂停菜单。</summary>
+        public void HandleEscapePressed()
+        {
+            if (!this.Visible) return;
+            HideAndScheduleDispose();
+        }
+
         private void OnIdleTick(object sender, EventArgs e)
         {
             if (!this.Visible)
@@ -450,6 +765,11 @@ namespace Poe2AllInOne
                         _pendingHiddenDispose = false;
                         _hiddenDisposeUtc = DateTime.MaxValue;
                         _idleTimer.Stop();
+                        // 游戏运行期间常驻热备：仅隐藏绝不销毁 WebView2；退游后才释放并 TrimWorkingSet
+                        if (IsGameRunningNow())
+                        {
+                            return;
+                        }
                         DisposeWebViewNow();
                         NativeMethods.TrimWorkingSet();
                     }
@@ -459,11 +779,12 @@ namespace Poe2AllInOne
                 return;
             }
 
-            // Outside click detection (works even though the overlay never activates itself)
+            // Fallback outside-click detection (works even if the low-level hook is unavailable)
             bool down = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
             if (!down && _dragging)
             {
                 _dragging = false;
+                ScheduleSaveBounds();
             }
             if (down)
             {
@@ -472,28 +793,39 @@ namespace Poe2AllInOne
             else if (_mouseDownOutside)
             {
                 _mouseDownOutside = false;
-                if (!_pinned && !Bounds.Contains(Cursor.Position) && !_dragging)
+                if (!_pinned && !Bounds.Contains(Cursor.Position) && !_dragging && !_resizing)
                 {
                     HideAndScheduleDispose();
                     return;
                 }
             }
 
-            if (_pinned || _dragging) return;
+            if (_pinned || _dragging || _resizing) return;
             int limit = Math.Max(10, _settings.OverlayIdleDisposeSec);
             if ((DateTime.UtcNow - _lastActivityUtc).TotalSeconds >= limit)
             {
-                HideAndDisposeNow();
+                HideAndScheduleDispose();
             }
         }
 
-        public void HideAndScheduleDispose()
+        private void HideCore()
         {
             _dragging = false;
+            _resizing = false;
             _interactive = false;
             SetNoActivateStyle(true);
             this.Hide();
             _pinned = false;
+            if (OverlayVisibilityChanged != null)
+            {
+                try { OverlayVisibilityChanged(false); } catch { }
+            }
+        }
+
+        /// <summary>关闭悬浮窗（热备友好）：游戏运行时只隐藏，WebView2 常驻保留，下次 Alt+E 秒弹。</summary>
+        public void HideAndScheduleDispose()
+        {
+            HideCore();
             _pendingHiddenDispose = true;
             _hiddenDisposeUtc = DateTime.UtcNow.AddSeconds(3);
             if (!_idleTimer.Enabled) _idleTimer.Start();
@@ -501,14 +833,32 @@ namespace Poe2AllInOne
 
         public void HideAndDisposeNow()
         {
-            _dragging = false;
-            _interactive = false;
-            SetNoActivateStyle(true);
             _pendingHiddenDispose = false;
             _hiddenDisposeUtc = DateTime.MaxValue;
             _idleTimer.Stop();
-            this.Hide();
-            _pinned = false;
+            HideCore();
+            DisposeWebViewNow();
+            NativeMethods.TrimWorkingSet();
+        }
+
+        /// <summary>游戏退出后调用：强制释放热备 WebView2 并修剪工作集。</summary>
+        public void ReleaseForTray()
+        {
+            _pendingHiddenDispose = false;
+            _hiddenDisposeUtc = DateTime.MaxValue;
+            // P0-11：必须走 HideCore() 触发 OverlayVisibilityChanged(false)，Program 才能同步释放全局 ESC 钩子
+            if (this.Visible || _pinned)
+            {
+                HideCore();
+            }
+            else
+            {
+                _pinned = false;
+                _dragging = false;
+                _resizing = false;
+                _interactive = false;
+            }
+            _idleTimer.Stop();
             DisposeWebViewNow();
             NativeMethods.TrimWorkingSet();
         }
@@ -517,6 +867,7 @@ namespace Poe2AllInOne
         {
             _disposeEpoch++;
             _webReady = false;
+            _preWarmed = false;
             uint reapPid = _browserPid;
             _browserPid = 0;
             if (reapPid != 0) WebViewProcessReaper.Unregister(reapPid);
@@ -536,6 +887,8 @@ namespace Poe2AllInOne
                 _pendingHiddenDispose = false;
                 _idleTimer.Stop();
                 _idleTimer.Dispose();
+                _saveDebounceTimer.Stop();
+                _saveDebounceTimer.Dispose();
                 DisposeWebViewNow();
                 try { _gate.Dispose(); } catch { }
             }

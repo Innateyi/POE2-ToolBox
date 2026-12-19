@@ -104,6 +104,9 @@
     },
     "pseudo_stats": {
       "type": "array"
+    },
+    "cheat_sheet": {
+      "type": "object"
     }
   }
 }

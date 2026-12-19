@@ -261,7 +261,19 @@ def inspect_filter_assets(assets_dir: Path = config.ASSETS_FILTER_DIR) -> dict[s
     expected_sfx: set[str] = set()
     missing_sfx: list[str] = []
     if manifest_obj is not None:
-        expected_sfx = {k for k in manifest_obj["entries"] if str(k).lower().endswith(".mp3")}
+        # P1-8: 已退役（status/state == "retired" 或 retired: true）的清单条目不再要求磁盘文件存在
+        def _is_retired_entry(meta: Any) -> bool:
+            if not isinstance(meta, dict):
+                return False
+            if meta.get("retired") is True:
+                return True
+            st = str(meta.get("status") or meta.get("state") or "").strip().lower()
+            return st == "retired"
+
+        expected_sfx = {
+            k for k, v in manifest_obj["entries"].items()
+            if str(k).lower().endswith(".mp3") and not _is_retired_entry(v)
+        }
         missing_sfx = sorted(name for name in expected_sfx if name not in sfx_set)
 
     ok = (
@@ -506,6 +518,15 @@ def _cleanup_legacy_artifacts(
     legacy_map: dict[str, str] = manifest.get("legacy_ascii_to_cn") or {}
     legacy_pruned: set[str] = set(manifest.get("legacy_pruned_ascii") or [])
     entries: dict[str, Any] = manifest.get("entries") or {}
+    # P0-SFX 重排：曼波纯声 42 条旧官方音频的 SHA256 已退役并记入 retired_official_sha256s，
+    # 清理旧版 mix_sfx/*.mp3 时除 legacy_ascii_to_cn 映射外还要核对退役 SHA，
+    # 避免音效替换后旧官方文件因 SHA 不再等于新清单而被误判为「用户自改」残留。
+    retired_shas = {
+        str(x).strip().lower()
+        for x in (manifest.get("retired_official_sha256s") or [])
+        if str(x).strip()
+    }
+    handled: set[str] = set()
 
     for old_folder in cfg.get("legacy_sfx_folders", []):
         old_dir = target_dir / old_folder
@@ -515,9 +536,11 @@ def _cleanup_legacy_artifacts(
             fp = old_dir / old_ascii
             if not fp.is_file():
                 continue
+            handled.add(fp.name.lower())
             expected_sha = str((entries.get(new_cn) or {}).get("sha256") or "").lower()
             try:
-                if expected_sha and _file_sha256(fp).lower() != expected_sha:
+                actual_sha = _file_sha256(fp).lower()
+                if expected_sha and actual_sha != expected_sha and actual_sha not in retired_shas:
                     # User customized this legacy audio file -> preserve!
                     continue
                 fp.unlink()
@@ -532,6 +555,21 @@ def _cleanup_legacy_artifacts(
                     removed_legacy_sfx += 1
                 except OSError:
                     pass
+        # 扫尾：旧目录中文件名不在既有映射、但 SHA 命中退役官方清单的托管音频同样清理
+        try:
+            for fp in list(old_dir.iterdir()):
+                if not fp.is_file() or fp.suffix.lower() != ".mp3":
+                    continue
+                if fp.name.lower() in handled:
+                    continue
+                try:
+                    if _file_sha256(fp).lower() in retired_shas:
+                        fp.unlink()
+                        removed_legacy_sfx += 1
+                except OSError:
+                    pass
+        except OSError:
+            pass
         try:
             if not any(old_dir.iterdir()):
                 old_dir.rmdir()
@@ -542,20 +580,36 @@ def _cleanup_legacy_artifacts(
     return removed_legacy_filters, removed_legacy_sfx, removed_legacy_dirs
 
 
+VALID_PALETTE_NAMES: tuple[str, ...] = ("neversink", "vivid", "velvet")
+
+
 def resolve_palette_name(config_path: Path = config.CONFIG_PATH, palette: str | None = None) -> str:
-    """V3: 解析生效配色方案。显式参数优先，其次 config.json 的 filter_palette，默认 vivid（鲜艳高亮 v4.0）。"""
+    """解析生效配色方案。显式参数优先，其次 config.json 的 filter_palette，默认 neversink（NeverSink 经典优化版）。"""
     if palette:
         p = str(palette).strip().lower()
-        if p in ("vivid", "velvet"):
+        if p in VALID_PALETTE_NAMES:
             return p
     try:
         cfg = config.load_config(config_path)
         p = str(cfg.get("filter_palette") or "").strip().lower()
-        if p in ("vivid", "velvet"):
+        if p in VALID_PALETTE_NAMES:
             return p
     except Exception:
         pass
-    return "vivid"
+    return "neversink"
+
+
+def resolve_sound_volume_scale(
+    config_path: Path = config.CONFIG_PATH, sound_volume_scale: float | None = None
+) -> float:
+    """模块 5: 解析掉落音效音量倍率（0.5~2.0，默认 1.0）。显式参数优先，其次 config.json 的 filter_sound_volume_scale。"""
+    raw: Any = sound_volume_scale
+    if raw is None:
+        try:
+            raw = config.load_config(config_path).get("filter_sound_volume_scale")
+        except Exception:
+            raw = None
+    return build_filters_mod.clamp_sound_volume_scale(raw)
 
 
 def generate_and_validate_filters(
@@ -569,6 +623,7 @@ def generate_and_validate_filters(
     snapshot_only: bool = False,
     quiet: bool = True,
     palette: str | None = None,
+    sound_volume_scale: float | None = None,
 ) -> dict[str, Any]:
     """
     先在独立临时暂存目录生成 5 档 AA 混合过滤器并运行全量校验（语法/1.0.0c底材/WCAG全5色物价对比度/确定性模拟掉落），
@@ -596,6 +651,7 @@ def generate_and_validate_filters(
             league_hint = None
 
     pal_name = resolve_palette_name(config_path, palette)
+    vol_scale = resolve_sound_volume_scale(config_path, sound_volume_scale)
     stage_dir = Path(tempfile.mkdtemp(prefix=".filters_stage_", dir=str(gen_dir.parent)))
     try:
         build_report = build_filters_mod.build_all_filters(
@@ -607,6 +663,7 @@ def generate_and_validate_filters(
             update_snapshot=False,
             quiet=quiet,
             palette=pal_name,
+            sound_volume_scale=vol_scale,
         )
         val_report = validate_filters_mod.validate_all_filters(
             filter_dir=stage_dir,
@@ -664,6 +721,7 @@ def install_filters_and_audio(
     overwrite_custom_sfx: bool = False,
     quiet: bool = True,
     palette: str | None = None,
+    sound_volume_scale: float | None = None,
 ) -> dict[str, Any]:
     """
     一键生成、校验并部署全部 5 档 AA_1..5_*.filter 与 151 项 AA音效/*.mp3 到 POE2 文档目录：
@@ -683,6 +741,7 @@ def install_filters_and_audio(
         snapshot_only=snapshot_only,
         quiet=quiet,
         palette=palette,
+        sound_volume_scale=sound_volume_scale,
     )
     gen_dir = Path(gen_res["out_dir"])
     cfg = _load_filter_config(assets_dir)

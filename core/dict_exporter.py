@@ -465,6 +465,20 @@ def _fast_cell(tbl: tuple[int, int, int, bytes] | None, row: int, col: int) -> s
         return ""
 
 
+def strip_minion_suffix_zh(text: str) -> str:
+    """P1-14：剥离召唤物技能名末尾的后缀。简中「召唤生物」4 字；繁中「召喚物」/简中「召唤物」仅 3 字。
+
+    旧实现统一 `[:-4]`，会把繁中召唤物技能名（如「骷髏牧師召喚物」）切成「骷髏牧」造成截断错字。
+    """
+    if not text:
+        return text
+    if text.endswith("召喚物") or text.endswith("召唤物"):
+        return text[:-3]
+    if text.endswith("召唤生物"):
+        return text[:-4]
+    return text
+
+
 def export_trilingual_dictionary(
     *,
     game_dir: Path | None = None,
@@ -841,6 +855,7 @@ def export_trilingual_dictionary(
                     "source_csd": cpath,
                     "trade_stat_ids": [],
                     "trade_types": [],
+                    "variants": [],
                 }
 
             for idx_i, (cond, en_raw, flags) in enumerate(en_tpls):
@@ -853,6 +868,14 @@ def export_trilingual_dictionary(
                 ns = normalize_stat_strict(en_raw)
                 if not ns:
                     continue
+                vv = csd_records_by_key[key].setdefault("variants", [])
+                _dup_v = False
+                for _v in vv:
+                    if _v.get("en") == en_clean and _v.get("zh_cn") == cn_clean:
+                        _dup_v = True
+                        break
+                if not _dup_v and len(vv) < 8:
+                    vv.append({"en": en_clean, "zh_cn": cn_clean, "zh_tw": tw_clean})
                 tup = (key, en_clean, cn_clean, tw_clean)
                 csd_exact.setdefault(ns, []).append(tup)
                 nr = normalize_stat_relaxed(en_raw)
@@ -923,6 +946,77 @@ def export_trilingual_dictionary(
     unmatched_items: list[dict[str, str]] = []
     unmatched_reasons: dict[str, int] = {}
 
+    # ------------------------------------------------------------------
+    # [TRADE-SCOPE-INVERT] 每条 CSD 记录保留全部多模板（reduced/负向词缀不再只取 en_tpls[0]）
+    # ------------------------------------------------------------------
+    def _ensure_variants(rec: dict[str, Any], e_clean: str, c_clean: str, t_clean: str) -> None:
+        vs = rec.setdefault("variants", [])
+        for v in vs:
+            if v.get("en") == e_clean and v.get("zh_cn") == c_clean:
+                return
+        if len(vs) < 8:
+            vs.append({"en": e_clean, "zh_cn": c_clean, "zh_tw": t_clean})
+
+    _TRADE_SCOPE_LOCAL_HINTS = ("(local)",)
+    _TRADE_SCOPE_GLOBAL_HINTS = ("(global)",)
+    _LOCAL_STAT_CN_HINTS = ("(本地)", "(局部)")
+
+    def _derive_trade_scope(en_text: str, eid: str, gid: str) -> str:
+        t = (en_text or "").lower()
+        if any(h in t for h in _TRADE_SCOPE_LOCAL_HINTS):
+            return "local"
+        if any(h in t for h in _TRADE_SCOPE_GLOBAL_HINTS):
+            return "global"
+        if "jewel" in t or ".jewel." in (eid or "").lower():
+            return "jewel"
+        # P1-7：`#% increased Duration (Charm)` 这类显式 (Charm) 后缀也必须归入 charm 作用域
+        if "(charm)" in t or "（護符）" in (en_text or "") or "(护符)" in (en_text or "") or "charm slot" in t or "charm charge" in t or "charm effect" in t:
+            return "charm"
+        if "flask" in t:
+            return "flask"
+        return "global"
+
+    _NEG_EN_RE = re.compile(r"\b(?:reduced|less)\b", re.I)
+    _POS_EN_RE = re.compile(r"\b(?:increased|more)\b", re.I)
+    _NEG_CN_RE = re.compile(r"降低|减少|減少|減低|缩短|縮短|下降")
+    _POS_CN_RE = re.compile(r"提高|增加|提升|延长|延長")
+    _POLLUTION_EN_RE = re.compile(r"\bmonsters?\b|\benemies\b|\bsupported skills?\b", re.I)
+    _POLLUTION_CN_RE = re.compile(r"怪物|周围敌人|周圍敵人|敌人|敵人|被辅助技能|被輔助技能")
+
+    def _en_stat_polarity(en_text: str) -> int:
+        """Trade2 英文模板的正负向：+1 = increased/more，-1 = reduced/less/负号，0 = 中性。"""
+        t = (en_text or "").strip().lower()
+        if not t:
+            return 0
+        if _NEG_EN_RE.search(t) or t.startswith("-") or "-#" in t:
+            return -1
+        if _POS_EN_RE.search(t):
+            return 1
+        return 0
+
+    def _cn_stat_polarity(cn_text: str) -> int:
+        t = cn_text or ""
+        if not t:
+            return 0
+        # 只看数值占位符 `#` 之前的主导词（如「降低 #%」「提高 #%」），避免把描述性文字里的「降低」误判为负向
+        if "#" in t:
+            t = t.split("#", 1)[0]
+        if _NEG_CN_RE.search(t):
+            return -1
+        if _POS_CN_RE.search(t):
+            return 1
+        return 0
+
+    def _polarity_free_sig(text: str) -> str:
+        """剥离数值与正负向措辞后的语义签名：仅差一个正负向词的变体模板签名相同。"""
+        s = (text or "").lower()
+        s = re.sub(r"[0-9]+(?:\.[0-9]+)?", "#", s)
+        s = re.sub(r"\b(?:increased|reduced)\b", "changed", s)
+        s = re.sub(r"\b(?:more|less)\b", "changed", s)
+        s = re.sub(r"提高|增加|降低|减少|減少|減低|缩短|縮短|延长|延長|提升", "变化", s)
+        s = re.sub(r"[\s#%+\-–—.,，。:：;；()（）]+", "", s)
+        return s
+
     # Build a synthetic CSD record for composed/special trade2 groups so they also appear in stats!
     def _record_match(
         eid: str,
@@ -937,6 +1031,25 @@ def export_trilingual_dictionary(
         matched_trade_non_pseudo += 1
         breakdown[method] = breakdown.get(method, 0) + 1
         tw_final = trade_tw_by_id.get(eid) or tw_tpl
+        base_pol = _en_stat_polarity(raw_txt)
+        # 只有「Trade2 基准模板正向、但匹配到的中文字模板却是负向（降低/减少）」才取反；
+        # Trade2 原生 reduced/less 词条绝不取反（值直接按正数幅度提交）。
+        base_invert = bool(base_pol > 0 and _cn_stat_polarity(cn_tpl) < 0)
+        variants_struct: list[dict[str, Any]] = []
+
+        def _add_variant(vc: str, invert: bool) -> None:
+            vc = (vc or "").strip()
+            if not vc:
+                return
+            for item in variants_struct:
+                if item["zh_cn"] == vc:
+                    if invert:
+                        item["invert"] = True
+                    return
+            variants_struct.append({"zh_cn": vc, "invert": bool(invert)})
+
+        if cn_tpl:
+            _add_variant(cn_tpl, base_invert)
         if csd_key in csd_records_by_key:
             rec = csd_records_by_key[csd_key]
             if eid not in rec["trade_stat_ids"]:
@@ -945,6 +1058,32 @@ def export_trilingual_dictionary(
                 rec["trade_types"].append(gid)
             if not rec["zh_tw"] and tw_final:
                 rec["zh_tw"] = tw_final
+            base_sig = _polarity_free_sig(raw_txt)
+            base_has_pollution = bool(_POLLUTION_EN_RE.search(raw_txt or "")) or bool(_POLLUTION_CN_RE.search(cn_tpl or ""))
+            for v in rec.get("variants") or []:
+                ven = str(v.get("en") or "")
+                vc = str(v.get("zh_cn") or "").strip()
+                if not vc:
+                    continue
+                # 1) 严格过滤怪物/敌人/被辅助技能等语义不符的模板污染
+                if not base_has_pollution and (_POLLUTION_EN_RE.search(ven) or _POLLUTION_CN_RE.search(vc)):
+                    continue
+                # 2) 仅保留与基准模板语义同构（最多只差一个正负向词）的变体模板
+                if _polarity_free_sig(ven) != base_sig:
+                    continue
+                vpol = _en_stat_polarity(ven)
+                v_invert = bool(base_pol != 0 and vpol != 0 and vpol != base_pol)
+                if not v_invert and base_pol >= 0 and vpol == 0 and _cn_stat_polarity(vc) < 0:
+                    v_invert = True
+                if not v_invert and base_pol < 0 and vpol == 0 and _cn_stat_polarity(vc) > 0:
+                    v_invert = True
+                _add_variant(vc, v_invert)
+        # 混语亲和别名：Trade2 `Grants Lesser Wasting Affinity` → 额外索引 `获得 Lesser Wasting Affinity`
+        m_aff = _OPT_GRANTS_AFFINITY_RE.match((raw_txt or "").strip())
+        if m_aff:
+            _add_variant("获得 " + m_aff.group(1).strip(), False)
+
+        variants_struct = variants_struct[:6]
         trade_stats_index[eid] = {
             "id": eid,
             "type": gid,
@@ -953,7 +1092,197 @@ def export_trilingual_dictionary(
             "zh_tw": tw_final,
             "csd_stat_id": csd_key,
             "match_method": method,
+            "scope": _derive_trade_scope(raw_txt, eid, gid),
+            "invert_value": base_invert,
+            "variants_cn": [x["zh_cn"] for x in variants_struct],
+            "variants_cn_invert": [x["invert"] for x in variants_struct],
         }
+
+    # ------------------------------------------------------------------
+    # Pass 6 选项占位回填：option-expanded trade2 stat 的 CSD 模板把选项名写成裸 "#"
+    # （如「配置 #」「获得 #」「所有#技能等级 +#」「献祭最多 # 个，…」）。
+    # 这里从英文原文提取真实选项名，用已汉化词表（passives / skills / affinities / base_items）
+    # 翻译后回填到 zh_cn 模板，确保 3842 条 option_pattern 全部拿到带真实选项名的中文。
+    # ------------------------------------------------------------------
+    affinity_cn_by_en_lower: dict[str, str] = {}
+    try:
+        # 优先从 bundle 读取 affinities.datc64（EN ↔ 已补译 TC 行序一一对应，列 20 = 名称）
+        _aff_tables = ["data/balance/affinities.datc64", "data/balance/traditional chinese/affinities.datc64"]
+        _aff_en_ext = bundles.extract_files_batch(game_idx, [_aff_tables[0]], allow_missing=True)
+        _aff_cn_ext = bundles.extract_files_batch(patch_idx, [_aff_tables[1]], allow_missing=True)
+        _aff_en_b = _aff_en_ext.get(_aff_tables[0])
+        _aff_cn_b = _aff_cn_ext.get(_aff_tables[1])
+        if _aff_en_b and _aff_cn_b:
+            _aff_en_ed = datc64.DatC64Editor(_aff_en_b, "affinities.datc64")
+            _aff_cn_ed = datc64.DatC64Editor(_aff_cn_b, "affinities.datc64")
+            for _r in range(min(_aff_en_ed.rc, _aff_cn_ed.rc)):
+                _en_n = _aff_en_ed.get_str(_r, 20).strip()
+                _cn_n = _aff_cn_ed.get_str(_r, 20).strip()
+                if _en_n and _cn_n and _cn_n != _en_n:
+                    affinity_cn_by_en_lower[_en_n.lower()] = _cn_n
+    except Exception:
+        affinity_cn_by_en_lower = {}
+    if not affinity_cn_by_en_lower:
+        # 回退：assets/rules/missing_translations.json 的 affinities.datc64 补译条目
+        try:
+            _mt_doc = json.loads((config.ASSETS_RULES_DIR / "missing_translations.json").read_text(encoding="utf-8"))
+            _aff_entries = ((_mt_doc.get("tables") or {}).get("affinities.datc64") or {}).get("entries") or []
+            for _e in _aff_entries:
+                if isinstance(_e, dict) and _e.get("en") and _e.get("cn"):
+                    affinity_cn_by_en_lower[str(_e["en"]).strip().lower()] = str(_e["cn"]).strip()
+        except Exception:
+            affinity_cn_by_en_lower = {}
+    base_item_cn_lower: dict[str, str] = {}
+    for _b in base_items:
+        _en_b = str(_b.get("en") or "").strip().lower()
+        _cn_b = str(_b.get("zh_cn") or "").strip().lstrip("✿✦◆★♦")
+        if _en_b and _en_b not in base_item_cn_lower:
+            base_item_cn_lower[_en_b] = _cn_b
+    _CURRENCY_EXTRA_CN = {"orbs of alchemy": "点金石", "orbs of chance": "机会石"}
+    _SKILL_OPTION_FALLBACK_CN = {"summon spectre": "召唤灵体", "tamed companion": "驯服伙伴"}
+    _OPT_ALLOCATES_RE = re.compile(r"^Allocates\s+(.+)$", re.I)
+    _OPT_RADIUS_KEYSTONE_RE = re.compile(
+        r"^Passives in Radius of\s+(.+?)\s+can\s+be\s+Allocated\s+without\s+being\s+connected\s+to\s+your\s+tree", re.I
+    )
+    _OPT_GRANTS_AFFINITY_RE = re.compile(r"^Grants\s+(.+?\s+Affinity)$", re.I)
+    _OPT_SKILL_LEVEL_RE = re.compile(r"^\+[\d#]+(?:\.\d+)?\s+to Level of all\s+(.+?)\s+Skills$", re.I)
+    _OPT_WAGER_RE = re.compile(
+        r"^Sacrifice up to\s+(\d+)\s+(.+?)\s+to receive double on Trial completion", re.I
+    )
+
+    def _fill_cn_placeholder(tpl: str, value: str) -> str:
+        if not tpl or not value:
+            return tpl
+        return tpl.replace("#", value, 1)
+
+    def _lookup_currency_cn(currency_en: str) -> str:
+        cur = currency_en.strip().lower()
+        if cur in _CURRENCY_EXTRA_CN:
+            return _CURRENCY_EXTRA_CN[cur]
+        cands = [cur]
+        if cur.endswith("ies"):
+            cands.append(cur[:-3] + "y")
+        if cur.endswith("es"):
+            cands.append(cur[:-2])
+        if cur.endswith("s"):
+            cands.append(cur[:-1])
+        for c in cands:
+            if c in base_item_cn_lower and base_item_cn_lower[c]:
+                return base_item_cn_lower[c]
+        return ""
+
+    def _fill_option_cn(en_clean: str, cn_t: str) -> tuple[str, bool]:
+        """把英文选项名翻译后回填到 zh_cn 模板；返回 (回填后的中文, 是否成功识别选项)。"""
+        s = (en_clean or "").strip()
+        if not cn_t:
+            return cn_t, False
+        m = _OPT_ALLOCATES_RE.match(s)
+        if m:
+            p = passive_by_en_lower.get(m.group(1).strip().lower())
+            if p and p.get("zh_cn"):
+                return _fill_cn_placeholder(cn_t, p["zh_cn"]), True
+            return cn_t, False
+        m = _OPT_RADIUS_KEYSTONE_RE.match(s)
+        if m:
+            p = passive_by_en_lower.get(m.group(1).strip().lower())
+            if p and p.get("zh_cn"):
+                return _fill_cn_placeholder(cn_t, p["zh_cn"]), True
+            return cn_t, False
+        m = _OPT_GRANTS_AFFINITY_RE.match(s)
+        if m:
+            aff = affinity_cn_by_en_lower.get(m.group(1).strip().lower())
+            if aff:
+                return _fill_cn_placeholder(cn_t, aff), True
+            p = passive_by_en_lower.get(m.group(1).strip().lower())
+            if p and p.get("zh_cn"):
+                return _fill_cn_placeholder(cn_t, p["zh_cn"]), True
+            return cn_t, False
+        m = _OPT_SKILL_LEVEL_RE.match(s)
+        if m:
+            sk_name = m.group(1).strip().lower()
+            sk_cn = ""
+            sk = skill_by_en_lower.get(sk_name)
+            if sk and sk.get("zh_cn"):
+                sk_cn = sk["zh_cn"]
+            else:
+                # 召唤物技能名（Skeletal Cleric → Skeletal Cleric Minion「魔侍纯洁者召唤生物」）
+                sk = skill_by_en_lower.get(sk_name + " minion")
+                if sk and sk.get("zh_cn"):
+                    sk_cn = strip_minion_suffix_zh(sk["zh_cn"])
+                else:
+                    sk_cn = _SKILL_OPTION_FALLBACK_CN.get(sk_name, "")
+            if sk_cn:
+                return _fill_cn_placeholder(cn_t, sk_cn), True
+            return cn_t, False
+        m = _OPT_WAGER_RE.match(s)
+        if m:
+            amount, currency = m.group(1), m.group(2)
+            cur_cn = _lookup_currency_cn(currency)
+            if cur_cn:
+                if "#" in cn_t:
+                    base = cn_t.replace("#", amount, 1)
+                    for sep_ch in ("个，", "個，"):
+                        if sep_ch in base:
+                            base = base.replace(sep_ch, sep_ch[0] + cur_cn + sep_ch[1], 1)
+                            return base, True
+                return f"献祭最多 {amount} 个{cur_cn}，完成试炼时可获得双倍返还", True
+            return cn_t, False
+        # 其它带 # 的 CSD 模板：无法确认选项词时保持原模板并标记未回填
+        return cn_t, ("#" not in cn_t)
+
+    # 官方 TW 交易词缀里的繁体亲和名（如「獲得 低階損耗親和」→ 低階損耗親和），用于同步展开 zh_tw 选项词缀
+    affinity_tw_by_en_lower: dict[str, str] = {}
+    try:
+        for _g in trade_en_doc.get("result") or []:
+            for _e in _g.get("entries") or []:
+                _mt = _OPT_GRANTS_AFFINITY_RE.match(str(_e.get("text") or "").strip())
+                if not _mt:
+                    continue
+                _tw_text = trade_tw_by_id.get(str(_e.get("id") or ""), "")
+                if not _tw_text:
+                    continue
+                _core = re.sub(r"^(?:獲得|获得|賦予|赋予)\s*", "", _tw_text.replace("#", "")).strip()
+                if _core:
+                    affinity_tw_by_en_lower.setdefault(_mt.group(1).strip().lower(), _core)
+    except Exception:
+        affinity_tw_by_en_lower = {}
+
+    def _fill_option_tw(en_clean: str, tw_t: str) -> str:
+        """与 zh_cn 同步展开 zh_tw 选项词缀（模板中的裸 # 用繁体选项名回填）。"""
+        if not tw_t or "#" not in tw_t:
+            return tw_t
+        s = (en_clean or "").strip()
+        m = _OPT_ALLOCATES_RE.match(s) or _OPT_RADIUS_KEYSTONE_RE.match(s)
+        if m:
+            p = passive_by_en_lower.get(m.group(1).strip().lower())
+            if p and p.get("zh_tw"):
+                return _fill_cn_placeholder(tw_t, p["zh_tw"])
+            return tw_t
+        m = _OPT_GRANTS_AFFINITY_RE.match(s)
+        if m:
+            p = passive_by_en_lower.get(m.group(1).strip().lower())
+            if p and p.get("zh_tw"):
+                return _fill_cn_placeholder(tw_t, p["zh_tw"])
+            tw_aff = affinity_tw_by_en_lower.get(m.group(1).strip().lower(), "")
+            if tw_aff:
+                return _fill_cn_placeholder(tw_t, tw_aff)
+            return tw_t
+        m = _OPT_SKILL_LEVEL_RE.match(s)
+        if m:
+            sk = skill_by_en_lower.get(m.group(1).strip().lower())
+            if not sk:
+                sk = skill_by_en_lower.get(m.group(1).strip().lower() + " minion")
+            if sk and sk.get("zh_tw"):
+                tw_sk = strip_minion_suffix_zh(sk["zh_tw"])
+                return _fill_cn_placeholder(tw_t, tw_sk)
+            return tw_t
+        return tw_t
+
+    option_fill_stats: dict[str, Any] = {
+        "option_pattern_total": 0,
+        "option_pattern_filled": 0,
+        "option_pattern_unresolved": [],
+    }
 
     def _classify_unmatched(gid: str, eid: str, txt: str) -> str:
         if "|" in eid:
@@ -1055,7 +1384,17 @@ def export_trilingual_dictionary(
                 matched_pat = False
                 for rx, ck, _et, cn_t, tw_t in csd_param_patterns:
                     if rx.match(ns):
-                        _record_match(eid, gid, raw_txt, ck, cn_t, tw_t, "option_pattern")
+                        cn_final, filled = _fill_option_cn(cleaned_raw, cn_t)
+                        tw_final_opt = _fill_option_tw(cleaned_raw, tw_t)
+                        _record_match(eid, gid, raw_txt, ck, cn_final, tw_final_opt, "option_pattern")
+                        option_fill_stats["option_pattern_total"] += 1
+                        if filled and ("#" not in cn_final or cn_final != cn_t):
+                            option_fill_stats["option_pattern_filled"] += 1
+                        else:
+                            if len(option_fill_stats["option_pattern_unresolved"]) < 30:
+                                option_fill_stats["option_pattern_unresolved"].append(
+                                    {"id": eid, "en": cleaned_raw[:160], "zh_cn": cn_final[:160], "csd_stat_id": ck}
+                                )
                         matched_pat = True
                         break
                 if matched_pat:
@@ -1085,6 +1424,7 @@ def export_trilingual_dictionary(
     ]
 
     generated_at = datetime.now().isoformat(timespec="seconds")
+    _cheat_sheet_payload = build_cheat_sheet_tab4(base_items, passives)
     dict_doc: dict[str, Any] = {
         "schema_version": DICT_SCHEMA_VERSION,
         "game_version": "1.0.0c",
@@ -1104,6 +1444,7 @@ def export_trilingual_dictionary(
             "stats": len(stats_list),
             "trade_stats_indexed": len(trade_stats_index),
             "pseudo_stats": len(pseudo_stats),
+            "cheat_sheet_items": sum(len(v) for v in _cheat_sheet_payload.values()),
         },
         "base_items": base_items,
         "uniques": uniques,
@@ -1116,7 +1457,9 @@ def export_trilingual_dictionary(
         "mappins_rewards": mappins_rewards,
         "stats": stats_list,
         "trade_stats_index": trade_stats_index,
+        "item_class_to_trade_category": ITEM_CLASS_TO_TRADE_CATEGORY,
         "pseudo_stats": pseudo_stats,
+        "cheat_sheet": _cheat_sheet_payload,
     }
 
     schema_errors = validate_trilingual_dict_schema(dict_doc)
@@ -1146,6 +1489,7 @@ def export_trilingual_dictionary(
         "match_rate_pct": match_rate,
         "meets_95pct_gate": match_rate >= 95.0,
         "breakdown": breakdown,
+        "option_pattern_fill": option_fill_stats,
         "unmatched_by_reason": unmatched_reasons,
         "unmatched_samples": unmatched_items[:300],
     }
@@ -1167,6 +1511,121 @@ def export_trilingual_dictionary(
         "meets_95pct_gate": match_rate >= 95.0,
         "tw_source": "vanilla_game_index" if is_game_vanilla_tw else f"steam_folders_data_gaps({len(tw_tables)}_tables+{len(tw_csd_by_key)}_csd)",
     }
+
+
+# =============================================================================
+# 4c. 速查表 Tab 4（涂油 / 符文 / 工艺）真实离线数据（全部来自 base_items / passives）
+# =============================================================================
+def build_cheat_sheet_tab4(base_items: list[dict[str, Any]], passives: list[dict[str, Any]]) -> dict[str, Any]:
+    """从已导出的 base_items（符文/灵核/精华/催化剂/液化情感）与 passives（涂油核心天赋）构建 Tab4 数据。"""
+    oils: list[dict[str, str]] = []
+    anoints: list[dict[str, str]] = []
+    runes: list[dict[str, str]] = []
+    crafts: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def _push(bucket: list[dict[str, str]], group: str, en: str, cn: str) -> None:
+        name_cn = (cn or "").strip()
+        name_en = (en or "").strip()
+        if not name_cn and not name_en:
+            return
+        key = (group, name_cn or name_en)
+        if key in seen:
+            return
+        seen.add(key)
+        bucket.append({"group": group, "name_cn": name_cn or name_en, "name_en": name_en or name_cn})
+
+    for b in base_items:
+        if not isinstance(b, dict):
+            continue
+        en = str(b.get("en") or "")
+        cn = str(b.get("zh_cn") or "")
+        cls = str(b.get("class") or "").strip()
+        en_low = en.lower()
+        if not en and not cn:
+            continue
+        if "liquid" in en_low and cls == "Stackable Currency":
+            _push(oils, "液化情感", en, cn)
+        elif cls == "Augment":
+            if "灵核" in cn or "soul core" in en_low:
+                _push(runes, "灵核", en, cn)
+            else:
+                _push(runes, "符文", en, cn)
+        elif cls == "Stackable Currency":
+            if "essence of" in en_low or "精华" in cn:
+                _push(crafts, "精华", en, cn)
+            elif "catalyst" in en_low or "催化剂" in cn:
+                _push(crafts, "催化剂", en, cn)
+    for p in passives:
+        if not isinstance(p, dict):
+            continue
+        if str(p.get("id") or "").startswith("DeliriumAnoint_"):
+            _push(anoints, "涂油核心天赋", str(p.get("en") or ""), str(p.get("zh_cn") or ""))
+    return {"oils": oils, "anoints": anoints, "runes": runes, "crafts": crafts}
+
+
+# =============================================================================
+# 4b. ItemClass -> POE2 Trade2 type_filters.filters.category.option 映射（覆盖全品类）
+# =============================================================================
+ITEM_CLASS_TO_TRADE_CATEGORY: dict[str, str] = {
+    # 武器
+    "Bows": "weapon.bow",
+    "Crossbows": "weapon.crossbow",
+    "Daggers": "weapon.dagger",
+    "Wands": "weapon.wand",
+    "One Hand Swords": "weapon.onesword",
+    "Thrusting One Hand Swords": "weapon.onesword",
+    "Two Hand Swords": "weapon.twosword",
+    "One Hand Axes": "weapon.oneaxe",
+    "Two Hand Axes": "weapon.twoaxe",
+    "One Hand Maces": "weapon.onemace",
+    "Two Hand Maces": "weapon.twomace",
+    "Quarterstaves": "weapon.warstaff",
+    "Staves": "weapon.staff",
+    "Sceptres": "weapon.sceptre",
+    "Spears": "weapon.spear",
+    "Flails": "weapon.flail",
+    # 护甲 / 副手
+    "Helmets": "armour.helmet",
+    "Body Armours": "armour.chest",
+    "Gloves": "armour.gloves",
+    "Boots": "armour.boots",
+    "Shields": "armour.shield",
+    "Bucklers": "armour.buckler",
+    "Foci": "armour.focus",
+    "Quivers": "armour.quiver",
+    # 饰品 / 珠宝
+    "Rings": "accessory.ring",
+    "Amulets": "accessory.amulet",
+    "Belts": "accessory.belt",
+    "Talismans": "weapon.talisman",
+    "Jewels": "jewel",
+    "Claws": "weapon.claw",
+    "Relics": "sanctum.relic",
+    # 药剂 / 咒符
+    "Life Flasks": "flask.life",
+    "Mana Flasks": "flask.mana",
+    "Charms": "flask.charm",
+    # 宝石
+    "Skill Gems": "gem.activegem",
+    "Support Gems": "gem.supportgem",
+    "Spirit Gems": "gem.spiritgem",
+    "Uncut Skill Gems": "gem.uncut",
+    "Uncut Spirit Gems": "gem.uncut",
+    # 引路石 / 石板 / 碎片 / 通货
+    "Waystones": "map.waystone",
+    "Precursor Tablets": "map.tablet",
+    "Tablets": "map.tablet",
+    "Tablet": "map.tablet",
+    "Map Fragments": "map.fragment",
+    "Stackable Currency": "currency",
+    "Omen": "currency.omen",
+    "Expedition Logbooks": "map.fragment",
+    "Augment": "currency.socketable",
+    "Socketable": "currency.socketable",
+    "Runes": "currency.rune",
+    "Gold": "currency",
+}
 
 
 # =============================================================================
@@ -1229,6 +1688,7 @@ def build_trilingual_dict_json_schema() -> dict[str, Any]:
             },
             "trade_stats_index": {"type": "object"},
             "pseudo_stats": {"type": "array"},
+            "cheat_sheet": {"type": "object"},
         },
     }
 

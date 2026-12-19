@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.0.0).
+    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.1.0).
 
 .DESCRIPTION
     1. Locates ISCC.exe (Inno Setup 6). If missing, prints manual installation steps and exits 2.
@@ -205,6 +205,7 @@ $RequiredFiles = @(
     'core\updater.py',
     'client\web\index.html',
     'client\web\overlay.html',
+    'client\web\whisper.html',
     'client\web\app.js',
     'client\web\styles.css',
     'client\app_icon.ico',
@@ -220,6 +221,8 @@ $RequiredFiles = @(
     'assets\filter\price_snapshot.json',
     'assets\filter\item_metadata_map.json',
     'assets\i18n\poe2_trilingual_dict.json',
+    'assets\rules\mod_weights.json',
+    'assets\rules\waystone_mod_rules.json',
     'patches\1.0.0c\_.index.bin',
     'patches\1.0.0c\Tiny.V0.1.bundle.bin',
     'patches\1.0.0c\patch_meta.json',

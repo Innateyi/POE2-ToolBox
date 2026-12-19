@@ -10,14 +10,43 @@ namespace Poe2AllInOne
 {
     internal sealed class HotkeyWindow : NativeWindow, IDisposable
     {
+        // P0-11：低级钩子回调绝不直接调用 WinForms/隐藏窗口 API，统一 PostMessage 回 UI 线程异步执行
+        public const int WM_APP_ESCAPE_SWALLOWED = 0x8001;
+        public const int WM_APP_MOUSE_DOWN = 0x8002;
+
         public event Action<int> HotkeyPressed;
         public event Action ShowMainRequested;
+        public event Action EscapeDispatch;
+        public event Action<int, int> MouseDownDispatch;
+
+        private readonly object _mouseLock = new object();
+        private int _pendingMouseX;
+        private int _pendingMouseY;
+        private bool _hasPendingMouse;
 
         public HotkeyWindow()
         {
             CreateParams cp = new CreateParams();
             cp.Caption = "POE2AllInOneHotkeySink";
             CreateHandle(cp);
+        }
+
+        public void PostEscapeAsync()
+        {
+            if (Handle == IntPtr.Zero) return;
+            try { NativeMethods.PostMessage(Handle, (uint)WM_APP_ESCAPE_SWALLOWED, IntPtr.Zero, IntPtr.Zero); } catch { }
+        }
+
+        public void PostMouseDownAsync(int x, int y)
+        {
+            if (Handle == IntPtr.Zero) return;
+            lock (_mouseLock)
+            {
+                _pendingMouseX = x;
+                _pendingMouseY = y;
+                _hasPendingMouse = true;
+            }
+            try { NativeMethods.PostMessage(Handle, (uint)WM_APP_MOUSE_DOWN, IntPtr.Zero, IntPtr.Zero); } catch { }
         }
 
         protected override void WndProc(ref Message m)
@@ -30,6 +59,23 @@ namespace Poe2AllInOne
             if ((uint)m.Msg == NativeMethods.WM_SHOW_MAIN_WINDOW)
             {
                 if (ShowMainRequested != null) ShowMainRequested();
+                return;
+            }
+            if (m.Msg == WM_APP_ESCAPE_SWALLOWED)
+            {
+                if (EscapeDispatch != null) { try { EscapeDispatch(); } catch { } }
+                return;
+            }
+            if (m.Msg == WM_APP_MOUSE_DOWN)
+            {
+                int x = 0;
+                int y = 0;
+                bool has = false;
+                lock (_mouseLock)
+                {
+                    if (_hasPendingMouse) { x = _pendingMouseX; y = _pendingMouseY; has = true; _hasPendingMouse = false; }
+                }
+                if (has && MouseDownDispatch != null) { try { MouseDownDispatch(x, y); } catch { } }
                 return;
             }
             base.WndProc(ref m);
@@ -52,8 +98,13 @@ namespace Poe2AllInOne
         private readonly Dictionary<string, string> _conflicts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly NativeMethods.WinEventDelegate _fgDelegate;
         private readonly NativeMethods.LowLevelMouseProc _mouseDelegate;
+        private readonly NativeMethods.LowLevelKeyboardProc _keyboardDelegate;
         private IntPtr _fgHook = IntPtr.Zero;
         private IntPtr _mouseHook = IntPtr.Zero;
+        private IntPtr _keyboardHook = IntPtr.Zero;
+        private readonly List<IntPtr> _overlayHandles = new List<IntPtr>();
+        private bool _escSwallowEnabled;
+        private bool _externalClickWatchEnabled;
         private bool _registered;
         private bool _poeForeground;
         private const int GlobalHotkeyId = 1;
@@ -63,6 +114,10 @@ namespace Poe2AllInOne
         public event Action<string> ActionTriggered;
         public event Action ShowMainWindowRequested;
         public event Action<Dictionary<string, string>> ConflictsChanged;
+        public event Action EscapeSwallowed;                 // 悬浮窗可见时按下 ESC：已吞键，调用方负责关闭悬浮窗
+        public event Action<int, int> GlobalMouseDown;       // 低级鼠标钩子捕获的全局左/右/中键按下（屏幕坐标，<60ms 外部点击检测）
+        /// <summary>P0-11：ESC 吞键门控（Program 注入）：仅 OverlayForm.Visible && !IsPinned && 未打开模态校准窗 && 前台为 POE2 或 OverlayForm 时返回 true。</summary>
+        public Func<bool> EscGate { get; set; }
 
         public HotkeyManager(AppSettings settings)
         {
@@ -73,8 +128,123 @@ namespace Poe2AllInOne
             {
                 if (ShowMainWindowRequested != null) ShowMainWindowRequested();
             };
+            // P0-11：钩子回调通过 PostMessage 异步投递到 UI 线程后再触发事件
+            _sink.EscapeDispatch += delegate()
+            {
+                if (EscapeSwallowed != null) { try { EscapeSwallowed(); } catch { } }
+            };
+            _sink.MouseDownDispatch += delegate(int gx, int gy)
+            {
+                if (GlobalMouseDown != null) { try { GlobalMouseDown(gx, gy); } catch { } }
+            };
             _fgDelegate = new NativeMethods.WinEventDelegate(OnForegroundChanged);
             _mouseDelegate = new NativeMethods.LowLevelMouseProc(OnLowLevelMouse);
+            _keyboardDelegate = new NativeMethods.LowLevelKeyboardProc(OnLowLevelKeyboard);
+        }
+
+        /// <summary>把悬浮窗/密语窗/主窗体等属于本进程的窗口句柄纳入「游戏活动上下文」。</summary>
+        public void SetOverlayHandles(IEnumerable<IntPtr> handles)
+        {
+            _overlayHandles.Clear();
+            if (handles != null)
+            {
+                foreach (IntPtr h in handles)
+                {
+                    if (h != IntPtr.Zero) _overlayHandles.Add(h);
+                }
+            }
+        }
+
+        public void AddOverlayHandle(IntPtr handle)
+        {
+            if (handle == IntPtr.Zero) return;
+            if (!_overlayHandles.Contains(handle)) _overlayHandles.Add(handle);
+        }
+
+        public void RemoveOverlayHandle(IntPtr handle)
+        {
+            _overlayHandles.Remove(handle);
+        }
+
+        /// <summary>悬浮窗可见时开启 ESC 吞键钩子；隐藏时立即卸载，避免全局副作用。</summary>
+        public void SetEscSwallowEnabled(bool enabled)
+        {
+            _escSwallowEnabled = enabled;
+            if (enabled)
+            {
+                if (_keyboardHook == IntPtr.Zero)
+                {
+                    try
+                    {
+                        using (Process cur = Process.GetCurrentProcess())
+                        using (ProcessModule mod = cur.MainModule)
+                        {
+                            _keyboardHook = NativeMethods.SetWindowsHookExKb(
+                                NativeMethods.WH_KEYBOARD_LL,
+                                _keyboardDelegate,
+                                NativeMethods.GetModuleHandle(mod.ModuleName),
+                                0);
+                        }
+                    }
+                    catch
+                    {
+                        _keyboardHook = IntPtr.Zero;
+                    }
+                }
+            }
+            else if (_keyboardHook != IntPtr.Zero)
+            {
+                try { NativeMethods.UnhookWindowsHookEx(_keyboardHook); } catch { }
+                _keyboardHook = IntPtr.Zero;
+            }
+        }
+
+        public bool EscSwallowEnabled
+        {
+            get { return _escSwallowEnabled; }
+        }
+
+        /// <summary>外部点击检测（低级鼠标钩子，响应时间 <60ms）。</summary>
+        public bool ExternalClickWatchEnabled
+        {
+            get { return _externalClickWatchEnabled; }
+            set
+            {
+                if (_externalClickWatchEnabled == value) return;
+                _externalClickWatchEnabled = value;
+                UpdateMouseWheelHook();
+            }
+        }
+
+        /// <summary>判断某窗口（或其根祖先）是否为已登记的悬浮窗句柄。</summary>
+        public bool IsOverlayContextHandle(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return false;
+            if (_overlayHandles.Contains(hwnd)) return true;
+            try
+            {
+                IntPtr root = NativeMethods.GetAncestor(hwnd, NativeMethods.GA_ROOT);
+                if (root != IntPtr.Zero && _overlayHandles.Contains(root)) return true;
+            }
+            catch
+            {
+            }
+            return false;
+        }
+
+        private bool IsOwnProcessWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return false;
+            try
+            {
+                uint pid;
+                NativeMethods.GetWindowThreadProcessId(hwnd, out pid);
+                return pid == (uint)Process.GetCurrentProcess().Id;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public Dictionary<string, string> CurrentConflicts
@@ -196,11 +366,24 @@ namespace Poe2AllInOne
             EvaluateForegroundNow();
         }
 
-        private void EvaluateForegroundNow()
+        public void EvaluateForegroundNow()
         {
             IntPtr hwnd;
             string proc;
             bool isPoe = NativeMethods.IsPoe2Foreground(out hwnd, out proc);
+            if (!isPoe)
+            {
+                // 悬浮窗/密语窗（及其 WebView2 子窗口）属于「游戏活动上下文」：
+                // 在悬浮窗里勾选词缀、改 Min/Max 时不再误判离开游戏而注销全部热键。
+                IntPtr fg = IntPtr.Zero;
+                try { fg = NativeMethods.GetForegroundWindow(); } catch { fg = IntPtr.Zero; }
+                // P0-18：仅放行真正属于游戏上下文的 OverlayForm / WhisperOverlayForm（含 WebView2 子窗口）；
+                // 移除对 MainForm / LoginForm 等任意本进程窗口的误放行。
+                if (fg != IntPtr.Zero && IsOverlayContextHandle(fg))
+                {
+                    isPoe = true;
+                }
+            }
             _poeForeground = isPoe;
             if (isPoe)
             {
@@ -270,7 +453,8 @@ namespace Poe2AllInOne
 
         private void UpdateMouseWheelHook()
         {
-            if (_settings.StashWheelEnabled && _mouseHook == IntPtr.Zero)
+            bool needMouseHook = _settings.StashWheelEnabled || _externalClickWatchEnabled;
+            if (needMouseHook && _mouseHook == IntPtr.Zero)
             {
                 using (Process cur = Process.GetCurrentProcess())
                 using (ProcessModule mod = cur.MainModule)
@@ -282,15 +466,62 @@ namespace Poe2AllInOne
                         0);
                 }
             }
-            else if (!_settings.StashWheelEnabled && _mouseHook != IntPtr.Zero)
+            else if (!needMouseHook && _mouseHook != IntPtr.Zero)
             {
                 NativeMethods.UnhookWindowsHookEx(_mouseHook);
                 _mouseHook = IntPtr.Zero;
             }
         }
 
+        private IntPtr OnLowLevelKeyboard(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0 && _escSwallowEnabled)
+            {
+                int msg = wParam.ToInt32();
+                if (msg == NativeMethods.WM_KEYDOWN || msg == NativeMethods.WM_SYSKEYDOWN)
+                {
+                    NativeMethods.KBDLLHOOKSTRUCT kb = (NativeMethods.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(NativeMethods.KBDLLHOOKSTRUCT));
+                    if (kb.vkCode == NativeMethods.VK_ESCAPE)
+                    {
+                        // P0-11：仅当查价悬浮窗可见、未置顶、未打开模态校准窗且前台是 POE2 / OverlayForm 时才吞 ESC
+                        bool allow = true;
+                        try
+                        {
+                            Func<bool> gate = EscGate;
+                            if (gate != null) allow = gate();
+                        }
+                        catch { allow = false; }
+                        if (!allow) return NativeMethods.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+                        // 绝不在 LL 钩子回调内同步 Hide()/SetWindowPos/Unhook：异步投递回 UI 线程
+                        _sink.PostEscapeAsync();
+                        return new IntPtr(1);
+                    }
+                }
+            }
+            return NativeMethods.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+        }
+
         private IntPtr OnLowLevelMouse(int nCode, IntPtr wParam, IntPtr lParam)
         {
+            if (nCode >= 0)
+            {
+                int msg = wParam.ToInt32();
+                if (msg == NativeMethods.WM_LBUTTONDOWN || msg == NativeMethods.WM_RBUTTONDOWN || msg == NativeMethods.WM_MBUTTONDOWN)
+                {
+                    // P1-13：仅当外部点击监视开启（查价悬浮窗可见）时才 PostMessage；密语条可见时不因全屏鼠标钩子产生无效消息
+                    if (_externalClickWatchEnabled)
+                    {
+                        try
+                        {
+                            NativeMethods.MSLLHOOKSTRUCT click = (NativeMethods.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(NativeMethods.MSLLHOOKSTRUCT));
+                            _sink.PostMouseDownAsync(click.pt.X, click.pt.Y);
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+            }
             if (nCode >= 0 && wParam.ToInt32() == NativeMethods.WM_MOUSEWHEEL && _poeForeground && _settings.StashWheelEnabled)
             {
                 bool ctrlDown = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) & 0x8000) != 0;
@@ -546,20 +777,20 @@ namespace Poe2AllInOne
             {
                 if (NativeMethods.FocusPoe2Window())
                 {
-                    await Task.Delay(45);
+                    await Task.Delay(20);
                 }
             }
             NativeMethods.ReleaseAltKeyIfHeld();
-            await Task.Delay(35);
+            await Task.Delay(AltReleaseDelayMs);
             // Primary: Ctrl+Alt+C (advanced mod descriptions)
             NativeMethods.SendKeyChord(true, true, NativeMethods.VK_C);
 
-            string captured = await PollClipboardChangedAsync(uiInvoker, sentinel, 220);
+            string captured = await PollClipboardChangedAsync(uiInvoker, sentinel, AdvancedClipboardTimeoutMs);
             if (string.IsNullOrEmpty(captured))
             {
                 // Single fallback: Ctrl+C
                 NativeMethods.SendKeyChord(true, false, NativeMethods.VK_C);
-                captured = await PollClipboardChangedAsync(uiInvoker, sentinel, 220);
+                captured = await PollClipboardChangedAsync(uiInvoker, sentinel, FallbackClipboardTimeoutMs);
             }
 
             // Restore the user's prior clipboard payload (text OR image/files) cleanly
@@ -571,13 +802,19 @@ namespace Poe2AllInOne
             return captured ?? "";
         }
 
-        private static async Task<string> PollClipboardChangedAsync(Control uiInvoker, string sentinel, int maxMs)
+        // 秒弹性能关键时序常量（模块 1.4）
+        public const int AltReleaseDelayMs = 15;
+        public const int ClipboardPollIntervalMs = 10;
+        public const int AdvancedClipboardTimeoutMs = 120;
+        public const int FallbackClipboardTimeoutMs = 120;
+
+        public static async Task<string> PollClipboardChangedAsync(Control uiInvoker, string sentinel, int maxMs)
         {
             int waited = 0;
             while (waited < maxMs)
             {
-                await Task.Delay(30);
-                waited += 30;
+                await Task.Delay(ClipboardPollIntervalMs);
+                waited += ClipboardPollIntervalMs;
                 string cur = "";
                 SafeUiInvoke(uiInvoker, delegate()
                 {
@@ -597,13 +834,16 @@ namespace Poe2AllInOne
         public static async Task SendSingleChatCommandAsync(Control uiInvoker, string command)
         {
             if (string.IsNullOrWhiteSpace(command)) return;
+            // P0-18：强制剔除 CR/LF，杜绝聊天注入 / 单键多指令
+            string clean = command.Replace("\r", "").Replace("\n", "").Trim();
+            if (clean.Length == 0) return;
             ClipboardBackup backup = new ClipboardBackup();
             if (!SafeUiInvoke(uiInvoker, delegate()
             {
                 backup = ClipboardBackup.Capture();
                 try
                 {
-                    Clipboard.SetText(command.Trim());
+                    Clipboard.SetText(clean);
                 }
                 catch { }
             })) return;
@@ -612,9 +852,23 @@ namespace Poe2AllInOne
             string poeProc;
             if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
             {
-                if (NativeMethods.FocusPoe2Window())
+                if (!NativeMethods.FocusPoe2Window())
                 {
-                    await Task.Delay(45);
+                    // P0-18：切回 POE2 失败必须立即中止，绝不向其他程序盲发回车/粘贴/指令
+                    SafeUiInvoke(uiInvoker, delegate()
+                    {
+                        try { backup.Restore(); } catch { }
+                    });
+                    return;
+                }
+                await Task.Delay(45);
+                if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
+                {
+                    SafeUiInvoke(uiInvoker, delegate()
+                    {
+                        try { backup.Restore(); } catch { }
+                    });
+                    return;
                 }
             }
             NativeMethods.ReleaseAltKeyIfHeld();
@@ -647,6 +901,11 @@ namespace Poe2AllInOne
             {
                 NativeMethods.UnhookWindowsHookEx(_mouseHook);
                 _mouseHook = IntPtr.Zero;
+            }
+            if (_keyboardHook != IntPtr.Zero)
+            {
+                NativeMethods.UnhookWindowsHookEx(_keyboardHook);
+                _keyboardHook = IntPtr.Zero;
             }
             if (_sink != null) _sink.Dispose();
         }

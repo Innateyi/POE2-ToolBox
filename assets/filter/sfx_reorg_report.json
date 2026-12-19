@@ -1,0 +1,358 @@
+{
+  "generated_at": "2026-12-20T02:15:50",
+  "summary": {
+    "replaced": 42,
+    "would_replace": 0,
+    "skipped_not_mambopure": 0,
+    "missing_entry": 0,
+    "missing_source": 0,
+    "missing_dest": 0,
+    "total_entries": 151,
+    "source_counts_after": {
+      "曼波唱歌": 54,
+      "剑心音效": 81,
+      "文子": 14,
+      "剑心高清重制": 2
+    },
+    "retired_sha256_count": 244,
+    "next_step": "python scripts/normalize_sfx_loudness.py"
+  },
+  "files": [
+    {
+      "file": "传奇装备.mp3",
+      "status": "replaced",
+      "new_source_pack": "文子",
+      "old_sha256": "18a643608910c0c1ef5ff5bd5b8dc19b8827c8d8a984e0290f46bda182165744",
+      "raw_sha256": "04fe9f6a0a93576cacf190228bf653033b4325e080af0f6a5b46dc04c781a703",
+      "size_bytes": 41421
+    },
+    {
+      "file": "高物等底材.mp3",
+      "status": "replaced",
+      "new_source_pack": "文子",
+      "old_sha256": "040383a28f0513d3893df627c8ee2ea251a298fd9b67bffc97ed20e4d428b638",
+      "raw_sha256": "9725626d1896479bda9d6ea4765c7fb47ee55d10e2cee5479585083916ec3dd8",
+      "size_bytes": 41838
+    },
+    {
+      "file": "高级崇高石.mp3",
+      "status": "replaced",
+      "new_source_pack": "文子",
+      "old_sha256": "a999c23bb8d905531bf38793b797831cc7d40a3997a0a5ea9f21b59dfb457795",
+      "raw_sha256": "c1e7c27ba9a8efc3f891bff3560213fab9962590cc0acad001cd1a91332c6da5",
+      "size_bytes": 40585
+    },
+    {
+      "file": "高级混沌石.mp3",
+      "status": "replaced",
+      "new_source_pack": "文子",
+      "old_sha256": "6a94703c03bcc96510b70f191796222babb4cae4101e5b3ae3d2a1070b977b03",
+      "raw_sha256": "657de6e016f3e745bda5f2ec2005a442a0a8da096cae57e0f707813430fbdff3",
+      "size_bytes": 41003
+    },
+    {
+      "file": "传奇先驱石板.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "c955efb92a22f3edb2e5c72fc7ffca455605d5a067952584d7de9a85834eba14",
+      "raw_sha256": "740b49cb1a049481b97faf77f9f2c7d31ba7069b9e2192bcb00462467d824c79",
+      "size_bytes": 24040
+    },
+    {
+      "file": "传奇维金.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "f4f36ea28c637325cf1f752cd1dd5bbaba56499d5d799520f85ef90c5d58b265",
+      "raw_sha256": "7a6367eb45f845fe4ce62ad7d495a34f386bf9702055ca82f490e4657ff83f29",
+      "size_bytes": 17353
+    },
+    {
+      "file": "先驱石板.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "907e90d8aa3028a0cf804880d0c03fd4a1e9b7f211ddc860d4bef72c70b02dc9",
+      "raw_sha256": "9d21dbd87d23138b257e90dda5b8d83a68b5b963b098f216012364a05e4007ab",
+      "size_bytes": 18189
+    },
+    {
+      "file": "卓越维金.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "a932d999b7e1e907fc588f39beea46134215df55a50c2cd0a13085e31a590fcc",
+      "raw_sha256": "c8f63bb7e51040e304d069ce29aab566b82db2ca5f183aa2347508cc99a4af43",
+      "size_bytes": 16099
+    },
+    {
+      "file": "失落珠宝.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "084f1dd4b575cdfb0b91b3f3ff356cc0c86614974c28d1e1d649b79dc20cf204",
+      "raw_sha256": "2e1ab1bd5ade5494ae281ef26ddd39a4327184f05f71a61fda0e3467a1ad3656",
+      "size_bytes": 18189
+    },
+    {
+      "file": "孕育赠礼.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "72e13ff6ca639ef4fcc4607c96a17d7612c1a87494a12a02d8739946a4b044db",
+      "raw_sha256": "353c635c4c2a7bd0887e48df0549427a822f584fdc153fdb1b877b4e63af322e",
+      "size_bytes": 16099
+    },
+    {
+      "file": "完美增幅石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "9689995d43b4a6432cb45e51f66203eb72c3ac915b251d533bbb99d2ed23f5e2",
+      "raw_sha256": "28de2ce0eddf2765edff015adc70ddc45f718dc24a5853673cac776aec5270a2",
+      "size_bytes": 20697
+    },
+    {
+      "file": "完美富豪石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "123090b44f6cf29dbaf8a1fe6d219ee6afe241a29f6948b21d6f96014fd97947",
+      "raw_sha256": "857340d9cd6ba7efa10c1f7b096144def08f1cf2f57030b36452365ae59c7f7d",
+      "size_bytes": 22369
+    },
+    {
+      "file": "完美蜕变石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "c7b940c0c6d012afd98d39aca131c64143e40f9df85183f43c6c6ba725e6a7de",
+      "raw_sha256": "ce58208caad665dc0833026706770243d772ec27bf64cb6a32c5281074d85162",
+      "size_bytes": 21115
+    },
+    {
+      "file": "巨灵币.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "06ccfc22f852e6d0c7d427cd6695f85f6d3f96717aa07153cfb9b96d27030d5e",
+      "raw_sha256": "db37e5b4553fe2dcfafe894084b556ae0961f582357a95ed8866c40adaf3cea2",
+      "size_bytes": 12756
+    },
+    {
+      "file": "建筑师宝珠.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "469988e4ce5cbe5eba02fe71628a7bc71353f8d202f296262df617f3507ca9e5",
+      "raw_sha256": "2568ae1be678af4e2e56d3db1f770b1dc5982c374b642ee56cced65c1fc50e02",
+      "size_bytes": 18189
+    },
+    {
+      "file": "引路石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "9ea9d8fddddf4cb679b09e6eb6db1daa971de3d5cb239470791751b9d57c2501",
+      "raw_sha256": "b7b677976de878fb0f0d447a939a20f6f97932bafe8a7ea3f18bda8883c26473",
+      "size_bytes": 16099
+    },
+    {
+      "file": "机会石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "68631386297e09fd7874049dbab9b9e9c89087810e2a1d1261fe6123258b6373",
+      "raw_sha256": "650dc023246e26673fb828f87126c8afcedb0b747dc4dca2fd6709a6fac2ebf8",
+      "size_bytes": 14427
+    },
+    {
+      "file": "核心失稳装置.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "d16376f3f60e37e0ecefd6abda2674f9106d5ea5c6d7eb1e9778dca16b2aceb1",
+      "raw_sha256": "9ed0759b68c0d302785e177cfde0fb4069029e4f5d5428587a7b57e8dc0f7871",
+      "size_bytes": 24040
+    },
+    {
+      "file": "梦魇拟像.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "9400e6a0821cb091d42e356edecc93abecb7c24dd53cf6b8c3a5d3d7e1edc93d",
+      "raw_sha256": "b74e23677d4b6b72a3a14f705a3a2c74beb21b2c2ba7b46c8be16447ab8c3ae2",
+      "size_bytes": 16517
+    },
+    {
+      "file": "混沌石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "a62010dc8caadbb80277c8bfc9f5dd27b777103189067edc8109429ebdec2317",
+      "raw_sha256": "ad1cba4f6fa1f26bb65b7d303d492f54eee336d7393cdec788a43d9e3e7422e5",
+      "size_bytes": 16517
+    },
+    {
+      "file": "灵魂硬币.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "91884e3a5b67f54dcd228fdb8a38238e8361a1b3aa9bf54383ad8f883c48039b",
+      "raw_sha256": "a6705407119b117dfc195261623521e1e4f6705271a87f2fd8fc1b68341f61bd",
+      "size_bytes": 17353
+    },
+    {
+      "file": "献祭宝珠.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "5c80ed9981410b03f2a6c50849ae72774d09112546b10030836bc6395218e5b3",
+      "raw_sha256": "48afe687ed7c762d8416b9aff42900ea781e76f6f275b74add1ed49465401d47",
+      "size_bytes": 17353
+    },
+    {
+      "file": "瓦尔传奇.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "4d444fc77054030e4cb5b0abc1ae3de0fa6e305884f03f489e37a6863100f1f2",
+      "raw_sha256": "2e79d254b9c71b637e12bfa8e8af3797820aac9477a391a63d9742d1225b9c92",
+      "size_bytes": 19443
+    },
+    {
+      "file": "瓦尔注能装置.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "b76b076bd822b964724cd21bef733607144a3cd216fe486461f5d35186415d17",
+      "raw_sha256": "7f786f00d300de4f3bec12fe277a72cfeb927f455c39e826d37ebfebeab41e38",
+      "size_bytes": 22787
+    },
+    {
+      "file": "神圣之花.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "d4a4623d01813bf957644389fc48284b0363c6c72cc8d289b505a2e19faac23e",
+      "raw_sha256": "9c9524d8f1521ca218a4aa9c73f3be2da9c32869db4139cdf377248b8370c79c",
+      "size_bytes": 19443
+    },
+    {
+      "file": "结晶腐化.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "de6b070a50be9366f693ed03e286bdaf1c7cc9c97e6a5bcda61583bda2cb9a3c",
+      "raw_sha256": "73608a949fd6f391e4d0fa274a13e4d32f724ff0406f33937d88b435928652b0",
+      "size_bytes": 17353
+    },
+    {
+      "file": "萃取石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "d0fb4ef5a140f31d27149f62ef36461079c31f8429e602b50783d98af48dedab",
+      "raw_sha256": "4e860c30de6827ebae1a1ca306327d25c54bd2f7d5bc6016631e6b93c696165e",
+      "size_bytes": 16099
+    },
+    {
+      "file": "裂隙首饰.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "ed5c74021dcded60728f25d4eb85239060d0ff6099fec6af19cf1bc165d87084",
+      "raw_sha256": "60bfebfff272197af41bbbf78f966c54474db3d2eead979821fbe4549c479c05",
+      "size_bytes": 16099
+    },
+    {
+      "file": "贪婪战书.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "8f3e2286ab26522fd79d95dee510c7c0cd4e1e9349519c7f2535bdfd2d9c9eb7",
+      "raw_sha256": "31564fc1473f1ea5528057d2cdebeb677073ec091b17f20f53546fe4aad048e9",
+      "size_bytes": 17353
+    },
+    {
+      "file": "赛季通货.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "470c3412ac385fd99f77975b3aa3a1db8830d9dc820091e6ce2c12381bc0de4a",
+      "raw_sha256": "73433a422baf5140e12dc272ae2f40e2527d94c010f72aee943882f674f6e965",
+      "size_bytes": 18189
+    },
+    {
+      "file": "远古注能装置.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "e265beec1b56f301d3b97cd27ff263ff94328bcde2c1b0c25905f77f71c78987",
+      "raw_sha256": "60531e426c7ca3c9923d774d4a9c55845cd6f2a5f68c05851a5de9561cd54b65",
+      "size_bytes": 22369
+    },
+    {
+      "file": "迷雾项链.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "99bd9f9abdd896602cc37fe6ead6b8e14b9204369803e0911cd3e11c0c0e7b95",
+      "raw_sha256": "23175df08f643fbb8bee623ed36c907e922f9c393a0c8980940f260f439a972d",
+      "size_bytes": 15263
+    },
+    {
+      "file": "镜湖首饰.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "5c539f23ca19fdd15d819515f8091c5cf891b01a5bc0db475c7ef6b02f0397c8",
+      "raw_sha256": "673c0da0fab65a74449373f9c31b10b0b5af87ec487c37f1c5d5749a18e3c37d",
+      "size_bytes": 18189
+    },
+    {
+      "file": "高级催化剂.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "92fe1c8c41dd1365a2a4dbe59a32262886c131e64c7eff6aec372ca0b80bbce5",
+      "raw_sha256": "6576ae3b9e0a882e4469107c263884aff650168b6561fbe9e3634d0105196adf",
+      "size_bytes": 19443
+    },
+    {
+      "file": "高级液化情感.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "f1fce1000753f690eb1acc0224e8ff95202ca8e93b6ef2e2303dcda37be5d3ed",
+      "raw_sha256": "b496e2a14cf0e971d94a17bd638816581d4ccdebaba74b3ca65e5dc1e9a56ea6",
+      "size_bytes": 22787
+    },
+    {
+      "file": "高级灵核.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "4c47d623c6aafa8afe5a2aa44a482a1712158348b232bd57b354de761b43d714",
+      "raw_sha256": "ba2fa08c16cd8661b301e3e23ad6065d35e5fa5d141fe750c50292f30465c638",
+      "size_bytes": 18189
+    },
+    {
+      "file": "高级符文.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "797629382f427bcd389e874f93e85331521d7e78b68b7fa6327b9504683afb52",
+      "raw_sha256": "f1f70082df102eacbb9921390c8cdbd454d3b4cafaf671976e7ef81f1096912a",
+      "size_bytes": 17353
+    },
+    {
+      "file": "高级精华.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "3227a07100d1794f795ec0832b14aaedb1cf190a191598f021508a75392a0387",
+      "raw_sha256": "87b0d20d1c62ac6b37079be4909cd5197ec6cf4fa308612bae5de3534df78d7a",
+      "size_bytes": 18189
+    },
+    {
+      "file": "高级血脉宝石.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "8e6839262a5b944381408e298597bf70b2e6b1a91ff04ca88dfe680625a06370",
+      "raw_sha256": "d456e2771d083bbb2044e1c9d41d53d39a7f6ae4cffd98e67dd49827b369f5ba",
+      "size_bytes": 23622
+    },
+    {
+      "file": "高级雕像.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "e25c36326d2d19813f85f5ac1a3336426c45323abfd572e184ac24106d5159af",
+      "raw_sha256": "1e3be435fefffc80807c8ba28f0b4a36a746a1fa4261437b83f1534070de3521",
+      "size_bytes": 16099
+    },
+    {
+      "file": "高级预兆.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "eb47af6000ce1468803efd40362f7c0e9168f17573903cb3c3fdef3a1d90fcab",
+      "raw_sha256": "54214b4967d00a7613a5928cbd253e19269045856becb3793dfe604445a71079",
+      "size_bytes": 16517
+    },
+    {
+      "file": "高级骨骸.mp3",
+      "status": "replaced",
+      "new_source_pack": "剑心音效",
+      "old_sha256": "2c962cf988d968c543c7682ffc41542d2405f821b939b91260f179ccae4096de",
+      "raw_sha256": "164be07dd3e84acbd0e7a9ef647abaf2f806ed63f1d5151e3ec7397609c3bfe1",
+      "size_bytes": 16099
+    }
+  ]
+}

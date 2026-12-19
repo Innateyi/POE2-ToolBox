@@ -182,7 +182,7 @@ def run_audit(
     bi_sig = bi_price_state.get("signature") if bi_price_state else None
     ver = config.detect_game_version(game_dir, baseitems_sig=bi_sig, baseitems_check_error=bi_err)
 
-    # 2. 核心表结构变化 & 6 张重点表英文漏译扫描
+    # 2. 核心表结构变化 & 7 张重点表英文漏译扫描
     focus_untranslated_tables = {
         "activeskills.datc64",
         "worldareas.datc64",
@@ -190,6 +190,7 @@ def run_audit(
         "keywordpopups.datc64",
         "passiveskills.datc64",
         "mappins.datc64",
+        "affinities.datc64",
     }
     table_reports: dict[str, Any] = {}
     schema_changed_tables: list[str] = []
@@ -305,7 +306,7 @@ def run_audit(
     if schema_changed_tables:
         reasons.append(f"有 {len(schema_changed_tables)} 张核心表结构（行数/行宽）发生变化：{', '.join(schema_changed_tables[:6])}")
     if total_focus_untranslated > 30:
-        reasons.append(f"6 张核心展示表检出 {total_focus_untranslated} 条疑似纯英文未汉化词条")
+        reasons.append(f"7 张核心展示表检出 {total_focus_untranslated} 条疑似纯英文未汉化词条")
     if total_csd_missing_tc > 0:
         reasons.append(f"跟踪 .csd 中仍有 {total_csd_missing_tc} 个技能描述块缺失 Traditional Chinese（其中 {total_csd_missing_but_has_sc} 个自带官方简体可直补）")
     if sanctum_status.get("needs_fix"):

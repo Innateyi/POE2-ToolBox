@@ -8,7 +8,7 @@ POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v3.0)
      合法 RGB(A)、合法 MinimapIcon / PlayEffect 配色与图形。
   3. 本地简体中文语音规范：禁止严格 `CustomAlertSound`、禁止 `PlayAlertSound` 与
      `CustomAlertSoundOptional` 叠加双响、全块强制 `DisableDropSound`、
-     校验 `AA音效/<中文>.mp3` 存在且非空、音量在 1..240 校准区间，并统计 5 档总音频覆盖率。
+     校验 `AA音效/<中文>.mp3` 存在且非空、音量在 1..300 校准区间，并统计 5 档总音频覆盖率。
   4. 1.0.0c/1.0.1a 官方词条校验：所有 `BaseType ==` 词条均存在于 `item_metadata_map.json`，
      且杜绝合金 (`Alloy`) 误归入 `Augment`、瓦尔虹吸者误归入 `Stackable Currency`。
   5. 实色价值阶梯与分档 `[价格]` 可读性审计：
@@ -322,11 +322,13 @@ def validate_all_filters(
     valid_en = set(meta_map.values())
     sfx_folder = str(cfg.get("sfx_folder") or "AA音效")
 
-    # V3: 解析生效配色方案（palettes.vivid 鲜艳高亮 v4.0 默认 / palettes.velvet 经典丝绒）
+    # 解析生效配色方案（palettes.neversink 经典优化版 默认 / palettes.vivid 鲜艳高亮 v4.0 / palettes.velvet 经典丝绒）
     palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
-    pal_name = str(palette or cfg.get("default_palette") or "vivid").strip().lower()
+    pal_name = str(palette or cfg.get("default_palette") or "neversink").strip().lower()
     active_palette = (palettes.get(pal_name) if palettes else None) or cfg.get("palette") or {}
     is_vivid = (not palettes) or (pal_name == "vivid")
+    # 强边框分离方案：vivid 与 neversink 的 78 组样式边框与底色欧氏色距均须 >= 48
+    need_border_sep = (not palettes) or (pal_name in ("vivid", "neversink"))
 
     # Map background RGB -> declared price_tier from filter_config.json palette
     bg_to_price_tier: dict[tuple[int, int, int], str] = {}
@@ -369,22 +371,23 @@ def validate_all_filters(
                     errors.append(f"filter_config.json: palette '{pname}.{sk}' missing text/bg RGB")
                     continue
                 tcr = wcag_contrast((tnum[0], tnum[1], tnum[2]), (bnum[0], bnum[1], bnum[2]))
-                min_cr = 4.2 if pname == "vivid" else 4.0
+                min_cr = 4.0 if pname == "velvet" else 4.2
                 if tcr < min_cr:
                     errors.append(f"filter_config.json: palette '{pname}.{sk}' text/bg contrast {tcr:.2f} < {min_cr}")
-                if pname == "vivid" and dnum and len(dnum) >= 3:
+                if pname in ("vivid", "neversink") and dnum and len(dnum) >= 3:
                     bd = (dnum[0], dnum[1], dnum[2])
                     bg = (bnum[0], bnum[1], bnum[2])
                     dval = rgb_distance(bd, bg)
                     if bd == bg or dval < 48:
                         errors.append(
-                            f"filter_config.json: palette 'vivid.{sk}' flat border (border==bg or separation {dval:.0f} < 48): border={bd} bg={bg}"
+                            f"filter_config.json: palette '{pname}.{sk}' flat border (border==bg or separation {dval:.0f} < 48): border={bd} bg={bg}"
                         )
     if palettes and pal_name not in palettes:
-        pal_name = str(cfg.get("default_palette") or "vivid")
+        pal_name = str(cfg.get("default_palette") or "neversink")
 
     # 0. Four-source 151-SFX manifest & disk hygiene checks
-    valid_source_packs = {"文子", "剑心高清重制", "曼波唱歌", "曼波纯声", "剑心音效"}
+    # P1-15：只有四源（文子 14 / 剑心高清重制 2 / 曼波唱歌 54 / 剑心音效 81 = 151 条），"曼波纯声" 0 条已废弃，不再合法
+    valid_source_packs = {"文子", "剑心高清重制", "曼波唱歌", "剑心音效"}
     if manifest_entries:
         for sfx_name, meta in manifest_entries.items():
             sp = str((meta or {}).get("source_pack") or "")
@@ -496,8 +499,8 @@ def validate_all_filters(
                             or not sp.lower().endswith(".mp3")
                         ):
                             errors.append(f"{fpath.name}:{b.line_no} Invalid sound path (expected '{sfx_folder}/<name>.mp3'): {sp}")
-                        if not (1 <= vol <= 240):
-                            errors.append(f"{fpath.name}:{b.line_no} Uncalibrated sound volume (expected 1..240): {vol} ({sp})")
+                        if not (1 <= vol <= 300):
+                            errors.append(f"{fpath.name}:{b.line_no} Uncalibrated sound volume (expected 1..300): {vol} ({sp})")
                         disk_path = sfx_base / sp
                         if not disk_path.is_file() or disk_path.stat().st_size == 0:
                             errors.append(f"{fpath.name}:{b.line_no} Missing/empty audio file on disk: {disk_path}")
@@ -538,8 +541,8 @@ def validate_all_filters(
                             f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
                             f"txt={txt_rgb}, bg={bg_rgba[:3]}"
                         )
-                # V3 vivid: 边框必须与背景分离（告别 border==bg 闷平样式）
-                if is_vivid and bg_rgba is not None and border_rgb is not None:
+                # vivid / neversink: 边框必须与背景分离（告别 border==bg 闷平样式）
+                if need_border_sep and bg_rgba is not None and border_rgb is not None:
                     bd_sep = rgb_distance(border_rgb, bg_rgba[:3])
                     if border_rgb == bg_rgba[:3] or bd_sep < 48:
                         errors.append(
@@ -936,7 +939,12 @@ def validate_all_filters(
 
     if not quiet:
         print("=== Validation Summary ===")
-        print(f"  Palette           : {pal_name} ({'vivid 鲜艳高亮 v4.0' if is_vivid else 'velvet 经典丝绒'})")
+        _pal_labels = {
+            "neversink": "neversink 经典优化版（默认）",
+            "vivid": "vivid 鲜艳高亮 v4.0",
+            "velvet": "velvet 经典丝绒",
+        }
+        print(f"  Palette           : {pal_name} ({_pal_labels.get(pal_name, pal_name)})")
         print(f"  Filters validated : {len(parsed_tiers)}/{len(cfg['tiers'])}")
         print(f"  Simulated checks  : {sim_passed}/{sim_total} passed")
         print(f"  Audio coverage    : {len(used_sfx)}/{len(manifest_sfx)} active across 5 tiers")
@@ -966,7 +974,7 @@ def main() -> int:
     parser.add_argument("--filter-dir", type=Path, default=DEFAULT_FILTER_DIR)
     parser.add_argument("--assets-dir", type=Path, default=DEFAULT_ASSETS_DIR)
     parser.add_argument("--sfx-root", type=Path, default=None)
-    parser.add_argument("--palette", type=str, default=None, choices=["vivid", "velvet"], help="按指定配色方案审计（默认读取 filter_config.json 的 default_palette，即 vivid）")
+    parser.add_argument("--palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="按指定配色方案审计（默认读取 filter_config.json 的 default_palette，即 neversink）")
     args = parser.parse_args()
     res = validate_all_filters(
         filter_dir=args.filter_dir,

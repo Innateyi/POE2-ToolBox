@@ -1,10 +1,68 @@
 """Shared POE2 E/C/D display policy and paired tablet sample medians."""
 from decimal import Decimal
 from fractions import Fraction
+import json
 import math
+import os
+from pathlib import Path
 
 UNITS = {'exalted': 'E', 'chaos': 'C', 'divine': 'D'}
+# [POE2-CN-PRICE-UNIT-STYLE] 简中物价后缀（默认 "cn"）与旧简写（"abbr"）双风格
+UNITS_CN = {'exalted': '崇高', 'chaos': '混沌', 'divine': '神圣'}
+UNIT_STYLE_CN = 'cn'
+UNIT_STYLE_ABBR = 'abbr'
+UNIT_STYLES = (UNIT_STYLE_CN, UNIT_STYLE_ABBR)
+DEFAULT_UNIT_STYLE = UNIT_STYLE_CN
+_UNIT_STYLE = DEFAULT_UNIT_STYLE
 NOISE = Decimal('1e-9')
+
+
+def normalize_unit_style(style):
+    s = str(style or '').strip().lower()
+    return s if s in UNIT_STYLES else None
+
+
+def set_unit_style(style):
+    global _UNIT_STYLE
+    s = normalize_unit_style(style)
+    if s:
+        _UNIT_STYLE = s
+    return _UNIT_STYLE
+
+
+def get_unit_style():
+    return _UNIT_STYLE
+
+
+def resolve_unit_style(config_value=None, config_path=None):
+    """解析生效单位风格：显式值 > config.json 的 price_unit_style > 默认 "cn"。"""
+    s = normalize_unit_style(config_value)
+    if s:
+        return s
+    candidates = []
+    if config_path:
+        candidates.append(Path(config_path))
+    data_dir = (os.environ.get('POE2_DATA_DIR') or '').strip()
+    if data_dir:
+        candidates.append(Path(data_dir) / 'config.json')
+    local_app = (os.environ.get('LOCALAPPDATA') or '').strip()
+    if local_app:
+        candidates.append(Path(local_app) / 'POE2-ToolBox' / 'config.json')
+    for path in candidates:
+        try:
+            if path.is_file():
+                data = json.loads(path.read_text(encoding='utf-8-sig'))
+                s = normalize_unit_style((data or {}).get('price_unit_style'))
+                if s:
+                    return s
+        except Exception:
+            continue
+    return DEFAULT_UNIT_STYLE
+
+
+def unit_label(unit, style=None):
+    s = normalize_unit_style(style) or _UNIT_STYLE
+    return (UNITS_CN if s == UNIT_STYLE_CN else UNITS)[unit]
 
 
 def percentile(values, fraction):
@@ -61,12 +119,12 @@ def choose_currency(value, rates, counts=None):
             else min(valid, key=lambda unit: (valid[unit], unit)))
 
 
-def format_value(value, rates):
+def format_value(value, rates, style=None):
     unit = choose_currency(value, rates)
-    return display_number(Fraction(value) / Fraction(rates[unit])) + UNITS[unit]
+    return display_number(Fraction(value) / Fraction(rates[unit])) + unit_label(unit, style)
 
 
-def format_pair(rare, magic, rates, anchors, counts=None):
+def format_pair(rare, magic, rates, anchors, counts=None, style=None):
     low, high = sorted((rare, magic))
     if low <= 0 or not low.is_finite() or not high.is_finite():
         raise ValueError('both tablet medians must be finite and positive')
@@ -77,7 +135,7 @@ def format_pair(rare, magic, rates, anchors, counts=None):
     labels = [display_number(Fraction(value) / Fraction(rates[unit])) for value in values]
     if len(labels) == 2 and labels[0] == labels[1]:
         labels = labels[:1]
-    return '~'.join(labels) + UNITS[unit], {
+    return '~'.join(labels) + unit_label(unit, style), {
         'threshold': str(threshold), 'merged': merged, 'currency': unit,
         'low_anchor_divine': str(anchors[0]), 'high_anchor_divine': str(anchors[1]),
     }
