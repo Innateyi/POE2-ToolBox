@@ -6,7 +6,16 @@ import {
   type UnifiedI18nSettings,
 } from '@/src/i18n/translator-core';
 
-const SITE_IDS: SiteId[] = ['trade2', 'poe_ninja', 'pobbin', 'poe2scout'];
+const SITE_IDS: SiteId[] = [
+  'trade2',
+  'poe_ninja',
+  'pobbin',
+  'poe2scout',
+  'maxroll',
+  'mobalytics',
+  'filterblade',
+  'craftofexile',
+];
 
 async function init() {
   const stored = await chrome.storage.local.get([UNIFIED_SETTINGS_STORAGE_KEY]);

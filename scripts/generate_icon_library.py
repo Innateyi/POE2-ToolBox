@@ -248,7 +248,7 @@ def main() -> int:
     manifest = {
         "schema_version": 1,
         "generated_by": "scripts/generate_icon_library.py",
-        "brand": {"logo": "brand/logo.svg", "app_icon": "../client/app_icon.ico", "app_icon_png": "../client/app_icon_256.png"},
+        "brand": {"logo": "brand/logo.svg", "app_icon": "../../client/app_icon.ico", "app_icon_png": "../../client/app_icon_256.png"},
         "currency": currency,
         "nav": nav,
         "ui": ui,

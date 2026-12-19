@@ -54,7 +54,7 @@ namespace Poe2AllInOne
                 _trayIcon.Icon = exeIcon ?? SystemIcons.Application;
             }
             catch { _trayIcon.Icon = SystemIcons.Application; }
-            _trayIcon.Text = "POE2 全能助手 v2";
+            _trayIcon.Text = "POE2 全能助手 v3.0.0";
             _trayIcon.Visible = true;
             _trayIcon.ContextMenuStrip = BuildTrayMenu();
             _trayIcon.DoubleClick += delegate(object s, EventArgs e) { ShowMainWindow(); };

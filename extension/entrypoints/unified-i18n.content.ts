@@ -27,6 +27,10 @@ function mergeSettings(raw: unknown): UnifiedI18nSettings {
       poe_ninja: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.poe_ninja, ...(sitesRaw.poe_ninja || {}) },
       pobbin: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.pobbin, ...(sitesRaw.pobbin || {}) },
       poe2scout: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.poe2scout, ...(sitesRaw.poe2scout || {}) },
+      maxroll: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.maxroll, ...(sitesRaw.maxroll || {}) },
+      mobalytics: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.mobalytics, ...(sitesRaw.mobalytics || {}) },
+      filterblade: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.filterblade, ...(sitesRaw.filterblade || {}) },
+      craftofexile: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.craftofexile, ...(sitesRaw.craftofexile || {}) },
     },
   };
 }
@@ -129,6 +133,10 @@ export default defineContentScript({
     'https://poe.ninja/poe2*',
     'https://pobb.in/*',
     'https://poe2scout.com/*',
+    'https://maxroll.gg/poe2*',
+    'https://mobalytics.gg/poe-2*',
+    'https://*.filterblade.xyz/*',
+    'https://*.craftofexile.com/*',
   ],
   runAt: 'document_idle',
   async main(ctx) {
@@ -186,6 +194,9 @@ export default defineContentScript({
       if (!nextSite) return;
       activeSite = nextSite;
       siteCfg = settings.sites[nextSite];
+      // P2 指南/过滤器/合成模拟站点：跳过表单与代码块，避免破坏计算器输入与过滤器编辑器
+      engine.skipFormsAndCode =
+        nextSite === 'maxroll' || nextSite === 'mobalytics' || nextSite === 'filterblade' || nextSite === 'craftofexile';
       applyActiveMode();
 
       if (nextSite === 'trade2') {

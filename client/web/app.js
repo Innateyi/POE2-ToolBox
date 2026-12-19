@@ -296,6 +296,69 @@
     var view = { league: meta.league, fetched_at: meta.fetched_at, divine_exalted: meta.divine_exalted, items: list.slice(0, 200) };
     renderMarketResults(view, q);
   }
+  // ---------- 找货工作台 (V5)：一键生成精确 trade2 搜索链接 ----------
+  function buildTrade2SearchUrl(opts) {
+    opts = opts || {};
+    var base = String(opts.type || "").trim();
+    var sockets = Number(opts.sockets);
+    var maxPrice = Number(opts.maxPrice);
+    var unit = opts.unit === "divine" ? "divine" : "exalted";
+    var league = String(opts.league || "Standard").trim() || "Standard";
+    var query = { status: { option: "online" } };
+    if (base) query.type = base;
+    var filters = {};
+    if (isFinite(sockets) && sockets > 0) {
+      filters.equipment_filters = { filters: { rune_sockets: { min: Math.round(sockets) } } };
+    }
+    if (isFinite(maxPrice) && maxPrice > 0) {
+      filters.trade_filters = { filters: { price: { option: unit, max: maxPrice } } };
+    }
+    if (Object.keys(filters).length > 0) query.filters = filters;
+    var payload = { query: query, sort: { price: "asc" } };
+    return "https://www.pathofexile.com/trade2/search/poe2/" + encodeURIComponent(league) + "?q=" + encodeURIComponent(JSON.stringify(payload));
+  }
+  function currentTrade2Url() {
+    var baseEl = document.getElementById("txtTrade2Base");
+    var sockEl = document.getElementById("numTrade2Sockets");
+    var budgetEl = document.getElementById("numMktBudget");
+    var unitEl = document.getElementById("selMktBudgetUnit");
+    var base = baseEl ? (baseEl.value || "").trim() : "";
+    if (!base) {
+      var qEl = document.getElementById("txtMktQuery");
+      var qv = qEl ? (qEl.value || "").trim() : "";
+      if (qv && /^[\x20-\x7e]+$/.test(qv)) base = qv; // 纯英文关键词可直接作为底材
+    }
+    var league = (state.marketMeta && state.marketMeta.league) || "Standard";
+    return buildTrade2SearchUrl({
+      type: base,
+      sockets: sockEl ? sockEl.value : "",
+      maxPrice: budgetEl ? budgetEl.value : "",
+      unit: unitEl ? unitEl.value : "exalted",
+      league: league
+    });
+  }
+  function updateTrade2LinkOut(url) {
+    var out = document.getElementById("trade2LinkOut");
+    if (out) out.textContent = url;
+    var warn = document.getElementById("trade2Warn");
+    if (warn) {
+      var baseEl = document.getElementById("txtTrade2Base");
+      var hasBase = (baseEl && (baseEl.value || "").trim()) || (document.getElementById("txtMktQuery") && /^[\x20-\x7e]+$/.test((document.getElementById("txtMktQuery").value || "").trim()));
+      warn.textContent = hasBase ? "" : "提示：未填写底材/暗金英文名，链接仅带在线状态与预算过滤（适合先看全站低价）；建议填写精确英文底材名。";
+    }
+  }
+  async function openTrade2Search() {
+    var url = currentTrade2Url();
+    updateTrade2LinkOut(url);
+    var r = await callHost("open_url", { url: url });
+    toast(r && r.ok ? "已打开 trade2 精确搜索（在线 · 底材/符文孔 · 价格上限 · 升序）" : "无法打开浏览器链接");
+  }
+  async function copyTrade2Search() {
+    var url = currentTrade2Url();
+    updateTrade2LinkOut(url);
+    await callHost("copy_text", { text: url });
+    toast("已复制 trade2 精确搜索链接");
+  }
   async function ensureMarketLoaded() {
     if (state.marketLoaded) return;
     await searchMarket();
@@ -934,6 +997,12 @@
     if (btnMktSearch) btnMktSearch.addEventListener("click", searchMarket);
     var btnMktReload = document.getElementById("btnMktReload");
     if (btnMktReload) btnMktReload.addEventListener("click", async function () { await searchMarket(); toast("已重新加载本地行情快照"); });
+    var btnMakeTrade2 = document.getElementById("btnMakeTrade2");
+    if (btnMakeTrade2) btnMakeTrade2.addEventListener("click", openTrade2Search);
+    var btnCopyTrade2 = document.getElementById("btnCopyTrade2");
+    if (btnCopyTrade2) btnCopyTrade2.addEventListener("click", copyTrade2Search);
+    var txtTrade2Base = document.getElementById("txtTrade2Base");
+    if (txtTrade2Base) txtTrade2Base.addEventListener("keydown", function (e) { if (e.key === "Enter") openTrade2Search(); });
     var txtMktQuery = document.getElementById("txtMktQuery");
     if (txtMktQuery) txtMktQuery.addEventListener("keydown", function (e) { if (e.key === "Enter") searchMarket(); });
   }

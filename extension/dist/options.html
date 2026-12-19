@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>POE2 全能助手 · 合体扩展设置</title>
   <style>body{color:#edf1f8;background:#0f131b;margin:0;padding:24px;font-family:Sarasa UI SC,Microsoft YaHei UI,Segoe UI,sans-serif;font-size:14px}.wrap{max-width:760px;margin:0 auto}h1{color:#e5b85c;margin:0 0 6px;font-size:20px}.sub{color:#8290a8;margin-bottom:18px;font-size:13px}.card{background:#19202e;border:1px solid #2a3448;border-radius:10px;margin-bottom:14px;padding:16px}.row{border-bottom:1px solid #2a3448;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;display:flex}.row:last-child{border-bottom:none}select{color:#edf1f8;background:#111621;border:1px solid #3d4b66;border-radius:6px;padding:6px 10px}.btn{color:#14171f;cursor:pointer;background:#e5b85c;border:none;border-radius:7px;padding:9px 16px;font-weight:700}.muted{color:#8290a8;font-size:12px}</style>
-  <script type="module" crossorigin src="/chunks/options-RJ27IRyt.js"></script>
+  <script type="module" crossorigin src="/chunks/options-K1zx44xv.js"></script>
   <link rel="modulepreload" crossorigin href="/chunks/modulepreload-polyfill-P2Xu9kJm.js">
 </head>
 <body>
@@ -70,6 +70,70 @@
         <div style="display:flex;gap:10px;align-items:center;">
           <label><input type="checkbox" id="en_poe2scout"> 启用</label>
           <select id="mode_poe2scout">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>maxroll.gg/poe2 (PoE2 Build 指南)</b>
+          <div class="muted">统一词库翻译装备、宝石、技能与属性文本；自动跳过搜索框等表单与代码块</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_maxroll"> 启用</label>
+          <select id="mode_maxroll">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>mobalytics.gg/poe-2 (PoE2 Build 指南)</b>
+          <div class="muted">统一词库翻译装备、宝石、技能与属性文本；自动跳过表单与代码块</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_mobalytics"> 启用</label>
+          <select id="mode_mobalytics">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>filterblade.xyz (过滤器编辑器)</b>
+          <div class="muted">统一词库翻译通货/底材/暗金名称与属性；跳过过滤器代码块与表单控件</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_filterblade"> 启用</label>
+          <select id="mode_filterblade">
+            <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
+            <option value="zh_tw">官方繁体</option>
+            <option value="bilingual">中英对照</option>
+            <option value="en">英文原版</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>craftofexile.com (合成模拟器)</b>
+          <div class="muted">统一词库翻译装备/通货/词缀文本；跳过合成计算表单与代码块</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label><input type="checkbox" id="en_craftofexile"> 启用</label>
+          <select id="mode_craftofexile">
             <option value="zh_cn">官方简体 (1.0.0.5.3)</option>
             <option value="zh_tw">官方繁体</option>
             <option value="bilingual">中英对照</option>

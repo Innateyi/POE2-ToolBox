@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>POE2 全能助手 v3</title>
+  <title>POE2 全能助手 v3.0.0</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
       <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo.svg" alt="POE2 全能助手" onerror="this.onerror=null;this.src='logo.svg'" />
       <div>
         <h1>POE2 全能助手</h1>
-        <div class="sub" id="verLabel">v3 一体化版 · 轻量客户端</div>
+        <div class="sub" id="verLabel">v3.0.0 一体化版 · 轻量客户端</div>
       </div>
     </div>
     <button class="nav-item active" data-page="overview"><img class="nav-ico" src="https://icons.poe2helper.local/nav/overview.svg" alt="" onerror="this.remove()" />概览与一键同步</button>
@@ -163,6 +163,18 @@
           <button class="btn btn-primary" id="btnMktSearch"><img src="https://icons.poe2helper.local/ui/search.svg" alt="" onerror="this.remove()" />搜索</button>
         </div>
         <div id="mktSummary" class="muted" style="margin-top:8px;">输入关键词或留空直接搜索，展示本地价格快照（618 条行情，含实时叠加层）。</div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <span class="badge badge-warn">精确找货 · trade2</span>
+          <input type="text" id="txtTrade2Base" placeholder="底材 / 暗金英文名（如 Gemini Bow / Heavy Belt）..." style="flex:1;min-width:220px;" />
+          <span class="muted">符文孔 ≥</span>
+          <input type="number" id="numTrade2Sockets" min="0" max="3" step="1" placeholder="不限" style="width:80px;" />
+          <button class="btn btn-primary" id="btnMakeTrade2"><img src="https://icons.poe2helper.local/ui/external.svg" alt="" onerror="this.remove()" />一键生成并打开 trade2 搜索</button>
+          <button class="btn" id="btnCopyTrade2"><img src="https://icons.poe2helper.local/ui/copy.svg" alt="" onerror="this.remove()" />复制链接</button>
+        </div>
+        <div id="trade2LinkOut" class="muted mono" style="margin-top:8px;word-break:break-all;">预算沿用上方「最高可接受价」与 D/E 单位；生成的链接带在线状态、底材、符文孔下限与价格上限，按价格升序排列。</div>
+        <div id="trade2Warn" class="muted" style="margin-top:4px;"></div>
       </div>
       <div class="card">
         <div class="mkt-table-wrap">

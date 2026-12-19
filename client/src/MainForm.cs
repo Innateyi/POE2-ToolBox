@@ -69,7 +69,7 @@ namespace Poe2AllInOne
             _hotkeys = hotkeys;
             _overlay = overlay;
 
-            this.Text = "POE2 全能助手 v2";
+            this.Text = "POE2 全能助手 v3.0.0";
             this.Size = new Size(1220, 790);
             this.MinimumSize = new Size(980, 660);
             this.StartPosition = FormStartPosition.CenterScreen;

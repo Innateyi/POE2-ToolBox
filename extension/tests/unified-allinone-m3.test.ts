@@ -248,4 +248,69 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     detachNinja();
     ninjaPageSearch.remove();
   });
+
+  it('6. [V5 P2] maxroll/mobalytics/filterblade/craftofexile site detection, minimal host_permissions, form & code block protection', () => {
+    // Site detection: only PoE2 sections of maxroll/mobalytics are claimed
+    expect(detectSiteId('maxroll.gg', '/poe2')).toBe('maxroll');
+    expect(detectSiteId('maxroll.gg', '/poe2/builds/witchhunter')).toBe('maxroll');
+    expect(detectSiteId('maxroll.gg', '/d4/builds')).toBeNull();
+    expect(detectSiteId('mobalytics.gg', '/poe-2')).toBe('mobalytics');
+    expect(detectSiteId('mobalytics.gg', '/poe-2/builds')).toBe('mobalytics');
+    expect(detectSiteId('mobalytics.gg', '/lol/poe-2-champ')).toBeNull();
+    expect(detectSiteId('filterblade.xyz', '/')).toBe('filterblade');
+    expect(detectSiteId('www.filterblade.xyz', '/poe2')).toBe('filterblade');
+    expect(detectSiteId('craftofexile.com', '/poe2/crafting')).toBe('craftofexile');
+    expect(detectSiteId('www.craftofexile.com', '/en/')).toBe('craftofexile');
+    expect(detectSiteId('example.com', '/poe2')).toBeNull();
+
+    // Options page exposes enable/mode controls for all 8 sites
+    const optionsHtml = fs.readFileSync(path.join(EXT_ROOT, 'entrypoints', 'options', 'index.html'), 'utf8');
+    for (const sid of ['trade2', 'poe_ninja', 'pobbin', 'poe2scout', 'maxroll', 'mobalytics', 'filterblade', 'craftofexile']) {
+      expect(optionsHtml).toContain(`id="en_${sid}"`);
+      expect(optionsHtml).toContain(`id="mode_${sid}"`);
+    }
+
+    // Manifest: minimal P2 host permissions present (path-scoped for maxroll/mobalytics)
+    const m = JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'manifest.json'), 'utf8'));
+    const hosts: string[] = m.host_permissions || [];
+    expect(hosts).toContain('https://maxroll.gg/poe2*');
+    expect(hosts).toContain('https://mobalytics.gg/poe-2*');
+    expect(hosts).toContain('https://*.filterblade.xyz/*');
+    expect(hosts).toContain('https://*.craftofexile.com/*');
+    expect(hosts.some((h) => h === 'https://*/*' || h === '<all_urls>')).toBe(false);
+    expect(hosts.some((h) => h === 'https://maxroll.gg/*')).toBe(false);
+    expect(hosts.some((h) => h === 'https://mobalytics.gg/*')).toBe(false);
+
+    // P2 mode: form subtrees and code blocks are skipped; static guide prose/items still translate losslessly
+    engine.skipFormsAndCode = true;
+    const root = document.createElement('section');
+    const p = document.createElement('p');
+    p.textContent = 'Divine Orb';
+    const form = document.createElement('form');
+    const formSpan = document.createElement('span');
+    formSpan.textContent = 'Headhunter';
+    const select = document.createElement('select');
+    const option = document.createElement('option');
+    option.textContent = 'Exalted Orb';
+    select.appendChild(option);
+    form.append(formSpan, select);
+    const code = document.createElement('code');
+    code.textContent = 'Chaos Orb';
+    const pre = document.createElement('pre');
+    pre.textContent = 'Mirror of Kalandra';
+    root.append(p, form, code, pre);
+    document.body.appendChild(root);
+
+    engine.translateSubtree(root, 'zh_cn', false);
+    expect(p.textContent).toBe('神圣石');
+    expect(formSpan.textContent).toBe('Headhunter'); // inside FORM -> untouched
+    expect(option.textContent).toBe('Exalted Orb'); // inside SELECT/OPTION -> untouched
+    expect(code.textContent).toBe('Chaos Orb');
+    expect(pre.textContent).toBe('Mirror of Kalandra');
+
+    engine.translateSubtree(root, 'en', true);
+    expect(p.textContent).toBe('Divine Orb');
+    root.remove();
+    engine.skipFormsAndCode = false;
+  });
 });

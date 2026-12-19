@@ -117,6 +117,11 @@ export default defineConfig({
         'https://poe.ninja/*',
         'https://pobb.in/*',
         'https://poe2scout.com/*',
+        // P2 (V5) 最小站点权限：仅 PoE2 分区（maxroll.gg/poe2* / mobalytics.gg/poe-2*）与过滤器/合成两站
+        'https://maxroll.gg/poe2*',
+        'https://mobalytics.gg/poe-2*',
+        'https://*.filterblade.xyz/*',
+        'https://*.craftofexile.com/*',
       ],
       // pastebin 分享網址匯入：通用第三方網站維持選用權限，使用者在授權頁同意後才取用，見 utils/pob-share-url.ts
       optional_host_permissions: ['https://pastebin.com/*'],

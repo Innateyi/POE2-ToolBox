@@ -382,6 +382,77 @@ namespace ClientTests
                 }
             });
 
+            // 14. [V2/V5] Icon manifest: every mapping resolves to a real SVG/PNG file (0 broken icons), 151 sfx mapped, web UI references resolve
+            RunTest("14. [V2/V5] icon_manifest.json mappings resolve (currency/nav/ui/rarity/sfx 151) & all web UI icon URLs exist (0 broken)", delegate()
+            {
+                string manifestPath = Path.Combine(repoRoot, "assets", "icons", "icon_manifest.json");
+                Assert(File.Exists(manifestPath), "icon_manifest.json missing");
+                string json = File.ReadAllText(manifestPath, new UTF8Encoding(false));
+                Dictionary<string, object> manifest = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                string iconsRoot = Path.Combine(repoRoot, "assets", "icons");
+                int checkedMaps = 0;
+                foreach (string groupName in new string[] { "brand", "currency", "nav", "ui", "rarity" })
+                {
+                    Assert(manifest.ContainsKey(groupName), "icon_manifest group missing: " + groupName);
+                    Dictionary<string, object> group = manifest[groupName] as Dictionary<string, object>;
+                    Assert(group != null && group.Count > 0, "icon_manifest group empty: " + groupName);
+                    foreach (KeyValuePair<string, object> kv in group)
+                    {
+                        string rel;
+                        if (kv.Value is string)
+                        {
+                            rel = kv.Value.ToString();
+                        }
+                        else
+                        {
+                            Dictionary<string, object> meta = kv.Value as Dictionary<string, object>;
+                            Assert(meta != null && meta.ContainsKey("file"), "icon_manifest entry missing file: " + groupName + "." + kv.Key);
+                            rel = meta["file"].ToString();
+                        }
+                        string full = Path.GetFullPath(Path.Combine(iconsRoot, rel.Replace('/', Path.DirectorySeparatorChar)));
+                        Assert(File.Exists(full), "broken icon mapping " + groupName + "." + kv.Key + " -> " + rel);
+                        checkedMaps++;
+                    }
+                }
+                Dictionary<string, object> sfxGroup = manifest["sfx"] as Dictionary<string, object>;
+                Assert(sfxGroup != null && sfxGroup.Count == 151, "icon_manifest.sfx count should be 151, got " + (sfxGroup == null ? -1 : sfxGroup.Count));
+                foreach (KeyValuePair<string, object> kv in sfxGroup)
+                {
+                    Dictionary<string, object> meta = kv.Value as Dictionary<string, object>;
+                    Assert(meta != null && meta.ContainsKey("icon"), "sfx entry missing icon: " + kv.Key);
+                    string rel = meta["icon"].ToString();
+                    string full = Path.Combine(iconsRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+                    Assert(File.Exists(full), "broken sfx icon mapping " + kv.Key + " -> " + rel);
+                    checkedMaps++;
+                }
+                Dictionary<string, object> stats = manifest.ContainsKey("stats") ? manifest["stats"] as Dictionary<string, object> : null;
+                Assert(stats != null && stats.ContainsKey("sfx") && Convert.ToInt32(stats["sfx"]) == 151, "icon_manifest.stats.sfx != 151");
+                Assert(File.Exists(Path.Combine(repoRoot, "logo.svg")), "root logo.svg missing");
+                Assert(File.Exists(Path.Combine(repoRoot, "client", "web", "logo.svg")), "client/web/logo.svg missing");
+                Assert(File.Exists(Path.Combine(repoRoot, "client", "app_icon.ico")), "client/app_icon.ico missing");
+                Assert(File.Exists(Path.Combine(repoRoot, "client", "app_icon_256.png")), "client/app_icon_256.png missing");
+
+                // Every https://icons.poe2helper.local/... reference in web UI + app.js must exist in assets/icons
+                string[] webFiles = new string[] { "index.html", "overlay.html", "app.js" };
+                System.Text.RegularExpressions.Regex urlRe = new System.Text.RegularExpressions.Regex(@"https://icons\.poe2helper\.local/([A-Za-z0-9_\-/\.]+)");
+                int checkedUrls = 0;
+                foreach (string wf in webFiles)
+                {
+                    string wp = Path.Combine(repoRoot, "client", "web", wf);
+                    Assert(File.Exists(wp), "web file missing: " + wf);
+                    string txt = File.ReadAllText(wp, new UTF8Encoding(false));
+                    foreach (System.Text.RegularExpressions.Match m in urlRe.Matches(txt))
+                    {
+                        string rel = m.Groups[1].Value;
+                        if (rel.IndexOf(".js", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                        string full = Path.Combine(iconsRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+                        Assert(File.Exists(full), "web UI references missing icon " + wf + " -> " + rel);
+                        checkedUrls++;
+                    }
+                }
+                Console.WriteLine(string.Format("       -> Checked {0} manifest mappings (0 broken, sfx=151) + {1} web icon URLs", checkedMaps, checkedUrls));
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;

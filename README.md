@@ -1,4 +1,4 @@
-# POE2 全能助手 v2（POE2-ToolBox）
+# POE2 全能助手 v3.0.0（POE2-ToolBox）
 
 面向 **Path of Exile 2 国际服（Steam / Epic `Bundles2` 架构）** 的一体化、零封号风险、轻量化安全套件：
 **1219 双字体融合汉化 + 三项实时物价 + 5 档混合过滤器 & 151 项四源语音 + 原生桌面客户端 `POE2全能助手.exe` + 合体防崩 MV3 浏览器扩展**。
@@ -146,4 +146,37 @@ powershell -ExecutionPolicy Bypass -File .\client\tests\run_client_tests.ps1
 ```powershell
 Set-Location .\extension; node .\scripts\build-dist.mjs
 npx vitest run tests\unified-allinone-m3.test.ts tests\bookmark-transfer.test.ts tests\bookmark-transfer-tft.test.ts
+```
+
+---
+
+## v3.0.0 一体化升级说明（2026-12-19）
+
+### 安装版架构（推荐）
+- 运行 `dist_release\POE2全能助手_Setup_v3.0.0.exe` 安装：可自由选择安装目录（默认 `E:\Program Files\POE2-ToolBox`，无 E 盘自动回退系统目录）；开始菜单提供 `POE2 全能助手`、`浏览器扩展目录 (extension\dist)`、`命令行保底入口`、`卸载 POE2 全能助手`；可选创建桌面快捷方式（默认勾选）与开机静默自启 `--minimized`（默认不勾选）。
+- **程序安装目录只读**，所有用户数据固定落在 `%LOCALAPPDATA%\POE2-ToolBox`：`config.json`、`cache\`、`backups\`（含首次基线备份）、`reports\`、`logs\`、`webview2_profile\`；自更新回滚快照位于 `cache\update_rollback\`。卸载时默认保留用户数据目录，避免误删首次基线备份。
+- 安装程序内置 WebView2 Runtime 注册表检测与中文向导；开发/测试仍可用 `--data-dir / --cache-root / --config-path / --backup-root` 指向仓库内沙箱目录。
+- 手动构建安装包：`powershell -ExecutionPolicy Bypass -File .\installer\build_installer.ps1`（需 Inno Setup 6；脚本内置白名单完整性自检并产出 `dist_release\SHA256SUMS.txt`）。
+
+### 客户端与查价体验
+- 全新暗金玻璃拟态主控台（8 页导航：总览 / 查价器 / 找货工作台 / 补丁与三项物价 / 过滤与 151 项音效 / 浏览器扩展 / 备份与审计 / 网络与设置）与 EE2 / PoE Overlay II 风格查价悬浮窗；品牌盾徽图标（多尺寸 ICO + `logo.svg` + `assets/icons` 图标库 `icon_manifest.json`）。
+- 查价悬浮窗：词缀复选框 + Tier 徽章 + min 输入 + **Roll 百分比条**、稀有度渐变标题条、通货图标自动匹配、属性九宫格、本地估价横幅 + 价格分布直方图、实时挂单与复制密语。
+- 找货工作台（零网络本地行情快照 618 条 + 实时叠加层）支持关键词/分类/预算/排序二次过滤，并新增 **一键生成并打开精确 trade2 搜索链接**（在线状态、底材英文名、符文孔下限 `rune_sockets`、预算上限 D/E 与价格升序），支持复制链接。
+- V1 全链路 Bug 修复：本地行情快照真实解析（618 条 + cache/price_cache 叠加 + 合成汇率）、共享 HttpClient/CookieContainer 内存会话、Alt+Q 精确查询与降级、Per-Monitor-V2 DPI、CrashLogger 脱敏滚动、WebView 竞态串行化、非抢焦悬浮窗、热键与剪贴板备份、主题/配置热刷新、WebView2 孤儿进程回收（`WebViewProcessReaper`）、扩展轻量运行时词库（2,615,355 B ≤ 3 MB）与 SPA 路由。
+
+### 过滤器鲜艳高亮配色 v4.0（默认 vivid）
+- `assets/filter/filter_config.json` 升级为 `4.0-vivid`，内置 `vivid`（默认）与 `velvet`（旧丝绒经典）双调色板共 78 样式；全部通过 text/bg 对比 ≥ 4.2、边框/底色色距 ≥ 48 与定价标签门禁；5 档 222/222 模拟、151/151 音频 0 错 0 警。
+- 调色板预览：`reports/filter_palette_preview.html`（vivid / velvet / 并排三 Tab）；客户端过滤页可切换配色并 `--sync-filters --filter-palette <vivid|velvet>` 一键重生成部署。
+
+### 浏览器扩展 P2 站点
+- 新增 `maxroll.gg/poe2`、`mobalytics.gg/poe-2`、`filterblade.xyz`、`craftofexile.com` 四个站点选项开关与统一三语翻译支持；最小 host_permissions（maxroll/mobalytics 仅限 PoE2 路径前缀），自动跳过表单（`<form>` 及表单控件）与代码块（`<code>/<pre>`）。
+
+### 终极验收速查
+```powershell
+.\runtime\python\poe_python.exe tests\run_unit_tests.py             # 18/18 PASS
+.\runtime\python\poe_python.exe core\filter_vendor\validate_filters.py  # 5/5 vivid 0 错 0 警
+powershell -ExecutionPolicy Bypass -File .\client\build.ps1 -OfflineOnly
+powershell -ExecutionPolicy Bypass -File .\client\tests\run_client_tests.ps1  # 14/14 PASS
+cd extension; npx vue-tsc --noEmit; node scripts\build-dist.mjs; npx vitest run
+powershell -ExecutionPolicy Bypass -File .\installer\build_installer.ps1
 ```

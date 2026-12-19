@@ -9,7 +9,15 @@
 
 export type TranslationMode = 'zh_cn' | 'zh_tw' | 'en' | 'bilingual';
 
-export type SiteId = 'trade2' | 'poe_ninja' | 'pobbin' | 'poe2scout';
+export type SiteId =
+  | 'trade2'
+  | 'poe_ninja'
+  | 'pobbin'
+  | 'poe2scout'
+  | 'maxroll'
+  | 'mobalytics'
+  | 'filterblade'
+  | 'craftofexile';
 
 export interface SiteConfig {
   enabled: boolean;
@@ -28,6 +36,10 @@ export const DEFAULT_UNIFIED_I18N_SETTINGS: UnifiedI18nSettings = {
     poe_ninja: { enabled: true, mode: 'zh_cn' },
     pobbin: { enabled: true, mode: 'zh_cn' },
     poe2scout: { enabled: true, mode: 'zh_cn' },
+    maxroll: { enabled: true, mode: 'zh_cn' },
+    mobalytics: { enabled: true, mode: 'zh_cn' },
+    filterblade: { enabled: true, mode: 'zh_cn' },
+    craftofexile: { enabled: true, mode: 'zh_cn' },
   },
 };
 
@@ -135,6 +147,19 @@ export function detectSiteId(hostname: string, pathname: string): SiteId | null 
   }
   if (h === 'poe2scout.com' || h.endsWith('.poe2scout.com')) {
     return 'poe2scout';
+  }
+  // P2 (V5): build guide / economy / filter / crafting ecosystem sites — only the PoE2 sections
+  if ((h === 'maxroll.gg' || h.endsWith('.maxroll.gg')) && (p === '/poe2' || p.startsWith('/poe2/'))) {
+    return 'maxroll';
+  }
+  if ((h === 'mobalytics.gg' || h.endsWith('.mobalytics.gg')) && (p === '/poe-2' || p.startsWith('/poe-2/'))) {
+    return 'mobalytics';
+  }
+  if (h === 'filterblade.xyz' || h.endsWith('.filterblade.xyz')) {
+    return 'filterblade';
+  }
+  if (h === 'craftofexile.com' || h.endsWith('.craftofexile.com')) {
+    return 'craftofexile';
   }
   return null;
 }
@@ -326,6 +351,13 @@ export class UnifiedTranslatorEngine {
     return scored.slice(0, limit);
   }
 
+  /**
+   * P2 docs / filter / crafting sites are form-heavy and display user-authored filter code or craft plans.
+   * When true, whole `<form>` subtrees and form controls are skipped so calculator inputs / filter editors /
+   * code blocks are never rewritten, while static guide prose, item names and stats outside forms still translate.
+   */
+  public skipFormsAndCode = false;
+
   public isExcludedElement(el: Element | null): boolean {
     let cur: Element | null = el;
     while (cur) {
@@ -338,6 +370,12 @@ export class UnifiedTranslatorEngine {
         tag === 'SCRIPT' ||
         tag === 'STYLE' ||
         tag === 'NOSCRIPT'
+      ) {
+        return true;
+      }
+      if (
+        this.skipFormsAndCode &&
+        (tag === 'FORM' || tag === 'SELECT' || tag === 'OPTION' || tag === 'OPTGROUP' || tag === 'BUTTON' || tag === 'DATALIST')
       ) {
         return true;
       }

@@ -4,5 +4,5 @@
   "release_date": "2026-12-19",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "POE2 全能助手 v3.0.0（v3 一体化升级）：V1 全链路 Bug 修复（本地行情快照解析/代理 Cookie/精确查价/DPI/WebView 竞态/非抢焦悬浮窗/热键/主题热刷新/扩展轻量词库/SPA 路由）；V2 暗金品牌图标 + EE2/PoE Overlay II 风格查价悬浮窗与 8 页主控台；V3 过滤器鲜艳高亮配色 v4.0（vivid 默认 + velvet 备选，78 样式双调色板）；V4 纯安装版架构（程序目录与 %LOCALAPPDATA%/POE2-ToolBox 数据目录分离 + Inno Setup 中文安装程序）；V5 找货工作台/词缀 Roll 条/P2 站点开关/白名单完整性自检。"
+  "notes": "POE2 全能助手 v3.0.0（v3 一体化升级）：V1 全链路 Bug 修复（本地行情快照解析/代理 Cookie/精确查价/DPI/WebView 竞态/非抢焦悬浮窗/热键/主题热刷新/WebView2 孤儿进程回收/扩展轻量词库/SPA 路由）；V2 暗金品牌图标 + EE2/PoE Overlay II 风格查价悬浮窗（Roll 百分比条/价格分布直方图/实时挂单）与 8 页主控台；V3 过滤器鲜艳高亮配色 v4.0（vivid 默认 + velvet 备选，78 样式双调色板）；V4 纯安装版架构（程序目录只读 + %LOCALAPPDATA%/POE2-ToolBox 数据目录分离 + Inno Setup 中文安装程序 + 卸载保留基线备份）；V5 找货工作台一键生成精确 trade2 搜索链接/扩展 P2 站点（maxroll/mobalytics/filterblade/craftofexile）开关与翻译/安装包白名单完整性自检。"
 }
