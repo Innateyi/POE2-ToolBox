@@ -542,6 +542,22 @@ def _cleanup_legacy_artifacts(
     return removed_legacy_filters, removed_legacy_sfx, removed_legacy_dirs
 
 
+def resolve_palette_name(config_path: Path = config.CONFIG_PATH, palette: str | None = None) -> str:
+    """V3: 解析生效配色方案。显式参数优先，其次 config.json 的 filter_palette，默认 vivid（鲜艳高亮 v4.0）。"""
+    if palette:
+        p = str(palette).strip().lower()
+        if p in ("vivid", "velvet"):
+            return p
+    try:
+        cfg = config.load_config(config_path)
+        p = str(cfg.get("filter_palette") or "").strip().lower()
+        if p in ("vivid", "velvet"):
+            return p
+    except Exception:
+        pass
+    return "vivid"
+
+
 def generate_and_validate_filters(
     *,
     assets_dir: Path = config.ASSETS_FILTER_DIR,
@@ -552,6 +568,7 @@ def generate_and_validate_filters(
     config_path: Path = config.CONFIG_PATH,
     snapshot_only: bool = False,
     quiet: bool = True,
+    palette: str | None = None,
 ) -> dict[str, Any]:
     """
     先在独立临时暂存目录生成 5 档 AA 混合过滤器并运行全量校验（语法/1.0.0c底材/WCAG全5色物价对比度/确定性模拟掉落），
@@ -578,6 +595,7 @@ def generate_and_validate_filters(
         except Exception:
             league_hint = None
 
+    pal_name = resolve_palette_name(config_path, palette)
     stage_dir = Path(tempfile.mkdtemp(prefix=".filters_stage_", dir=str(gen_dir.parent)))
     try:
         build_report = build_filters_mod.build_all_filters(
@@ -588,12 +606,14 @@ def generate_and_validate_filters(
             snapshot_only=snapshot_only,
             update_snapshot=False,
             quiet=quiet,
+            palette=pal_name,
         )
         val_report = validate_filters_mod.validate_all_filters(
             filter_dir=stage_dir,
             assets_dir=assets_dir,
             sfx_root=assets_dir,
             quiet=quiet,
+            palette=pal_name,
         )
         if not val_report["ok"]:
             err_preview = "; ".join(val_report["errors"][:5])
@@ -643,6 +663,7 @@ def install_filters_and_audio(
     snapshot_only: bool = False,
     overwrite_custom_sfx: bool = False,
     quiet: bool = True,
+    palette: str | None = None,
 ) -> dict[str, Any]:
     """
     一键生成、校验并部署全部 5 档 AA_1..5_*.filter 与 151 项 AA音效/*.mp3 到 POE2 文档目录：
@@ -661,6 +682,7 @@ def install_filters_and_audio(
         config_path=config_path,
         snapshot_only=snapshot_only,
         quiet=quiet,
+        palette=palette,
     )
     gen_dir = Path(gen_res["out_dir"])
     cfg = _load_filter_config(assets_dir)
@@ -746,6 +768,7 @@ def install_filters_and_audio(
         "target_dir": str(target_dir),
         "sfx_folder": sfx_folder,
         "filter_version": cfg.get("version", ""),
+        "palette": gen_res["build"].get("palette", ""),
         "price_source": gen_res["build"]["source"],
         "league": gen_res["build"]["league"],
         "fetched_at": gen_res["build"]["fetched_at"],
@@ -767,6 +790,7 @@ def install_filters_and_audio(
         "generated_dir": str(gen_dir),
         "sfx_folder": sfx_folder,
         "filters_total": len(gen_res["build"]["files"]),
+        "palette": gen_res["build"].get("palette", ""),
         "filters_updated": filters_updated,
         "filters_unchanged": filters_unchanged,
         "sfx_total": len(managed_sfx),

@@ -720,7 +720,7 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     _, _, ch_sz, ch_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Chaos Orb"})
     _, _, ex_sz, ex_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1})
     assert div_sz == 45 and ann_sz == 42 and ch_sz == 40 and ex_sz == 38, (div_sz, ann_sz, ch_sz, ex_sz)
-    assert div_bg == (218, 8, 98, 255) and ann_bg == (92, 16, 158, 255) and ch_bg == (160, 54, 12, 255) and ex_bg == (22, 94, 186, 255)
+    assert div_bg == (212, 8, 104, 255) and ann_bg == (96, 18, 188, 255) and ch_bg == (168, 54, 8, 255) and ex_bg == (16, 104, 200, 255), (div_bg, ann_bg, ch_bg, ex_bg)
     assert validate_filters.simulate_drop(b4, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Show"
     assert validate_filters.simulate_drop(b5, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Hide"
     assert validate_filters.simulate_drop(b5, {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Normal", "AlwaysShow": True})[0] == "Show"
@@ -1109,10 +1109,71 @@ def test_16_trilingual_dict_schema_and_stat_gate(tmp: Path) -> str:
     return f"三语词典 Schema 0 错误，trade2 stats 对齐率 {rate_pct:.2f}% ({rep['matched_trade_stats']}/{rep['total_trade_stats']} >= 95%)，简/繁/英映射完备"
 
 
+def test_17_vivid_v4_palettes_and_dual_build(tmp: Path) -> str:
+    """V3: vivid 鲜艳高亮 v4.0 默认调色板 + velvet 经典丝绒双调色板：78 组对比度/边框分离/双方案生成与全量校验 0 错误。"""
+    cfg = json.loads((config.ASSETS_FILTER_DIR / "filter_config.json").read_text(encoding="utf-8"))
+    assert cfg.get("default_palette") == "vivid", f"default_palette 应为 vivid，实际 {cfg.get('default_palette')!r}"
+    palettes = cfg.get("palettes") or {}
+    assert isinstance(palettes.get("vivid"), dict) and isinstance(palettes.get("velvet"), dict), "缺少 vivid/velvet 双调色板"
+    assert len(palettes["vivid"]) == 78 and len(palettes["velvet"]) == 78, (len(palettes["vivid"]), len(palettes["velvet"]))
+    assert cfg.get("palette") == palettes["vivid"], "顶层 palette 应与默认 vivid 一致"
+
+    def _rgb(s: str):
+        return tuple(int(x) for x in str(s).split()[:3])
+
+    vivid = palettes["vivid"]
+    flat = []
+    low = []
+    for k, st in vivid.items():
+        tx, bd, bg = _rgb(st["text"]), _rgb(st["border"]), _rgb(st["bg"])
+        if validate_filters.wcag_contrast(tx, bg) < 4.2:
+            low.append(k)
+        if bd == bg or validate_filters.rgb_distance(bd, bg) < 48:
+            flat.append(k)
+    assert not low, f"vivid 样式正文/背景对比度 < 4.2: {low}"
+    assert not flat, f"vivid 样式边框与背景未分离（闷平）: {flat}"
+    # 关键档位底色鲜明（拒绝暗褐/暗紫/暗钢蓝）：T0 >= 180（校验器门禁），T1/T3 >= 180，T2 鲜橙 >= 160
+    for k in ("t0_mega", "t0_divine", "t1_currency", "t3_currency"):
+        assert max(_rgb(vivid[k]["bg"])) >= 180, f"vivid.{k} 底色过暗: {vivid[k]['bg']}"
+    assert max(_rgb(vivid["t2_currency"]["bg"])) >= 160, f"vivid.t2_currency 底色过暗: {vivid['t2_currency']['bg']}"
+
+    details = []
+    for pal in ("vivid", "velvet"):
+        out = tmp / pal
+        rep = build_filters.build_all_filters(
+            assets_dir=config.ASSETS_FILTER_DIR,
+            price_cache_dir=None,
+            expected_league=None,
+            out_dir=out,
+            snapshot_only=True,
+            update_snapshot=False,
+            quiet=True,
+            palette=pal,
+        )
+        assert rep.get("palette") == pal, (pal, rep.get("palette"))
+        val = validate_filters.validate_all_filters(
+            filter_dir=out,
+            assets_dir=config.ASSETS_FILTER_DIR,
+            sfx_root=config.ASSETS_FILTER_DIR,
+            quiet=True,
+            palette=pal,
+        )
+        assert val["ok"], f"{pal} 生成过滤器校验失败: {val['errors'][:5]}"
+        assert val["filters_validated"] == 5 and val["used_sfx_count"] == 151
+        details.append(f"{pal}: 5 档 0 错 0 警，{val['sim_passed']}/{val['sim_total']} 模拟通过")
+    a1 = (tmp / "vivid" / "AA_1_剧情开荒.filter").read_text(encoding="utf-8")
+    b1 = (tmp / "velvet" / "AA_1_剧情开荒.filter").read_text(encoding="utf-8")
+    assert a1 != b1 and "| 配色: vivid" in a1 and "| 配色: velvet" in b1, (a1[:200], b1[:200])
+    assert "SetBackgroundColor 224 14 38 255" in a1 and "SetBorderColor 255 236 60" in a1, "vivid T0 魔镜应为鲜红底 + 亮金粗框"
+    prev = config.TOOLBOX_ROOT / "reports" / "filter_palette_preview.html"
+    assert prev.is_file() and prev.stat().st_size > 20000, "缺少 reports/filter_palette_preview.html"
+    return "vivid 78/78 对比度>=4.2 且边框色距>=48；" + "；".join(details) + "；预览页已生成"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (16 项)")
+    print("POE2 全能助手 —— 单元测试套件 (17 项)")
     print("=" * 78)
 
     tests = [
@@ -1132,6 +1193,7 @@ def main() -> int:
         ("14. 统一 bracket 渲染、[~价格] 护栏与全格式剥离", test_14_price_labels_bracket_tilde_and_strip),
         ("15. retired_official_sha256s 旧官方替换与自改音频保护", test_15_retired_sfx_upgrade_and_custom_protection),
         ("16. 三语词典 JSON Schema 与 >=95% stats 对齐门禁", test_16_trilingual_dict_schema_and_stat_gate),
+        ("17. [V3] vivid 鲜艳高亮 v4.0 / velvet 双调色板对比度边框审计与双方案生成校验", test_17_vivid_v4_palettes_and_dual_build),
     ]
 
     passed = 0

@@ -731,14 +731,18 @@ def generate_tier(
     # ---- Header Banner ----
     fb.comment("# ===========================================================================")
     fb.comment(f"# POE2 1.0 AA 混合掉落过滤器 — {tier_cfg['title']}")
-    fb.comment(f"# 版本: {cfg['version']} | 赛季: {price_ctx['league']}")
+    fb.comment(f"# 版本: {cfg['version']} | 配色: {cfg.get('palette_name', 'vivid')} | 赛季: {price_ctx['league']}")
     fb.comment(f"# 档位说明: {tier_cfg['desc']}")
     fb.comment(
         f"# 实时物价同步: {price_ctx['source']} @ {price_ctx['fetched_at']} "
         f"(1D = {price_ctx['divine_exalted']:.1f}E ≈ {price_ctx['divine_chaos']:.1f}C, 1C = {price_ctx['chaos_exalted']:.2f}E)"
     )
-    fb.comment("# 实色价值阶梯 v3.1: 剑心跨色相高饱和同色实边(正红/玫红/皇家紫/焦糖橙/钴蓝，零白边虚化) × 舒适强对比字号(45/42/40/38/37/Hide 36)")
-    fb.comment("# 本地中文语音 v3.2: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 151 项四源 dB 校准中文语音")
+    _pal_name = cfg.get("palette_name", "vivid")
+    if _pal_name == "vivid":
+        fb.comment("# 配色 v4.0 vivid 鲜艳高亮: 鲜红/电光品红/电光紫/鲜橙/亮天蓝实色阶梯 + 分离亮边(告别闷平无框) × 强对比字号(45/42/40/38/37/Hide 36)")
+    else:
+        fb.comment("# 配色 velvet 经典丝绒: 低饱和暗金丝绒实底(正红/玫红/皇家紫/焦糖橙/钴蓝) × 强对比字号(45/42/40/38/37/Hide 36)")
+    fb.comment("# 本地中文语音 v4.0: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 151 项四源 dB 校准中文语音")
     fb.comment("# NeverSink 1.0.1a 策略融合: AlwaysShow保护 + 81+热销经济白底 + 腐化7-8词满词图 + HasVaalUniqueMod + 未知新通货RestEx兜底")
     fb.comment(f"# 本地音效目录: 将 {cfg['sfx_folder']} 文件夹放入 文档\\My Games\\Path of Exile 2\\ 即可启用完整中文语音")
     fb.comment("# ===========================================================================")
@@ -1725,11 +1729,24 @@ def build_all_filters(
     snapshot_only: bool = False,
     update_snapshot: bool = False,
     quiet: bool = False,
+    palette: str | None = None,
 ) -> dict[str, Any]:
     assets_dir = Path(assets_dir)
     out_dir = Path(out_dir)
 
     cfg = json.loads((assets_dir / "filter_config.json").read_text(encoding="utf-8"))
+    # V3 配色方案解析：vivid（默认鲜艳高亮 v4.0）/ velvet（经典丝绒）
+    palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
+    pal_name = str(palette or cfg.get("default_palette") or "vivid").strip().lower()
+    if palettes:
+        if pal_name not in palettes:
+            raise ValueError(f"未知过滤器配色方案: {pal_name!r}（可选: {', '.join(sorted(palettes))}）")
+        cfg = dict(cfg)
+        cfg["palette"] = palettes[pal_name]
+        cfg["palette_name"] = pal_name
+    else:
+        cfg = dict(cfg)
+        cfg["palette_name"] = pal_name if palette else "legacy"
     manifest = json.loads((assets_dir / "sound_manifest.json").read_text(encoding="utf-8"))
     price_ctx = load_prices(
         cfg,
@@ -1773,6 +1790,7 @@ def build_all_filters(
     report = {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "version": cfg.get("version", ""),
+        "palette": cfg.get("palette_name", ""),
         "sfx_folder": cfg.get("sfx_folder", "AA音效"),
         "source": price_ctx["source"],
         "league": price_ctx["league"],
@@ -1803,6 +1821,7 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--snapshot-only", action="store_true", help="Use local price_snapshot.json without reading toolbox cache")
     parser.add_argument("--update-snapshot", action="store_true", help="Also refresh assets/filter/price_snapshot.json")
+    parser.add_argument("--palette", type=str, default=None, choices=["vivid", "velvet"], help="配色方案：vivid 鲜艳高亮 v4.0（默认）/ velvet 经典丝绒")
     args = parser.parse_args()
 
     build_all_filters(
@@ -1812,6 +1831,7 @@ def main() -> int:
         out_dir=args.out_dir,
         snapshot_only=args.snapshot_only,
         update_snapshot=args.update_snapshot,
+        palette=args.palette,
     )
     return 0
 

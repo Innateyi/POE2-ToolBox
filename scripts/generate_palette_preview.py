@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""V3: 生成 reports/filter_palette_preview.html —— 78 组样式 × vivid/velvet 双调色板 × 暗黑地图模拟预览。"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = ROOT / "assets" / "filter" / "filter_config.json"
+OUT = ROOT / "reports" / "filter_palette_preview.html"
+
+TAGS = {"cold": (136, 200, 255), "prophecy": (181, 75, 255), "rare": (255, 255, 119), "fire": (185, 113, 35)}
+
+GROUPS = [
+    ("T0 定价通货（t0_mega / t0_divine）", lambda k: k.startswith("t0_") and k not in ("t0_unique",)),
+    ("T1 定价通货与材料（5C–1D）", lambda k: k.startswith("t1_") and not k.endswith(("unique_high", "exceptional", "double_corrupt", "fractured", "jewellery_breach", "jewellery_kalandra", "jewellery_mist", "tablet_unique", "trial_top", "jewel_timelost"))),
+    ("T2 定价通货与材料（1C–5C）", lambda k: k.startswith("t2_") and not k.endswith(("unique_mid", "base82", "base81", "alwaysshow", "chance_base", "id_double_t1", "waystone_special", "waystone_top", "tablet", "trial", "charm", "wombgift"))),
+    ("T3 定价小通货（<1C）", lambda k: k.startswith("t3_") and not k.endswith(("rare_id", "magic_id", "waystone_mid", "relic", "jewel", "flask"))),
+    ("暗金梯队", lambda k: k in ("t0_unique", "t1_unique_high", "t2_unique_mid", "t3_unique")),
+    ("卓越 / 双瓦 / 裂界 / 做装底材", lambda k: k in ("t1_exceptional", "t1_double_corrupt", "t1_fractured", "t2_base82", "t2_base81", "t2_alwaysshow", "t2_chance_base")),
+    ("首饰 / 鉴定 / 引路石 / 碑牌 / 试炼", lambda k: k in ("t1_jewellery_breach", "t1_jewellery_kalandra", "t1_jewellery_mist", "t2_id_double_t1", "t3_rare_id", "t3_magic_id", "t2_waystone_special", "t2_waystone_top", "t3_waystone_mid", "t1_tablet_unique", "t2_tablet", "t1_trial_top", "t2_trial")),
+    ("珠宝 / 遗物 / 药剂 / 赠礼 / 任务 / 金币", lambda k: k in ("t3_relic", "t1_jewel_timelost", "t3_jewel", "t2_charm", "t3_flask", "t2_wombgift", "t4_quest", "t4_gold", "t4_gear_campaign")),
+]
+
+SAMPLE = {
+    "t0_mega": "卡兰德的魔镜", "t0_divine": "神圣石", "t1_currency": "剥离石", "t2_currency": "瓦尔宝珠",
+    "t3_currency": "机会石", "t3_quality_curr": "宝石匠的棱镜", "t3_currency_dim": "蜕变石",
+    "t0_unique": "猎首", "t1_unique_high": " Temporalis", "t2_unique_mid": "暗金腰带", "t3_unique": "普通暗金",
+    "t1_exceptional": "卓越 4 孔胸甲", "t1_double_corrupt": "双瓦传奇", "t2_base82": "82+ 做装白底",
+    "t2_base81": "81+ 做装白底", "t2_waystone_special": "T15 特殊引路石", "t2_waystone_top": "T15 引路石",
+    "t3_waystone_mid": "T12 引路石", "t1_tablet_unique": "传奇裂隙石板", "t2_tablet": "稀有先驱石板",
+    "t3_relic": "中型遗物", "t1_jewel_timelost": "传奇珠宝", "t3_jewel": "稀有珠宝", "t2_charm": "护符",
+    "t3_flask": "生命药剂", "t2_wombgift": "孕育赠礼", "t4_quest": "任务道具", "t4_gold": "金币",
+}
+
+
+def lum(rgb):
+    def ch(c):
+        x = c / 255.0
+        return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
+
+
+def cr(a, b):
+    l1, l2 = lum(a), lum(b)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def rgb(s):
+    v = [int(x) for x in str(s).split()[:3]]
+    return (v[0], v[1], v[2])
+
+
+def price_tag_for(st):
+    pt = str(st.get("price_tier") or "")
+    if not st.get("priced_safe"):
+        return None, None
+    if pt in ("t0_mega", "t0_divine"):
+        return " [12D]", TAGS["rare"]
+    if pt == "t1":
+        return " [3D]", TAGS["cold"]
+    if pt == "t2":
+        return " [3C]", TAGS["cold"]
+    if pt == "t3":
+        return " [9E]", (255, 255, 255)
+    return "", TAGS["cold"]
+
+
+def build() -> str:
+    cfg = json.loads(CFG.read_text(encoding="utf-8"))
+    palettes = cfg.get("palettes") or {"vivid": cfg["palette"], "velvet": cfg["palette"]}
+    order = list(palettes.get("vivid", {}).keys())
+    grouped: list[tuple[str, list[str]]] = []
+    used: set[str] = set()
+    for title, pred in GROUPS:
+        keys = [k for k in order if k not in used and pred(k)]
+        if keys:
+            grouped.append((title, keys))
+            used.update(keys)
+    rest = [k for k in order if k not in used]
+    if rest:
+        grouped.append(("其他样式", rest))
+
+    cards_by_palette = {}
+    for pname, pal in palettes.items():
+        cards = []
+        for gtitle, keys in grouped:
+            cards.append(f'<h2 class="grp">{gtitle}</h2><div class="grid">')
+            for k in keys:
+                st = pal.get(k)
+                if not isinstance(st, dict):
+                    continue
+                tx, bd, bg = rgb(st["text"]), rgb(st["border"]), rgb(st["bg"])
+                size = int(st.get("size", 38))
+                tc = cr(tx, bg)
+                wc = cr((255, 255, 255), bg)
+                sep = sum((bd[i] - bg[i]) ** 2 for i in range(3)) ** 0.5
+                tag, tag_rgb = price_tag_for(st)
+                name = SAMPLE.get(k, k)
+                tag_html = f'<span style="color:rgb({tag_rgb[0]},{tag_rgb[1]},{tag_rgb[2]})">{tag}</span>' if tag else ""
+                px = max(15, min(28, int(size * 0.56)))
+                badge = '<span class="badge priced">可定价</span>' if st.get("priced_safe") else '<span class="badge free">常规</span>'
+                cards.append(
+                    f'<div class="cell"><div class="label" style="color:rgb({tx[0]},{tx[1]},{tx[2]});background:rgb({bg[0]},{bg[1]},{bg[2]});'
+                    f'border:3px solid rgb({bd[0]},{bd[1]},{bd[2]});font-size:{px}px;">{name}{tag_html}</div>'
+                    f'<div class="meta"><b>{k}</b> {badge}<br/>text <i style="background:rgb({tx[0]},{tx[1]},{tx[2]})"></i> {st["text"]} · '
+                    f'border <i style="background:rgb({bd[0]},{bd[1]},{bd[2]})"></i> {st["border"]} · bg {st["bg"]} · {size}pt<br/>'
+                    f'对比度 正文/底 <b class="{"ok" if tc >= 4.2 else "bad"}">{tc:.2f}</b> · 白字/底 <b class="{"ok" if wc >= 4.5 else "bad"}">{wc:.2f}</b> · 边框色距 <b class="{"ok" if sep >= 48 else "bad"}">{sep:.0f}</b></div></div>'
+                )
+            cards.append("</div>")
+        cards_by_palette[pname] = "\n".join(cards)
+
+    legend = "".join(
+        f'<span><i style="background:rgb({c[0]},{c[1]},{c[2]})"></i>{n}</span>'
+        for n, c in (("价格·T0/T1 亮黄", TAGS["rare"]), ("价格·T1/T2 冰蓝", TAGS["cold"]), ("价格·T1 紫（预言）", TAGS["prophecy"]), ("价格·T3 白", (255, 255, 255)))
+    )
+    data_js = json.dumps(cards_by_palette, ensure_ascii=False).replace("</", "<\\/")
+    return f"""<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>POE2 过滤器配色预览 · {cfg.get('version','')}（vivid / velvet）</title>
+<style>
+  :root {{ color-scheme: dark; }}
+  body {{ margin:0; background:#0b0d11; color:#e8ecf3; font-family:"Sarasa UI SC","Microsoft YaHei UI","Segoe UI",sans-serif; }}
+  header {{ padding:18px 24px 10px; border-bottom:1px solid rgba(232,180,90,.25); background:linear-gradient(180deg,rgba(232,180,90,.12),transparent); }}
+  h1 {{ margin:0 0 6px; font-size:20px; color:#ffd98a; }}
+  .sub {{ color:#96a0b3; font-size:12.5px; }}
+  .tabs {{ margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }}
+  .tab {{ padding:6px 16px; border-radius:999px; border:1px solid rgba(232,180,90,.35); background:rgba(255,255,255,.05); color:#e8ecf3; cursor:pointer; font-size:13px; }}
+  .tab.active {{ background:linear-gradient(180deg,#f6cd78,#d99f3f); color:#1c1406; font-weight:800; border-color:#f3c66c; }}
+  .legend {{ margin-top:10px; display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:#b9c4d6; }}
+  .legend i {{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; border:1px solid rgba(255,255,255,.25); }}
+  main {{ padding:16px 24px 40px; }}
+  /* 模拟 POE2 偏暗地图地面：暗土/暗苔绿斑驳背景 + 暗角 */
+  .ground {{ border-radius:14px; padding:8px 14px 18px; border:1px solid rgba(232,180,90,.25);
+    background:
+      radial-gradient(600px 240px at 18% 12%, rgba(96,88,54,.42), transparent 62%),
+      radial-gradient(520px 260px at 82% 40%, rgba(44,66,48,.5), transparent 64%),
+      radial-gradient(460px 220px at 40% 88%, rgba(86,58,40,.42), transparent 66%),
+      repeating-linear-gradient(118deg, rgba(255,255,255,.022) 0 9px, rgba(0,0,0,.03) 9px 19px),
+      linear-gradient(160deg, #171a14 0%, #1f2319 42%, #141712 100%);
+    box-shadow: inset 0 0 120px rgba(0,0,0,.75);
+  }}
+  .grp {{ font-size:14px; color:#ffd98a; margin:18px 0 8px; border-left:3px solid #e8b45a; padding-left:8px; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:10px; }}
+  .cell {{ background:rgba(8,10,14,.66); border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:9px 10px; }}
+  .label {{ display:inline-block; max-width:100%; padding:3px 10px 4px; border-radius:3px; font-weight:800; letter-spacing:.2px; line-height:1.25;
+    text-shadow:0 1px 2px rgba(0,0,0,.55); font-family:"Fontin","Cambria","Times New Roman",serif; white-space:nowrap; }}
+  .meta {{ margin-top:7px; font-size:10.5px; color:#9aa6ba; line-height:1.65; }}
+  .meta b {{ color:#d7deea; }}
+  .meta i {{ display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin:0 2px 0 3px; border:1px solid rgba(255,255,255,.3); }}
+  .badge {{ font-size:10px; padding:0 6px; border-radius:999px; margin-left:5px; font-weight:700; }}
+  .badge.priced {{ background:rgba(232,180,90,.2); color:#ffd98a; }}
+  .badge.free {{ background:rgba(111,168,255,.18); color:#9cc2ff; }}
+  .ok {{ color:#62d97a; }} .bad {{ color:#ff6b6b; }}
+  .hidden {{ display:none; }}
+  .note {{ font-size:12px; color:#96a0b3; line-height:1.7; margin:10px 0 0; }}
+  .note b {{ color:#ffd98a; }}
+</style></head>
+<body>
+<header>
+  <h1>POE2 全能助手 · 过滤器配色方案预览（版本 {cfg.get('version','')}）</h1>
+  <div class="sub">78 组样式 × 双调色板（vivid 鲜艳高亮 v4.0 默认 / velvet 经典丝绒）× 暗黑地图地面模拟渲染；价格后缀为 POE2 原生 5 色 <code>[价格]</code> 标签。</div>
+  <div class="tabs">
+    <button class="tab" data-p="vivid">vivid · 鲜艳高亮 v4.0（默认）</button>
+    <button class="tab" data-p="velvet">velvet · 经典丝绒</button>
+    <button class="tab active" data-p="both">并排对比（vivid ▼ / velvet ▲）</button>
+  </div>
+  <div class="legend">{legend}</div>
+</header>
+<main>
+  <div class="ground">
+    <p class="note">验证目标：<b>所有 Show 块正文/背景对比度 ≥ 4.2</b>（白字在可定价底色上 ≥ 4.5）；<b>vivid 全部 78 组样式边框与背景色距 ≥ 48</b>（彻底淘汰 border==bg 的闷平样式）；<b>t0/t1 的亮黄 &lt;rare&gt; 价格标签 ≥ 4.5</b>、<b>t1 的冰蓝标签 ≥ 4.0</b>、<b>t2 的冰蓝标签 ≥ 3.5</b>。字号阶梯保持 45 &gt; 42 &gt; 40 &gt; 38 &gt; 37。</p>
+    <div id="viewBoth">
+      <h2 style="font-size:13px;color:#62d97a;margin:14px 0 0;">▼ vivid · 鲜艳高亮 v4.0（默认）</h2>
+      <div id="pv-vivid"></div>
+      <h2 style="font-size:13px;color:#9cc2ff;margin:28px 0 0;">▲ velvet · 经典丝绒（备选）</h2>
+      <div id="pv-velvet"></div>
+    </div>
+    <div id="viewSingle" class="hidden"></div>
+  </div>
+</main>
+<script>
+  var CARDS = {data_js};
+  var tabs = document.querySelectorAll('.tab');
+  function showPalette(p) {{
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('active', tabs[i].getAttribute('data-p') === p);
+    var both = document.getElementById('viewBoth');
+    var single = document.getElementById('viewSingle');
+    if (p === 'both') {{
+      both.classList.remove('hidden'); single.classList.add('hidden');
+    }} else {{
+      both.classList.add('hidden'); single.classList.remove('hidden');
+      single.innerHTML = '<div class="ground" style="border:0;padding:0;box-shadow:none;">' + CARDS[p] + '</div>';
+    }}
+  }}
+  document.getElementById('pv-vivid').innerHTML = CARDS.vivid;
+  document.getElementById('pv-velvet').innerHTML = CARDS.velvet;
+  for (var i = 0; i < tabs.length; i++) tabs[i].addEventListener('click', function () {{ showPalette(this.getAttribute('data-p')); }});
+</script>
+</body></html>
+"""
+
+
+def main() -> int:
+    html = build()
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(html, encoding="utf-8", newline="\n")
+    print(f"[OK] preview written: {OUT} ({OUT.stat().st_size / 1024:.1f} KB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

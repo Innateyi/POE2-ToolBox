@@ -1644,6 +1644,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--uninstall-filters", action="store_true", help="非交互卸载托管的 5 档 AA 过滤器与官方语音（保留自改语音）")
     parser.add_argument("--restore-sfx", type=str, default=None, metavar="NAME", help="将指定单条官方语音（如 神圣石 或 神圣石.mp3）恢复到过滤器目录")
     parser.add_argument("--snapshot-only", action="store_true", help="配合 --sync-filters / --daily-sync 使用内置行情快照生成过滤器")
+    parser.add_argument("--filter-palette", type=str, default=None, choices=["vivid", "velvet"], help="过滤器配色方案（覆盖 config.json 的 filter_palette；默认 vivid 鲜艳高亮 v4.0）")
     parser.add_argument("--backup-list", action="store_true", help="非交互列出所有版本化备份（含永久保护基线标记）")
     parser.add_argument("--restore", type=str, default=None, metavar="ID", help="非交互恢复指定备份（支持目录名、1起编号或 baseline）")
     parser.add_argument("--net-diag", action="store_true", help="非交互并发测速诊断官网/poe.ninja/poe2scout/poe2db/github 连通性")
@@ -1793,6 +1794,7 @@ def main(argv: list[str] | None = None) -> int:
                         config_path=config_path,
                         snapshot_only=args.snapshot_only,
                         quiet=True,
+                        palette=args.filter_palette,
                     )
                 em.progress(100, "每日一键同步全部完成")
                 payload = {"price_sync": pres, "filter_sync": fres}
@@ -1899,6 +1901,7 @@ def main(argv: list[str] | None = None) -> int:
                     config_path=config_path,
                     snapshot_only=args.snapshot_only,
                     quiet=True,
+                    palette=args.filter_palette,
                 )
                 em.progress(100, "过滤器与 151 项语音同步完成")
                 if not args.json:

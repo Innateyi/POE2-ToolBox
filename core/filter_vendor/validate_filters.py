@@ -105,6 +105,11 @@ def wcag_contrast(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> float:
     return (l1 + 0.05) / (l2 + 0.05)
 
 
+def rgb_distance(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> float:
+    """V3: 边框与背景的欧氏色距（用于「鲜艳高亮 · 告别闷平无框」审计）。"""
+    return sum((int(c1[i]) - int(c2[i])) ** 2 for i in range(3)) ** 0.5
+
+
 def _strip_inline_comment(line: str) -> str:
     """Strip inline `# ...` comments outside of double quotes."""
     in_quote = False
@@ -299,6 +304,7 @@ def validate_all_filters(
     assets_dir: Path = DEFAULT_ASSETS_DIR,
     sfx_root: Path | None = None,
     quiet: bool = False,
+    palette: str | None = None,
 ) -> dict[str, Any]:
     filter_dir = Path(filter_dir)
     assets_dir = Path(assets_dir)
@@ -310,9 +316,15 @@ def validate_all_filters(
     valid_en = set(meta_map.values())
     sfx_folder = str(cfg.get("sfx_folder") or "AA音效")
 
+    # V3: 解析生效配色方案（palettes.vivid 鲜艳高亮 v4.0 默认 / palettes.velvet 经典丝绒）
+    palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
+    pal_name = str(palette or cfg.get("default_palette") or "vivid").strip().lower()
+    active_palette = (palettes.get(pal_name) if palettes else None) or cfg.get("palette") or {}
+    is_vivid = (not palettes) or (pal_name == "vivid")
+
     # Map background RGB -> declared price_tier from filter_config.json palette
     bg_to_price_tier: dict[tuple[int, int, int], str] = {}
-    for st in (cfg.get("palette") or {}).values():
+    for st in active_palette.values():
         if not isinstance(st, dict) or not st.get("priced_safe"):
             continue
         nums = _safe_parse_ints(str(st.get("bg") or "").split())
@@ -332,6 +344,38 @@ def validate_all_filters(
 
     errors: list[str] = []
     warnings: list[str] = []
+
+    # 0a. V3 调色板自审：vivid 全部 78 组 text/bg 对比度 >= 4.2 且 border 与 bg 分离（>=48，不闷平）；velvet 保留经典丝绒但 text/bg >= 4.0
+    if palettes:
+        if pal_name not in palettes:
+            errors.append(f"filter_config.json: unknown palette '{pal_name}' (available: {', '.join(sorted(palettes))})")
+        for pname, pdata in palettes.items():
+            if not isinstance(pdata, dict) or not pdata:
+                errors.append(f"filter_config.json: palette '{pname}' is empty or malformed")
+                continue
+            for sk, st in pdata.items():
+                if not isinstance(st, dict):
+                    continue
+                tnum = _safe_parse_ints(str(st.get("text") or "").split())
+                bnum = _safe_parse_ints(str(st.get("bg") or "").split())
+                dnum = _safe_parse_ints(str(st.get("border") or "").split())
+                if not tnum or len(tnum) < 3 or not bnum or len(bnum) < 3:
+                    errors.append(f"filter_config.json: palette '{pname}.{sk}' missing text/bg RGB")
+                    continue
+                tcr = wcag_contrast((tnum[0], tnum[1], tnum[2]), (bnum[0], bnum[1], bnum[2]))
+                min_cr = 4.2 if pname == "vivid" else 4.0
+                if tcr < min_cr:
+                    errors.append(f"filter_config.json: palette '{pname}.{sk}' text/bg contrast {tcr:.2f} < {min_cr}")
+                if pname == "vivid" and dnum and len(dnum) >= 3:
+                    bd = (dnum[0], dnum[1], dnum[2])
+                    bg = (bnum[0], bnum[1], bnum[2])
+                    dval = rgb_distance(bd, bg)
+                    if bd == bg or dval < 48:
+                        errors.append(
+                            f"filter_config.json: palette 'vivid.{sk}' flat border (border==bg or separation {dval:.0f} < 48): border={bd} bg={bg}"
+                        )
+    if palettes and pal_name not in palettes:
+        pal_name = str(cfg.get("default_palette") or "vivid")
 
     # 0. Four-source 151-SFX manifest & disk hygiene checks
     valid_source_packs = {"文子", "剑心高清重制", "曼波唱歌", "曼波纯声", "剑心音效"}
@@ -420,6 +464,7 @@ def validate_all_filters(
             has_builtin_snd = False
             has_dds = False
             txt_rgb: tuple[int, int, int] | None = None
+            border_rgb: tuple[int, int, int] | None = None
             bg_rgba: tuple[int, int, int, int] | None = None
             fsize: int | None = None
 
@@ -452,6 +497,10 @@ def validate_all_filters(
                             errors.append(f"{fpath.name}:{b.line_no} Missing/empty audio file on disk: {disk_path}")
                         else:
                             used_sfx.add(Path(sp).name)
+                elif a.startswith("SetBorderColor "):
+                    nums = _safe_parse_ints(a.split()[1:])
+                    if nums and len(nums) >= 3:
+                        border_rgb = (nums[0], nums[1], nums[2])
                 elif a.startswith("SetTextColor "):
                     nums = _safe_parse_ints(a.split()[1:])
                     if nums and len(nums) >= 3:
@@ -482,6 +531,14 @@ def validate_all_filters(
                         errors.append(
                             f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
                             f"txt={txt_rgb}, bg={bg_rgba[:3]}"
+                        )
+                # V3 vivid: 边框必须与背景分离（告别 border==bg 闷平样式）
+                if is_vivid and bg_rgba is not None and border_rgb is not None:
+                    bd_sep = rgb_distance(border_rgb, bg_rgba[:3])
+                    if border_rgb == bg_rgba[:3] or bd_sep < 48:
+                        errors.append(
+                            f"{fpath.name}:{b.line_no} Flat border (border/bg separation {bd_sep:.0f} < 48) in '{b.title}': "
+                            f"border={border_rgb}, bg={bg_rgba[:3]}"
                         )
                 # Tier-aware `[价格]` tag readability audit for priced item classes
                 if bg_rgba is not None and _block_targets_priced_item(b):
@@ -873,6 +930,7 @@ def validate_all_filters(
 
     if not quiet:
         print("=== Validation Summary ===")
+        print(f"  Palette           : {pal_name} ({'vivid 鲜艳高亮 v4.0' if is_vivid else 'velvet 经典丝绒'})")
         print(f"  Filters validated : {len(parsed_tiers)}/{len(cfg['tiers'])}")
         print(f"  Simulated checks  : {sim_passed}/{sim_total} passed")
         print(f"  Audio coverage    : {len(used_sfx)}/{len(manifest_sfx)} active across 5 tiers")
@@ -884,6 +942,7 @@ def validate_all_filters(
             print("  [ERR] ", e)
     return {
         "ok": len(errors) == 0,
+        "palette": pal_name,
         "filters_validated": len(parsed_tiers),
         "filters_expected": len(cfg["tiers"]),
         "sim_passed": sim_passed,
@@ -901,11 +960,13 @@ def main() -> int:
     parser.add_argument("--filter-dir", type=Path, default=DEFAULT_FILTER_DIR)
     parser.add_argument("--assets-dir", type=Path, default=DEFAULT_ASSETS_DIR)
     parser.add_argument("--sfx-root", type=Path, default=None)
+    parser.add_argument("--palette", type=str, default=None, choices=["vivid", "velvet"], help="按指定配色方案审计（默认读取 filter_config.json 的 default_palette，即 vivid）")
     args = parser.parse_args()
     res = validate_all_filters(
         filter_dir=args.filter_dir,
         assets_dir=args.assets_dir,
         sfx_root=args.sfx_root,
+        palette=args.palette,
     )
     return 0 if res["ok"] else 1
 

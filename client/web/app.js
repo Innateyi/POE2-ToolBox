@@ -909,7 +909,7 @@
       var sr = await callHost("save_settings", { patch: { filter_palette: state.palette } });
       if (!sr.ok) { toast("保存配色失败"); return; }
       toast("已保存配色「" + state.palette + "」，正在重新生成 5 档过滤器…");
-      var r = await runCli(["--sync-filters"]);
+      var r = await runCli(["--sync-filters", "--filter-palette", state.palette]);
       toast(r.ok ? ("5 档过滤器已按「" + state.palette + "」配色重新生成并部署！") : "过滤器重新生成失败，请查看日志");
       refreshStatus();
     });
