@@ -347,13 +347,13 @@
         '<td class="mkt-price">' + escapeHtml(it.price || "—") + '</td><td>' + escapeHtml(div) + '</td></tr>';
     }).join("");
   }
-  async function searchMarket() {
+  async function searchMarket(forceReload) {
     var q = (document.getElementById("txtMktQuery").value || "").trim();
     var budget = parseFloat(document.getElementById("numMktBudget").value);
     var unit = document.getElementById("selMktBudgetUnit").value;
     var cat = document.getElementById("selMktCategory").value;
     var sort = document.getElementById("selMktSort").value;
-    var r = await callHost("search_market", { query: q, limit: 1500 });
+    var r = await callHost("search_market", { query: q, limit: 2000, reload: !!forceReload });
     if (!r.ok) { toast("行情查询失败：" + ((r.data && r.data.error) || "请重试")); return; }
     var meta = r.data || {};
     var dRate = meta.divine_exalted || 250;
@@ -730,9 +730,8 @@
     for (var j = 0; j < resBtns.length; j++) {
       resBtns[j].addEventListener("click", async function () {
         var fn = this.getAttribute("data-restore");
-        var rr = await runCli(["--restore-sfx", fn]);
-        toast(rr.ok ? ("已恢复官方版：" + fn) : ("恢复失败：" + fn));
-        loadSfxList();
+        var rr = await runCliGuarded(this, ["--restore-sfx", fn], "已恢复官方版：" + fn, "恢复失败");
+        if (rr) loadSfxList();
       });
     }
     var drops = tb.querySelectorAll(".dropzone");
@@ -776,9 +775,8 @@
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener("click", async function () {
         var name = this.getAttribute("data-bkp");
-        var rr = await runCli(["--restore", name]);
-        toast(rr.ok ? ("已恢复备份：" + name) : "恢复失败（若跨版本请先确认）");
-        refreshStatus();
+        var rr = await runCliGuarded(this, ["--restore", name], "已恢复备份：" + name, "恢复失败");
+        if (rr) refreshStatus();
       });
     }
   }
@@ -866,7 +864,11 @@
       if (r.ok) toast("物价配置已保存！");
     });
     document.getElementById("btnSyncFilters").addEventListener("click", async function () {
-      var r = await runCliGuarded(this, ["--sync-filters"], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
+      if (state.palette && state.settings && state.palette !== state.settings.filter_palette) {
+        var sr = await callHost("save_settings", { patch: { filter_palette: state.palette } });
+        if (sr && sr.ok && sr.data && sr.data.settings) state.settings = sr.data.settings;
+      }
+      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", state.palette || "vivid"], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
       if (r) { loadSfxList(); refreshStatus(); }
     });
     document.getElementById("btnUninstallFilters").addEventListener("click", async function () {
@@ -899,10 +901,10 @@
 
     document.getElementById("btnReloadBackups").addEventListener("click", loadBackups);
     document.getElementById("btnRunAudit").addEventListener("click", async function () {
-      var r = await runCli(["--audit"]);
+      var r = await runCliGuarded(this, ["--audit"], "只读审计完成！", "审计失败");
+      if (!r) return;
       var last = parseLastCliResult(r);
       document.getElementById("auditOutputBox").textContent = JSON.stringify(last ? last.data : r, null, 2);
-      toast(r.ok ? "只读审计完成！" : "审计失败");
     });
 
     document.getElementById("btnSaveProxy").addEventListener("click", async function () {
@@ -912,10 +914,16 @@
           custom_proxy: document.getElementById("txtCustomProxy").value.trim()
         }
       });
-      if (r.ok) toast("代理配置已保存并热应用到 WebView2 与 CLI！");
+      if (r.ok) {
+        if (r.data && r.data.settings && r.data.settings.proxy_warning !== undefined) {
+          applyProxyWarning(r.data.settings.proxy_warning);
+        }
+        toast("代理配置已保存并热应用到 WebView2 与 CLI！");
+      }
     });
     document.getElementById("btnNetDiag").addEventListener("click", async function () {
-      var r = await runCli(["--net-diag"]);
+      var r = await runCliGuarded(this, ["--net-diag"], null, "网络测速失败");
+      if (!r) return;
       var last = parseLastCliResult(r);
       var targets = (last && last.data && last.data.targets) || [];
       document.getElementById("netDiagBox").innerHTML = targets.map(function (t) {
@@ -959,9 +967,14 @@
       }
     });
     document.getElementById("btnCheckUpdate").addEventListener("click", async function () {
-      var r = await runCli(["--check-update"]);
+      var r = await runCliGuarded(this, ["--check-update"], null, "检查更新失败");
+      if (!r || !r.ok) return;
       var last = parseLastCliResult(r);
-      toast(last && last.data && last.data.code_update_available ? "发现新版本，请在主控台执行更新！" : "当前已是最新版本");
+      if (last && last.data && (last.data.code_update_available || last.data.patch_bins_update_available)) {
+        toast("发现新版本，请在主控台或 CLI 执行更新！");
+      } else {
+        toast("当前已是最新版本");
+      }
     });
     document.getElementById("btnExportDiag").addEventListener("click", async function () {
       var r = await callHost("export_diagnostics");
@@ -1061,9 +1074,9 @@
     });
 
     var btnMktSearch = document.getElementById("btnMktSearch");
-    if (btnMktSearch) btnMktSearch.addEventListener("click", searchMarket);
+    if (btnMktSearch) btnMktSearch.addEventListener("click", function () { searchMarket(false); });
     var btnMktReload = document.getElementById("btnMktReload");
-    if (btnMktReload) btnMktReload.addEventListener("click", async function () { await searchMarket(); toast("已重新加载本地行情快照"); });
+    if (btnMktReload) btnMktReload.addEventListener("click", async function () { await searchMarket(true); toast("已从磁盘重新加载本地行情快照"); });
     var btnMakeTrade2 = document.getElementById("btnMakeTrade2");
     if (btnMakeTrade2) btnMakeTrade2.addEventListener("click", openTrade2Search);
     var btnCopyTrade2 = document.getElementById("btnCopyTrade2");

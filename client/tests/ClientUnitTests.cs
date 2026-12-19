@@ -637,6 +637,118 @@ namespace ClientTests
                 Console.WriteLine(string.Format("       -> IPC 100% closed-loop ({0} main calls, {1} overlay actions, 0 missing) + 8 site toggles + Alt+E + renderSfxIcon verified", jsCmdCount, ovJsCount));
             });
 
+            RunTest("19. [Review] Real prices.csv new_name isolation + unique/tablet CSV + SOCKS5 overlay warning + POE2_DATA_DIR + CaptureFailed", delegate()
+            {
+                string tmpRoot = Path.Combine(Path.GetTempPath(), "poe2_rev19_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    // 19A. Real prices.csv (metadata_path,name,price,new_name) must NEVER pollute PriceByEnName or overwrite en with Chinese new_name
+                    string ldir = Path.Combine(tmpRoot, "cache", "price_cache", "conquerors_of_wraeclast");
+                    Directory.CreateDirectory(ldir);
+                    File.WriteAllText(Path.Combine(ldir, "prices.csv"),
+                        "metadata_path,name,price,new_name\n" +
+                        "Metadata/Items/Currency/CurrencyDuplicate,卡兰德的魔镜,1300D,\"卡兰德的魔镜 [<currency>{1300D}]\"\n" +
+                        "Metadata/Items/Currency/CustomNewOrb,全新宝珠,5D,\"全新宝珠 [<rare>{5D}]\"\n",
+                        new UTF8Encoding(true));
+                    File.WriteAllText(Path.Combine(ldir, "unique_prices.csv"),
+                        "en_name,name,price\nHeadhunter,猎首,85D\n",
+                        new UTF8Encoding(false));
+                    File.WriteAllText(Path.Combine(ldir, "tablet_prices.csv"),
+                        "metadata_path,en_name,name,price\nMetadata/Items/TowerAugment/Breach,Breach Precursor Tablet,裂隙先驱碑牌,3C\n",
+                        new UTF8Encoding(false));
+
+                    LocalMarketIndex m = LocalMarketIndex.Load(repoRoot, Path.Combine(tmpRoot, "cache"));
+                    Assert(!m.PriceByEnName.ContainsKey("卡兰德的魔镜 [<currency>{1300D}]"), "prices.csv new_name must NOT pollute PriceByEnName");
+                    Assert(!m.PriceByEnName.ContainsKey("全新宝珠 [<rare>{5D}]"), "new item new_name must NOT pollute PriceByEnName");
+                    List<Dictionary<string, object>> mirrorHits = m.SearchMarketEntries("卡兰德的魔镜", 0, 10);
+                    Assert(mirrorHits.Count > 0 && string.Equals(mirrorHits[0]["en"].ToString(), "Mirror of Kalandra", StringComparison.OrdinalIgnoreCase), "Mirror en must stay English");
+                    Assert(mirrorHits[0]["price"].ToString() == "1300D", "Mirror price should overlay to 1300D");
+                    Assert(m.PriceByEnName.ContainsKey("Headhunter") && m.PriceByEnName["Headhunter"] == "85D", "unique_prices.csv must overlay Headhunter");
+                    Assert(m.PriceByEnName.ContainsKey("Breach Precursor Tablet") && m.PriceByEnName["Breach Precursor Tablet"] == "3C", "tablet_prices.csv must overlay tablet");
+
+                    // 19B. TradeApiClient populates proxy_warning on SearchAndFetchAsync (including local fast-path) under SOCKS5
+                    AppSettings s = new AppSettings(repoRoot, Path.Combine(tmpRoot, "cache"), Path.Combine(tmpRoot, "cfg.json"), tmpRoot);
+                    s.ProxyMode = "custom";
+                    s.CustomProxy = "socks5://alice:SecretPass42@127.0.0.1:10808";
+                    using (TradeApiClient tc = new TradeApiClient(s))
+                    {
+                        ParsedItem pi = new ParsedItem();
+                        pi.Valid = true; pi.Rarity = "Currency"; pi.MetadataPath = "Metadata/Items/Currency/CurrencyDuplicate"; pi.NameEn = "Mirror of Kalandra";
+                        Dictionary<string, object> res = tc.SearchAndFetchAsync("Conquerors of Wraeclast", pi, null, m).Result;
+                        Assert(res.ContainsKey("proxy_warning") && res["proxy_warning"].ToString().IndexOf("SOCKS5", StringComparison.OrdinalIgnoreCase) >= 0,
+                            "SearchAndFetchAsync must attach proxy_warning under SOCKS5");
+                        // Verify CrashLogger.Sanitize strips auth credentials from serialized settings/proxy_warning
+                        Dictionary<string, object> dto = s.ToClientDto();
+                        JavaScriptSerializer ser = new JavaScriptSerializer();
+                        string sanitized = CrashLogger.Sanitize(ser.Serialize(dto));
+                        Assert(sanitized.IndexOf("SecretPass42", StringComparison.Ordinal) < 0, "CrashLogger.Sanitize must strip proxy password from ToClientDto");
+                    }
+
+                    // 19C. AppSettings honors POE2_DATA_DIR env var & clearing FilterDir removes key on Save()
+                    string envDir = Path.Combine(tmpRoot, "env_data");
+                    string prevEnv = Environment.GetEnvironmentVariable("POE2_DATA_DIR");
+                    try
+                    {
+                        Environment.SetEnvironmentVariable("POE2_DATA_DIR", envDir);
+                        AppSettings envSettings = new AppSettings(repoRoot, null, null, null);
+                        Assert(envSettings.IsSandbox && string.Equals(envSettings.DataDir, Path.GetFullPath(envDir), StringComparison.OrdinalIgnoreCase),
+                            "AppSettings must honor POE2_DATA_DIR env var");
+                        envSettings.FilterDir = Path.Combine(envDir, "my_filters");
+                        envSettings.Save();
+                        envSettings.FilterDir = "";
+                        envSettings.Save();
+                        string rawCfg = File.ReadAllText(envSettings.ConfigPath, Encoding.UTF8);
+                        Assert(rawCfg.IndexOf("my_filters", StringComparison.Ordinal) < 0, "Clearing FilterDir must remove stale filter_dir from config.json");
+                    }
+                    finally
+                    {
+                        Environment.SetEnvironmentVariable("POE2_DATA_DIR", prevEnv);
+                    }
+
+                    // 19D. ClipboardBackup must never clear clipboard when CaptureFailed=true
+                    Assert(!HotkeyManager.ShouldClearClipboardOnRestore(false, false, false, true), "CaptureFailed=true must forbid Clipboard.Clear");
+                    Assert(HotkeyManager.ShouldClearClipboardOnRestore(false, false, false, false), "Genuine empty clipboard allows clear");
+
+                    Console.WriteLine("       -> Real prices.csv new_name clean, unique/tablet CSV overlay OK, SOCKS5 warning attached, creds redacted, POE2_DATA_DIR & CaptureFailed OK");
+                }
+                finally
+                {
+                    try { if (Directory.Exists(tmpRoot)) Directory.Delete(tmpRoot, true); } catch { }
+                }
+            });
+
+            RunTest("20. [Review] Overlay WS_EX_NOACTIVATE toggle + Monitor DPI + Async Login Capture + FocusPoe2Window + UI Guards", delegate()
+            {
+                string ovCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), Encoding.UTF8);
+                string mainCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), Encoding.UTF8);
+                string hkCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "HotkeyManager.cs"), Encoding.UTF8);
+                string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                string ovHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+
+                Assert(ovCs.IndexOf("SetNoActivateStyle(false)", StringComparison.Ordinal) >= 0 && ovCs.IndexOf("SetNoActivateStyle(true)", StringComparison.Ordinal) >= 0,
+                    "OverlayForm must clear WS_EX_NOACTIVATE on interactive click and restore it on hide/show");
+                Assert(ovCs.IndexOf("DpiHelper.GetDpiForPoint", StringComparison.Ordinal) >= 0,
+                    "OverlayForm must resolve DPI via DpiHelper.GetDpiForPoint");
+                int ptDpi = DpiHelper.GetDpiForPoint(new System.Drawing.Point(0, 0));
+                Assert(ptDpi >= 96 && ptDpi <= 384, "GetDpiForPoint(0,0) out of range: " + ptDpi);
+
+                Assert(mainCs.IndexOf("ev.Cancel = true;", StringComparison.Ordinal) >= 0 && mainCs.IndexOf("await Task.WhenAny(captureAsync()", StringComparison.Ordinal) >= 0,
+                    "OpenOfficialLoginWindow must defer FormClosing until async cookie capture completes");
+                Assert(mainCs.IndexOf("CrashLogger.Sanitize(ser.Serialize(safeCfg))", StringComparison.Ordinal) >= 0,
+                    "ExportDiagnosticsZipAsync must sanitize config_redacted.json");
+                Assert(hkCs.IndexOf("FocusPoe2Window()", StringComparison.Ordinal) >= 0,
+                    "SendSingleChatCommandAsync must refocus PoE2 window before sending chat command");
+                Assert(appJs.IndexOf("runCliGuarded(this, [\"--check-update\"]", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("runCliGuarded(this, [\"--audit\"]", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("runCliGuarded(this, [\"--net-diag\"]", StringComparison.Ordinal) >= 0,
+                    "app.js must guard --check-update/--audit/--net-diag with runCliGuarded");
+                Assert(appJs.IndexOf("reload: !!forceReload", StringComparison.Ordinal) >= 0,
+                    "app.js btnMktReload must request disk reload from C#");
+                Assert(ovHtml.IndexOf("setPointerCapture", StringComparison.Ordinal) >= 0 && ovHtml.IndexOf("p.mod_overrides", StringComparison.Ordinal) >= 0,
+                    "overlay.html must use pointer capture for drag and preserve mod_overrides across requery");
+                Console.WriteLine("       -> WS_EX_NOACTIVATE toggle, GetDpiForPoint(" + ptDpi + "), async FormClosing capture, diag redaction, FocusPoe2Window & UI guards verified");
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;

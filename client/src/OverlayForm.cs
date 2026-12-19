@@ -88,12 +88,39 @@ namespace Poe2AllInOne
             NativeMethods.DwmExtendFrameIntoClientArea(this.Handle, ref m);
         }
 
+        private void SetNoActivateStyle(bool noActivate)
+        {
+            if (!this.IsHandleCreated || this.IsDisposed) return;
+            try
+            {
+                long ex = NativeMethods.GetWindowLongPtr(this.Handle, NativeMethods.GWL_EXSTYLE).ToInt64();
+                long next = noActivate ? (ex | NativeMethods.WS_EX_NOACTIVATE) : (ex & ~NativeMethods.WS_EX_NOACTIVATE);
+                if (next != ex)
+                {
+                    NativeMethods.SetWindowLongPtr(this.Handle, NativeMethods.GWL_EXSTYLE, new IntPtr(next));
+                }
+            }
+            catch
+            {
+            }
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == NativeMethods.WM_MOUSEACTIVATE)
             {
                 // Only let an intentional click on an interactive control steal focus from the game.
-                m.Result = new IntPtr(_interactive ? NativeMethods.MA_ACTIVATE : NativeMethods.MA_NOACTIVATE);
+                // Temporarily clear WS_EX_NOACTIVATE when _interactive is true so Win32 allows <input> keyboard focus & ESC.
+                if (_interactive)
+                {
+                    SetNoActivateStyle(false);
+                    m.Result = new IntPtr(NativeMethods.MA_ACTIVATE);
+                }
+                else
+                {
+                    SetNoActivateStyle(true);
+                    m.Result = new IntPtr(NativeMethods.MA_NOACTIVATE);
+                }
                 return;
             }
             if (m.Msg == NativeMethods.WM_KEYDOWN && m.WParam.ToInt32() == NativeMethods.VK_ESCAPE)
@@ -104,26 +131,25 @@ namespace Poe2AllInOne
             base.WndProc(ref m);
         }
 
-        public async Task ShowOverlayPayloadAsync(string mode, Dictionary<string, object> payload, Point? anchor)
+        public Task ShowOverlayPayloadAsync(string mode, Dictionary<string, object> payload, Point? anchor)
+        {
+            return ShowOverlayPayloadAsync(mode, payload, anchor, false);
+        }
+
+        public async Task ShowOverlayPayloadAsync(string mode, Dictionary<string, object> payload, Point? anchor, bool preserveLocation)
         {
             _lastActivityUtc = DateTime.UtcNow;
             _pendingHiddenDispose = false;
             _hiddenDisposeUtc = DateTime.MaxValue;
 
-            Point refPoint = anchor.HasValue ? anchor.Value : Cursor.Position;
-            Rectangle wa = Screen.FromPoint(refPoint).WorkingArea;
-            int dpi = 96;
-            try
+            if (!preserveLocation || !this.Visible)
             {
-                using (Graphics g = this.CreateGraphics())
-                {
-                    if (g != null && g.DpiX >= 96f) dpi = (int)Math.Round(g.DpiX);
-                }
+                Point refPoint = anchor.HasValue ? anchor.Value : Cursor.Position;
+                Rectangle wa = Screen.FromPoint(refPoint).WorkingArea;
+                int dpi = DpiHelper.GetDpiForPoint(refPoint);
+                Rectangle targetBounds = OverlayGeometry.ComputeBounds(wa, _settings.OverlayScale, dpi, mode, anchor);
+                this.Bounds = targetBounds;
             }
-            catch { dpi = 96; }
-
-            Rectangle targetBounds = OverlayGeometry.ComputeBounds(wa, _settings.OverlayScale, dpi, mode, anchor);
-            this.Bounds = targetBounds;
 
             Dictionary<string, object> env = new Dictionary<string, object>();
             env["type"] = "overlay_render";
@@ -136,7 +162,11 @@ namespace Poe2AllInOne
             ser.MaxJsonLength = 16 * 1024 * 1024;
             string json = ser.Serialize(env);
 
-            if (!this.Visible) this.Show();
+            if (!this.Visible)
+            {
+                SetNoActivateStyle(true);
+                this.Show();
+            }
             _idleTimer.Start();
 
             await EnsureWebViewAsync();
@@ -176,13 +206,21 @@ namespace Poe2AllInOne
         private async Task EnsureWebViewAsync()
         {
             await _gate.WaitAsync();
+            WebView2 wv = null;
+            uint createdPid = 0;
+            bool registeredPid = false;
             try
             {
                 if (_webView != null && _webReady) return;
                 if (this.IsDisposed) return;
+                if (_webView != null)
+                {
+                    // Previous navigation failed or timed out; clean up stale WebView2 before recreating.
+                    DisposeWebViewNow();
+                }
                 int epoch = _disposeEpoch;
 
-                WebView2 wv = new WebView2();
+                wv = new WebView2();
                 wv.Dock = DockStyle.Fill;
                 wv.DefaultBackgroundColor = Color.Transparent;
                 this.Controls.Add(wv);
@@ -195,19 +233,22 @@ namespace Poe2AllInOne
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
                     SafeDisposeWebView(wv);
+                    wv = null;
                     return;
                 }
                 await wv.EnsureCoreWebView2Async(env);
-                uint createdPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
+                createdPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
                     SafeDisposeWebView(wv);
+                    wv = null;
                     if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
 
                 _browserPid = createdPid;
                 WebViewProcessReaper.Register(_browserPid);
+                registeredPid = true;
 
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
                 wv.CoreWebView2.SetVirtualHostNameToFolderMapping("overlay.poe2helper.local", webDir, CoreWebView2HostResourceAccessKind.Allow);
@@ -242,11 +283,14 @@ namespace Poe2AllInOne
                 {
                     if (_browserPid == createdPid) _browserPid = 0;
                     if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
+                    registeredPid = false;
                     SafeDisposeWebView(wv);
+                    wv = null;
                     if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
                 _webView = wv;
+                wv = null;
 
                 if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage))
                 {
@@ -254,8 +298,16 @@ namespace Poe2AllInOne
                     _pendingJsonMessage = null;
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                CrashLogger.Write("OverlayForm.EnsureWebViewAsync", ex);
+                if (registeredPid && createdPid != 0)
+                {
+                    if (_browserPid == createdPid) _browserPid = 0;
+                    WebViewProcessReaper.Unregister(createdPid);
+                }
+                if (wv != null) SafeDisposeWebView(wv);
+                if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
             }
             finally
             {
@@ -368,6 +420,10 @@ namespace Poe2AllInOne
 
             // Outside click detection (works even though the overlay never activates itself)
             bool down = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
+            if (!down && _dragging)
+            {
+                _dragging = false;
+            }
             if (down)
             {
                 if (!Bounds.Contains(Cursor.Position)) _mouseDownOutside = true;
@@ -392,6 +448,9 @@ namespace Poe2AllInOne
 
         public void HideAndScheduleDispose()
         {
+            _dragging = false;
+            _interactive = false;
+            SetNoActivateStyle(true);
             this.Hide();
             _pinned = false;
             _pendingHiddenDispose = true;
@@ -401,6 +460,9 @@ namespace Poe2AllInOne
 
         public void HideAndDisposeNow()
         {
+            _dragging = false;
+            _interactive = false;
+            SetNoActivateStyle(true);
             _pendingHiddenDispose = false;
             _hiddenDisposeUtc = DateTime.MaxValue;
             _idleTimer.Stop();

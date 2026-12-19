@@ -464,8 +464,9 @@ namespace Poe2AllInOne
                 string h = header[c].Trim().TrimStart('\uFEFF').ToLowerInvariant();
                 if (h == "metadata_path" || h == "metadata") iMeta = c;
                 else if (h == "price") iPrice = c;
-                else if (h == "en" || h == "en_name" || h == "english" || h == "new_name") iEn = c;
-                else if (h == "name") iName = c;
+                // NOTE: never treat `new_name` as English — in prices.csv it is the Chinese display name with `[<color>{price}]` markup!
+                else if (h == "en" || h == "en_name" || h == "english") iEn = c;
+                else if (h == "name" || h == "old_name" || h == "cn") iName = c;
             }
             if (iPrice < 0) return;
             string fname = Path.GetFileName(csvPath).ToLowerInvariant();
@@ -763,7 +764,17 @@ namespace Poe2AllInOne
 
         public void Dispose()
         {
-            RebuildHttpClient();
+            HttpClient old = null;
+            lock (_httpLock)
+            {
+                old = _sharedHttp;
+                _sharedHttp = null;
+                _sharedProxySignature = null;
+            }
+            if (old != null)
+            {
+                try { old.Dispose(); } catch { }
+            }
         }
 
         public static Dictionary<string, object> ParseListingRow(Dictionary<string, object> entry)
@@ -858,14 +869,21 @@ namespace Poe2AllInOne
 
         public void RebuildHttpClient()
         {
+            HttpClient old = null;
             lock (_httpLock)
             {
-                if (_sharedHttp != null)
-                {
-                    try { _sharedHttp.Dispose(); } catch { }
-                    _sharedHttp = null;
-                }
+                old = _sharedHttp;
+                _sharedHttp = null;
                 _sharedProxySignature = null;
+            }
+            if (old != null)
+            {
+                // Grace-delay disposal so any in-flight PostAsync/GetAsync (12s timeout) finishes cleanly without ObjectDisposedException.
+                Task.Run(async delegate
+                {
+                    try { await Task.Delay(15000); } catch { }
+                    try { old.Dispose(); } catch { }
+                });
             }
         }
 
@@ -882,8 +900,13 @@ namespace Poe2AllInOne
                 if (_sharedHttp != null && string.Equals(sig, _sharedProxySignature, StringComparison.Ordinal)) return _sharedHttp;
                 if (_sharedHttp != null)
                 {
-                    try { _sharedHttp.Dispose(); } catch { }
+                    HttpClient retiring = _sharedHttp;
                     _sharedHttp = null;
+                    Task.Run(async delegate
+                    {
+                        try { await Task.Delay(15000); } catch { }
+                        try { retiring.Dispose(); } catch { }
+                    });
                 }
 
                 HttpClientHandler handler = new HttpClientHandler();
@@ -938,6 +961,7 @@ namespace Poe2AllInOne
             res["ok"] = false;
             res["query_id"] = "";
             res["search_url"] = "";
+            ApplyProxyInfo(res);
             try
             {
                 TimeSpan delay = RateLimiter.ComputeRequiredDelay();
@@ -989,6 +1013,7 @@ namespace Poe2AllInOne
             result["query_json"] = queryJson;
             result["league"] = league;
             result["trade_url"] = BuildSearchUrl(league, null);
+            ApplyProxyInfo(result);
 
             // Layer 1: Local fast-path for stackable/currency/fragments/uniques when no custom mod overrides
             string localPrice;
@@ -1116,7 +1141,7 @@ namespace Poe2AllInOne
 
         public Dictionary<string, object> ApplyProxyInfo(Dictionary<string, object> payload)
         {
-            string w = LastProxyWarning;
+            string w = GetCurrentProxyWarning();
             if (!string.IsNullOrEmpty(w)) payload["proxy_warning"] = w;
             return payload;
         }

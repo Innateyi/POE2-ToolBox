@@ -86,12 +86,17 @@ namespace Poe2AllInOne
             };
             _mainForm.CliTaskCompleted += delegate()
             {
-                // Python CLI rewrote config.json / prices.csv -> drop cached market so next lookup hot-reloads from disk
+                // Python CLI rewrote config.json / prices.csv / dict -> drop caches so next lookup hot-reloads from disk
                 _market = null;
+                _dict = null;
                 if (!string.IsNullOrEmpty(_settings.GameDir) && !_settings.IsSandbox)
                 {
                     _logMonitor.Start(_settings.GameDir);
                 }
+            };
+            _mainForm.MarketReloadRequested += delegate()
+            {
+                _market = null;
             };
 
             _lastGameRunning = NativeMethods.IsPoe2Running();
@@ -328,11 +333,12 @@ namespace Poe2AllInOne
                         payload["item"] = item.ToDto();
                         payload["trade"] = tradeRes;
                         payload["raw_clipboard"] = raw;
+                        payload["mod_overrides"] = ovs;
                         Dictionary<string, object> rates2 = new Dictionary<string, object>();
                         rates2["divine_exalted"] = mkt.DivineExalted;
                         rates2["chaos_exalted"] = mkt.ChaosExalted;
                         payload["rates"] = rates2;
-                        await _overlay.ShowOverlayPayloadAsync("price_check", payload, null);
+                        await _overlay.ShowOverlayPayloadAsync("price_check", payload, null, true);
                     }
                 }
             }

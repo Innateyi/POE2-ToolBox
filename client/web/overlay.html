@@ -221,24 +221,36 @@
     setInteractive(!!(to && to.closest && to.closest("[data-interactive]")));
   });
 
-  // ---------- dragging (host moves window using Cursor.Position; JS only signals state) ----------
+  // ---------- dragging (host moves window using Cursor.Position; pointer capture prevents stuck drag) ----------
   var dragging = false;
+  var dragPointerId = null;
   var titlebar = document.getElementById("titlebar");
-  titlebar.addEventListener("mousedown", function (e) {
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    if (dragPointerId !== null && titlebar.releasePointerCapture) {
+      try { titlebar.releasePointerCapture(dragPointerId); } catch (e) {}
+    }
+    dragPointerId = null;
+    send({ action: "overlay_drag_end" });
+  }
+  titlebar.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
     if (e.target && e.target.closest && e.target.closest("[data-interactive]")) return;
     dragging = true;
+    dragPointerId = e.pointerId;
+    if (titlebar.setPointerCapture) {
+      try { titlebar.setPointerCapture(e.pointerId); } catch (err) {}
+    }
     send({ action: "overlay_drag_start" });
     e.preventDefault();
   });
-  window.addEventListener("mousemove", function () {
+  titlebar.addEventListener("pointermove", function () {
     if (dragging) send({ action: "overlay_drag_move" });
   });
-  window.addEventListener("mouseup", function () {
-    if (!dragging) return;
-    dragging = false;
-    send({ action: "overlay_drag_end" });
-  });
+  titlebar.addEventListener("pointerup", endDrag);
+  titlebar.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", endDrag);
 
   function updatePinUi() {
     var b = document.getElementById("btnPin");
@@ -441,7 +453,8 @@
 
     // 3) price hero
     if (tr.local_price) {
-      var lpCur = String(tr.local_price).slice(-1);
+      var lpMatch = String(tr.local_price).match(/([DEC])(?:\b|[^A-Za-z]|$)/i);
+      var lpCur = lpMatch ? lpMatch[1] : String(tr.local_price).slice(-1);
       html += '<div class="price-hero"><div class="big"><img src="' + icon(inlineCurrencyIcon(lpCur)) + '" style="width:20px;height:20px;vertical-align:-3px;margin-right:5px;" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + esc(tr.local_price) + '</div>' +
         '<div class="src">本地估价 · ' + esc(tr.source_label || "") + '</div></div>';
     } else if (tr.trade_url && tr.listings && tr.listings.length > 0) {
@@ -459,18 +472,22 @@
     var listings = tr.listings || [];
     html += '<div class="section-title"><span class="bar"></span>价格分布</div>' + renderHistogram(listings, rates, tr.local_price);
 
-    // 5) mod chips with roll bars
+    // 5) mod chips with roll bars (preserve user's checkbox & min-value edits across requery_trade)
     var mods = it.mods || [];
+    var ovList = Array.isArray(p.mod_overrides) ? p.mod_overrides : null;
     if (mods.length > 0) {
       html += '<div class="section-title"><span class="bar"></span>词缀筛选（' + mods.length + '）</div>';
       mods.forEach(function (m, idx) {
+        var ov = (ovList && idx < ovList.length) ? ovList[idx] : null;
+        var isChecked = ov && typeof ov.enabled === "boolean" ? ov.enabled : (m.selected !== false);
+        var minVal = ov && ov.min !== undefined && ov.min !== null ? String(ov.min) : (num(m.primary_value) > 0 ? String(Math.floor(num(m.primary_value) * 0.85)) : "");
         var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
         var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
-        html += '<div class="mod-chip' + (m.selected === false ? " disabled" : "") + '" data-chip="' + idx + '">' +
+        html += '<div class="mod-chip' + (!isChecked ? " disabled" : "") + '" data-chip="' + idx + '">' +
           '<div class="mod-top">' +
-            '<input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" ' + (m.selected !== false ? "checked" : "") + ' />' +
+            '<input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" ' + (isChecked ? "checked" : "") + ' />' +
             '<span class="txt">' + tierBadge + esc(m.clean_text) + '</span>' +
-            '<input class="num-in" data-interactive data-min="' + idx + '" value="' + (num(m.primary_value) > 0 ? Math.floor(num(m.primary_value) * 0.85) : "") + '" placeholder="min" title="最低数值筛选" />' +
+            '<input class="num-in" data-interactive data-min="' + idx + '" value="' + esc(minVal) + '" placeholder="min" title="最低数值筛选" />' +
           '</div>' + renderRollBar(m) + '</div>';
       });
       html += '<div class="row" style="margin-top:8px;">' +

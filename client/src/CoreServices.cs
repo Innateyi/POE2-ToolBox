@@ -118,6 +118,38 @@ namespace Poe2AllInOne
         [DllImport("user32.dll")]
         private static extern int GetAwarenessFromDpiAwarenessContext(IntPtr value);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromPoint(NativeMethods.POINT pt, uint dwFlags);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
+        private const int MDT_EFFECTIVE_DPI = 0;
+
+        public static int GetDpiForPoint(System.Drawing.Point pt)
+        {
+            try
+            {
+                NativeMethods.POINT npt = new NativeMethods.POINT();
+                npt.X = pt.X;
+                npt.Y = pt.Y;
+                IntPtr hMon = MonitorFromPoint(npt, MONITOR_DEFAULTTONEAREST);
+                if (hMon != IntPtr.Zero)
+                {
+                    uint dx, dy;
+                    if (GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, out dx, out dy) == 0 && dx >= 96 && dx <= 384)
+                    {
+                        return (int)dx;
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return 96;
+        }
+
         private static bool _enabled;
         private static string _mode = "uninitialized";
 

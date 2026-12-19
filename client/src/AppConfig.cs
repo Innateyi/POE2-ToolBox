@@ -56,11 +56,13 @@ namespace Poe2AllInOne
         public AppSettings(string repoRoot, string cacheRootOverride, string configPathOverride, string dataDirOverride)
         {
             RepoRoot = repoRoot;
-            IsSandbox = !string.IsNullOrEmpty(cacheRootOverride) || !string.IsNullOrEmpty(configPathOverride) || !string.IsNullOrEmpty(dataDirOverride);
+            string envDataDir = (Environment.GetEnvironmentVariable("POE2_DATA_DIR") ?? "").Trim();
+            IsSandbox = !string.IsNullOrEmpty(cacheRootOverride) || !string.IsNullOrEmpty(configPathOverride) || !string.IsNullOrEmpty(dataDirOverride) || !string.IsNullOrEmpty(envDataDir);
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string defaultDataDir = Path.Combine(localApp, "POE2-ToolBox");
             if (!string.IsNullOrEmpty(dataDirOverride)) DataDir = Path.GetFullPath(dataDirOverride);
             else if (!string.IsNullOrEmpty(cacheRootOverride)) DataDir = Path.GetFullPath(cacheRootOverride);
+            else if (!string.IsNullOrEmpty(envDataDir)) DataDir = Path.GetFullPath(envDataDir);
             else DataDir = defaultDataDir;
 
             CacheRoot = !string.IsNullOrEmpty(cacheRootOverride) ? Path.GetFullPath(cacheRootOverride) : Path.Combine(DataDir, "cache");
@@ -219,7 +221,9 @@ namespace Poe2AllInOne
                 }
                 Dictionary<string, object> outMap = new Dictionary<string, object>(_rawMap, StringComparer.OrdinalIgnoreCase);
                 if (!string.IsNullOrEmpty(GameDir)) outMap["game_dir"] = GameDir;
+                else outMap.Remove("game_dir");
                 if (!string.IsNullOrEmpty(FilterDir)) outMap["filter_dir"] = FilterDir;
+                else outMap.Remove("filter_dir");
                 outMap["font_variant"] = FontVariant;
                 outMap["price_patch_currency"] = PricePatchCurrency;
                 outMap["price_patch_uniques"] = PricePatchUniques;

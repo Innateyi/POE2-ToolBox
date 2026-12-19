@@ -217,6 +217,9 @@ namespace Poe2AllInOne
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
         public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
 
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+        public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
         [DllImport("user32.dll")]
         public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
@@ -298,14 +301,16 @@ namespace Poe2AllInOne
 
         public static string DetectPoe2WindowMode()
         {
+            string mode = "not_running";
             try
             {
                 Process[] procs = Process.GetProcesses();
-                for (int i = 0; i < procs.Length; i++)
+                try
                 {
-                    Process p = procs[i];
-                    try
+                    for (int i = 0; i < procs.Length; i++)
                     {
+                        Process p = procs[i];
+                        if (p == null) continue;
                         if (p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase) && p.MainWindowHandle != IntPtr.Zero)
                         {
                             RECT wr;
@@ -315,21 +320,61 @@ namespace Poe2AllInOne
                             long style = GetWindowLongPtr(p.MainWindowHandle, -16).ToInt64();
                             bool hasCaption = (style & 0x00C00000L) == 0x00C00000L;
                             bool isTopMost = (GetWindowLongPtr(p.MainWindowHandle, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0;
-                            if (!hasCaption && isTopMost) return "exclusive_fullscreen";
-                            if (!hasCaption) return "borderless_windowed";
-                            return "windowed";
+                            if (!hasCaption && isTopMost) mode = "exclusive_fullscreen";
+                            else if (!hasCaption) mode = "borderless_windowed";
+                            else mode = "windowed";
+                            break;
                         }
                     }
-                    finally
+                }
+                finally
+                {
+                    for (int i = 0; i < procs.Length; i++)
                     {
-                        p.Dispose();
+                        try { if (procs[i] != null) procs[i].Dispose(); } catch { }
                     }
                 }
             }
             catch
             {
             }
-            return "not_running";
+            return mode;
+        }
+
+        public static bool FocusPoe2Window()
+        {
+            IntPtr found = IntPtr.Zero;
+            try
+            {
+                Process[] procs = Process.GetProcesses();
+                try
+                {
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        Process p = procs[i];
+                        if (p != null && p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase) && p.MainWindowHandle != IntPtr.Zero)
+                        {
+                            found = p.MainWindowHandle;
+                            break;
+                        }
+                    }
+                }
+                finally
+                {
+                    for (int i = 0; i < procs.Length; i++)
+                    {
+                        try { if (procs[i] != null) procs[i].Dispose(); } catch { }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            if (found != IntPtr.Zero)
+            {
+                try { return SetForegroundWindow(found); } catch { }
+            }
+            return false;
         }
 
         public static void SendKeyChord(bool ctrl, bool alt, ushort vk)
@@ -375,26 +420,34 @@ namespace Poe2AllInOne
 
         public static bool IsPoe2Running()
         {
+            bool running = false;
             try
             {
                 Process[] procs = Process.GetProcesses();
-                for (int i = 0; i < procs.Length; i++)
+                try
                 {
-                    Process p = procs[i];
-                    try
+                    for (int i = 0; i < procs.Length; i++)
                     {
-                        if (p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase)) return true;
+                        Process p = procs[i];
+                        if (p != null && p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase))
+                        {
+                            running = true;
+                            break;
+                        }
                     }
-                    finally
+                }
+                finally
+                {
+                    for (int i = 0; i < procs.Length; i++)
                     {
-                        p.Dispose();
+                        try { if (procs[i] != null) procs[i].Dispose(); } catch { }
                     }
                 }
             }
             catch
             {
             }
-            return false;
+            return running;
         }
 
         public static void ReleaseAltKeyIfHeld()

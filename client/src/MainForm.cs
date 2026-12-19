@@ -40,6 +40,7 @@ namespace Poe2AllInOne
 
         public event Action ProxySettingsChanged;
         public event Action CliTaskCompleted;
+        public event Action MarketReloadRequested;
 
         public uint WebViewBrowserPid
         {
@@ -282,6 +283,9 @@ namespace Poe2AllInOne
         public async Task EnsureWebViewAsync()
         {
             await _webGate.WaitAsync();
+            WebView2 wv = null;
+            uint createdPid = 0;
+            bool registeredPid = false;
             try
             {
                 if (_webView != null && _webReady) return;
@@ -291,9 +295,13 @@ namespace Poe2AllInOne
                     WebView2Runtime.PromptInstallOnce(this);
                     return;
                 }
+                if (_webView != null)
+                {
+                    DisposeWebViewNow();
+                }
                 int epoch = _webEpoch;
 
-                WebView2 wv = new WebView2();
+                wv = new WebView2();
                 wv.Dock = DockStyle.Fill;
                 this.Controls.Add(wv);
 
@@ -305,18 +313,21 @@ namespace Poe2AllInOne
                 if (epoch != _webEpoch || this.IsDisposed)
                 {
                     SafeDisposeWebView(wv);
+                    wv = null;
                     return;
                 }
                 await wv.EnsureCoreWebView2Async(env);
-                uint createdPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
+                createdPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                 if (epoch != _webEpoch || this.IsDisposed)
                 {
                     SafeDisposeWebView(wv);
+                    wv = null;
                     if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
                 _webViewBrowserPid = createdPid;
                 WebViewProcessReaper.Register(_webViewBrowserPid);
+                registeredPid = true;
 
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
                 string sfxDir = Path.Combine(_settings.RepoRoot, "assets", "filter", "AA音效");
@@ -352,15 +363,25 @@ namespace Poe2AllInOne
                 {
                     if (_webViewBrowserPid == createdPid) _webViewBrowserPid = 0;
                     if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
+                    registeredPid = false;
                     SafeDisposeWebView(wv);
+                    wv = null;
                     if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
                 _webView = wv;
+                wv = null;
             }
             catch (Exception ex)
             {
                 CrashLogger.Write("MainForm.EnsureWebViewAsync", ex);
+                if (registeredPid && createdPid != 0)
+                {
+                    if (_webViewBrowserPid == createdPid) _webViewBrowserPid = 0;
+                    WebViewProcessReaper.Unregister(createdPid);
+                }
+                if (wv != null) SafeDisposeWebView(wv);
+                if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
             }
             finally
             {
@@ -493,6 +514,8 @@ namespace Poe2AllInOne
 
             if (cmd == "search_market")
             {
+                bool forceReload = req.ContainsKey("reload") && req["reload"] is bool && (bool)req["reload"];
+                if (forceReload && MarketReloadRequested != null) MarketReloadRequested();
                 string q = req.ContainsKey("query") && req["query"] != null ? req["query"].ToString() : "";
                 double maxEx = 0;
                 if (req.ContainsKey("max_exalted") && req["max_exalted"] != null)
@@ -968,10 +991,11 @@ namespace Poe2AllInOne
             System.Windows.Forms.Timer cookieTimer = new System.Windows.Forms.Timer();
             cookieTimer.Interval = 2000;
             bool capturing = false;
+            bool finalCaptureDone = false;
 
-            Action capture = async delegate()
+            Func<Task> captureAsync = async delegate()
             {
-                if (capturing || wv.CoreWebView2 == null) return;
+                if (capturing || wv.IsDisposed || wv.CoreWebView2 == null) return;
                 capturing = true;
                 try
                 {
@@ -1024,7 +1048,7 @@ namespace Poe2AllInOne
                     }
                     loginBrowserPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                     if (loginBrowserPid != 0) WebViewProcessReaper.Register(loginBrowserPid);
-                    wv.CoreWebView2.NavigationCompleted += delegate(object ns, CoreWebView2NavigationCompletedEventArgs ne) { capture(); };
+                    wv.CoreWebView2.NavigationCompleted += async delegate(object ns, CoreWebView2NavigationCompletedEventArgs ne) { await captureAsync(); };
                     wv.CoreWebView2.Navigate("https://www.pathofexile.com/trade2/search/poe2");
                     cookieTimer.Start();
                 }
@@ -1033,13 +1057,24 @@ namespace Poe2AllInOne
                     CrashLogger.Write("OpenOfficialLoginWindow", ex);
                 }
             };
-            cookieTimer.Tick += delegate(object s, EventArgs ev) { capture(); };
-            loginForm.FormClosing += delegate(object s, FormClosingEventArgs ev)
+            cookieTimer.Tick += async delegate(object s, EventArgs ev) { await captureAsync(); };
+            loginForm.FormClosing += async delegate(object s, FormClosingEventArgs ev)
             {
                 cookieTimer.Stop();
-                if (!wv.IsDisposed && wv.CoreWebView2 != null)
+                if (!finalCaptureDone && !wv.IsDisposed && wv.CoreWebView2 != null)
                 {
-                    capture();
+                    // Defer close until async GetCookiesAsync finishes so wv.Dispose() never cancels cookie capture!
+                    ev.Cancel = true;
+                    finalCaptureDone = true;
+                    try
+                    {
+                        await Task.WhenAny(captureAsync(), Task.Delay(1500));
+                    }
+                    catch { }
+                    if (!loginForm.IsDisposed)
+                    {
+                        loginForm.Close();
+                    }
                 }
             };
             loginForm.FormClosed += delegate(object s, FormClosedEventArgs ev)
@@ -1063,13 +1098,18 @@ namespace Poe2AllInOne
             using (FileStream fs = new FileStream(zipPath, FileMode.Create))
             using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Create))
             {
-                WriteZipText(zip, "self_check_ndjson.txt", string.Join("\n", sc.NdjsonLines.ToArray()));
-                // Desensitized config (strip custom proxy auth if present)
+                WriteZipText(zip, "self_check_ndjson.txt", CrashLogger.Sanitize(string.Join("\n", sc.NdjsonLines.ToArray())));
+                // Desensitized config (strip custom proxy auth from custom_proxy, webview2_proxy_args & proxy_warning)
                 Dictionary<string, object> safeCfg = BuildSettingsDto();
                 string cp = _settings.CustomProxy ?? "";
-                if (cp.Contains("@")) safeCfg["custom_proxy"] = "[REDACTED_AUTH_PROXY]";
+                if (cp.Contains("@"))
+                {
+                    safeCfg["custom_proxy"] = "[REDACTED_AUTH_PROXY]";
+                    safeCfg["webview2_proxy_args"] = CrashLogger.Sanitize(safeCfg.ContainsKey("webview2_proxy_args") && safeCfg["webview2_proxy_args"] != null ? safeCfg["webview2_proxy_args"].ToString() : "");
+                    safeCfg["proxy_warning"] = CrashLogger.Sanitize(safeCfg.ContainsKey("proxy_warning") && safeCfg["proxy_warning"] != null ? safeCfg["proxy_warning"].ToString() : "");
+                }
                 JavaScriptSerializer ser = new JavaScriptSerializer();
-                WriteZipText(zip, "config_redacted.json", ser.Serialize(safeCfg));
+                WriteZipText(zip, "config_redacted.json", CrashLogger.Sanitize(ser.Serialize(safeCfg)));
                 WriteZipText(zip, "ocr_status.json", ser.Serialize(OcrHelper.ProbeStatusDto()));
                 WriteZipText(zip, "runtime_info.txt",
                     "OS=" + Environment.OSVersion + "\n" +

@@ -347,6 +347,8 @@ namespace Poe2AllInOne
             public bool HadText;
             public bool HadNonText;
             public bool HadData;
+            public bool CaptureFailed;
+            private System.Drawing.Bitmap _ownedBitmap;
 
             public static ClipboardBackup Capture()
             {
@@ -389,7 +391,8 @@ namespace Poe2AllInOne
                             {
                                 if (img != null)
                                 {
-                                    materialized.SetImage(new System.Drawing.Bitmap(img));
+                                    b._ownedBitmap = new System.Drawing.Bitmap(img);
+                                    materialized.SetImage(b._ownedBitmap);
                                     b.HadNonText = true;
                                     anyMaterialized = true;
                                 }
@@ -436,6 +439,7 @@ namespace Poe2AllInOne
                 }
                 catch
                 {
+                    b.CaptureFailed = true;
                 }
                 return b;
             }
@@ -462,7 +466,7 @@ namespace Poe2AllInOne
                         Clipboard.SetText(Text);
                         return;
                     }
-                    if (!HadData)
+                    if (!HadData && !CaptureFailed)
                     {
                         // Clipboard was genuinely empty before probing -> safe to clear the probe/captured text.
                         Clipboard.Clear();
@@ -471,12 +475,25 @@ namespace Poe2AllInOne
                 catch
                 {
                 }
+                finally
+                {
+                    if (_ownedBitmap != null)
+                    {
+                        try { _ownedBitmap.Dispose(); } catch { }
+                        _ownedBitmap = null;
+                    }
+                }
             }
         }
 
         public static bool ShouldClearClipboardOnRestore(bool hadText, bool hadNonText, bool hadData)
         {
-            return !hadText && !hadNonText && !hadData;
+            return ShouldClearClipboardOnRestore(hadText, hadNonText, hadData, false);
+        }
+
+        public static bool ShouldClearClipboardOnRestore(bool hadText, bool hadNonText, bool hadData, bool captureFailed)
+        {
+            return !hadText && !hadNonText && !hadData && !captureFailed;
         }
 
         private static bool SafeUiInvoke(Control uiInvoker, Action action)
@@ -522,6 +539,16 @@ namespace Poe2AllInOne
                 catch { }
             })) return "";
 
+            // If triggered from whisper-bar button (overlay had focus), return foreground focus to PoE2 first.
+            IntPtr poeHwnd;
+            string poeProc;
+            if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
+            {
+                if (NativeMethods.FocusPoe2Window())
+                {
+                    await Task.Delay(45);
+                }
+            }
             NativeMethods.ReleaseAltKeyIfHeld();
             await Task.Delay(35);
             // Primary: Ctrl+Alt+C (advanced mod descriptions)
@@ -580,6 +607,16 @@ namespace Poe2AllInOne
                 }
                 catch { }
             })) return;
+            // If triggered from whisper-bar button (overlay had focus), return foreground focus to PoE2 first.
+            IntPtr poeHwnd;
+            string poeProc;
+            if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
+            {
+                if (NativeMethods.FocusPoe2Window())
+                {
+                    await Task.Delay(45);
+                }
+            }
             NativeMethods.ReleaseAltKeyIfHeld();
             NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
             await Task.Delay(45);
