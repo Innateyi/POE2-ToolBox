@@ -299,7 +299,7 @@
     if (c === "divine" || c === "d" || c === "神圣石") return "game/poe2-divine.webp";
     if (c === "exalted" || c === "e" || c === "崇高石") return "game/poe2-exalted.webp";
     if (c === "chaos" || c === "c" || c === "混沌石") return "game/poe2-chaos.webp";
-    if (c === "mirror" || c === "面镜") return "game/poe2-mirror.webp";
+    if (c === "mirror" || c === "魔镜") return "game/poe2-mirror.webp";
     if (c === "vaal") return "game/poe2-vaal.webp";
     if (c === "regal") return "game/poe2-regal.webp";
     if (c === "alch" || c === "alchemy") return "game/poe2-alchemy.webp";
@@ -337,12 +337,12 @@
     if (cur === "divine" || cur === "d" || cur === "神圣石") return amount;
     if (cur === "exalted" || cur === "e" || cur === "崇高石") return d > 0 ? amount / d : 0;
     if (cur === "chaos" || cur === "c" || cur === "混沌石") return d > 0 ? (amount * c) / d : 0;
-    if (cur === "mirror") return amount * 1248;
+    if (cur === "mirror" || cur === "魔镜") return amount * 1248;
     return 0;
   }
   function fmtPrice(amount, currency) {
     var cur = String(currency || "").toLowerCase();
-    var sym = { divine: "D", exalted: "E", chaos: "C", mirror: "面镜" }[cur] || cur;
+    var sym = { divine: "D", exalted: "E", chaos: "C", mirror: "魔镜" }[cur] || cur;
     return amount + " " + sym;
   }
 

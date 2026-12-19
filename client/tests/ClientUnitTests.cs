@@ -727,11 +727,32 @@ namespace ClientTests
 
                 Assert(ovCs.IndexOf("SetNoActivateStyle(false)", StringComparison.Ordinal) >= 0 && ovCs.IndexOf("SetNoActivateStyle(true)", StringComparison.Ordinal) >= 0,
                     "OverlayForm must clear WS_EX_NOACTIVATE on interactive click and restore it on hide/show");
+                Assert(System.Text.RegularExpressions.Regex.IsMatch(
+                        ovCs,
+                        @"act\s*==\s*""interactive_state""[\s\S]{0,300}if\s*\(\s*this\.Visible\s*\)[\s\S]{0,80}SetNoActivateStyle\s*\(\s*!_interactive\s*\)"),
+                    "OverlayForm interactive_state handler must sync SetNoActivateStyle(!_interactive) when Visible");
+                // Real Win32 GWL_EXSTYLE toggle check (no activation / no throw)
+                using (System.Windows.Forms.Form probeForm = new System.Windows.Forms.Form())
+                {
+                    IntPtr h = probeForm.Handle;
+                    long ex0 = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
+                    NativeMethods.SetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE, new IntPtr(ex0 | NativeMethods.WS_EX_NOACTIVATE));
+                    long exOn = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
+                    Assert((exOn & NativeMethods.WS_EX_NOACTIVATE) != 0, "Failed to set WS_EX_NOACTIVATE via SetWindowLongPtr");
+                    NativeMethods.SetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE, new IntPtr(exOn & ~NativeMethods.WS_EX_NOACTIVATE));
+                    long exOff = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
+                    Assert((exOff & NativeMethods.WS_EX_NOACTIVATE) == 0, "Failed to clear WS_EX_NOACTIVATE via SetWindowLongPtr");
+                }
                 Assert(ovCs.IndexOf("DpiHelper.GetDpiForPoint", StringComparison.Ordinal) >= 0,
                     "OverlayForm must resolve DPI via DpiHelper.GetDpiForPoint");
                 int ptDpi = DpiHelper.GetDpiForPoint(new System.Drawing.Point(0, 0));
                 Assert(ptDpi >= 96 && ptDpi <= 384, "GetDpiForPoint(0,0) out of range: " + ptDpi);
 
+                Assert(mainCs.IndexOf("Task activeCapture = null;", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("activeCapture != null && !activeCapture.IsCompleted", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("return activeCapture;", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("if (capturing", StringComparison.Ordinal) < 0,
+                    "OpenOfficialLoginWindow must reuse in-flight Task activeCapture instead of returning immediately on capturing==true");
                 Assert(mainCs.IndexOf("ev.Cancel = true;", StringComparison.Ordinal) >= 0 && mainCs.IndexOf("await Task.WhenAny(captureAsync()", StringComparison.Ordinal) >= 0,
                     "OpenOfficialLoginWindow must defer FormClosing until async cookie capture completes");
                 Assert(mainCs.IndexOf("CrashLogger.Sanitize(ser.Serialize(safeCfg))", StringComparison.Ordinal) >= 0,
@@ -746,7 +767,11 @@ namespace ClientTests
                     "app.js btnMktReload must request disk reload from C#");
                 Assert(ovHtml.IndexOf("setPointerCapture", StringComparison.Ordinal) >= 0 && ovHtml.IndexOf("p.mod_overrides", StringComparison.Ordinal) >= 0,
                     "overlay.html must use pointer capture for drag and preserve mod_overrides across requery");
-                Console.WriteLine("       -> WS_EX_NOACTIVATE toggle, GetDpiForPoint(" + ptDpi + "), async FormClosing capture, diag redaction, FocusPoe2Window & UI guards verified");
+                Assert(ovHtml.IndexOf("c === \"mirror\" || c === \"魔镜\"", StringComparison.Ordinal) >= 0 &&
+                       ovHtml.IndexOf("mirror: \"魔镜\"", StringComparison.Ordinal) >= 0 &&
+                       ovHtml.IndexOf("面镜", StringComparison.Ordinal) < 0,
+                    "overlay.html must use 魔镜 (not 面镜) for Mirror of Kalandra alias and formatting");
+                Console.WriteLine("       -> WS_EX_NOACTIVATE interactive sync, GetDpiForPoint(" + ptDpi + "), in-flight activeCapture FormClosing, 魔镜 alias, diag redaction & UI guards verified");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

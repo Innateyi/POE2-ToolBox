@@ -990,15 +990,14 @@ namespace Poe2AllInOne
             loginForm.Controls.Add(wv);
             System.Windows.Forms.Timer cookieTimer = new System.Windows.Forms.Timer();
             cookieTimer.Interval = 2000;
-            bool capturing = false;
+            Task activeCapture = null;
             bool finalCaptureDone = false;
 
-            Func<Task> captureAsync = async delegate()
+            Func<Task> runCaptureAsync = async delegate()
             {
-                if (capturing || wv.IsDisposed || wv.CoreWebView2 == null) return;
-                capturing = true;
                 try
                 {
+                    if (wv.IsDisposed || wv.CoreWebView2 == null) return;
                     List<CoreWebView2Cookie> cookies = await wv.CoreWebView2.CookieManager.GetCookiesAsync("https://www.pathofexile.com");
                     bool got = false;
                     for (int i = 0; i < cookies.Count; i++)
@@ -1024,8 +1023,17 @@ namespace Poe2AllInOne
                 }
                 finally
                 {
-                    capturing = false;
+                    activeCapture = null;
                 }
+            };
+
+            Func<Task> captureAsync = delegate()
+            {
+                if (activeCapture != null && !activeCapture.IsCompleted) return activeCapture;
+                if (wv.IsDisposed || wv.CoreWebView2 == null) return Task.FromResult(0);
+                Task t = runCaptureAsync();
+                if (!t.IsCompleted) activeCapture = t;
+                return t;
             };
 
             uint loginBrowserPid = 0;
@@ -1061,9 +1069,9 @@ namespace Poe2AllInOne
             loginForm.FormClosing += async delegate(object s, FormClosingEventArgs ev)
             {
                 cookieTimer.Stop();
-                if (!finalCaptureDone && !wv.IsDisposed && wv.CoreWebView2 != null)
+                if (!finalCaptureDone && ((activeCapture != null && !activeCapture.IsCompleted) || (!wv.IsDisposed && wv.CoreWebView2 != null)))
                 {
-                    // Defer close until async GetCookiesAsync finishes so wv.Dispose() never cancels cookie capture!
+                    // Defer close until in-flight or final async GetCookiesAsync finishes so wv.Dispose() never cancels cookie capture!
                     ev.Cancel = true;
                     finalCaptureDone = true;
                     try

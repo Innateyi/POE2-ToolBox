@@ -164,6 +164,7 @@ namespace Poe2AllInOne
 
             if (!this.Visible)
             {
+                _interactive = false;
                 SetNoActivateStyle(true);
                 this.Show();
             }
@@ -347,6 +348,10 @@ namespace Poe2AllInOne
                 {
                     _interactive = ToBool(msg.ContainsKey("active") ? msg["active"] : null);
                     _lastActivityUtc = DateTime.UtcNow;
+                    if (this.Visible)
+                    {
+                        SetNoActivateStyle(!_interactive);
+                    }
                     return;
                 }
                 if (act == "overlay_pin")
