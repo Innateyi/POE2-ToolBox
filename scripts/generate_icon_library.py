@@ -1,81 +1,68 @@
 # -*- coding: utf-8 -*-
-"""Generate the bundled icon library (pure SVG, zero external deps) for POE2 全能助手.
+"""Generate & assemble the bundled icon library for POE2 全能助手.
+
+Official game artwork (.webp from extension/public/json/game-icons/) is used for all
+game-domain visuals (currencies, rarities, market items, overview rates, 151 SFX rows).
+Pure monochrome/brand vector SVGs are strictly reserved for sidebar nav, UI controls,
+and the brand logo.
 
 Outputs under assets/icons/:
-  brand/logo.svg, currency/*.svg, nav/*.svg, ui/*.svg, rarity/*.svg, sfx/sfx_###.svg
-and assets/icons/icon_manifest.json mapping currency/nav/ui/rarity/151 sound files -> icon files.
+  brand/logo.svg, nav/*.svg, ui/*.svg, game/*.webp, icon_manifest.json
 """
 from __future__ import annotations
 
 import json
-import math
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "icons"
+GAME_ICONS_SRC = ROOT / "extension" / "public" / "json" / "game-icons"
 SFX_DIR = ROOT / "assets" / "filter" / "AA音效"
 
+# Official .webp files copied from extension/public/json/game-icons/ -> assets/icons/game/
+REQUIRED_POE1_WEBPS = (
+    "poe1-veiled-chaos.webp",
+    "poe1-scarab.webp",
+    "poe1-foil.webp",
+    "poe1-fusing.webp",
+    "poe1-searing.webp",
+    "poe1-tangled.webp",
+    "poe1-split.webp",
+    "poe1-cluster-jewel.webp",
+    "poe1-gem-transfigured.webp",
+    "poe1-map.webp",
+)
+
 CURRENCIES = [
-    ("divine", "神圣石", "Divine Orb", "#f2c14e", "#7a4a12", "divine"),
-    ("exalted", "崇高石", "Exalted Orb", "#f2933c", "#6b2c0a", "exalted"),
-    ("chaos", "混沌石", "Chaos Orb", "#e2573f", "#4a0f0f", "chaos"),
-    ("mirror", "卡兰德的魔镜", "Mirror of Kalandra", "#59d6d0", "#0e4a52", "mirror"),
-    ("annulment", "剥离石", "Orb of Annulment", "#b98cf0", "#341a5c", "annul"),
-    ("vaal", "瓦尔宝珠", "Vaal Orb", "#ff6b6b", "#560b12", "vaal"),
-    ("regal", "富豪石", "Regal Orb", "#6fa8ff", "#17305c", "regal"),
-    ("alchemy", "点金石", "Orb of Alchemy", "#8fd16a", "#1d3d14", "alch"),
-    ("scour", "重铸石", "Orb of Scouring", "#c0c7d1", "#2f3643", "scour"),
-    ("chance", "机会石", "Orb of Chance", "#7fd6ff", "#123a4d", "chance"),
-    ("fracturing", "破溃宝珠", "Fracturing Orb", "#74e0ff", "#0c3a4a", "fracture"),
-    ("essence", "精华", "Essence", "#ff8ad8", "#54133f", "essence"),
-    ("catalyst", "催化剂", "Catalyst", "#d9a066", "#4a2f12", "catalyst"),
-    ("omen", "预兆", "Omen", "#b489ff", "#2c1652", "omen"),
-    ("breach", "裂隙石", "Breachstone", "#c46bff", "#360f57", "breach"),
-    ("ritual", "祭祀", "Ritual", "#ff5d7a", "#4f1020", "ritual"),
-    ("expedition", "远征", "Expedition", "#ffb347", "#4d2c08", "expedition"),
-    ("delirium", "谵妄", "Delirium", "#94a7ff", "#1c2459", "delirium"),
-    ("waystone", "引路石", "Waystone", "#63c7ff", "#0c324a", "waystone"),
-    ("tablet", "石板", "Tablet", "#b8c4d6", "#2a3342", "tablet"),
-    ("currency", "通货", "Currency", "#e8b45a", "#4f3310", "coin"),
+    ("divine", "神圣石", "Divine Orb", "#f2c14e", "game/poe2-divine.webp"),
+    ("exalted", "崇高石", "Exalted Orb", "#f2933c", "game/poe2-exalted.webp"),
+    ("chaos", "混沌石", "Chaos Orb", "#e2573f", "game/poe2-chaos.webp"),
+    ("mirror", "卡兰德的魔镜", "Mirror of Kalandra", "#59d6d0", "game/poe2-mirror.webp"),
+    ("annulment", "剥离石", "Orb of Annulment", "#b98cf0", "game/poe2-sanctified.webp"),
+    ("vaal", "瓦尔宝珠", "Vaal Orb", "#ff6b6b", "game/poe2-vaal.webp"),
+    ("regal", "富豪石", "Regal Orb", "#6fa8ff", "game/poe2-regal.webp"),
+    ("alchemy", "点金石", "Orb of Alchemy", "#8fd16a", "game/poe2-alchemy.webp"),
+    ("scour", "重铸石", "Orb of Scouring", "#c0c7d1", "game/poe2-foreseeing.webp"),
+    ("chance", "机会石", "Orb of Chance", "#7fd6ff", "game/poe2-rarity.webp"),
+    ("fracturing", "破溃宝珠", "Fracturing Orb", "#74e0ff", "game/poe2-fracturing.webp"),
+    ("essence", "精华", "Essence", "#ff8ad8", "game/poe2-essence.webp"),
+    ("jeweller", "工匠石", "Jeweller's Orb", "#d7e3f4", "game/poe2-jeweller.webp"),
+    ("artificer", "工匠宝珠", "Artificer's Orb", "#9fd8ff", "game/poe2-artificer.webp"),
+    ("prism", "宝石匠的棱镜", "Gemcutter's Prism", "#55e0d4", "game/poe2-gcp.webp"),
+    ("whetstone", "磨刀石", "Blacksmith's Whetstone", "#c8ccd4", "game/poe2-whetstone.webp"),
+    ("wisdom", "知识卷轴", "Scroll of Wisdom", "#d8c9a8", "game/poe2-wisdom.webp"),
+    ("catalyst", "催化剂", "Catalyst", "#d9a066", "game/atlas-breach.webp"),
+    ("omen", "预兆", "Omen", "#b489ff", "game/atlas-ritual.webp"),
+    ("breach", "裂隙石", "Breachstone", "#c46bff", "game/atlas-breach.webp"),
+    ("ritual", "祭祀", "Ritual", "#ff5d7a", "game/atlas-ritual.webp"),
+    ("expedition", "远征", "Expedition", "#ffb347", "game/atlas-expedition.webp"),
+    ("delirium", "谵妄", "Delirium", "#94a7ff", "game/atlas-delirium.webp"),
+    ("waystone", "引路石", "Waystone", "#63c7ff", "game/poe2-waystone.webp"),
+    ("tablet", "石板", "Tablet", "#e084b8", "game/atlas-boss.webp"),
+    ("gold", "金币", "Gold", "#ffd866", "game/item-coin.webp"),
+    ("currency", "通货", "Currency", "#e8b45a", "game/item-coin.webp"),
 ]
-
-# simple geometric glyph bodies drawn in a 64x64 local box (centered around 32,32)
-GLYPHS = {
-    "coin": '<circle cx="32" cy="32" r="11" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 24v16M27 28h10M27 36h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
-    "divine": '<circle cx="32" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 21l3.2 7.2 7.8.7-5.9 5.2 1.8 7.7L32 37.8 25.1 41.8l1.8-7.7-5.9-5.2 7.8-.7z" fill="currentColor"/>',
-    "exalted": '<path d="M32 17l12 15-12 15-12-15z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 24l6 8-6 8-6-8z" fill="currentColor"/>',
-    "chaos": '<path d="M32 18c8 4 12 9 12 15 0 7-5 13-12 13s-12-6-12-13c0-6 4-11 12-15z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="33" r="4" fill="currentColor"/>',
-    "mirror": '<ellipse cx="32" cy="32" rx="13" ry="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="4.5" fill="currentColor"/>',
-    "annul": '<circle cx="32" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 32h16" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>',
-    "vaal": '<path d="M32 17l11 9-4 17h-14l-4-17z" fill="currentColor" opacity="0.85"/><path d="M32 17v26M21 26h22" stroke="#1a0b0b" stroke-width="2" opacity="0.5"/>',
-    "regal": '<path d="M20 40l3-15 9 7 9-7 3 15z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M20 43h24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
-    "alch": '<path d="M27 17h10M29 17v10l-8 12a6 6 0 005 9h12a6 6 0 005-9l-8-12V17" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="39" r="3" fill="currentColor"/>',
-    "scour": '<path d="M24 24l16 16M40 24L24 40" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="32" cy="32" r="13" fill="none" stroke="currentColor" stroke-width="2.5" opacity="0.6"/>',
-    "chance": '<circle cx="32" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M26 32a6 6 0 0112 0 6 6 0 01-12 0z" fill="currentColor"/><circle cx="43" cy="22" r="2.5" fill="currentColor"/>',
-    "fracture": '<path d="M32 16l9 8-4 6 5 6-5 6-5 6-5-6-5-6 5-6-4-6z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/>',
-    "essence": '<path d="M32 16c6 7 10 12 10 18a10 10 0 01-20 0c0-6 4-11 10-18z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="34" r="4" fill="currentColor"/>',
-    "catalyst": '<path d="M32 18l13 7v14l-13 7-13-7V25z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="32" r="4" fill="currentColor"/>',
-    "omen": '<path d="M18 32c4-7 9-10 14-10s10 3 14 10c-4 7-9 10-14 10s-10-3-14-10z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="4.5" fill="currentColor"/>',
-    "breach": '<path d="M32 15l5 11 11 2-8 8 2 12-10-6-10 6 2-12-8-8 11-2z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/>',
-    "ritual": '<path d="M32 18a11 11 0 100 22 11 11 0 000-22z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M26 30h3v4h-3zM35 30h3v4h-3z" fill="currentColor"/>',
-    "expedition": '<circle cx="32" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 18l6 14-6 14-6-14z" fill="currentColor"/>',
-    "delirium": '<path d="M20 34c4-8 9-12 12-12s8 4 12 12c-4 5-8 8-12 8s-8-3-12-8z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 20c2 3 3 5 3 8M40 20c-2 3-3 5-3 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
-    "waystone": '<rect x="21" y="17" width="22" height="30" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="5" fill="currentColor"/>',
-    "tablet": '<rect x="18" y="21" width="28" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M25 28h14M25 34h9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
-}
-
-def currency_svg(key: str, color: str, dark: str, glyph: str) -> str:
-    g = GLYPHS.get(glyph, GLYPHS["coin"])
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
-        f'<defs><radialGradient id="bg" cx="0.35" cy="0.28" r="0.85"><stop offset="0" stop-color="{color}" stop-opacity="0.42"/>'
-        f'<stop offset="0.55" stop-color="{dark}" stop-opacity="0.55"/><stop offset="1" stop-color="#07090e" stop-opacity="0.96"/></radialGradient>'
-        f'<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{color}"/><stop offset="1" stop-color="{dark}"/></linearGradient></defs>'
-        f'<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="url(#rim)" stroke-width="2.5"/>'
-        f'<circle cx="32" cy="32" r="23" fill="none" stroke="{color}" stroke-opacity="0.28" stroke-width="1.5"/>'
-        f'<g color="{color}">{g}</g></svg>'
-    )
 
 NAV_ICONS = {
     "overview": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -116,86 +103,135 @@ UI_ICONS = {
 }
 
 RARITY = [
-    ("normal", "#c8cdd6", "Normal / 普通"),
-    ("magic", "#8888ff", "Magic / 魔法"),
-    ("rare", "#f0e05a", "Rare / 稀有"),
-    ("unique", "#e08a2e", "Unique / 传奇"),
-    ("gem", "#4fd6c8", "Gem / 宝石"),
-    ("currency", "#e8b45a", "Currency / 通货"),
-    ("quest", "#8fd16a", "Quest / 任务"),
-    ("corrupted", "#ff5d5d", "Corrupted / 腐化"),
+    ("normal", "#c8cdd6", "Normal / 普通", "game/poe2-armour.webp"),
+    ("magic", "#8888ff", "Magic / 魔法", "game/poe2-weapon.webp"),
+    ("rare", "#f0e05a", "Rare / 稀有", "game/poe2-rarity.webp"),
+    ("unique", "#e08a2e", "Unique / 传奇", "game/poe2-ring.webp"),
+    ("gem", "#4fd6c8", "Gem / 宝石", "game/poe2-gem.webp"),
+    ("currency", "#e8b45a", "Currency / 通货", "game/poe2-divine.webp"),
+    ("quest", "#8fd16a", "Quest / 任务", "game/atlas-hideout.webp"),
+    ("corrupted", "#ff5d5d", "Corrupted / 腐化", "game/item-twice-corrupted.webp"),
 ]
 
 SFX_CATEGORIES = [
-    ("legendary", "传奇", "#f0983e", "star"),
-    ("currency", "通货", "#f2c14e", "coin"),
-    ("map", "地图", "#63c7ff", "waystone"),
-    ("jewel", "珠宝", "#59d6d0", "gem"),
-    ("flask", "药剂", "#ff6b8a", "flask"),
-    ("rune", "符文", "#b489ff", "rune"),
-    ("omen", "预兆", "#c46bff", "omen"),
-    ("essence", "精华", "#ff8ad8", "essence"),
-    ("quest", "任务", "#8fd16a", "book"),
-    ("voice", "语音", "#94a7ff", "volume"),
-    ("high", "高价值", "#ffe08a", "star"),
-    ("misc", "通用", "#b8c4d6", "sounds"),
+    ("legendary", "传奇", "#f0983e", "game/atlas-unique-map.webp"),
+    ("currency", "通货", "#f2c14e", "game/poe2-divine.webp"),
+    ("map", "地图", "#63c7ff", "game/poe2-waystone.webp"),
+    ("jewel", "珠宝", "#59d6d0", "game/poe2-jewel.webp"),
+    ("flask", "药剂", "#ff6b8a", "game/poe2-spirit.webp"),
+    ("rune", "符文", "#b489ff", "game/poe2-crafted.webp"),
+    ("omen", "预兆", "#c46bff", "game/atlas-ritual.webp"),
+    ("essence", "精华", "#ff8ad8", "game/poe2-essence.webp"),
+    ("quest", "任务", "#8fd16a", "game/atlas-hideout.webp"),
+    ("voice", "语音", "#94a7ff", "game/poe2-rarity.webp"),
+    ("high", "高价值", "#ffe08a", "game/poe2-mirror.webp"),
+    ("misc", "通用", "#b8c4d6", "game/item-coin.webp"),
+]
+
+# Fine-grained official .webp icon selector for every single one of the 151 SFX files
+SFX_EXACT_RULES = [
+    (["魔镜", "卡兰德"], "game/poe2-mirror.webp", "currency"),
+    (["神圣"], "game/poe2-divine.webp", "currency"),
+    (["崇高"], "game/poe2-exalted.webp", "currency"),
+    (["混沌"], "game/poe2-chaos.webp", "currency"),
+    (["瓦尔"], "game/poe2-vaal.webp", "currency"),
+    (["富豪"], "game/poe2-regal.webp", "currency"),
+    (["点金"], "game/poe2-alchemy.webp", "currency"),
+    (["破溃", "破裂"], "game/poe2-fracturing.webp", "currency"),
+    (["剥离", "圣化"], "game/poe2-sanctified.webp", "currency"),
+    (["机会"], "game/poe2-rarity.webp", "currency"),
+    (["重铸", "预见"], "game/poe2-foreseeing.webp", "currency"),
+    (["工匠石", "打孔"], "game/poe2-jeweller.webp", "currency"),
+    (["工匠宝珠", "巧匠"], "game/poe2-artificer.webp", "currency"),
+    (["棱镜"], "game/poe2-gcp.webp", "currency"),
+    (["磨刀", "护甲片"], "game/poe2-whetstone.webp", "currency"),
+    (["卷轴", "知识"], "game/poe2-wisdom.webp", "currency"),
+    (["精华"], "game/poe2-essence.webp", "essence"),
+    (["催化", "裂隙"], "game/atlas-breach.webp", "map"),
+    (["祭坛", "仪式", "预兆", "驱灵"], "game/atlas-ritual.webp", "omen"),
+    (["先祖", "探险", "远征", "日志"], "game/atlas-expedition.webp", "quest"),
+    (["惊悸", "谵妄", "精炼", "情绪", "涂油"], "game/atlas-delirium.webp", "essence"),
+    (["深渊", "渎灵", "骨"], "game/atlas-abyss.webp", "map"),
+    (["神庙", "神殿", "瓦尔密室"], "game/atlas-incursion.webp", "map"),
+    (["双瓦", "腐化"], "game/item-twice-corrupted.webp", "legendary"),
+    (["石板", "碑牌", "先驱"], "game/atlas-boss.webp", "map"),
+    (["首领", "Boss", "头目", "门票", "碎片", "残片", "试炼"], "game/atlas-boss.webp", "map"),
+    (["引路石", "地图"], "game/poe2-waystone.webp", "map"),
+    (["宝石", "技能", "辅助", "精魂"], "game/poe2-gem.webp", "jewel"),
+    (["珠宝"], "game/poe2-jewel.webp", "jewel"),
+    (["戒指"], "game/poe2-ring.webp", "jewel"),
+    (["项链", "护身符", "咒符"], "game/poe2-amulet.webp", "jewel"),
+    (["腰带"], "game/poe2-belt.webp", "jewel"),
+    (["手套"], "game/poe2-gloves.webp", "misc"),
+    (["靴", "鞋"], "game/poe2-boots.webp", "misc"),
+    (["头盔", "头冠"], "game/poe2-helmet.webp", "misc"),
+    (["盾", "法器", "聚能"], "game/poe2-shield.webp", "misc"),
+    (["护甲", "胸甲", "卓越"], "game/poe2-armour.webp", "misc"),
+    (["武器", "弓", "法杖", "长矛", "剑", "斧", "锤", "弩"], "game/poe2-weapon.webp", "misc"),
+    (["符文", "灵魂", "核心", "镶嵌", "魂核", "神像"], "game/poe2-crafted.webp", "rune"),
+    (["药剂", "药水", "灵药"], "game/poe2-spirit.webp", "flask"),
+    (["金币"], "game/item-coin.webp", "currency"),
+    (["传奇", "暗金", "神话", "三孔", "两孔", "一孔", "限定", "超级"], "game/atlas-unique-map.webp", "legendary"),
+    (["任务", "钥匙", "遗物", "宝匣", "保险箱"], "game/atlas-strongbox.webp", "quest"),
+    (["通货"], "game/item-coin.webp", "currency"),
 ]
 
 
-def sfx_svg(color: str, glyph: str) -> str:
-    # simple badge with waveform bars + category glyph dot
-    bars = "".join(
-        f'<rect x="{18 + i * 5}" y="{39 - h}" width="3" height="{h}" rx="1.5" fill="{color}"/>'
-        for i, h in enumerate([5, 10, 15, 8, 12])
-    )
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
-        f'<defs><radialGradient id="bg" cx="0.35" cy="0.25" r="0.9"><stop offset="0" stop-color="{color}" stop-opacity="0.38"/>'
-        f'<stop offset="1" stop-color="#090c12" stop-opacity="0.96"/></radialGradient></defs>'
-        f'<circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="{color}" stroke-width="2.2"/>'
-        f'{bars}<circle cx="32" cy="17" r="3" fill="{color}"/>'
-        f'<path d="M17 49h30" stroke="{color}" stroke-width="2" stroke-linecap="round" opacity="0.65"/></svg>'
-    )
-
-
-def classify_sfx(name: str):
-    rules = [
-        ("voice", ["唱歌", "曼波", "语音", "说话", "哈基米", "叮咚鸡", "咿呀", "欧内", "奶龙", "大狗", "鸣潮"]),
-        ("legendary", ["传奇", "三孔", "两孔", "一孔", "暗金", "神话", "先祖", "完美"]),
-        ("currency", ["通货", "神圣", "崇高", "混沌", "魔镜", "剥离", "瓦尔", "富豪", "点金", "重铸", "机会", "破溃", "工匠", "链接", "幻色"]),
-        ("map", ["地图", "引路石", "碑牌", "石板", "裂隙", "祭坛", "首领", "Boss", "头目"]),
-        ("jewel", ["珠宝", "戒指", "项链", "腰带", "护身符", "咒符"]),
-        ("flask", ["药剂", "药水", "灵药"]),
-        ("rune", ["符文", "灵魂", "核心", "镶嵌"]),
-        ("omen", ["预兆", "征兆"]),
-        ("essence", ["精华", "催化", "涂油"]),
-        ("quest", ["任务", "钥匙", "遗物", "日志", "宝匣"]),
-    ]
-    for cat, kws in rules:
+def classify_sfx(name: str) -> tuple[str, str]:
+    low = name.lower()
+    for kws, icon_rel, cat in SFX_EXACT_RULES:
         for kw in kws:
-            if kw.lower() in name.lower():
-                return cat
-    return "misc"
+            if kw.lower() in low:
+                return cat, icon_rel
+    return "misc", "game/item-coin.webp"
 
 
-def write_text(path: Path, text: str):
+def write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def sync_official_game_webps() -> int:
+    if not GAME_ICONS_SRC.is_dir():
+        raise FileNotFoundError(f"Missing official game-icons source directory: {GAME_ICONS_SRC}")
+    dst_dir = OUT / "game"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    for src in sorted(GAME_ICONS_SRC.glob("*.webp")):
+        nm = src.name
+        if nm.startswith(("poe2-", "atlas-", "item-")) or nm in REQUIRED_POE1_WEBPS:
+            shutil.copy2(src, dst_dir / nm)
+            copied += 1
+    return copied
+
+
 def main() -> int:
-    # brand
+    # 1. Remove legacy cartoon SVG directories for game items (keep brand/, nav/, ui/, game/)
+    for obsolete in ("currency", "rarity", "sfx"):
+        p = OUT / obsolete
+        if p.is_dir():
+            shutil.rmtree(p)
+
+    # 2. Brand logo SVG (ensure brand/logo.svg and client/web/logo.svg stay synced)
     brand_dir = OUT / "brand"
     brand_dir.mkdir(parents=True, exist_ok=True)
-    logo_src = ROOT / "logo.svg"
-    if logo_src.exists():
-        shutil.copyfile(logo_src, brand_dir / "logo.svg")
+    brand_logo = brand_dir / "logo.svg"
+    web_logo = ROOT / "client" / "web" / "logo.svg"
+    if not brand_logo.is_file() and web_logo.is_file():
+        shutil.copy2(web_logo, brand_logo)
+    elif brand_logo.is_file() and not web_logo.is_file():
+        shutil.copy2(brand_logo, web_logo)
 
+    # 3. Copy official PoE2 / Atlas / Item .webp icons
+    copied_webps = sync_official_game_webps()
+
+    # 4. Build manifest entries pointing currencies, rarities, and all 151 SFX to real official .webp icons
     currency = {}
-    for key, cn, en, color, dark, glyph in CURRENCIES:
-        write_text(OUT / "currency" / f"{key}.svg", currency_svg(key, color, dark, glyph))
-        currency[key] = {"file": f"currency/{key}.svg", "zh_cn": cn, "en": en, "color": color}
+    for key, cn, en, color, rel in CURRENCIES:
+        assert (OUT / rel).is_file(), f"Missing official webp for currency.{key}: {rel}"
+        currency[key] = {"file": rel, "zh_cn": cn, "en": en, "color": color}
 
+    # 5. Pure SVG monochrome icons strictly for sidebar nav & UI controls
     nav = {}
     nav_labels = {
         "overview": "总览", "filters": "过滤与 151 项音效", "prices": "物价与查价",
@@ -220,45 +256,49 @@ def main() -> int:
         ui[key] = {"file": f"ui/{key}.svg"}
 
     rarity = {}
-    for key, color, label in RARITY:
-        svg = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">'
-            f'<path d="M16 2l11 6v9c0 6-5 10-11 13C10 27 5 23 5 17V8z" fill="{color}" fill-opacity="0.2" stroke="{color}" stroke-width="2"/>'
-            f'<circle cx="16" cy="16" r="4" fill="{color}"/></svg>'
-        )
-        write_text(OUT / "rarity" / f"{key}.svg", svg)
-        rarity[key] = {"file": f"rarity/{key}.svg", "color": color, "label": label}
+    for key, color, label, rel in RARITY:
+        assert (OUT / rel).is_file(), f"Missing official webp for rarity.{key}: {rel}"
+        rarity[key] = {"file": rel, "color": color, "label": label}
 
-    # sound files -> icon mapping
     cat_map = {c[0]: c for c in SFX_CATEGORIES}
     sfx_files = sorted(p.name for p in SFX_DIR.glob("*.mp3")) if SFX_DIR.exists() else []
-    # de-dup identical icons: one svg per category (12 files) keeps the bundle tiny, manifest maps all 151 files.
-    sfx_cat_icons = {}
-    for cat, cn, color, glyph in SFX_CATEGORIES:
-        fname = f"sfx_{cat}.svg"
-        write_text(OUT / "sfx" / fname, sfx_svg(color, glyph))
-        sfx_cat_icons[cat] = f"sfx/{fname}"
     sfx = {}
     counts = {c[0]: 0 for c in SFX_CATEGORIES}
     for fname in sfx_files:
-        cat = classify_sfx(fname)
+        cat, rel = classify_sfx(fname)
+        assert (OUT / rel).is_file(), f"Missing official webp for sfx {fname}: {rel}"
         counts[cat] += 1
-        sfx[fname] = {"icon": sfx_cat_icons[cat], "category": cat, "color": cat_map[cat][2]}
+        sfx[fname] = {"icon": rel, "category": cat, "color": cat_map[cat][2]}
 
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_by": "scripts/generate_icon_library.py",
-        "brand": {"logo": "brand/logo.svg", "app_icon": "../../client/app_icon.ico", "app_icon_png": "../../client/app_icon_256.png"},
+        "brand": {
+            "logo": "brand/logo.svg",
+            "app_icon": "../../client/app_icon.ico",
+            "app_icon_png": "../../client/app_icon_256.png",
+        },
         "currency": currency,
         "nav": nav,
         "ui": ui,
         "rarity": rarity,
-        "sfx_categories": {c[0]: {"label": c[1], "color": c[2], "icon": sfx_cat_icons[c[0]]} for c in SFX_CATEGORIES},
+        "sfx_categories": {c[0]: {"label": c[1], "color": c[2], "icon": c[3]} for c in SFX_CATEGORIES},
         "sfx": sfx,
-        "stats": {"currency": len(currency), "nav": len(nav), "ui": len(ui), "rarity": len(rarity), "sfx": len(sfx), "sfx_by_category": counts},
+        "stats": {
+            "official_webp_count": copied_webps,
+            "currency": len(currency),
+            "nav": len(nav),
+            "ui": len(ui),
+            "rarity": len(rarity),
+            "sfx": len(sfx),
+            "sfx_by_category": counts,
+        },
     }
     write_text(OUT / "icon_manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-    print(f"[OK] icons generated: currency={len(currency)} nav={len(nav)} ui={len(ui)} rarity={len(rarity)} sfx={len(sfx)} -> {OUT}")
+    print(
+        f"[OK] icons synced: official_webp={copied_webps} currency={len(currency)} "
+        f"nav={len(nav)} ui={len(ui)} rarity={len(rarity)} sfx={len(sfx)} -> {OUT}"
+    )
     print("sfx by category:", counts)
     return 0
 

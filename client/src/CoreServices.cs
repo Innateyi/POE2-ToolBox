@@ -307,4 +307,55 @@ namespace Poe2AllInOne
             }
         }
     }
+
+    internal static class OverlayGeometry
+    {
+        /// <summary>
+        /// Computes DPI-aware overlay bounds clamped strictly inside the target monitor WorkingArea
+        /// (supports negative multi-monitor coordinates and 100%-200% PerMonitorV2 DPI scaling).
+        /// </summary>
+        public static System.Drawing.Rectangle ComputeBounds(
+            System.Drawing.Rectangle workingArea,
+            double overlayScale,
+            int deviceDpi,
+            string mode,
+            System.Drawing.Point? anchor)
+        {
+            double clampedScale = Math.Max(0.75, Math.Min(1.5, overlayScale > 0 ? overlayScale : 1.0));
+            double dpiFactor = deviceDpi >= 96 && deviceDpi <= 384 ? (deviceDpi / 96.0) : 1.0;
+            int rawW = (int)Math.Round(480 * clampedScale * dpiFactor);
+            int rawH = mode == "whisper_bar"
+                ? (int)Math.Round(180 * dpiFactor)
+                : (int)Math.Round(620 * clampedScale * dpiFactor);
+
+            int maxW = Math.Max(260, workingArea.Width - 24);
+            int maxH = Math.Max(140, workingArea.Height - 24);
+            int w = Math.Min(rawW, maxW);
+            int h = Math.Min(rawH, maxH);
+
+            int margin = 12;
+            int minX = workingArea.Left + margin;
+            int maxX = Math.Max(minX, workingArea.Right - w - margin);
+            int minY = workingArea.Top + margin;
+            int maxY = Math.Max(minY, workingArea.Bottom - h - margin);
+
+            int x, y;
+            if (mode == "whisper_bar")
+            {
+                x = Math.Min(maxX, workingArea.Left + 18);
+                y = Math.Min(maxY, workingArea.Top + 18);
+            }
+            else if (anchor.HasValue)
+            {
+                x = Math.Min(maxX, Math.Max(minX, anchor.Value.X + 16));
+                y = Math.Min(maxY, Math.Max(minY, anchor.Value.Y - 40));
+            }
+            else
+            {
+                x = Math.Max(minX, Math.Min(maxX, workingArea.Right - w - 24));
+                y = Math.Max(minY, Math.Min(maxY, workingArea.Top + 60));
+            }
+            return new System.Drawing.Rectangle(x, y, w, h);
+        }
+    }
 }

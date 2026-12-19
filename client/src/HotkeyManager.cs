@@ -108,6 +108,7 @@ namespace Poe2AllInOne
                 _globalRegistered = false;
             }
             _globalConflict = "";
+            _conflicts.Remove("toggle_main");
             string spec = "";
             if (_settings.Hotkeys != null && _settings.Hotkeys.ContainsKey("toggle_main")) spec = (_settings.Hotkeys["toggle_main"] ?? "").Trim();
             if (spec.Length == 0) return;
@@ -115,6 +116,7 @@ namespace Poe2AllInOne
             if (!TryParseHotkey(spec, out mods, out vk))
             {
                 _globalConflict = "无效快捷键：" + spec;
+                _conflicts["toggle_main"] = _globalConflict;
                 return;
             }
             if (NativeMethods.RegisterHotKey(_sink.Handle, GlobalHotkeyId, mods | NativeMethods.MOD_NOREPEAT, vk))
@@ -124,6 +126,7 @@ namespace Poe2AllInOne
             else
             {
                 _globalConflict = "全局热键注册失败（可能被其他程序占用）：" + spec;
+                _conflicts["toggle_main"] = _globalConflict;
             }
         }
 
@@ -350,20 +353,84 @@ namespace Poe2AllInOne
                 ClipboardBackup b = new ClipboardBackup();
                 try
                 {
-                    if (Clipboard.ContainsText())
+                    // Materialize a detached DataObject copy so replacing clipboard ownership with our sentinel
+                    // cannot invalidate live COM IDataObject handles (screenshots / Explorer file drops / RTF / HTML).
+                    DataObject materialized = new DataObject();
+                    bool anyMaterialized = false;
+
+                    if (Clipboard.ContainsText(TextDataFormat.UnicodeText))
+                    {
+                        b.Text = Clipboard.GetText(TextDataFormat.UnicodeText);
+                        b.HadText = true;
+                        materialized.SetData(DataFormats.UnicodeText, true, b.Text);
+                        anyMaterialized = true;
+                    }
+                    else if (Clipboard.ContainsText())
                     {
                         b.Text = Clipboard.GetText();
                         b.HadText = true;
+                        materialized.SetData(DataFormats.Text, true, b.Text);
+                        anyMaterialized = true;
                     }
-                    IDataObject obj = Clipboard.GetDataObject();
-                    if (obj != null)
+
+                    if (Clipboard.ContainsText(TextDataFormat.Html))
                     {
-                        string[] formats = obj.GetFormats(false);
-                        if (formats != null && formats.Length > 0)
+                        try { materialized.SetData(DataFormats.Html, true, Clipboard.GetText(TextDataFormat.Html)); anyMaterialized = true; } catch { }
+                    }
+                    if (Clipboard.ContainsText(TextDataFormat.Rtf))
+                    {
+                        try { materialized.SetData(DataFormats.Rtf, true, Clipboard.GetText(TextDataFormat.Rtf)); anyMaterialized = true; } catch { }
+                    }
+                    if (Clipboard.ContainsImage())
+                    {
+                        try
                         {
-                            b.DataObject = obj;
-                            b.HadData = true;
-                            if (!b.HadText) b.HadNonText = true;
+                            using (System.Drawing.Image img = Clipboard.GetImage())
+                            {
+                                if (img != null)
+                                {
+                                    materialized.SetImage(new System.Drawing.Bitmap(img));
+                                    b.HadNonText = true;
+                                    anyMaterialized = true;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                    if (Clipboard.ContainsFileDropList())
+                    {
+                        try
+                        {
+                            System.Collections.Specialized.StringCollection files = Clipboard.GetFileDropList();
+                            if (files != null && files.Count > 0)
+                            {
+                                System.Collections.Specialized.StringCollection copy = new System.Collections.Specialized.StringCollection();
+                                for (int i = 0; i < files.Count; i++) copy.Add(files[i]);
+                                materialized.SetFileDropList(copy);
+                                b.HadNonText = true;
+                                anyMaterialized = true;
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (anyMaterialized)
+                    {
+                        b.DataObject = materialized;
+                        b.HadData = true;
+                    }
+                    else
+                    {
+                        IDataObject obj = Clipboard.GetDataObject();
+                        if (obj != null)
+                        {
+                            string[] formats = obj.GetFormats(false);
+                            if (formats != null && formats.Length > 0)
+                            {
+                                b.DataObject = obj;
+                                b.HadData = true;
+                                if (!b.HadText) b.HadNonText = true;
+                            }
                         }
                     }
                 }
@@ -412,12 +479,40 @@ namespace Poe2AllInOne
             return !hadText && !hadNonText && !hadData;
         }
 
+        private static bool SafeUiInvoke(Control uiInvoker, Action action)
+        {
+            if (uiInvoker == null || uiInvoker.IsDisposed || action == null) return false;
+            try
+            {
+                if (!uiInvoker.IsHandleCreated)
+                {
+                    // Ensure handle exists on UI thread if invoked directly; otherwise fail safely without crashing.
+                    if (!uiInvoker.InvokeRequired)
+                    {
+                        IntPtr unused = uiInvoker.Handle;
+                        if (unused == IntPtr.Zero) return false;
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+                if (uiInvoker.InvokeRequired) uiInvoker.Invoke(action);
+                else action();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static async Task<string> CaptureItemClipboardAsync(Control uiInvoker)
         {
             ClipboardBackup backup = new ClipboardBackup();
             string sentinel = "__POE2_HELPER_CLIP_PROBE_" + Guid.NewGuid().ToString("N") + "__";
 
-            uiInvoker.Invoke(new Action(delegate()
+            if (!SafeUiInvoke(uiInvoker, delegate()
             {
                 backup = ClipboardBackup.Capture();
                 try
@@ -425,7 +520,7 @@ namespace Poe2AllInOne
                     Clipboard.SetText(sentinel);
                 }
                 catch { }
-            }));
+            })) return "";
 
             NativeMethods.ReleaseAltKeyIfHeld();
             await Task.Delay(35);
@@ -441,10 +536,10 @@ namespace Poe2AllInOne
             }
 
             // Restore the user's prior clipboard payload (text OR image/files) cleanly
-            uiInvoker.Invoke(new Action(delegate()
+            SafeUiInvoke(uiInvoker, delegate()
             {
                 backup.Restore();
-            }));
+            });
 
             return captured ?? "";
         }
@@ -457,10 +552,10 @@ namespace Poe2AllInOne
                 await Task.Delay(30);
                 waited += 30;
                 string cur = "";
-                uiInvoker.Invoke(new Action(delegate()
+                SafeUiInvoke(uiInvoker, delegate()
                 {
                     try { if (Clipboard.ContainsText()) cur = Clipboard.GetText(); } catch { }
-                }));
+                });
                 if (!string.IsNullOrEmpty(cur) && cur != sentinel)
                 {
                     return cur;
@@ -476,7 +571,7 @@ namespace Poe2AllInOne
         {
             if (string.IsNullOrWhiteSpace(command)) return;
             ClipboardBackup backup = new ClipboardBackup();
-            uiInvoker.Invoke(new Action(delegate()
+            if (!SafeUiInvoke(uiInvoker, delegate()
             {
                 backup = ClipboardBackup.Capture();
                 try
@@ -484,7 +579,7 @@ namespace Poe2AllInOne
                     Clipboard.SetText(command.Trim());
                 }
                 catch { }
-            }));
+            })) return;
             NativeMethods.ReleaseAltKeyIfHeld();
             NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
             await Task.Delay(45);
@@ -492,10 +587,10 @@ namespace Poe2AllInOne
             await Task.Delay(35);
             NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
             await Task.Delay(50);
-            uiInvoker.Invoke(new Action(delegate()
+            SafeUiInvoke(uiInvoker, delegate()
             {
                 backup.Restore();
-            }));
+            });
         }
 
         public void Dispose()

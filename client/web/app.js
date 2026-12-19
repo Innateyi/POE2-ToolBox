@@ -21,33 +21,45 @@
   };
 
   var ICON_BASE = "https://icons.poe2helper.local/";
+  var cliBusy = false;
+  var SITE_CHECKBOX_MAP = {
+    chkSiteTrade2: "trade2",
+    chkSitePoeNinja: "poe_ninja",
+    chkSitePobbin: "pobbin",
+    chkSitePoe2Scout: "poe2scout",
+    chkSiteMaxroll: "maxroll",
+    chkSiteMobalytics: "mobalytics",
+    chkSiteFilterBlade: "filterblade",
+    chkSiteCraftOfExile: "craftofexile"
+  };
+  // Mirrors real assets/filter/filter_config.json vivid & velvet [bg, text, border, priceTagColor] pills
   var PALETTES = {
     vivid: {
-      title: "vivid · 鲜艳高亮（默认）",
-      desc: "高亮度 / 高饱和 / 高对比，关键基色严禁落入暗灰线以下；暗图、亮图、HDR 下都一眼可辨。",
-      swatches: ["#fff36b", "#ff7a1a", "#ff2e63", "#35f2ff", "#62ff6a", "#b16cff", "#ffd400", "#ffffff"],
+      title: "vivid · 鲜艳高亮 v4.0（默认）",
+      desc: "高饱和鲜艳实底 + 亮色粗边框（全部 78 组边框色距 ≥ 48），暗金/碑牌/通货 5 色 [价格] 后缀对比度全达标。",
+      swatches: ["rgb(224,14,38)", "rgb(212,8,104)", "rgb(184,22,10)", "rgb(96,18,188)", "rgb(168,54,8)", "rgb(154,18,92)", "rgb(16,104,200)", "rgb(110,245,148)"],
       lines: [
-        ["通货 · 神圣石 / 崇高石", "#fff36b"],
-        ["高价值暗金 / 稀有底材", "#ff7a1a"],
-        ["危险词缀 / 混沌伤害", "#ff2e63"],
-        ["技能宝石 / 魔力", "#35f2ff"],
-        ["生命 / 药剂 / 回复", "#62ff6a"],
-        ["传奇装备", "#b16cff"],
-        ["小地图标记 / 传送点", "#ffd400"]
+        ["T0 卡兰德的魔镜 [12D]", "rgb(224,14,38)", "rgb(255,252,220)", "rgb(255,236,60)"],
+        ["T0 神圣石 [1D]", "rgb(212,8,104)", "rgb(255,255,255)", "rgb(255,255,255)"],
+        ["T0 传奇 · 猎首 [85D]", "rgb(184,22,10)", "rgb(255,252,224)", "rgb(255,224,64)"],
+        ["T1 剥离石 / 完美崇高 [3D]", "rgb(96,18,188)", "rgb(255,255,255)", "rgb(255,255,255)"],
+        ["T2 瓦尔宝珠 / 先驱石板 [3C]", "rgb(168,54,8)", "rgb(255,255,255)", "rgb(255,216,64)"],
+        ["T2 稀有先驱石板 [4C]", "rgb(154,18,92)", "rgb(255,255,255)", "rgb(255,162,224)"],
+        ["T3 机会石 / 小通货 [9E]", "rgb(16,104,200)", "rgb(255,255,255)", "rgb(170,224,255)"]
       ]
     },
     velvet: {
-      title: "velvet · 丝绒暗金（经典）",
-      desc: "旧版 AA 丝绒色板：低饱和暗金质感，眼睛久看不累，适合偏暗显示与长时间刷图。",
-      swatches: ["#c9a94f", "#b06a2c", "#a13a3a", "#4a9aa8", "#5c9a5c", "#8a6fb0", "#b8963c", "#d8d2c0"],
+      title: "velvet · 经典丝绒（备选）",
+      desc: "经典 AA 丝绒色板：低饱和沉稳深底质感，长时间刷图护眼，同样通过暗金/碑牌/通货 5 色 [价格] 可读性校验。",
+      swatches: ["rgb(142,24,42)", "rgb(122,22,68)", "rgb(132,22,14)", "rgb(74,34,118)", "rgb(118,52,18)", "rgb(108,20,68)", "rgb(32,76,124)", "rgb(56,110,74)"],
       lines: [
-        ["通货 · 神圣石 / 崇高石", "#c9a94f"],
-        ["高价值暗金 / 稀有底材", "#b06a2c"],
-        ["危险词缀 / 混沌伤害", "#a13a3a"],
-        ["技能宝石 / 魔力", "#4a9aa8"],
-        ["生命 / 药剂 / 回复", "#5c9a5c"],
-        ["传奇装备", "#8a6fb0"],
-        ["小地图标记 / 传送点", "#b8963c"]
+        ["T0 卡兰德的魔镜 [12D]", "rgb(142,24,42)", "rgb(255,246,216)", "rgb(235,196,92)"],
+        ["T0 神圣石 [1D]", "rgb(122,22,68)", "rgb(255,250,240)", "rgb(225,180,205)"],
+        ["T0 传奇 · 猎首 [85D]", "rgb(132,22,14)", "rgb(255,246,216)", "rgb(235,96,40)"],
+        ["T1 剥离石 / 完美崇高 [3D]", "rgb(74,34,118)", "rgb(245,240,255)", "rgb(180,150,225)"],
+        ["T2 瓦尔宝珠 [3C]", "rgb(118,52,18)", "rgb(255,242,220)", "rgb(212,158,86)"],
+        ["T2 稀有先驱石板 [4C]", "rgb(108,20,68)", "rgb(255,232,244)", "rgb(210,92,152)"],
+        ["T3 机会石 / 小通货 [9E]", "rgb(32,76,124)", "rgb(235,246,255)", "rgb(132,176,220)"]
       ]
     }
   };
@@ -97,10 +109,44 @@
   function runCli(args, onEvent) {
     var id = "r_" + (++reqSeq);
     return new Promise(function (resolve) {
+      if (!window.chrome || !window.chrome.webview) {
+        resolve({ ok: false, data: { error: "WebView2 bridge unavailable" } });
+        return;
+      }
       pending[id] = resolve;
       pending[id + "_ev"] = onEvent || null;
       window.chrome.webview.postMessage({ cmd: "run_cli", req_id: id, args: args });
     });
+  }
+
+  function extractCliError(r, fallback) {
+    var last = parseLastCliResult(r);
+    if (last && last.msg) return last.msg;
+    if (r && r.data && r.data.error) return r.data.error;
+    if (r && r.data && r.data.stderr) return String(r.data.stderr).trim().slice(0, 180);
+    return fallback || "执行失败，请查看实时日志";
+  }
+
+  async function runCliGuarded(btn, args, okMsg, failPrefix) {
+    if (cliBusy) {
+      toast("已有后台任务正在运行，请等待当前任务完成");
+      return null;
+    }
+    cliBusy = true;
+    if (btn) btn.disabled = true;
+    try {
+      var r = await runCli(args);
+      if (r && r.ok) {
+        if (okMsg) toast(okMsg);
+      } else {
+        setProgress(0, failPrefix || "任务失败");
+        toast((failPrefix ? failPrefix + "：" : "") + extractCliError(r));
+      }
+      return r;
+    } finally {
+      cliBusy = false;
+      if (btn) btn.disabled = false;
+    }
   }
 
   if (window.chrome && window.chrome.webview) {
@@ -159,6 +205,7 @@
       }
       if (msg.type === "game_state_changed") {
         state.gameRunning = !!msg.game_running;
+        if (msg.window_mode) state.windowMode = msg.window_mode;
         updateGameChip();
         return;
       }
@@ -222,7 +269,7 @@
       var active = k === state.palette;
       var sw = p.swatches.map(function (c) { return '<span style="background:' + c + ';"></span>'; }).join("");
       var lines = p.lines.map(function (l) {
-        return '<div class="pl"><span class="dot" style="background:' + l[1] + ';"></span><span style="color:' + l[1] + ';font-weight:700;">' + escapeHtml(l[0]) + '</span></div>';
+        return '<div class="pl" style="background:' + l[1] + ';color:' + l[2] + ';border:2px solid ' + l[3] + ';border-radius:4px;padding:2px 8px;margin-bottom:4px;font-weight:700;display:inline-block;margin-right:6px;">' + escapeHtml(l[0]) + '</div>';
       }).join("");
       return '<div class="palette-card' + (active ? " active" : "") + '" data-palette="' + k + '">' +
         '<h4><span>' + escapeHtml(p.title) + '</span>' + (active ? '<span class="badge badge-ok">当前使用</span>' : '') + '</h4>' +
@@ -243,10 +290,33 @@
 
   // ---------- 找货工作台 (V5) ----------
   function marketCategory(it) {
+    var c = String(it.category || "").toLowerCase();
+    if (c === "currency" || c === "unique" || c === "tablet" || c === "other") return c;
     var mp = String(it.metadata_path || "").toLowerCase();
-    if (mp.indexOf("currency") >= 0) return "currency";
-    if (mp.indexOf("waystone") >= 0 || mp.indexOf("tablet") >= 0) return "tablet";
+    if (mp.indexOf("unique") >= 0) return "unique";
+    if (mp.indexOf("currency") >= 0 || mp.indexOf("essence") >= 0 || mp.indexOf("omen") >= 0 || mp.indexOf("catalyst") >= 0) return "currency";
+    if (mp.indexOf("waystone") >= 0 || mp.indexOf("tablet") >= 0 || mp.indexOf("toweraugment") >= 0) return "tablet";
     return "other";
+  }
+  function marketIconFor(it, cat) {
+    var hay = [it.metadata_path, it.en, it.cn].join(" ").toLowerCase();
+    if (hay.indexOf("mirror") >= 0 || hay.indexOf("魔镜") >= 0) return "game/poe2-mirror.webp";
+    if (hay.indexOf("divine") >= 0 || hay.indexOf("神圣") >= 0) return "game/poe2-divine.webp";
+    if (hay.indexOf("exalted") >= 0 || hay.indexOf("崇高") >= 0) return "game/poe2-exalted.webp";
+    if (hay.indexOf("chaos") >= 0 || hay.indexOf("混沌") >= 0) return "game/poe2-chaos.webp";
+    if (hay.indexOf("vaal") >= 0 || hay.indexOf("瓦尔") >= 0) return "game/poe2-vaal.webp";
+    if (hay.indexOf("regal") >= 0 || hay.indexOf("富豪") >= 0) return "game/poe2-regal.webp";
+    if (hay.indexOf("alchemy") >= 0 || hay.indexOf("点金") >= 0) return "game/poe2-alchemy.webp";
+    if (hay.indexOf("fractur") >= 0 || hay.indexOf("破溃") >= 0) return "game/poe2-fracturing.webp";
+    if (hay.indexOf("essence") >= 0 || hay.indexOf("精华") >= 0) return "game/poe2-essence.webp";
+    if (hay.indexOf("breach") >= 0 || hay.indexOf("裂隙") >= 0) return "game/atlas-breach.webp";
+    if (hay.indexOf("omen") >= 0 || hay.indexOf("预兆") >= 0 || hay.indexOf("ritual") >= 0) return "game/atlas-ritual.webp";
+    if (hay.indexOf("delirium") >= 0 || hay.indexOf("emotion") >= 0 || hay.indexOf("精炼") >= 0) return "game/atlas-delirium.webp";
+    if (hay.indexOf("waystone") >= 0 || hay.indexOf("引路石") >= 0) return "game/poe2-waystone.webp";
+    if (cat === "tablet") return "game/atlas-boss.webp";
+    if (cat === "unique") return "game/atlas-unique-map.webp";
+    if (cat === "currency") return "game/item-coin.webp";
+    return "game/poe2-rarity.webp";
   }
   function renderMarketResults(data, query) {
     var items = (data && data.items) || [];
@@ -263,10 +333,16 @@
     }
     tb.innerHTML = items.map(function (it) {
       var cat = marketCategory(it);
-      var catLabel = cat === "currency" ? '<span class="badge badge-warn">通货</span>' : cat === "tablet" ? '<span class="badge badge-info">碑牌/引路石</span>' : '<span class="badge badge-ok">其他</span>';
-      var ico = "rarity/" + (cat === "currency" ? "currency" : "normal") + ".svg";
+      var catLabel = cat === "currency"
+        ? '<span class="badge badge-warn">通货</span>'
+        : cat === "unique"
+          ? '<span class="badge badge-err">暗金</span>'
+          : cat === "tablet"
+            ? '<span class="badge badge-info">碑牌/引路石</span>'
+            : '<span class="badge badge-ok">其他</span>';
+      var ico = marketIconFor(it, cat);
       var div = it.divine != null ? Number(it.divine).toFixed(2) + " D" : "—";
-      return '<tr><td><img class="mkt-icon" src="' + iconUrl(ico) + '" onerror="this.style.display=\'none\'" alt="" />' + escapeHtml(it.cn || it.en || "—") + '</td>' +
+      return '<tr><td><img class="mkt-icon" src="' + iconUrl(ico) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + escapeHtml(it.cn || it.en || "—") + '</td>' +
         '<td class="mono">' + escapeHtml(it.en || "—") + '</td><td>' + catLabel + '</td>' +
         '<td class="mkt-price">' + escapeHtml(it.price || "—") + '</td><td>' + escapeHtml(div) + '</td></tr>';
     }).join("");
@@ -277,7 +353,7 @@
     var unit = document.getElementById("selMktBudgetUnit").value;
     var cat = document.getElementById("selMktCategory").value;
     var sort = document.getElementById("selMktSort").value;
-    var r = await callHost("search_market", { query: q, limit: 618 });
+    var r = await callHost("search_market", { query: q, limit: 1500 });
     if (!r.ok) { toast("行情查询失败：" + ((r.data && r.data.error) || "请重试")); return; }
     var meta = r.data || {};
     var dRate = meta.divine_exalted || 250;
@@ -424,8 +500,12 @@
     var pl = d.price_layer || {};
     var staleBanner = document.getElementById("stalePriceBanner");
     if (pl.has_snapshot) {
-      document.getElementById("cardPriceRates").textContent =
-        "1D = " + (pl.divine_exalted || "?") + "E | 1C = " + (pl.chaos_exalted || "?") + "E";
+      var icoStyle = 'width:18px;height:18px;vertical-align:-3px;margin-right:3px;';
+      document.getElementById("cardPriceRates").innerHTML =
+        '<img src="' + iconUrl("game/poe2-divine.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="D" />1D = ' +
+        '<img src="' + iconUrl("game/poe2-exalted.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="E" />' + escapeHtml(pl.divine_exalted || "?") + 'E' +
+        ' &nbsp;|&nbsp; ' +
+        '<img src="' + iconUrl("game/poe2-chaos.webp") + '" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="C" />1C = ' + escapeHtml(pl.chaos_exalted || "?") + 'E';
       if (pl.is_stale_24h) {
         staleBanner.textContent = "物价快照已过期（超过 24 小时，上次更新：" + pl.updated_at + "），建议点击「每日一键同步」刷新最新行情。";
         staleBanner.style.display = "block";
@@ -446,9 +526,11 @@
     var dictInfo = d.dictionary || {};
     var assetsD = dictInfo.assets || {};
     var extD = dictInfo.extension || {};
+    var extRt = dictInfo.extension_runtime || {};
     document.getElementById("extStatusBox").innerHTML =
       "<div><b>仓库三语词典：</b>" + (assetsD.exists ? escapeHtml("v" + assetsD.schema_version + " · " + assetsD.game_version + " (" + assetsD.generated_at + ")") : "未导出") + "</div>" +
-      "<div style='margin-top:4px;'><b>扩展内置词典：</b>" + (extD.exists ? escapeHtml("已同步 (" + extD.generated_at + ")") : "尚未同步到 extension/dist/data/") + "</div>" +
+      "<div style='margin-top:4px;'><b>扩展全量词典：</b>" + (extD.exists ? escapeHtml("已同步 (" + extD.generated_at + ")") : "尚未同步到 extension/dist/data/") + "</div>" +
+      "<div style='margin-top:4px;'><b>扩展运行轻量词典：</b>" + (extRt.exists ? escapeHtml("已同步 (" + (extRt.generated_at || "OK") + ", " + Math.round((extRt.size_bytes || 0) / 1024) + " KB)") : "缺失 poe2_runtime_i18n.json") + "</div>" +
       "<div style='margin-top:4px;' class='mono'>目录：" + escapeHtml(state.extensionDir) + "</div>";
   }
 
@@ -482,10 +564,9 @@
     state.palette = (s.filter_palette === "velvet") ? "velvet" : "vivid";
     renderPalettes();
     var sites = String(s.extension_sites || "trade2,poe_ninja,pobbin,poe2scout").split(",");
-    var siteMap = { chkSiteTrade2: "trade2", chkSitePoeNinja: "poe_ninja", chkSitePobbin: "pobbin", chkSitePoe2Scout: "poe2scout" };
-    Object.keys(siteMap).forEach(function (id) {
+    Object.keys(SITE_CHECKBOX_MAP).forEach(function (id) {
       var el = document.getElementById(id);
-      if (el) el.checked = sites.indexOf(siteMap[id]) >= 0;
+      if (el) el.checked = sites.indexOf(SITE_CHECKBOX_MAP[id]) >= 0;
     });
 
     // data dir & topbar chips
@@ -524,14 +605,12 @@
   function renderSfxIcon(filename) {
     var m = state.iconManifest;
     var rel = "";
-    if (m && m.sfx && m.sfx[filename]) rel = m.sfx[filename];
-    else {
-      var cat = "misc";
-      var known = ["legendary", "currency", "map", "jewel", "flask", "rune", "omen", "essence", "quest", "voice", "high"];
-      for (var i = 0; i < known.length; i++) {
-        if (String(filename).toLowerCase().indexOf(known[i]) >= 0) { cat = known[i]; break; }
-      }
-      rel = "sfx/sfx_" + cat + ".svg";
+    if (m && m.sfx && m.sfx[filename]) {
+      var entry = m.sfx[filename];
+      rel = typeof entry === "string" ? entry : (entry && entry.icon ? entry.icon : "");
+    }
+    if (!rel) {
+      rel = "game/item-coin.webp";
     }
     return iconUrl(rel);
   }
@@ -748,36 +827,30 @@
       b.style.display = b.style.display === "none" ? "block" : "none";
     });
     document.getElementById("btnDailySync").addEventListener("click", async function () {
-      var r = await runCli(["--daily-sync"]);
-      toast(r.ok ? "每日一键同步完成！" : "每日同步失败，请查看实时日志");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--daily-sync"], "每日一键同步完成！", "每日同步失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnApplyPatch").addEventListener("click", async function () {
       var fv = document.querySelector('input[name="fontVariant"]:checked').value;
-      var r = await runCli(["--apply-patch", "--font", fv]);
-      toast(r.ok ? "1219 融合补丁安装完成！" : "安装失败，请查看实时日志");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--apply-patch", "--font", fv], "1219 融合补丁安装完成！", "补丁安装失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnApplyPatchNoPrice").addEventListener("click", async function () {
       var fv = document.querySelector('input[name="fontVariant"]:checked').value;
-      var r = await runCli(["--apply-patch", "--font", fv, "--no-prices"]);
-      toast(r.ok ? "纯汉化补丁安装完成！" : "安装失败");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--apply-patch", "--font", fv, "--no-prices"], "纯汉化补丁安装完成！", "纯汉化安装失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnPriceOnly").addEventListener("click", async function () {
-      var r = await runCli(["--price-only"]);
-      toast(r.ok ? "三项实时物价更新完成！" : "物价更新失败");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--price-only"], "三项实时物价更新完成！", "物价更新失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnCleanPrice").addEventListener("click", async function () {
-      var r = await runCli(["--clean-price"]);
-      toast(r.ok ? "三张表物价层已无损清除！" : "清除失败");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--clean-price"], "三张表物价层已无损清除！", "清除物价失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnRestoreBaseline").addEventListener("click", async function () {
-      var r = await runCli(["--restore", "baseline"]);
-      toast(r.ok ? "已完全还原到首次基线！" : "还原失败");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--restore", "baseline"], "已完全还原到首次基线！", "还原失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnSavePriceCfg").addEventListener("click", async function () {
       var patch = {
@@ -793,15 +866,12 @@
       if (r.ok) toast("物价配置已保存！");
     });
     document.getElementById("btnSyncFilters").addEventListener("click", async function () {
-      var r = await runCli(["--sync-filters"]);
-      toast(r.ok ? "5 档过滤器与 151 项四源音效同步完成！" : "同步失败");
-      loadSfxList();
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--sync-filters"], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
+      if (r) { loadSfxList(); refreshStatus(); }
     });
     document.getElementById("btnUninstallFilters").addEventListener("click", async function () {
-      var r = await runCli(["--uninstall-filters"]);
-      toast(r.ok ? "已安全卸载托管过滤与官方语音（保留用户自改）" : "卸载失败");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--uninstall-filters"], "已安全卸载托管过滤与官方语音（保留用户自改）", "卸载失败");
+      if (r) refreshStatus();
     });
     document.getElementById("chkAutoSyncFilter").addEventListener("change", function () {
       callHost("save_settings", { patch: { filter_auto_sync: this.checked } });
@@ -819,9 +889,8 @@
     document.getElementById("txtSfxSearch").addEventListener("input", renderSfxTable);
 
     document.getElementById("btnSyncDictExt").addEventListener("click", async function () {
-      var r = await runCli(["--export-dict", "--sync-extension"]);
-      toast(r.ok ? "三语词典已导出并同步到扩展！" : "词典同步失败");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--export-dict", "--sync-extension"], "三语词典与轻量运行词库已导出并同步到扩展！", "词典同步失败");
+      if (r) refreshStatus();
     });
     document.getElementById("btnCopyExtPath").addEventListener("click", function () {
       callHost("copy_text", { text: state.extensionDir });
@@ -972,24 +1041,22 @@
       var sr = await callHost("save_settings", { patch: { filter_palette: state.palette } });
       if (!sr.ok) { toast("保存配色失败"); return; }
       toast("已保存配色「" + state.palette + "」，正在重新生成 5 档过滤器…");
-      var r = await runCli(["--sync-filters", "--filter-palette", state.palette]);
-      toast(r.ok ? ("5 档过滤器已按「" + state.palette + "」配色重新生成并部署！") : "过滤器重新生成失败，请查看日志");
-      refreshStatus();
+      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", state.palette], "5 档过滤器已按「" + state.palette + "」配色重新生成并部署！", "过滤器重新生成失败");
+      if (r) refreshStatus();
     });
 
     var btnSaveExtSites = document.getElementById("btnSaveExtSites");
     if (btnSaveExtSites) btnSaveExtSites.addEventListener("click", async function () {
       var ids = [];
-      var map = { chkSiteTrade2: "trade2", chkSitePoeNinja: "poe_ninja", chkSitePobbin: "pobbin", chkSitePoe2Scout: "poe2scout" };
-      Object.keys(map).forEach(function (id) {
+      Object.keys(SITE_CHECKBOX_MAP).forEach(function (id) {
         var el = document.getElementById(id);
-        if (el && el.checked) ids.push(map[id]);
+        if (el && el.checked) ids.push(SITE_CHECKBOX_MAP[id]);
       });
       var r = await callHost("save_settings", { patch: { extension_sites: ids.join(",") } });
       var hint = document.getElementById("extSitesHint");
       if (r.ok) {
         if (hint) hint.textContent = "已保存：" + (ids.length ? ids.join(" / ") : "全部关闭") + "（扩展选项页可同步开关）";
-        toast("P2 站点开关已保存");
+        toast("站点开关已保存（" + ids.length + " 个启用）");
       }
     });
 

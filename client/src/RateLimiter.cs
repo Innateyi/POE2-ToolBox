@@ -261,21 +261,64 @@ namespace Poe2AllInOne
             {
                 idx.PriceByMetadata["Metadata/Items/Currency/CurrencyModValues"] = "1D";
                 idx.PriceByEnName["Divine Orb"] = "1D";
+                idx.PriceByCnName["神圣石"] = "1D";
+                idx.UpsertSnapshotEntry("Metadata/Items/Currency/CurrencyModValues", "Divine Orb", "神圣石", "1D", "currency");
                 idx.SyntheticCoreCurrencyCount++;
             }
             if (idx.DivineExalted > 0)
             {
                 idx.PriceByMetadata["Metadata/Items/Currency/CurrencyAddModToRare"] = "1E";
                 idx.PriceByEnName["Exalted Orb"] = "1E";
+                idx.PriceByCnName["崇高石"] = "1E";
+                idx.UpsertSnapshotEntry("Metadata/Items/Currency/CurrencyAddModToRare", "Exalted Orb", "崇高石", "1E", "currency");
                 idx.SyntheticCoreCurrencyCount++;
             }
             if (idx.ChaosExalted > 0)
             {
                 idx.PriceByMetadata["Metadata/Items/Currency/CurrencyRerollRare"] = "1C";
                 idx.PriceByEnName["Chaos Orb"] = "1C";
+                idx.PriceByCnName["混沌石"] = "1C";
+                idx.UpsertSnapshotEntry("Metadata/Items/Currency/CurrencyRerollRare", "Chaos Orb", "混沌石", "1C", "currency");
                 idx.SyntheticCoreCurrencyCount++;
             }
             return idx;
+        }
+
+        private readonly Dictionary<string, int> _entryIndexByKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        private static string InferCategory(string metadataPath, string hint)
+        {
+            if (!string.IsNullOrEmpty(hint)) return hint;
+            string mp = (metadataPath ?? "").ToLowerInvariant();
+            if (mp.IndexOf("currency", StringComparison.Ordinal) >= 0 || mp.IndexOf("essence", StringComparison.Ordinal) >= 0 || mp.IndexOf("omen", StringComparison.Ordinal) >= 0 || mp.IndexOf("catalyst", StringComparison.Ordinal) >= 0) return "currency";
+            if (mp.IndexOf("waystone", StringComparison.Ordinal) >= 0 || mp.IndexOf("tablet", StringComparison.Ordinal) >= 0 || mp.IndexOf("toweraugment", StringComparison.Ordinal) >= 0) return "tablet";
+            if (mp.IndexOf("unique", StringComparison.Ordinal) >= 0) return "unique";
+            return "other";
+        }
+
+        private void UpsertSnapshotEntry(string metaPath, string en, string cn, string price, string categoryHint)
+        {
+            string key = !string.IsNullOrEmpty(metaPath) ? ("m:" + metaPath) : (!string.IsNullOrEmpty(en) ? ("e:" + en) : ("c:" + cn));
+            if (key.Length <= 2) return;
+            string cat = InferCategory(metaPath, categoryHint);
+            int idx;
+            if (_entryIndexByKey.TryGetValue(key, out idx) && idx >= 0 && idx < SnapshotEntries.Count)
+            {
+                Dictionary<string, string> existing = SnapshotEntries[idx];
+                if (!string.IsNullOrEmpty(price)) existing["price"] = price;
+                if (!string.IsNullOrEmpty(en) && string.IsNullOrEmpty(existing["en"])) existing["en"] = en;
+                if (!string.IsNullOrEmpty(cn) && string.IsNullOrEmpty(existing["cn"])) existing["cn"] = cn;
+                if (!string.IsNullOrEmpty(categoryHint)) existing["category"] = cat;
+                return;
+            }
+            Dictionary<string, string> entry = new Dictionary<string, string>();
+            entry["metadata_path"] = metaPath ?? "";
+            entry["en"] = en ?? "";
+            entry["cn"] = cn ?? "";
+            entry["price"] = price ?? "";
+            entry["category"] = cat;
+            _entryIndexByKey[key] = SnapshotEntries.Count;
+            SnapshotEntries.Add(entry);
         }
 
         private void LoadSnapshotFile(string snapPath)
@@ -308,12 +351,8 @@ namespace Poe2AllInOne
                     if (en.Length > 0) PriceByEnName[en] = price;
                     if (metaPath.Length > 0 && en.Length > 0) _enByMetadata[metaPath] = en;
                     if (cn.Length > 0) PriceByCnName[cn] = price;
-                    Dictionary<string, string> entry = new Dictionary<string, string>();
-                    entry["metadata_path"] = metaPath;
-                    entry["en"] = en;
-                    entry["cn"] = cn;
-                    entry["price"] = price;
-                    SnapshotEntries.Add(entry);
+                    string cat = GetStr(im, "category");
+                    UpsertSnapshotEntry(metaPath, en, cn, price, cat);
                     loaded++;
                 }
                 SnapshotItemCount = loaded;
@@ -429,32 +468,48 @@ namespace Poe2AllInOne
                 else if (h == "name") iName = c;
             }
             if (iPrice < 0) return;
+            string fname = Path.GetFileName(csvPath).ToLowerInvariant();
+            string fileCatHint = "";
+            if (fname.IndexOf("unique", StringComparison.Ordinal) >= 0) fileCatHint = "unique";
+            else if (fname.IndexOf("tablet", StringComparison.Ordinal) >= 0) fileCatHint = "tablet";
             for (int i = 1; i < lines.Length; i++)
             {
                 string[] cols = SplitCsvLine(lines[i]);
                 if (cols.Length <= iPrice) continue;
                 string price = cols[iPrice].Trim();
                 if (price.Length == 0) continue;
+                string mp = "";
+                string en = "";
+                string nm = "";
                 if (iMeta >= 0 && iMeta < cols.Length)
                 {
-                    string mp = cols[iMeta].Trim();
+                    mp = cols[iMeta].Trim();
                     if (mp.Length > 0)
                     {
                         PriceByMetadata[mp] = price;
                         string mappedEn;
-                        if (_enByMetadata.TryGetValue(mp, out mappedEn)) PriceByEnName[mappedEn] = price;
+                        if (_enByMetadata.TryGetValue(mp, out mappedEn))
+                        {
+                            PriceByEnName[mappedEn] = price;
+                            en = mappedEn;
+                        }
                     }
                 }
                 if (iEn >= 0 && iEn < cols.Length)
                 {
-                    string en = cols[iEn].Trim();
-                    if (en.Length > 0) PriceByEnName[en] = price;
+                    string rawEn = cols[iEn].Trim();
+                    if (rawEn.Length > 0)
+                    {
+                        PriceByEnName[rawEn] = price;
+                        en = rawEn;
+                    }
                 }
                 if (iName >= 0 && iName < cols.Length)
                 {
-                    string nm = cols[iName].Trim();
+                    nm = cols[iName].Trim();
                     if (nm.Length > 0) PriceByCnName[nm] = price;
                 }
+                UpsertSnapshotEntry(mp, en, nm, price, fileCatHint);
             }
         }
 
@@ -527,6 +582,7 @@ namespace Poe2AllInOne
                 dto["en"] = en;
                 dto["cn"] = cn;
                 dto["price"] = price;
+                dto["category"] = e.ContainsKey("category") ? e["category"] : InferCategory(mp, "");
                 dto["exalted"] = Math.Round(ex, 2);
                 dto["divine"] = DivineExalted > 0 ? Math.Round(ex / DivineExalted, 3) : 0.0;
                 scored.Add(new KeyValuePair<double, Dictionary<string, object>>(ex, dto));
@@ -655,7 +711,13 @@ namespace Poe2AllInOne
         {
             if (string.IsNullOrEmpty(label)) return 0;
             string s = label.Trim().TrimStart('~');
-            if (s.StartsWith("<1")) return 0.5;
+            if (s.StartsWith("<1", StringComparison.Ordinal))
+            {
+                char uLess = s.Length >= 3 ? char.ToUpperInvariant(s[s.Length - 1]) : 'E';
+                if (uLess == 'D') return 0.5 * (divE > 0 ? divE : 250.0);
+                if (uLess == 'C') return 0.5 * (chaosE > 0 ? chaosE : 14.0);
+                return 0.5;
+            }
             if (s.Length < 2) return 0;
             char unit = char.ToUpperInvariant(s[s.Length - 1]);
             double val;
@@ -667,7 +729,7 @@ namespace Poe2AllInOne
         }
     }
 
-    internal sealed class TradeApiClient
+    internal sealed class TradeApiClient : IDisposable
     {
         public readonly TradeRateLimiter RateLimiter = new TradeRateLimiter();
         private readonly AppSettings _settings;
@@ -685,6 +747,49 @@ namespace Poe2AllInOne
         public string LastProxyWarning
         {
             get { lock (_httpLock) { return _lastProxyWarning; } }
+        }
+
+        /// <summary>Computes the live proxy warning from current AppSettings without waiting for the first HTTP request.</summary>
+        public string GetCurrentProxyWarning()
+        {
+            string warn;
+            ProxyUtil.ResolveDotNetHttpProxy(_settings.ProxyMode, _settings.CustomProxy, out warn);
+            lock (_httpLock)
+            {
+                _lastProxyWarning = warn ?? "";
+                return _lastProxyWarning;
+            }
+        }
+
+        public void Dispose()
+        {
+            RebuildHttpClient();
+        }
+
+        public static Dictionary<string, object> ParseListingRow(Dictionary<string, object> entry)
+        {
+            if (entry == null) return null;
+            Dictionary<string, object> lst = entry.ContainsKey("listing") ? entry["listing"] as Dictionary<string, object> : null;
+            if (lst == null) return null;
+            Dictionary<string, object> pr = lst.ContainsKey("price") ? lst["price"] as Dictionary<string, object> : null;
+            Dictionary<string, object> acc = lst.ContainsKey("account") ? lst["account"] as Dictionary<string, object> : null;
+            object onlineRaw = acc != null && acc.ContainsKey("online") ? acc["online"] : null;
+            bool isOnline = onlineRaw != null;
+            bool isAfk = false;
+            Dictionary<string, object> onlineDict = onlineRaw as Dictionary<string, object>;
+            if (onlineDict != null && onlineDict.ContainsKey("status") && onlineDict["status"] != null)
+            {
+                isAfk = string.Equals(onlineDict["status"].ToString(), "afk", StringComparison.OrdinalIgnoreCase);
+            }
+            Dictionary<string, object> row = new Dictionary<string, object>();
+            row["amount"] = pr != null && pr.ContainsKey("amount") ? pr["amount"] : "";
+            row["currency"] = pr != null && pr.ContainsKey("currency") ? pr["currency"] : "";
+            row["indexed"] = lst.ContainsKey("indexed") ? lst["indexed"] : "";
+            row["whisper"] = lst.ContainsKey("whisper") ? lst["whisper"] : "";
+            row["account"] = acc != null && acc.ContainsKey("name") ? acc["name"] : "";
+            row["online"] = isOnline;
+            row["afk"] = isAfk;
+            return row;
         }
 
         public bool HasSessionCookie
@@ -980,21 +1085,8 @@ namespace Poe2AllInOne
                             {
                                 for (int i = 0; i < resArr.Count; i++)
                                 {
-                                    Dictionary<string, object> entry = resArr[i] as Dictionary<string, object>;
-                                    if (entry == null) continue;
-                                    Dictionary<string, object> lst = entry.ContainsKey("listing") ? entry["listing"] as Dictionary<string, object> : null;
-                                    if (lst == null) continue;
-                                    Dictionary<string, object> pr = lst.ContainsKey("price") ? lst["price"] as Dictionary<string, object> : null;
-                                    Dictionary<string, object> acc = lst.ContainsKey("account") ? lst["account"] as Dictionary<string, object> : null;
-                                    Dictionary<string, object> row = new Dictionary<string, object>();
-                                    row["amount"] = pr != null && pr.ContainsKey("amount") ? pr["amount"] : "";
-                                    row["currency"] = pr != null && pr.ContainsKey("currency") ? pr["currency"] : "";
-                                    row["indexed"] = lst.ContainsKey("indexed") ? lst["indexed"] : "";
-                                    row["whisper"] = lst.ContainsKey("whisper") ? lst["whisper"] : "";
-                                    row["account"] = acc != null && acc.ContainsKey("name") ? acc["name"] : "";
-                                    row["online"] = acc != null && acc.ContainsKey("online") && acc["online"] != null;
-                                    row["afk"] = acc != null && acc.ContainsKey("online") && acc["online"] != null;
-                                    listings.Add(row);
+                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>);
+                                    if (row != null) listings.Add(row);
                                 }
                             }
                         }

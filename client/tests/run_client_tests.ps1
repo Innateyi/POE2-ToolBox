@@ -15,6 +15,7 @@ $Sources = @(
     (Join-Path $SrcDir 'CoreServices.cs'),
     (Join-Path $SrcDir 'NativeMethods.cs'),
     (Join-Path $SrcDir 'HotkeyManager.cs'),
+    (Join-Path $SrcDir 'CliBridge.cs'),
     (Join-Path $SrcDir 'TrilingualDict.cs'),
     (Join-Path $SrcDir 'ItemParser.cs'),
     (Join-Path $SrcDir 'RateLimiter.cs'),

@@ -34,11 +34,14 @@ namespace Poe2AllInOne
         private Point _dragStartLocation;
         private readonly System.Windows.Forms.Timer _idleTimer;
         private DateTime _lastActivityUtc = DateTime.UtcNow;
+        private bool _pendingHiddenDispose;
+        private DateTime _hiddenDisposeUtc = DateTime.MaxValue;
         private string _pendingJsonMessage;
 
         public bool IsPinned { get { return _pinned; } }
         public bool IsInteractive { get { return _interactive; } }
         public bool IsWebViewAlive { get { return _webView != null; } }
+        public uint WebViewBrowserPid { get { return _browserPid; } }
 
         public event Action<Dictionary<string, object>> OverlayActionRequested;
 
@@ -104,25 +107,23 @@ namespace Poe2AllInOne
         public async Task ShowOverlayPayloadAsync(string mode, Dictionary<string, object> payload, Point? anchor)
         {
             _lastActivityUtc = DateTime.UtcNow;
-            Rectangle wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-            int w = (int)(480 * Math.Max(0.75, Math.Min(1.5, _settings.OverlayScale)));
-            int h = mode == "whisper_bar" ? 180 : (int)(620 * Math.Max(0.75, Math.Min(1.5, _settings.OverlayScale)));
-            this.Size = new Size(w, h);
+            _pendingHiddenDispose = false;
+            _hiddenDisposeUtc = DateTime.MaxValue;
 
-            if (mode == "whisper_bar")
+            Point refPoint = anchor.HasValue ? anchor.Value : Cursor.Position;
+            Rectangle wa = Screen.FromPoint(refPoint).WorkingArea;
+            int dpi = 96;
+            try
             {
-                this.Location = new Point(wa.Left + 18, wa.Top + 18);
+                using (Graphics g = this.CreateGraphics())
+                {
+                    if (g != null && g.DpiX >= 96f) dpi = (int)Math.Round(g.DpiX);
+                }
             }
-            else if (anchor.HasValue)
-            {
-                int x = Math.Min(wa.Right - w - 12, Math.Max(wa.Left + 12, anchor.Value.X + 16));
-                int y = Math.Min(wa.Bottom - h - 12, Math.Max(wa.Top + 12, anchor.Value.Y - 40));
-                this.Location = new Point(x, y);
-            }
-            else
-            {
-                this.Location = new Point(wa.Right - w - 24, wa.Top + 60);
-            }
+            catch { dpi = 96; }
+
+            Rectangle targetBounds = OverlayGeometry.ComputeBounds(wa, _settings.OverlayScale, dpi, mode, anchor);
+            this.Bounds = targetBounds;
 
             Dictionary<string, object> env = new Dictionary<string, object>();
             env["type"] = "overlay_render";
@@ -197,13 +198,15 @@ namespace Poe2AllInOne
                     return;
                 }
                 await wv.EnsureCoreWebView2Async(env);
+                uint createdPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
                     SafeDisposeWebView(wv);
+                    if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
 
-                _browserPid = wv.CoreWebView2.BrowserProcessId;
+                _browserPid = createdPid;
                 WebViewProcessReaper.Register(_browserPid);
 
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
@@ -220,14 +223,27 @@ namespace Poe2AllInOne
                 TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
                 wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
                 {
+                    if (epoch != _disposeEpoch || this.IsDisposed) return;
                     _webReady = args.IsSuccess;
                     tcs.TrySetResult(args.IsSuccess);
+                    if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage) && wv.CoreWebView2 != null)
+                    {
+                        try
+                        {
+                            wv.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
+                            _pendingJsonMessage = null;
+                        }
+                        catch { }
+                    }
                 };
                 wv.CoreWebView2.Navigate("https://overlay.poe2helper.local/overlay.html");
                 await Task.WhenAny(tcs.Task, Task.Delay(5000));
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
+                    if (_browserPid == createdPid) _browserPid = 0;
+                    if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
                     SafeDisposeWebView(wv);
+                    if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
                 _webView = wv;
@@ -334,6 +350,18 @@ namespace Poe2AllInOne
         {
             if (!this.Visible)
             {
+                if (_pendingHiddenDispose)
+                {
+                    if (DateTime.UtcNow >= _hiddenDisposeUtc)
+                    {
+                        _pendingHiddenDispose = false;
+                        _hiddenDisposeUtc = DateTime.MaxValue;
+                        _idleTimer.Stop();
+                        DisposeWebViewNow();
+                        NativeMethods.TrimWorkingSet();
+                    }
+                    return;
+                }
                 _idleTimer.Stop();
                 return;
             }
@@ -366,11 +394,15 @@ namespace Poe2AllInOne
         {
             this.Hide();
             _pinned = false;
-            _lastActivityUtc = DateTime.UtcNow.AddSeconds(-Math.Max(5, _settings.OverlayIdleDisposeSec - 3));
+            _pendingHiddenDispose = true;
+            _hiddenDisposeUtc = DateTime.UtcNow.AddSeconds(3);
+            if (!_idleTimer.Enabled) _idleTimer.Start();
         }
 
         public void HideAndDisposeNow()
         {
+            _pendingHiddenDispose = false;
+            _hiddenDisposeUtc = DateTime.MaxValue;
             _idleTimer.Stop();
             this.Hide();
             _pinned = false;
@@ -398,9 +430,11 @@ namespace Poe2AllInOne
         {
             if (disposing)
             {
+                _pendingHiddenDispose = false;
                 _idleTimer.Stop();
                 _idleTimer.Dispose();
                 DisposeWebViewNow();
+                try { _gate.Dispose(); } catch { }
             }
             base.Dispose(disposing);
         }

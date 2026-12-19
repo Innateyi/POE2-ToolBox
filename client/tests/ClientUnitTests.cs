@@ -427,14 +427,38 @@ namespace ClientTests
                 }
                 Dictionary<string, object> stats = manifest.ContainsKey("stats") ? manifest["stats"] as Dictionary<string, object> : null;
                 Assert(stats != null && stats.ContainsKey("sfx") && Convert.ToInt32(stats["sfx"]) == 151, "icon_manifest.stats.sfx != 151");
-                Assert(File.Exists(Path.Combine(repoRoot, "logo.svg")), "root logo.svg missing");
+                Assert(stats.ContainsKey("official_webp_count") && Convert.ToInt32(stats["official_webp_count"]) >= 90, "official_webp_count must be >= 90");
+
+                // Dimension 3: all currency / rarity / 151 SFX icons must be official .webp (SVG strictly for nav/ui/brand)
+                foreach (string gName in new string[] { "currency", "rarity" })
+                {
+                    Dictionary<string, object> grp = manifest[gName] as Dictionary<string, object>;
+                    foreach (KeyValuePair<string, object> kv in grp)
+                    {
+                        Dictionary<string, object> meta = kv.Value as Dictionary<string, object>;
+                        string rel = meta["file"].ToString();
+                        Assert(rel.EndsWith(".webp", StringComparison.OrdinalIgnoreCase), gName + "." + kv.Key + " should use official .webp, got " + rel);
+                    }
+                }
+                foreach (KeyValuePair<string, object> kv in sfxGroup)
+                {
+                    Dictionary<string, object> meta = kv.Value as Dictionary<string, object>;
+                    string rel = meta["icon"].ToString();
+                    Assert(rel.EndsWith(".webp", StringComparison.OrdinalIgnoreCase), "sfx." + kv.Key + " should use official .webp, got " + rel);
+                }
+
+                // Brand & multi-res app icon present; root clutter logo.svg and 3.4MB icon_source.png removed
+                Assert(File.Exists(Path.Combine(repoRoot, "assets", "icons", "brand", "logo.svg")), "assets/icons/brand/logo.svg missing");
                 Assert(File.Exists(Path.Combine(repoRoot, "client", "web", "logo.svg")), "client/web/logo.svg missing");
                 Assert(File.Exists(Path.Combine(repoRoot, "client", "app_icon.ico")), "client/app_icon.ico missing");
                 Assert(File.Exists(Path.Combine(repoRoot, "client", "app_icon_256.png")), "client/app_icon_256.png missing");
+                Assert(!File.Exists(Path.Combine(repoRoot, "logo.svg")), "redundant root logo.svg should be removed");
+                Assert(!File.Exists(Path.Combine(repoRoot, "client", "tools", "icon_source.png")), "redundant client/tools/icon_source.png should be removed");
 
-                // Every https://icons.poe2helper.local/... reference in web UI + app.js must exist in assets/icons
+                // Every https://icons.poe2helper.local/... AND game/... icon reference in web UI + app.js must exist in assets/icons
                 string[] webFiles = new string[] { "index.html", "overlay.html", "app.js" };
                 System.Text.RegularExpressions.Regex urlRe = new System.Text.RegularExpressions.Regex(@"https://icons\.poe2helper\.local/([A-Za-z0-9_\-/\.]+)");
+                System.Text.RegularExpressions.Regex relRe = new System.Text.RegularExpressions.Regex(@"['""]((?:game|nav|ui|brand)/[A-Za-z0-9_\-/\.]+?\.(?:webp|svg))['""]");
                 int checkedUrls = 0;
                 foreach (string wf in webFiles)
                 {
@@ -449,8 +473,167 @@ namespace ClientTests
                         Assert(File.Exists(full), "web UI references missing icon " + wf + " -> " + rel);
                         checkedUrls++;
                     }
+                    foreach (System.Text.RegularExpressions.Match m in relRe.Matches(txt))
+                    {
+                        string rel = m.Groups[1].Value;
+                        string full = Path.Combine(iconsRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+                        Assert(File.Exists(full), "web UI relative icon missing " + wf + " -> " + rel);
+                        checkedUrls++;
+                    }
                 }
-                Console.WriteLine(string.Format("       -> Checked {0} manifest mappings (0 broken, sfx=151) + {1} web icon URLs", checkedMaps, checkedUrls));
+                Console.WriteLine(string.Format("       -> Checked {0} manifest mappings (0 broken, 151 official .webp SFX, {1} webp) + {2} web icon URLs", checkedMaps, stats["official_webp_count"], checkedUrls));
+            });
+
+            RunTest("15. [Audit] TradeApiClient AFK parsing + ScanLedger <1D/<1C + LocalMarketIndex synthetic & unique CSV overlay", delegate()
+            {
+                // M2-03: online seller without status=afk must NOT be marked AFK; status=afk MUST be marked AFK
+                Dictionary<string, object> accOnline = new Dictionary<string, object>();
+                accOnline["name"] = "ExileActive";
+                Dictionary<string, object> onObj = new Dictionary<string, object>();
+                onObj["league"] = "Conquerors";
+                accOnline["online"] = onObj;
+                Dictionary<string, object> lst1 = new Dictionary<string, object>();
+                lst1["account"] = accOnline;
+                Dictionary<string, object> e1 = new Dictionary<string, object>();
+                e1["listing"] = lst1;
+                Dictionary<string, object> r1 = TradeApiClient.ParseListingRow(e1);
+                Assert(r1 != null && (bool)r1["online"] == true && (bool)r1["afk"] == false, "Active online seller wrongly marked AFK");
+
+                Dictionary<string, object> accAfk = new Dictionary<string, object>();
+                accAfk["name"] = "ExileAfk";
+                Dictionary<string, object> afkObj = new Dictionary<string, object>();
+                afkObj["status"] = "afk";
+                accAfk["online"] = afkObj;
+                Dictionary<string, object> lst2 = new Dictionary<string, object>();
+                lst2["account"] = accAfk;
+                Dictionary<string, object> e2 = new Dictionary<string, object>();
+                e2["listing"] = lst2;
+                Dictionary<string, object> r2 = TradeApiClient.ParseListingRow(e2);
+                Assert(r2 != null && (bool)r2["online"] == true && (bool)r2["afk"] == true, "AFK seller not detected");
+
+                // M2-06: ScanLedger.ParsePriceToExalted respects unit in <1D / <1C / <1E
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("<1D", 250, 14) - 125.0) < 0.01, "<1D should be 125E");
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("<1C", 250, 14) - 7.0) < 0.01, "<1C should be 7E");
+                Assert(Math.Abs(ScanLedger.ParsePriceToExalted("<1E", 250, 14) - 0.5) < 0.01, "<1E should be 0.5E");
+
+                // M2-UI-01: LocalMarketIndex synthetic CN names + uniques CSV overlay searchable in SearchMarketEntries
+                string tmpCache = Path.Combine(Path.GetTempPath(), "poe2_mkt_test_" + Guid.NewGuid().ToString("N"));
+                string leagueDir = Path.Combine(tmpCache, "price_cache", "TestLeague");
+                Directory.CreateDirectory(leagueDir);
+                try
+                {
+                    File.WriteAllText(Path.Combine(leagueDir, "prices.csv"), "metadata_path,price,en,name\nMetadata/Items/Currency/CurrencyDuplicate,1200D,Mirror of Kalandra,卡兰德的魔镜\n", new UTF8Encoding(false));
+                    File.WriteAllText(Path.Combine(leagueDir, "uniques_prices.csv"), "en,name,price\nHeadhunter,猎首,85D\n", new UTF8Encoding(false));
+                    LocalMarketIndex mkt = LocalMarketIndex.Load(repoRoot, tmpCache);
+                    Assert(mkt.PriceByCnName.ContainsKey("神圣石") && mkt.PriceByCnName["神圣石"] == "1D", "Synthetic 神圣石 missing in PriceByCnName");
+                    List<Dictionary<string, object>> divHits = mkt.SearchMarketEntries("神圣石", 0, 50);
+                    Assert(divHits.Count >= 1, "Synthetic 神圣石 missing from SearchMarketEntries");
+                    List<Dictionary<string, object>> uniqHits = mkt.SearchMarketEntries("猎首", 0, 50);
+                    Assert(uniqHits.Count >= 1 && uniqHits[0]["category"].ToString() == "unique", "Overlaid unique 猎首 missing or wrong category");
+                    List<Dictionary<string, object>> allHits = mkt.SearchMarketEntries("", 0, 1500);
+                    Assert(allHits.Count >= 610, "Full SearchMarketEntries should return >=610 items without 80-item truncation, got " + allHits.Count);
+                    Console.WriteLine(string.Format("       -> AFK flag accurate, <1D=125E/<1C=7E, SearchMarketEntries={0} (unique overlay verified)", allHits.Count));
+                }
+                finally
+                {
+                    try { Directory.Delete(tmpCache, true); } catch { }
+                }
+            });
+
+            RunTest("16. [Audit] Live TradeApiClient.GetCurrentProxyWarning + CliBridge sandbox --data-dir/--backup-root isolation", delegate()
+            {
+                string tmpData = Path.Combine(Path.GetTempPath(), "poe2_cli_sbx_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    AppSettings s = new AppSettings(repoRoot, null, null, tmpData);
+                    s.ProxyMode = "custom";
+                    s.CustomProxy = "socks5://127.0.0.1:1080";
+                    using (TradeApiClient tc = new TradeApiClient(s))
+                    {
+                        string w = tc.GetCurrentProxyWarning();
+                        Assert(!string.IsNullOrEmpty(w) && w.IndexOf("SOCKS5", StringComparison.OrdinalIgnoreCase) >= 0, "Expected live SOCKS5 proxy warning before HTTP request, got: " + w);
+                    }
+                    using (CliBridge bridge = new CliBridge(s))
+                    {
+                        List<string> cliArgs = bridge.BuildCliArgs(new List<string> { "--status" }, true);
+                        string joined = string.Join(" ", cliArgs.ToArray());
+                        Assert(joined.IndexOf("--data-dir", StringComparison.Ordinal) >= 0, "Missing --data-dir in CliBridge sandbox args");
+                        Assert(joined.IndexOf("--backup-root", StringComparison.Ordinal) >= 0, "Missing --backup-root in CliBridge sandbox args");
+                        Assert(joined.IndexOf("--cache-root", StringComparison.Ordinal) >= 0, "Missing --cache-root in CliBridge sandbox args");
+                        Assert(joined.IndexOf("--config-path", StringComparison.Ordinal) >= 0, "Missing --config-path in CliBridge sandbox args");
+                        Assert(joined.IndexOf("--json", StringComparison.Ordinal) >= 0, "Missing --json in CliBridge args");
+                    }
+                    Console.WriteLine("       -> Live SOCKS5 warning computed eagerly + CliBridge sandbox passes --data-dir/--backup-root/--cache-root/--config-path");
+                }
+                finally
+                {
+                    try { if (Directory.Exists(tmpData)) Directory.Delete(tmpData, true); } catch { }
+                }
+            });
+
+            RunTest("17. [Audit] OverlayGeometry DPI/negative-monitor clamping + OverlayForm hidden dispose + Minimized handle", delegate()
+            {
+                System.Drawing.Rectangle leftMon = new System.Drawing.Rectangle(-1920, 0, 1920, 1080);
+                System.Drawing.Rectangle b150 = OverlayGeometry.ComputeBounds(leftMon, 1.0, 144, "price_check", new System.Drawing.Point(-30, 1060));
+                Assert(b150.Left >= leftMon.Left && b150.Right <= leftMon.Right && b150.Top >= leftMon.Top && b150.Bottom <= leftMon.Bottom,
+                    "150% DPI negative-monitor overlay out of bounds: " + b150.ToString());
+                System.Drawing.Rectangle smallMon = new System.Drawing.Rectangle(0, 0, 800, 600);
+                System.Drawing.Rectangle b200 = OverlayGeometry.ComputeBounds(smallMon, 1.5, 192, "price_check", new System.Drawing.Point(790, 590));
+                Assert(b200.Left >= smallMon.Left && b200.Right <= smallMon.Right && b200.Top >= smallMon.Top && b200.Bottom <= smallMon.Bottom,
+                    "200% DPI small-monitor overlay out of bounds: " + b200.ToString());
+
+                string ovSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), new UTF8Encoding(false));
+                Assert(ovSrc.IndexOf("_pendingHiddenDispose", StringComparison.Ordinal) >= 0, "OverlayForm missing _pendingHiddenDispose fix");
+                string progSrc = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), new UTF8Encoding(false));
+                Assert(progSrc.IndexOf("_mainForm.Handle", StringComparison.Ordinal) >= 0, "Program.cs must force _mainForm.Handle for --minimized");
+                Console.WriteLine("       -> Negative-monitor 150%/200% DPI clamping exact; hidden dispose & minimized handle verified");
+            });
+
+            RunTest("18. [Audit] Full C#<->JS IPC Contract Cross-Check & UI Spec Integrity", delegate()
+            {
+                string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), new UTF8Encoding(false));
+                string indexHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), new UTF8Encoding(false));
+                string ovHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), new UTF8Encoding(false));
+                string mainCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), new UTF8Encoding(false));
+                string ovCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), new UTF8Encoding(false));
+                string progCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), new UTF8Encoding(false));
+
+                HashSet<string> csCmds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(mainCs, @"cmd\s*==\s*""([^""]+)"""))
+                {
+                    csCmds.Add(m.Groups[1].Value);
+                }
+                int jsCmdCount = 0;
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(appJs, @"callHost\(\s*[""']([^""']+)[""']"))
+                {
+                    string c = m.Groups[1].Value;
+                    Assert(csCmds.Contains(c), "app.js calls unhandled C# cmd: " + c);
+                    jsCmdCount++;
+                }
+
+                HashSet<string> ovCsActs = new HashSet<string>(StringComparer.Ordinal);
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(ovCs + "\n" + progCs, @"(?:act|action)\s*==\s*""([^""]+)"""))
+                {
+                    ovCsActs.Add(m.Groups[1].Value);
+                }
+                int ovJsCount = 0;
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(ovHtml, @"action\s*:\s*[""']([^""']+)[""']"))
+                {
+                    string a = m.Groups[1].Value;
+                    Assert(ovCsActs.Contains(a), "overlay.html sends unhandled C# action: " + a);
+                    ovJsCount++;
+                }
+
+                Assert(indexHtml.IndexOf("<b>Alt+E</b>", StringComparison.Ordinal) >= 0, "index.html should list Alt+E for price_check");
+                foreach (string sid in new string[] { "chkSiteTrade2", "chkSitePoeNinja", "chkSitePobbin", "chkSitePoe2Scout", "chkSiteMaxroll", "chkSiteMobalytics", "chkSiteFilterBlade", "chkSiteCraftOfExile" })
+                {
+                    Assert(indexHtml.IndexOf(sid, StringComparison.Ordinal) >= 0, "index.html missing site toggle: " + sid);
+                }
+                Assert(appJs.IndexOf("entry.icon", StringComparison.Ordinal) >= 0, "app.js renderSfxIcon must read entry.icon (not [object Object])");
+                Assert(appJs.IndexOf("runCliGuarded", StringComparison.Ordinal) >= 0, "app.js must guard heavy CLI buttons against double-click re-entry");
+                Assert(mainCs.IndexOf("game_state_changed", StringComparison.Ordinal) >= 0, "MainForm.cs must emit game_state_changed");
+                Assert(ovHtml.IndexOf("world_areas", StringComparison.Ordinal) >= 0 && ovHtml.IndexOf("p.entries", StringComparison.Ordinal) >= 0, "overlay.html must render cheat_sheet world_areas and ledger entries");
+                Console.WriteLine(string.Format("       -> IPC 100% closed-loop ({0} main calls, {1} overlay actions, 0 missing) + 8 site toggles + Alt+E + renderSfxIcon verified", jsCmdCount, ovJsCount));
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

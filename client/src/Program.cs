@@ -22,6 +22,9 @@ namespace Poe2AllInOne
         private readonly OverlayForm _overlay;
         private readonly MainForm _mainForm;
         private readonly NotifyIcon _trayIcon;
+        private Icon _trayOwnedIcon;
+        private readonly System.Windows.Forms.Timer _stateTimer;
+        private bool _lastGameRunning;
 
         private TrilingualDict _dict;
         private LocalMarketIndex _market;
@@ -46,12 +49,17 @@ namespace Poe2AllInOne
                 _ledger,
                 _hotkeys,
                 _overlay);
+            // Force Win32 handle creation immediately so --minimized startup still supports Invoke/BeginInvoke for hotkeys & whispers!
+            IntPtr _ensureHandle = _mainForm.Handle;
+            if (_ensureHandle == IntPtr.Zero) { }
 
             _trayIcon = new NotifyIcon();
             try
             {
-                Icon exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                _trayIcon.Icon = exeIcon ?? SystemIcons.Application;
+                string icoPath = Path.Combine(_settings.RepoRoot, "client", "app_icon.ico");
+                if (File.Exists(icoPath)) _trayOwnedIcon = new Icon(icoPath);
+                else _trayOwnedIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                _trayIcon.Icon = _trayOwnedIcon ?? SystemIcons.Application;
             }
             catch { _trayIcon.Icon = SystemIcons.Application; }
             _trayIcon.Text = "POE2 全能助手 v3.0.0";
@@ -80,7 +88,25 @@ namespace Poe2AllInOne
             {
                 // Python CLI rewrote config.json / prices.csv -> drop cached market so next lookup hot-reloads from disk
                 _market = null;
+                if (!string.IsNullOrEmpty(_settings.GameDir) && !_settings.IsSandbox)
+                {
+                    _logMonitor.Start(_settings.GameDir);
+                }
             };
+
+            _lastGameRunning = NativeMethods.IsPoe2Running();
+            _stateTimer = new System.Windows.Forms.Timer();
+            _stateTimer.Interval = 3000;
+            _stateTimer.Tick += delegate(object s, EventArgs e)
+            {
+                bool nowRunning = NativeMethods.IsPoe2Running();
+                if (nowRunning != _lastGameRunning)
+                {
+                    _lastGameRunning = nowRunning;
+                    _mainForm.PushGameStateChanged(nowRunning, NativeMethods.DetectPoe2WindowMode());
+                }
+            };
+            _stateTimer.Start();
 
             if (!startMinimized)
             {
@@ -107,6 +133,11 @@ namespace Poe2AllInOne
             {
                 _trayIcon.ShowBalloonTip(2000, "POE2 全能助手", "正在后台执行：" + label + "...", ToolTipIcon.Info);
                 CliRunResult r = await _cli.RunAsync(new List<string> { flag }, null, true);
+                if (r.ExitCode == 0)
+                {
+                    _settings.ReloadFromDisk();
+                    _market = null;
+                }
                 _trayIcon.ShowBalloonTip(
                     3000,
                     "POE2 全能助手",
@@ -346,8 +377,14 @@ namespace Poe2AllInOne
 
         private void ExitAll()
         {
+            try { _stateTimer.Stop(); _stateTimer.Dispose(); } catch { }
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
+            if (_trayOwnedIcon != null)
+            {
+                try { _trayOwnedIcon.Dispose(); } catch { }
+                _trayOwnedIcon = null;
+            }
             _logMonitor.Dispose();
             _hotkeys.Dispose();
             _overlay.HideAndDisposeNow();
@@ -356,6 +393,7 @@ namespace Poe2AllInOne
             _mainForm.DisposeWebViewNow();
             _mainForm.Close();
             _mainForm.Dispose();
+            _tradeClient.Dispose();
             _cli.Dispose();
             ExitThread();
         }
@@ -533,6 +571,33 @@ namespace Poe2AllInOne
                             rep["webview2_browser_pid"] = browserPid;
                             rep["ws_with_webview_mb"] = Math.Round(Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0), 2);
 
+                            // 4a. Real icons.poe2helper.local reachability check inside WebView2 (manifest + official .webp)
+                            string iconProbeJs = "(async function(){try{var r1=await fetch('https://icons.poe2helper.local/icon_manifest.json');var j=await r1.json();var r2=await fetch('https://icons.poe2helper.local/game/poe2-divine.webp');window.__iconProbe=JSON.stringify({m:r1.status,w:r2.status,sfx:j&&j.stats?j.stats.sfx:0,webp:j&&j.stats?j.stats.official_webp_count:0});}catch(e){window.__iconProbe='ERR:'+e;}})();";
+                            await mf.ExecuteScriptForSmokeAsync(iconProbeJs);
+                            string probeVal = "";
+                            for (int pTry = 0; pTry < 20; pTry++)
+                            {
+                                await Task.Delay(150);
+                                probeVal = await mf.ExecuteScriptForSmokeAsync("window.__iconProbe || ''");
+                                if (!string.IsNullOrEmpty(probeVal) && probeVal != "\"\"" && probeVal != "null") break;
+                            }
+                            rep["icons_virtual_host_probe"] = probeVal;
+                            if (probeVal.IndexOf("\\\"m\\\":200", StringComparison.Ordinal) < 0 || probeVal.IndexOf("\\\"w\\\":200", StringComparison.Ordinal) < 0)
+                            {
+                                ok = false;
+                            }
+
+                            // 4b. Verify OverlayForm HideAndScheduleDispose actually disposes its WebView2 cleanly (M2-02 regression)
+                            Dictionary<string, object> ovPay = new Dictionary<string, object>();
+                            ovPay["message"] = "smoke_check";
+                            await ov.ShowOverlayPayloadAsync("notice", ovPay, null);
+                            uint ovPid = ov.WebViewBrowserPid;
+                            ov.HideAndScheduleDispose();
+                            await Task.Delay(3800);
+                            rep["overlay_alive_after_scheduled_dispose"] = ov.IsWebViewAlive;
+                            rep["overlay_webview_pid"] = ovPid;
+                            if (ov.IsWebViewAlive) ok = false;
+
                             mf.HideToTrayAndDisposeWebView();
                             await Task.Delay(1800);
 
@@ -566,6 +631,7 @@ namespace Poe2AllInOne
                             formDone = true;
                             hk.Dispose();
                             ov.Dispose();
+                            tc.Dispose();
                             mf.AllowExit();
                             mf.Close();
                         }

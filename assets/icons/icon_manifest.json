@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_by": "scripts/generate_icon_library.py",
   "brand": {
     "logo": "brand/logo.svg",
@@ -8,127 +8,163 @@
   },
   "currency": {
     "divine": {
-      "file": "currency/divine.svg",
+      "file": "game/poe2-divine.webp",
       "zh_cn": "神圣石",
       "en": "Divine Orb",
       "color": "#f2c14e"
     },
     "exalted": {
-      "file": "currency/exalted.svg",
+      "file": "game/poe2-exalted.webp",
       "zh_cn": "崇高石",
       "en": "Exalted Orb",
       "color": "#f2933c"
     },
     "chaos": {
-      "file": "currency/chaos.svg",
+      "file": "game/poe2-chaos.webp",
       "zh_cn": "混沌石",
       "en": "Chaos Orb",
       "color": "#e2573f"
     },
     "mirror": {
-      "file": "currency/mirror.svg",
+      "file": "game/poe2-mirror.webp",
       "zh_cn": "卡兰德的魔镜",
       "en": "Mirror of Kalandra",
       "color": "#59d6d0"
     },
     "annulment": {
-      "file": "currency/annulment.svg",
+      "file": "game/poe2-sanctified.webp",
       "zh_cn": "剥离石",
       "en": "Orb of Annulment",
       "color": "#b98cf0"
     },
     "vaal": {
-      "file": "currency/vaal.svg",
+      "file": "game/poe2-vaal.webp",
       "zh_cn": "瓦尔宝珠",
       "en": "Vaal Orb",
       "color": "#ff6b6b"
     },
     "regal": {
-      "file": "currency/regal.svg",
+      "file": "game/poe2-regal.webp",
       "zh_cn": "富豪石",
       "en": "Regal Orb",
       "color": "#6fa8ff"
     },
     "alchemy": {
-      "file": "currency/alchemy.svg",
+      "file": "game/poe2-alchemy.webp",
       "zh_cn": "点金石",
       "en": "Orb of Alchemy",
       "color": "#8fd16a"
     },
     "scour": {
-      "file": "currency/scour.svg",
+      "file": "game/poe2-foreseeing.webp",
       "zh_cn": "重铸石",
       "en": "Orb of Scouring",
       "color": "#c0c7d1"
     },
     "chance": {
-      "file": "currency/chance.svg",
+      "file": "game/poe2-rarity.webp",
       "zh_cn": "机会石",
       "en": "Orb of Chance",
       "color": "#7fd6ff"
     },
     "fracturing": {
-      "file": "currency/fracturing.svg",
+      "file": "game/poe2-fracturing.webp",
       "zh_cn": "破溃宝珠",
       "en": "Fracturing Orb",
       "color": "#74e0ff"
     },
     "essence": {
-      "file": "currency/essence.svg",
+      "file": "game/poe2-essence.webp",
       "zh_cn": "精华",
       "en": "Essence",
       "color": "#ff8ad8"
     },
+    "jeweller": {
+      "file": "game/poe2-jeweller.webp",
+      "zh_cn": "工匠石",
+      "en": "Jeweller's Orb",
+      "color": "#d7e3f4"
+    },
+    "artificer": {
+      "file": "game/poe2-artificer.webp",
+      "zh_cn": "工匠宝珠",
+      "en": "Artificer's Orb",
+      "color": "#9fd8ff"
+    },
+    "prism": {
+      "file": "game/poe2-gcp.webp",
+      "zh_cn": "宝石匠的棱镜",
+      "en": "Gemcutter's Prism",
+      "color": "#55e0d4"
+    },
+    "whetstone": {
+      "file": "game/poe2-whetstone.webp",
+      "zh_cn": "磨刀石",
+      "en": "Blacksmith's Whetstone",
+      "color": "#c8ccd4"
+    },
+    "wisdom": {
+      "file": "game/poe2-wisdom.webp",
+      "zh_cn": "知识卷轴",
+      "en": "Scroll of Wisdom",
+      "color": "#d8c9a8"
+    },
     "catalyst": {
-      "file": "currency/catalyst.svg",
+      "file": "game/atlas-breach.webp",
       "zh_cn": "催化剂",
       "en": "Catalyst",
       "color": "#d9a066"
     },
     "omen": {
-      "file": "currency/omen.svg",
+      "file": "game/atlas-ritual.webp",
       "zh_cn": "预兆",
       "en": "Omen",
       "color": "#b489ff"
     },
     "breach": {
-      "file": "currency/breach.svg",
+      "file": "game/atlas-breach.webp",
       "zh_cn": "裂隙石",
       "en": "Breachstone",
       "color": "#c46bff"
     },
     "ritual": {
-      "file": "currency/ritual.svg",
+      "file": "game/atlas-ritual.webp",
       "zh_cn": "祭祀",
       "en": "Ritual",
       "color": "#ff5d7a"
     },
     "expedition": {
-      "file": "currency/expedition.svg",
+      "file": "game/atlas-expedition.webp",
       "zh_cn": "远征",
       "en": "Expedition",
       "color": "#ffb347"
     },
     "delirium": {
-      "file": "currency/delirium.svg",
+      "file": "game/atlas-delirium.webp",
       "zh_cn": "谵妄",
       "en": "Delirium",
       "color": "#94a7ff"
     },
     "waystone": {
-      "file": "currency/waystone.svg",
+      "file": "game/poe2-waystone.webp",
       "zh_cn": "引路石",
       "en": "Waystone",
       "color": "#63c7ff"
     },
     "tablet": {
-      "file": "currency/tablet.svg",
+      "file": "game/atlas-boss.webp",
       "zh_cn": "石板",
       "en": "Tablet",
-      "color": "#b8c4d6"
+      "color": "#e084b8"
+    },
+    "gold": {
+      "file": "game/item-coin.webp",
+      "zh_cn": "金币",
+      "en": "Gold",
+      "color": "#ffd866"
     },
     "currency": {
-      "file": "currency/currency.svg",
+      "file": "game/item-coin.webp",
       "zh_cn": "通货",
       "en": "Currency",
       "color": "#e8b45a"
@@ -245,42 +281,42 @@
   },
   "rarity": {
     "normal": {
-      "file": "rarity/normal.svg",
+      "file": "game/poe2-armour.webp",
       "color": "#c8cdd6",
       "label": "Normal / 普通"
     },
     "magic": {
-      "file": "rarity/magic.svg",
+      "file": "game/poe2-weapon.webp",
       "color": "#8888ff",
       "label": "Magic / 魔法"
     },
     "rare": {
-      "file": "rarity/rare.svg",
+      "file": "game/poe2-rarity.webp",
       "color": "#f0e05a",
       "label": "Rare / 稀有"
     },
     "unique": {
-      "file": "rarity/unique.svg",
+      "file": "game/poe2-ring.webp",
       "color": "#e08a2e",
       "label": "Unique / 传奇"
     },
     "gem": {
-      "file": "rarity/gem.svg",
+      "file": "game/poe2-gem.webp",
       "color": "#4fd6c8",
       "label": "Gem / 宝石"
     },
     "currency": {
-      "file": "rarity/currency.svg",
+      "file": "game/poe2-divine.webp",
       "color": "#e8b45a",
       "label": "Currency / 通货"
     },
     "quest": {
-      "file": "rarity/quest.svg",
+      "file": "game/atlas-hideout.webp",
       "color": "#8fd16a",
       "label": "Quest / 任务"
     },
     "corrupted": {
-      "file": "rarity/corrupted.svg",
+      "file": "game/item-twice-corrupted.webp",
       "color": "#ff5d5d",
       "label": "Corrupted / 腐化"
     }
@@ -289,840 +325,841 @@
     "legendary": {
       "label": "传奇",
       "color": "#f0983e",
-      "icon": "sfx/sfx_legendary.svg"
+      "icon": "game/atlas-unique-map.webp"
     },
     "currency": {
       "label": "通货",
       "color": "#f2c14e",
-      "icon": "sfx/sfx_currency.svg"
+      "icon": "game/poe2-divine.webp"
     },
     "map": {
       "label": "地图",
       "color": "#63c7ff",
-      "icon": "sfx/sfx_map.svg"
+      "icon": "game/poe2-waystone.webp"
     },
     "jewel": {
       "label": "珠宝",
       "color": "#59d6d0",
-      "icon": "sfx/sfx_jewel.svg"
+      "icon": "game/poe2-jewel.webp"
     },
     "flask": {
       "label": "药剂",
       "color": "#ff6b8a",
-      "icon": "sfx/sfx_flask.svg"
+      "icon": "game/poe2-spirit.webp"
     },
     "rune": {
       "label": "符文",
       "color": "#b489ff",
-      "icon": "sfx/sfx_rune.svg"
+      "icon": "game/poe2-crafted.webp"
     },
     "omen": {
       "label": "预兆",
       "color": "#c46bff",
-      "icon": "sfx/sfx_omen.svg"
+      "icon": "game/atlas-ritual.webp"
     },
     "essence": {
       "label": "精华",
       "color": "#ff8ad8",
-      "icon": "sfx/sfx_essence.svg"
+      "icon": "game/poe2-essence.webp"
     },
     "quest": {
       "label": "任务",
       "color": "#8fd16a",
-      "icon": "sfx/sfx_quest.svg"
+      "icon": "game/atlas-hideout.webp"
     },
     "voice": {
       "label": "语音",
       "color": "#94a7ff",
-      "icon": "sfx/sfx_voice.svg"
+      "icon": "game/poe2-rarity.webp"
     },
     "high": {
       "label": "高价值",
       "color": "#ffe08a",
-      "icon": "sfx/sfx_high.svg"
+      "icon": "game/poe2-mirror.webp"
     },
     "misc": {
       "label": "通用",
       "color": "#b8c4d6",
-      "icon": "sfx/sfx_misc.svg"
+      "icon": "game/item-coin.webp"
     }
   },
   "sfx": {
     "三孔传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "两孔传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "任务道具.mp3": {
-      "icon": "sfx/sfx_quest.svg",
+      "icon": "game/atlas-strongbox.webp",
       "category": "quest",
       "color": "#8fd16a"
     },
     "传奇先驱石板.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/atlas-boss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "传奇咒符.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/poe2-amulet.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "传奇珠宝.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/poe2-jewel.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "传奇维金.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "传奇药剂.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/poe2-spirit.webp",
+      "category": "flask",
+      "color": "#ff6b8a"
     },
     "传奇装备.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "传奇遗物.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "低等工匠石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-jeweller.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "先祖秘藏日志.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/atlas-expedition.webp",
+      "category": "quest",
+      "color": "#8fd16a"
     },
     "先驱石板.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/atlas-boss.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "剥离石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-sanctified.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "卓越三孔装备.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/poe2-armour.webp",
+      "category": "misc",
+      "color": "#b8c4d6"
     },
     "卓越两孔装备.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/poe2-armour.webp",
+      "category": "misc",
+      "color": "#b8c4d6"
     },
     "卓越咒符.mp3": {
-      "icon": "sfx/sfx_jewel.svg",
+      "icon": "game/poe2-amulet.webp",
       "category": "jewel",
       "color": "#59d6d0"
     },
     "卓越品质装备.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/poe2-armour.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "卓越四孔装备.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/poe2-armour.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "卓越维金.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/poe2-armour.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "卓越药剂.mp3": {
-      "icon": "sfx/sfx_flask.svg",
-      "category": "flask",
-      "color": "#ff6b8a"
+      "icon": "game/poe2-armour.webp",
+      "category": "misc",
+      "color": "#b8c4d6"
     },
     "卡兰德的魔镜.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-mirror.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "双瓦传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/item-twice-corrupted.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "双瓦装备.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/item-twice-corrupted.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "合金.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "君王之颅.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "咒符.mp3": {
-      "icon": "sfx/sfx_jewel.svg",
+      "icon": "game/poe2-amulet.webp",
       "category": "jewel",
       "color": "#59d6d0"
     },
     "圣物厅钥匙.mp3": {
-      "icon": "sfx/sfx_quest.svg",
+      "icon": "game/atlas-strongbox.webp",
       "category": "quest",
       "color": "#8fd16a"
     },
     "地图碎片.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/atlas-boss.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "增幅石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "失落珠宝.mp3": {
-      "icon": "sfx/sfx_jewel.svg",
+      "icon": "game/poe2-jewel.webp",
       "category": "jewel",
       "color": "#59d6d0"
     },
     "奥术师的铭刻.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "孕育赠礼.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "完美增幅石.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "完美富豪石.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "完美崇高石.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "完美工匠石.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "完美混沌石.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "完美溶剂.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "完美蜕变石.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
-    },
-    "宝石匠的棱镜.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
+    "完美富豪石.mp3": {
+      "icon": "game/poe2-regal.webp",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "完美崇高石.mp3": {
+      "icon": "game/poe2-exalted.webp",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "完美工匠石.mp3": {
+      "icon": "game/poe2-jeweller.webp",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "完美混沌石.mp3": {
+      "icon": "game/poe2-chaos.webp",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
+    "完美溶剂.mp3": {
+      "icon": "game/item-coin.webp",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "完美蜕变石.mp3": {
+      "icon": "game/item-coin.webp",
+      "category": "misc",
+      "color": "#b8c4d6"
+    },
+    "宝石匠的棱镜.mp3": {
+      "icon": "game/poe2-gcp.webp",
+      "category": "currency",
+      "color": "#f2c14e"
+    },
     "富豪石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-regal.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "崇高石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-exalted.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "巅峰危机碎片.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-boss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "巧匠石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-artificer.webp",
+      "category": "currency",
+      "color": "#f2c14e"
     },
     "巨灵币.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "库勒马克之邀.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "建筑师宝珠.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "引路石.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/poe2-waystone.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "技能宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "护甲片.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-whetstone.webp",
+      "category": "currency",
+      "color": "#f2c14e"
     },
     "拟像裂片.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "星辉矿石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "暗影呼唤.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "机会石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-rarity.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "机会石底材.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-rarity.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "机会石碎片.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-rarity.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "核心失稳装置.mp3": {
-      "icon": "sfx/sfx_rune.svg",
+      "icon": "game/poe2-crafted.webp",
       "category": "rune",
       "color": "#b489ff"
     },
     "梦魇拟像.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "液化情感.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "混沌石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-chaos.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "渡鸦倒影.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "溶剂.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "灵核.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "灵魂硬币.mp3": {
-      "icon": "sfx/sfx_rune.svg",
+      "icon": "game/poe2-crafted.webp",
       "category": "rune",
       "color": "#b489ff"
     },
     "点金石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-alchemy.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "特殊引路石.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/poe2-waystone.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "献祭宝珠.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "玻璃弹珠.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "珠宝.mp3": {
-      "icon": "sfx/sfx_jewel.svg",
+      "icon": "game/poe2-jewel.webp",
       "category": "jewel",
       "color": "#59d6d0"
     },
     "瓦尔传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
-      "category": "legendary",
-      "color": "#f0983e"
+      "icon": "game/poe2-vaal.webp",
+      "category": "currency",
+      "color": "#f2c14e"
     },
     "瓦尔培育宝珠.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-vaal.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "瓦尔宝珠.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-vaal.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "瓦尔注能装置.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-vaal.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "瓦尔虹吸者.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-vaal.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "破损三耀之火.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "破溃宝珠.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-fracturing.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "磨刀石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-whetstone.webp",
+      "category": "currency",
+      "color": "#f2c14e"
     },
     "神圣之花.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-divine.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "神圣石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-divine.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "神秘钥匙.mp3": {
-      "icon": "sfx/sfx_quest.svg",
+      "icon": "game/atlas-strongbox.webp",
       "category": "quest",
       "color": "#8fd16a"
     },
     "秘术溶剂.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "稀有催化剂.mp3": {
-      "icon": "sfx/sfx_essence.svg",
-      "category": "essence",
-      "color": "#ff8ad8"
+      "icon": "game/atlas-breach.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "稀有液化情感.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "稀有灵核.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "稀有符文.mp3": {
-      "icon": "sfx/sfx_rune.svg",
+      "icon": "game/poe2-crafted.webp",
       "category": "rune",
       "color": "#b489ff"
     },
     "稀有精华.mp3": {
-      "icon": "sfx/sfx_essence.svg",
+      "icon": "game/poe2-essence.webp",
       "category": "essence",
       "color": "#ff8ad8"
     },
     "稀有血脉宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "稀有雕像.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "稀有预兆.mp3": {
-      "icon": "sfx/sfx_omen.svg",
+      "icon": "game/atlas-ritual.webp",
       "category": "omen",
       "color": "#c46bff"
     },
     "稀有骨骸.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-abyss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "稀有高级传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "符文.mp3": {
-      "icon": "sfx/sfx_rune.svg",
+      "icon": "game/poe2-crafted.webp",
       "category": "rune",
       "color": "#b489ff"
     },
     "精华.mp3": {
-      "icon": "sfx/sfx_essence.svg",
+      "icon": "game/poe2-essence.webp",
       "category": "essence",
       "color": "#ff8ad8"
     },
     "精魂宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "结晶腐化.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/item-twice-corrupted.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "致命贪婪碎片.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-boss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "萃取石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "蜕变石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "血脉宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "裂隙石.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/atlas-breach.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "裂隙碎片.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/atlas-breach.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "裂隙领主圣器.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/atlas-breach.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "裂隙首饰.mp3": {
-      "icon": "sfx/sfx_map.svg",
+      "icon": "game/atlas-breach.webp",
       "category": "map",
       "color": "#63c7ff"
     },
     "谒王之约.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "贪婪战书.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "赛季通货.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/item-coin.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "起源碎片.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-boss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "超级传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "超级催化剂.mp3": {
-      "icon": "sfx/sfx_essence.svg",
-      "category": "essence",
-      "color": "#ff8ad8"
+      "icon": "game/atlas-breach.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "超级合金.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-unique-map.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "超级技能宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "超级液化情感.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-unique-map.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "超级灵核.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-unique-map.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "超级符文.mp3": {
-      "icon": "sfx/sfx_rune.svg",
+      "icon": "game/poe2-crafted.webp",
       "category": "rune",
       "color": "#b489ff"
     },
     "超级精华.mp3": {
-      "icon": "sfx/sfx_essence.svg",
+      "icon": "game/poe2-essence.webp",
       "category": "essence",
       "color": "#ff8ad8"
     },
     "超级精魂宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "超级血脉宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "超级赛季通货.mp3": {
-      "icon": "sfx/sfx_currency.svg",
-      "category": "currency",
-      "color": "#f2c14e"
+      "icon": "game/atlas-unique-map.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "超级雕像.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-unique-map.webp",
+      "category": "legendary",
+      "color": "#f0983e"
     },
     "超级预兆.mp3": {
-      "icon": "sfx/sfx_omen.svg",
+      "icon": "game/atlas-ritual.webp",
       "category": "omen",
       "color": "#c46bff"
     },
     "超级骨骸.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-abyss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "辅助宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "辛格拉的发辫.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "远古注能装置.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "迷宫钥匙.mp3": {
-      "icon": "sfx/sfx_quest.svg",
+      "icon": "game/atlas-strongbox.webp",
       "category": "quest",
       "color": "#8fd16a"
     },
     "迷雾项链.mp3": {
-      "icon": "sfx/sfx_jewel.svg",
+      "icon": "game/poe2-amulet.webp",
       "category": "jewel",
       "color": "#59d6d0"
     },
     "遗物.mp3": {
-      "icon": "sfx/sfx_quest.svg",
+      "icon": "game/atlas-strongbox.webp",
       "category": "quest",
       "color": "#8fd16a"
     },
     "重铸三耀之火.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-foreseeing.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "镜湖首饰.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "限定传奇.mp3": {
-      "icon": "sfx/sfx_legendary.svg",
+      "icon": "game/atlas-unique-map.webp",
       "category": "legendary",
       "color": "#f0983e"
     },
     "雕像.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "顶级圣物厅钥匙.mp3": {
-      "icon": "sfx/sfx_quest.svg",
+      "icon": "game/atlas-strongbox.webp",
       "category": "quest",
       "color": "#8fd16a"
     },
     "预兆.mp3": {
-      "icon": "sfx/sfx_omen.svg",
+      "icon": "game/atlas-ritual.webp",
       "category": "omen",
       "color": "#c46bff"
     },
     "骨骸.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-abyss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "高物等底材.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "高等工匠石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-jeweller.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "高级催化剂.mp3": {
-      "icon": "sfx/sfx_essence.svg",
-      "category": "essence",
-      "color": "#ff8ad8"
+      "icon": "game/atlas-breach.webp",
+      "category": "map",
+      "color": "#63c7ff"
     },
     "高级增幅石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "高级富豪石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-regal.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "高级崇高石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-exalted.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "高级液化情感.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "高级混沌石.mp3": {
-      "icon": "sfx/sfx_currency.svg",
+      "icon": "game/poe2-chaos.webp",
       "category": "currency",
       "color": "#f2c14e"
     },
     "高级灵核.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "高级符文.mp3": {
-      "icon": "sfx/sfx_rune.svg",
+      "icon": "game/poe2-crafted.webp",
       "category": "rune",
       "color": "#b489ff"
     },
     "高级精华.mp3": {
-      "icon": "sfx/sfx_essence.svg",
+      "icon": "game/poe2-essence.webp",
       "category": "essence",
       "color": "#ff8ad8"
     },
     "高级蜕变石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "高级血脉宝石.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/poe2-gem.webp",
+      "category": "jewel",
+      "color": "#59d6d0"
     },
     "高级雕像.mp3": {
-      "icon": "sfx/sfx_misc.svg",
+      "icon": "game/item-coin.webp",
       "category": "misc",
       "color": "#b8c4d6"
     },
     "高级预兆.mp3": {
-      "icon": "sfx/sfx_omen.svg",
+      "icon": "game/atlas-ritual.webp",
       "category": "omen",
       "color": "#c46bff"
     },
     "高级骨骸.mp3": {
-      "icon": "sfx/sfx_misc.svg",
-      "category": "misc",
-      "color": "#b8c4d6"
+      "icon": "game/atlas-abyss.webp",
+      "category": "map",
+      "color": "#63c7ff"
     }
   },
   "stats": {
-    "currency": 21,
+    "official_webp_count": 103,
+    "currency": 27,
     "nav": 9,
     "ui": 23,
     "rarity": 8,
     "sfx": 151,
     "sfx_by_category": {
-      "legendary": 24,
-      "currency": 24,
-      "map": 8,
-      "jewel": 5,
+      "legendary": 16,
+      "currency": 32,
+      "map": 19,
+      "jewel": 16,
       "flask": 1,
       "rune": 6,
       "omen": 4,
-      "essence": 7,
-      "quest": 6,
+      "essence": 4,
+      "quest": 7,
       "voice": 0,
       "high": 0,
-      "misc": 66
+      "misc": 46
     }
   }
 }

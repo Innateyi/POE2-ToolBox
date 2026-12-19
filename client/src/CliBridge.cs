@@ -48,10 +48,7 @@ namespace Poe2AllInOne
             });
         }
 
-        public CliRunResult RunSync(
-            List<string> subCommandArgs,
-            Action<string> onNdjsonLine,
-            bool includeSandboxAndProxy)
+        public List<string> BuildCliArgs(List<string> subCommandArgs, bool includeSandboxAndProxy)
         {
             List<string> args = new List<string>();
             args.Add(CliScriptPath);
@@ -66,20 +63,44 @@ namespace Poe2AllInOne
             {
                 if (_settings.IsSandbox)
                 {
-                    args.Add("--cache-root");
-                    args.Add(_settings.CacheRoot);
-                    args.Add("--config-path");
-                    args.Add(_settings.ConfigPath);
+                    if (!string.IsNullOrEmpty(_settings.DataDir) && !HasArg(args, "--data-dir"))
+                    {
+                        args.Add("--data-dir");
+                        args.Add(_settings.DataDir);
+                    }
+                    if (!HasArg(args, "--cache-root"))
+                    {
+                        args.Add("--cache-root");
+                        args.Add(_settings.CacheRoot);
+                    }
+                    if (!string.IsNullOrEmpty(_settings.BackupsDir) && !HasArg(args, "--backup-root"))
+                    {
+                        args.Add("--backup-root");
+                        args.Add(_settings.BackupsDir);
+                    }
+                    if (!HasArg(args, "--config-path"))
+                    {
+                        args.Add("--config-path");
+                        args.Add(_settings.ConfigPath);
+                    }
                     if (!HasArg(args, "--filter-dir"))
                     {
                         args.Add("--filter-dir");
                         args.Add(Path.Combine(_settings.CacheRoot, "filters"));
                     }
                 }
-                else if (!string.IsNullOrEmpty(_settings.ConfigPath) && !HasArg(args, "--config-path"))
+                else
                 {
-                    args.Add("--config-path");
-                    args.Add(_settings.ConfigPath);
+                    if (!string.IsNullOrEmpty(_settings.DataDir) && !HasArg(args, "--data-dir"))
+                    {
+                        args.Add("--data-dir");
+                        args.Add(_settings.DataDir);
+                    }
+                    if (!string.IsNullOrEmpty(_settings.ConfigPath) && !HasArg(args, "--config-path"))
+                    {
+                        args.Add("--config-path");
+                        args.Add(_settings.ConfigPath);
+                    }
                 }
                 if (!HasArg(args, "--proxy") && !HasArg(args, "--no-proxy"))
                 {
@@ -94,6 +115,15 @@ namespace Poe2AllInOne
             {
                 args.Add("--json");
             }
+            return args;
+        }
+
+        public CliRunResult RunSync(
+            List<string> subCommandArgs,
+            Action<string> onNdjsonLine,
+            bool includeSandboxAndProxy)
+        {
+            List<string> args = BuildCliArgs(subCommandArgs, includeSandboxAndProxy);
 
             string argLine = JoinArgs(args);
             CliRunResult result = new CliRunResult();

@@ -252,31 +252,50 @@
     send({ action: "overlay_pin", pinned: pinned });
   }
 
-  // ---------- helpers ----------
+  // ---------- helpers (official PoE2/Atlas .webp icons) ----------
   var CURRENCY_KEYWORDS = [
-    ["CurrencyDuplicate", "mirror"], ["Mirror of Kalandra", "mirror"], ["卡兰德的魔镜", "mirror"],
-    ["CurrencyModValues", "divine"], ["Divine Orb", "divine"], ["神圣石", "divine"],
-    ["CurrencyAddModToRare", "exalted"], ["Exalted Orb", "exalted"], ["崇高石", "exalted"],
-    ["CurrencyRerollRare", "chaos"], ["Chaos Orb", "chaos"], ["混沌石", "chaos"],
-    ["CurrencyRemoveMod", "annulment"], ["Orb of Annulment", "annulment"], ["剥离石", "annulment"],
-    ["CurrencyCorrupt", "vaal"], ["Vaal Orb", "vaal"], ["瓦尔宝珠", "vaal"],
-    ["CurrencyUpgradeMagicToRare", "regal"], ["Regal Orb", "regal"], ["富豪石", "regal"],
-    ["CurrencyUpgradeToRare", "alchemy"], ["Orb of Alchemy", "alchemy"], ["点金石", "alchemy"],
-    ["CurrencyUpgradeToMagic", "chance"], ["Orb of Chance", "chance"], ["机会石", "chance"],
-    ["CurrencyFractureRare", "fracturing"], ["Fracturing Orb", "fracturing"], ["破溃宝珠", "fracturing"],
-    ["CurrencyEssence", "essence"], ["Essence", "essence"], ["精华", "essence"],
-    ["Catalyst", "catalyst"], ["催化剂", "catalyst"], ["Omen", "omen"], ["预兆", "omen"],
-    ["Breachstone", "breach"], ["裂隙石", "breach"], ["Waystone", "waystone"], ["引路石", "waystone"],
-    ["Tablet", "tablet"], ["石板", "tablet"]
+    ["CurrencyDuplicate", "game/poe2-mirror.webp"], ["Mirror of Kalandra", "game/poe2-mirror.webp"], ["卡兰德的魔镜", "game/poe2-mirror.webp"],
+    ["CurrencyModValues", "game/poe2-divine.webp"], ["Divine Orb", "game/poe2-divine.webp"], ["神圣石", "game/poe2-divine.webp"],
+    ["CurrencyAddModToRare", "game/poe2-exalted.webp"], ["Exalted Orb", "game/poe2-exalted.webp"], ["崇高石", "game/poe2-exalted.webp"],
+    ["CurrencyRerollRare", "game/poe2-chaos.webp"], ["Chaos Orb", "game/poe2-chaos.webp"], ["混沌石", "game/poe2-chaos.webp"],
+    ["CurrencyRemoveMod", "game/poe2-sanctified.webp"], ["Orb of Annulment", "game/poe2-sanctified.webp"], ["剥离石", "game/poe2-sanctified.webp"],
+    ["CurrencyCorrupt", "game/poe2-vaal.webp"], ["Vaal Orb", "game/poe2-vaal.webp"], ["瓦尔宝珠", "game/poe2-vaal.webp"],
+    ["CurrencyUpgradeMagicToRare", "game/poe2-regal.webp"], ["Regal Orb", "game/poe2-regal.webp"], ["富豪石", "game/poe2-regal.webp"],
+    ["CurrencyUpgradeToRare", "game/poe2-alchemy.webp"], ["Orb of Alchemy", "game/poe2-alchemy.webp"], ["点金石", "game/poe2-alchemy.webp"],
+    ["CurrencyUpgradeToMagic", "game/poe2-rarity.webp"], ["Orb of Chance", "game/poe2-rarity.webp"], ["机会石", "game/poe2-rarity.webp"],
+    ["CurrencyFractureRare", "game/poe2-fracturing.webp"], ["Fracturing Orb", "game/poe2-fracturing.webp"], ["破溃宝珠", "game/poe2-fracturing.webp"],
+    ["CurrencyEssence", "game/poe2-essence.webp"], ["Essence", "game/poe2-essence.webp"], ["精华", "game/poe2-essence.webp"],
+    ["Jeweller", "game/poe2-jeweller.webp"], ["Artificer", "game/poe2-artificer.webp"],
+    ["Gemcutter", "game/poe2-gcp.webp"], ["Whetstone", "game/poe2-whetstone.webp"], ["Wisdom", "game/poe2-wisdom.webp"],
+    ["Catalyst", "game/atlas-breach.webp"], ["催化剂", "game/atlas-breach.webp"],
+    ["Omen", "game/atlas-ritual.webp"], ["预兆", "game/atlas-ritual.webp"],
+    ["Breachstone", "game/atlas-breach.webp"], ["裂隙石", "game/atlas-breach.webp"],
+    ["Waystone", "game/poe2-waystone.webp"], ["引路石", "game/poe2-waystone.webp"],
+    ["Tablet", "game/atlas-boss.webp"], ["石板", "game/atlas-boss.webp"]
   ];
   function currencyIconFor(it) {
     var hay = [it.metadata_path, it.name_en, it.base_type_en, it.name_cn, it.base_type_cn].join(" | ");
     for (var i = 0; i < CURRENCY_KEYWORDS.length; i++) {
-      if (hay.indexOf(CURRENCY_KEYWORDS[i][0]) >= 0) return "currency/" + CURRENCY_KEYWORDS[i][1] + ".svg";
+      if (hay.indexOf(CURRENCY_KEYWORDS[i][0]) >= 0) return CURRENCY_KEYWORDS[i][1];
     }
-    if (it.rarity === "Currency") return "currency/currency.svg";
-    if (it.rarity === "Gem") return "rarity/gem.svg";
+    if (it.rarity === "Currency") return "game/item-coin.webp";
+    if (it.rarity === "Gem") return "game/poe2-gem.webp";
     return null;
+  }
+  function inlineCurrencyIcon(cur) {
+    var c = String(cur || "").toLowerCase();
+    if (c === "divine" || c === "d" || c === "神圣石") return "game/poe2-divine.webp";
+    if (c === "exalted" || c === "e" || c === "崇高石") return "game/poe2-exalted.webp";
+    if (c === "chaos" || c === "c" || c === "混沌石") return "game/poe2-chaos.webp";
+    if (c === "mirror" || c === "面镜") return "game/poe2-mirror.webp";
+    if (c === "vaal") return "game/poe2-vaal.webp";
+    if (c === "regal") return "game/poe2-regal.webp";
+    if (c === "alch" || c === "alchemy") return "game/poe2-alchemy.webp";
+    return "game/item-coin.webp";
+  }
+  function fmtPriceHtml(amount, currency) {
+    var rel = inlineCurrencyIcon(currency);
+    return '<img src="' + icon(rel) + '" style="width:15px;height:15px;vertical-align:-2px;margin-right:4px;" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + esc(fmtPrice(amount, currency));
   }
   function rarityClass(r) {
     var k = String(r || "Normal").toLowerCase();
@@ -285,8 +304,15 @@
   }
   function rarityIcon(r) {
     var k = String(r || "Normal").toLowerCase();
-    if (k !== "magic" && k !== "rare" && k !== "unique" && k !== "currency" && k !== "gem") k = "normal";
-    return "rarity/" + k + ".svg";
+    var map = {
+      normal: "game/poe2-armour.webp",
+      magic: "game/poe2-weapon.webp",
+      rare: "game/poe2-rarity.webp",
+      unique: "game/poe2-ring.webp",
+      currency: "game/poe2-divine.webp",
+      gem: "game/poe2-gem.webp"
+    };
+    return map[k] || "game/poe2-armour.webp";
   }
   function rarityLabel(r) {
     var map = { Normal: "普通", Magic: "魔法", Rare: "稀有", Unique: "传奇", Currency: "通货", Gem: "宝石" };
@@ -343,10 +369,11 @@
   }
 
   function renderRollBar(m) {
-    var min = num(m.roll_min, 0), max = num(m.roll_max, 0), v = num(m.primary_value, 0);
-    if (!(max > min) || v === 0) return "";
+    if (m.roll_min === null || m.roll_min === undefined || m.roll_max === null || m.roll_max === undefined) return "";
+    if (m.primary_value === null || m.primary_value === undefined) return "";
+    var min = num(m.roll_min, NaN), max = num(m.roll_max, NaN), v = num(m.primary_value, NaN);
+    if (!isFinite(min) || !isFinite(max) || !isFinite(v) || !(max > min)) return "";
     var pct = Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
-    var tierCls = "roll-pct";
     return '<div class="rollbar">' +
       '<span class="range">' + min + ' ~ ' + max + '</span>' +
       '<div class="track"><div class="fill" style="width:' + pct.toFixed(1) + '%"></div><div class="knob" style="left:' + pct.toFixed(1) + '%"></div></div>' +
@@ -385,7 +412,7 @@
 
     // 1) rarity title banner
     html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
-      '<img class="rarity-icon" src="' + icon(curIcon || rarityIcon(it.rarity)) + '" onerror="this.src=\'' + icon(rarityIcon(it.rarity)) + '\'" alt="" />' +
+      '<img class="rarity-icon" src="' + icon(curIcon || rarityIcon(it.rarity)) + '" onerror="this.onerror=null;this.src=\'' + icon(rarityIcon(it.rarity)) + '\'" alt="" />' +
       '<div class="rarity-text">' +
         '<div class="rarity-name">' + esc(it.name_cn || it.name_en || it.name_raw || it.base_type_cn || it.base_type_en || "未知物品") + '</div>' +
         '<div class="rarity-sub">' + esc([it.name_en, it.base_type_cn || it.base_type_en, it.item_class].filter(Boolean).join(" · ")) + '</div>' +
@@ -414,11 +441,12 @@
 
     // 3) price hero
     if (tr.local_price) {
-      html += '<div class="price-hero"><div class="big">' + esc(tr.local_price) + '</div>' +
+      var lpCur = String(tr.local_price).slice(-1);
+      html += '<div class="price-hero"><div class="big"><img src="' + icon(inlineCurrencyIcon(lpCur)) + '" style="width:20px;height:20px;vertical-align:-3px;margin-right:5px;" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + esc(tr.local_price) + '</div>' +
         '<div class="src">本地估价 · ' + esc(tr.source_label || "") + '</div></div>';
     } else if (tr.trade_url && tr.listings && tr.listings.length > 0) {
       var first = tr.listings[0];
-      html += '<div class="price-hero"><div class="big">' + esc(fmtPrice(first.amount, first.currency)) + '</div>' +
+      html += '<div class="price-hero"><div class="big">' + fmtPriceHtml(first.amount, first.currency) + '</div>' +
         '<div class="src">' + esc(tr.source_label || "官网实时挂单") + ' · 共 ' + esc(tr.total != null ? tr.total : tr.listings.length) + ' 条</div></div>';
     } else {
       html += '<div class="price-hero"><div class="big" style="font-size:15px;">暂无估价</div>' +
@@ -459,9 +487,10 @@
     if (listings.length > 0) {
       html += '<div class="section-title"><span class="bar"></span>实时挂单（前 ' + listings.length + ' 条）</div>';
       listings.forEach(function (l) {
+        var statusTag = l.afk ? ' · <span style="color:#f0b232;font-weight:700;">AFK</span>' : (l.online ? " · 在线" : "");
         html += '<div class="listing"><div style="min-width:0;">' +
-          '<div class="price">' + esc(fmtPrice(l.amount, l.currency)) + '</div>' +
-          '<div class="who">' + esc(l.account || "") + (l.online ? " · 在线" : "") + '</div></div>' +
+          '<div class="price">' + fmtPriceHtml(l.amount, l.currency) + '</div>' +
+          '<div class="who">' + esc(l.account || "") + statusTag + '</div></div>' +
           '<button class="btn btn-sm" data-interactive data-wh="' + esc(l.whisper || "") + '">复制密语</button></div>';
       });
     }
@@ -532,13 +561,29 @@
       mps.forEach(function (r) {
         html += '<div class="listing"><span>' + esc(r.zh_cn || r.en) + '</span><span class="tier tier-n">' + esc(r.reward_tag || "") + '</span></div>';
       });
+      var areas = (p.world_areas || []).slice(0, 40);
+      if (areas.length > 0) {
+        html += '<div class="section-title" style="margin-top:10px;"><span class="bar"></span>异界地图星级评价（共 ' + (p.world_areas || []).length + ' 张）</div>';
+        areas.forEach(function (a) {
+          html += '<div class="listing"><span>' + esc(a.zh_cn || a.en || a.name) + '</span><span class="tier tier-2">' + esc(a.stars || a.tag || "") + '</span></div>';
+        });
+      }
       box.innerHTML = html;
       return;
     }
     if (mode === "ledger") {
-      box.innerHTML = '<div class="rarity-banner rar-currency"><img class="rarity-icon" src="' + icon("currency/currency.svg") + '" alt="" />' +
+      var lhtml = '<div class="rarity-banner rar-currency"><img class="rarity-icon" src="' + icon("game/poe2-divine.webp") + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
         '<div class="rarity-text"><div class="rarity-name">连扫记账板</div>' +
         '<div class="rarity-sub">' + (p.total_items || 0) + ' 项 · 总值 ' + (p.total_divine || 0) + ' D（' + (p.total_exalted || 0) + ' E）</div></div></div>';
+      var ents = (p.entries || []).slice(0, 30);
+      if (ents.length > 0) {
+        lhtml += '<div class="section-title"><span class="bar"></span>已记录明细（前 ' + ents.length + ' 项）</div>';
+        ents.forEach(function (e) {
+          lhtml += '<div class="listing"><span>' + esc(e.name || e.en_name || "") + ' ×' + esc(e.count || 1) + '</span>' +
+            '<span class="price">' + esc(e.price_label || "—") + ' (' + esc(e.subtotal_exalted || 0) + 'E)</span></div>';
+        });
+      }
+      box.innerHTML = lhtml;
       return;
     }
     if (mode === "price_check") { renderPriceCheck(p); return; }

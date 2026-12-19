@@ -35,6 +35,7 @@ namespace Poe2AllInOne
         private int _webEpoch;
         private bool _pendingCookiePurge;
         private bool _systemEventsHooked;
+        private Icon _formIcon;
         private readonly List<Dictionary<string, object>> _priceHistory = new List<Dictionary<string, object>>();
 
         public event Action ProxySettingsChanged;
@@ -74,6 +75,21 @@ namespace Poe2AllInOne
             this.MinimumSize = new Size(980, 660);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = _settings.ResolveEffectiveTheme() == "dark" ? Color.FromArgb(18, 22, 30) : Color.FromArgb(245, 247, 251);
+            try
+            {
+                string icoPath = Path.Combine(_settings.RepoRoot, "client", "app_icon.ico");
+                if (File.Exists(icoPath))
+                {
+                    _formIcon = new Icon(icoPath);
+                    this.Icon = _formIcon;
+                }
+                else
+                {
+                    _formIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                    if (_formIcon != null) this.Icon = _formIcon;
+                }
+            }
+            catch { }
         }
 
         public void AllowExit()
@@ -81,11 +97,34 @@ namespace Poe2AllInOne
             _allowRealClose = true;
         }
 
+        public void PushGameStateChanged(bool gameRunning, string windowMode)
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            Dictionary<string, object> msg = new Dictionary<string, object>();
+            msg["type"] = "game_state_changed";
+            msg["game_running"] = gameRunning;
+            msg["window_mode"] = windowMode ?? "not_running";
+            PostToUi(msg);
+        }
+
+        public async Task<string> ExecuteScriptForSmokeAsync(string script)
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return "";
+            try
+            {
+                return await _webView.CoreWebView2.ExecuteScriptAsync(script);
+            }
+            catch (Exception ex)
+            {
+                return "ERR:" + ex.Message;
+            }
+        }
+
         private Dictionary<string, object> BuildSettingsDto()
         {
             Dictionary<string, object> dto = _settings.ToClientDto();
             dto["official_logged_in"] = _tradeClient.HasSessionCookie;
-            dto["proxy_warning"] = _tradeClient.LastProxyWarning;
+            dto["proxy_warning"] = _tradeClient.GetCurrentProxyWarning();
             return dto;
         }
 
@@ -269,12 +308,14 @@ namespace Poe2AllInOne
                     return;
                 }
                 await wv.EnsureCoreWebView2Async(env);
+                uint createdPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                 if (epoch != _webEpoch || this.IsDisposed)
                 {
                     SafeDisposeWebView(wv);
+                    if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
-                _webViewBrowserPid = wv.CoreWebView2.BrowserProcessId;
+                _webViewBrowserPid = createdPid;
                 WebViewProcessReaper.Register(_webViewBrowserPid);
 
                 string webDir = Path.Combine(_settings.RepoRoot, "client", "web");
@@ -301,6 +342,7 @@ namespace Poe2AllInOne
                 TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
                 wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
                 {
+                    if (epoch != _webEpoch || this.IsDisposed) return;
                     _webReady = args.IsSuccess;
                     tcs.TrySetResult(args.IsSuccess);
                 };
@@ -308,7 +350,10 @@ namespace Poe2AllInOne
                 await Task.WhenAny(tcs.Task, Task.Delay(8000));
                 if (epoch != _webEpoch || this.IsDisposed)
                 {
+                    if (_webViewBrowserPid == createdPid) _webViewBrowserPid = 0;
+                    if (createdPid != 0) WebViewProcessReaper.Unregister(createdPid);
                     SafeDisposeWebView(wv);
+                    if (createdPid != 0) WebViewProcessReaper.ScheduleReap(createdPid, 600);
                     return;
                 }
                 _webView = wv;
@@ -341,6 +386,12 @@ namespace Poe2AllInOne
         {
             UnhookSystemEvents();
             DisposeWebViewNow();
+            if (_formIcon != null)
+            {
+                try { _formIcon.Dispose(); } catch { }
+                _formIcon = null;
+            }
+            try { _webGate.Dispose(); } catch { }
             base.OnFormClosed(e);
         }
 
@@ -435,7 +486,7 @@ namespace Poe2AllInOne
                 data["game_running"] = NativeMethods.IsPoe2Running();
                 data["official_logged_in"] = _tradeClient.HasSessionCookie;
                 data["data_dir"] = _settings.DataDir;
-                data["proxy_warning"] = _tradeClient.LastProxyWarning;
+                data["proxy_warning"] = _tradeClient.GetCurrentProxyWarning();
                 SendReply(reqId, true, data);
                 return;
             }
@@ -448,12 +499,13 @@ namespace Poe2AllInOne
                 {
                     double.TryParse(req["max_exalted"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out maxEx);
                 }
-                int limit = 80;
+                int limit = 200;
                 if (req.ContainsKey("limit") && req["limit"] != null)
                 {
                     int.TryParse(req["limit"].ToString(), out limit);
                 }
-                if (limit <= 0 || limit > 500) limit = 80;
+                if (limit <= 0) limit = 200;
+                if (limit > 2000) limit = 2000;
                 LocalMarketIndex mkt = _getMarket();
                 Dictionary<string, object> data = new Dictionary<string, object>();
                 data["league"] = mkt.League;
@@ -495,7 +547,7 @@ namespace Poe2AllInOne
                 for (int i = 0; i < cliArgs.Count; i++)
                 {
                     string a = cliArgs[i] ?? "";
-                    if (a == "--apply-patch" || a == "--daily-sync" || a == "--price-only" || a == "--set-config" || a == "--export-dict" || a == "--sync-filters" || a == "--clean-price" || a == "--uninstall-filters")
+                    if (a == "--apply-patch" || a == "--daily-sync" || a == "--price-only" || a == "--set-config" || a == "--export-dict" || a == "--sync-filters" || a == "--clean-price" || a == "--uninstall-filters" || a == "--restore" || a == "--rollback-update" || a == "--update")
                     {
                         mutating = true;
                         break;
@@ -558,7 +610,7 @@ namespace Poe2AllInOne
                     Dictionary<string, object> changed = new Dictionary<string, object>();
                     changed["type"] = "proxy_changed";
                     changed["settings"] = BuildSettingsDto();
-                    changed["proxy_warning"] = _tradeClient.LastProxyWarning;
+                    changed["proxy_warning"] = _tradeClient.GetCurrentProxyWarning();
                     PostToUi(changed);
                 }
                 return;
@@ -952,6 +1004,7 @@ namespace Poe2AllInOne
                 }
             };
 
+            uint loginBrowserPid = 0;
             loginForm.Shown += async delegate(object s, EventArgs ev)
             {
                 try
@@ -960,7 +1013,17 @@ namespace Poe2AllInOne
                     string pArgs = _settings.GetWebView2ProxyArguments();
                     if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
                     CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
+                    if (loginForm.IsDisposed) return;
                     await wv.EnsureCoreWebView2Async(env);
+                    if (loginForm.IsDisposed)
+                    {
+                        uint pid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
+                        try { wv.Dispose(); } catch { }
+                        if (pid != 0) WebViewProcessReaper.ScheduleReap(pid, 600);
+                        return;
+                    }
+                    loginBrowserPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
+                    if (loginBrowserPid != 0) WebViewProcessReaper.Register(loginBrowserPid);
                     wv.CoreWebView2.NavigationCompleted += delegate(object ns, CoreWebView2NavigationCompletedEventArgs ne) { capture(); };
                     wv.CoreWebView2.Navigate("https://www.pathofexile.com/trade2/search/poe2");
                     cookieTimer.Start();
@@ -971,12 +1034,21 @@ namespace Poe2AllInOne
                 }
             };
             cookieTimer.Tick += delegate(object s, EventArgs ev) { capture(); };
+            loginForm.FormClosing += delegate(object s, FormClosingEventArgs ev)
+            {
+                cookieTimer.Stop();
+                if (!wv.IsDisposed && wv.CoreWebView2 != null)
+                {
+                    capture();
+                }
+            };
             loginForm.FormClosed += delegate(object s, FormClosedEventArgs ev)
             {
                 cookieTimer.Stop();
                 cookieTimer.Dispose();
+                if (loginBrowserPid != 0) WebViewProcessReaper.Unregister(loginBrowserPid);
                 try { wv.Dispose(); } catch { }
-                capture();
+                if (loginBrowserPid != 0) WebViewProcessReaper.ScheduleReap(loginBrowserPid, 600);
             };
             loginForm.Show(this);
         }

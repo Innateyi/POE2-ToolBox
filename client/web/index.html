@@ -98,7 +98,7 @@
     <section class="page" id="page-pricecheck">
       <h2>查价与市场工具（三语支持 · 4 层防掉线）</h2>
       <div class="banner banner-info">
-        游戏内悬停物品按 <b>Alt+Q</b>（可切换 EE2 预设）自动解析 T 级与词缀并悬浮查价；此处也可直接粘贴物品文本测试或使用剪贴板连扫记账板。
+        游戏内悬停物品按 <b>Alt+E</b>（可切换 EE2 预设）自动解析 T 级与词缀并悬浮查价，按 <b>Alt+Q</b> 打开官网精确搜索；此处也可直接粘贴物品文本测试或使用剪贴板连扫记账板。
       </div>
       <div class="grid-2">
         <div class="card">
@@ -316,13 +316,17 @@
         </div>
       </div>
       <div class="card">
-        <h3>P2 站点开关（统一三语翻译覆盖站点）</h3>
-        <div class="muted" style="margin-bottom:6px;">控制扩展在哪些站点启用页面内三语翻译（扩展「选项」页与这里保持同名开关；保存后会写入偏好并在下次同步词库时写入扩展配置）。</div>
+        <h3>站点开关（P0/P1 核心站点 + P2 可选站点统一三语翻译）</h3>
+        <div class="muted" style="margin-bottom:6px;">控制扩展在哪些站点启用页面内三语翻译（含 4 个核心站点 + 4 个可选 P2 站点，与扩展「选项」页保持同名开关）。</div>
         <div class="grid-2">
-          <div class="toggle-row"><div><b>官方交易行 trade2</b><div class="toggle-desc">pathofexile.com/trade2 · 物品名 / 词缀 / 筛选项三语对照</div></div><input type="checkbox" id="chkSiteTrade2" checked /></div>
-          <div class="toggle-row"><div><b>poe.ninja</b><div class="toggle-desc">物价走势 · 暗金 / 通货 / 碑牌名称汉化</div></div><input type="checkbox" id="chkSitePoeNinja" checked /></div>
-          <div class="toggle-row"><div><b>pobb.in</b><div class="toggle-desc">BD 分享页 · 装备与技能名三语标注</div></div><input type="checkbox" id="chkSitePobbin" checked /></div>
-          <div class="toggle-row"><div><b>poe2scout</b><div class="toggle-desc">通货 / 暗金行情站 · 名称与类别翻译</div></div><input type="checkbox" id="chkSitePoe2Scout" checked /></div>
+          <div class="toggle-row"><div><b>官方交易行 trade2 (P0)</b><div class="toggle-desc">pathofexile.com / pathofexile2.com / pathofexile.tw · 物品名 / 词缀 / 筛选项三语对照</div></div><input type="checkbox" id="chkSiteTrade2" checked /></div>
+          <div class="toggle-row"><div><b>poe.ninja/poe2 (P1)</b><div class="toggle-desc">物价走势与 Builds · 暗金 / 通货 / 技能汉化 + 可拖拽侧栏</div></div><input type="checkbox" id="chkSitePoeNinja" checked /></div>
+          <div class="toggle-row"><div><b>pobb.in (P1)</b><div class="toggle-desc">BD 分享页 · 装备与技能名三语标注</div></div><input type="checkbox" id="chkSitePobbin" checked /></div>
+          <div class="toggle-row"><div><b>poe2scout.com (P1)</b><div class="toggle-desc">通货 / 暗金行情站 · 名称与类别翻译</div></div><input type="checkbox" id="chkSitePoe2Scout" checked /></div>
+          <div class="toggle-row"><div><b>maxroll.gg/poe2 (P2)</b><div class="toggle-desc">PoE2 Build 指南页 · 装备 / 技能 / 词缀三语翻译（自动跳过表单）</div></div><input type="checkbox" id="chkSiteMaxroll" /></div>
+          <div class="toggle-row"><div><b>mobalytics.gg/poe-2 (P2)</b><div class="toggle-desc">PoE2 Build 指南页 · 装备与技能三语翻译</div></div><input type="checkbox" id="chkSiteMobalytics" /></div>
+          <div class="toggle-row"><div><b>filterblade.xyz (P2)</b><div class="toggle-desc">过滤器编辑器 · 通货 / 底材 / 暗金名称翻译（跳过代码块）</div></div><input type="checkbox" id="chkSiteFilterBlade" /></div>
+          <div class="toggle-row"><div><b>craftofexile.com (P2)</b><div class="toggle-desc">合成模拟器 · 底材 / 通货 / 词缀三语对照</div></div><input type="checkbox" id="chkSiteCraftOfExile" /></div>
         </div>
         <div class="row" style="margin-top:10px;">
           <button class="btn btn-primary btn-sm" id="btnSaveExtSites">保存站点开关</button>
