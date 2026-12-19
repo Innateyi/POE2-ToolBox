@@ -11,6 +11,7 @@ set "DOTNET_MULTILEVEL_LOOKUP=0"
 set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
+set "PYTHONDONTWRITEBYTECODE=1"
 
 if not exist "%POE_PY%" (
     echo [错误] 找不到内置便携 Python：%POE_PY%

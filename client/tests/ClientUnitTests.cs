@@ -557,6 +557,7 @@ namespace ClientTests
                     {
                         List<string> cliArgs = bridge.BuildCliArgs(new List<string> { "--status" }, true);
                         string joined = string.Join(" ", cliArgs.ToArray());
+                        Assert(cliArgs.Count > 0 && cliArgs[0] == "-B", "CliBridge must pass -B so Python never writes __pycache__ into read-only install dir");
                         Assert(joined.IndexOf("--data-dir", StringComparison.Ordinal) >= 0, "Missing --data-dir in CliBridge sandbox args");
                         Assert(joined.IndexOf("--backup-root", StringComparison.Ordinal) >= 0, "Missing --backup-root in CliBridge sandbox args");
                         Assert(joined.IndexOf("--cache-root", StringComparison.Ordinal) >= 0, "Missing --cache-root in CliBridge sandbox args");

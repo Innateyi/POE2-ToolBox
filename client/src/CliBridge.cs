@@ -51,6 +51,8 @@ namespace Poe2AllInOne
         public List<string> BuildCliArgs(List<string> subCommandArgs, bool includeSandboxAndProxy)
         {
             List<string> args = new List<string>();
+            // -B prevents Python from writing __pycache__/*.pyc into the read-only install directory
+            args.Add("-B");
             args.Add(CliScriptPath);
             if (subCommandArgs != null)
             {
@@ -142,6 +144,7 @@ namespace Poe2AllInOne
             psi.StandardErrorEncoding = Encoding.UTF8;
             psi.EnvironmentVariables["PYTHONUTF8"] = "1";
             psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            psi.EnvironmentVariables["PYTHONDONTWRITEBYTECODE"] = "1";
 
             string mode = (_settings.ProxyMode ?? "system").Trim().ToLowerInvariant();
             if (mode == "direct")

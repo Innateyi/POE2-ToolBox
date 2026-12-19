@@ -87,6 +87,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
+[UninstallDelete]
+; 兜底清理用户手动调用 Python 时可能产生的 __pycache__ 字节码目录，确保卸载后安装目录 0 残留
+Type: filesandordirs; Name: "{app}\core\__pycache__"
+Type: filesandordirs; Name: "{app}\core\filter_vendor\__pycache__"
+Type: filesandordirs; Name: "{app}\core\price_vendor\__pycache__"
+
 [Code]
 const
   WebView2ClientKey = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
