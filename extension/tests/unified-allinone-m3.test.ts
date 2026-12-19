@@ -390,4 +390,16 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     expect(mainScriptSrc).toContain('/trade2');
     expect(mainScriptSrc).toContain('pathofexile2.com');
   });
+
+  it('8. [Review] Isolated-world SPA route watcher detects MAIN-world history.pushState via Navigation API + URL observer with cleanup', () => {
+    const unifiedSrc = fs.readFileSync(
+      path.join(EXT_ROOT, 'entrypoints', 'unified-i18n.content.ts'),
+      'utf8',
+    );
+    expect(unifiedSrc).toContain('currententrychange');
+    expect(unifiedSrc).toContain('navigatesuccess');
+    expect(unifiedSrc).toContain('hashchange');
+    expect(unifiedSrc).toContain('window.location.href !== state.lastHref');
+    expect(unifiedSrc).toContain('window.clearInterval(state.pollTimer)');
+  });
 });

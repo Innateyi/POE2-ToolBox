@@ -74,16 +74,37 @@ async function loadRuntimeDict(): Promise<TrilingualDictRaw | null> {
 
 type RouteSubscriber = () => void;
 
-function ensureRouteHook(): void {
+interface RouteHookState {
+  subs: Set<RouteSubscriber>;
+  lastHref: string;
+  pollTimer: number | null;
+  checkNow: () => void;
+}
+
+interface NavigationApiLike {
+  addEventListener?: (type: string, listener: () => void) => void;
+}
+
+function ensureRouteHook(): RouteHookState {
   const w = window as unknown as Record<string, unknown>;
-  if (w[ROUTE_SUBS_KEY]) return;
+  const existing = w[ROUTE_SUBS_KEY] as RouteHookState | undefined;
+  if (existing) return existing;
+
   const subs = new Set<RouteSubscriber>();
-  w[ROUTE_SUBS_KEY] = subs;
-  let timer: number | null = null;
+  let debounceTimer: number | null = null;
+  const state: RouteHookState = {
+    subs,
+    lastHref: window.location.href,
+    pollTimer: null,
+    checkNow: () => {},
+  };
+  w[ROUTE_SUBS_KEY] = state;
+
   const fire = () => {
-    if (timer !== null) window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      timer = null;
+    state.lastHref = window.location.href;
+    if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      debounceTimer = null;
       subs.forEach((fn) => {
         try {
           fn();
@@ -93,7 +114,28 @@ function ensureRouteHook(): void {
       });
     }, 120);
   };
+
+  state.checkNow = () => {
+    if (window.location.href !== state.lastHref) {
+      fire();
+    }
+  };
+
   window.addEventListener('popstate', fire);
+  window.addEventListener('hashchange', fire);
+
+  // Chrome 102+ Navigation API fires across MAIN <-> ISOLATED worlds when React/Vue SPAs call history.pushState!
+  try {
+    const nav = (window as unknown as { navigation?: NavigationApiLike }).navigation;
+    if (nav && typeof nav.addEventListener === 'function') {
+      nav.addEventListener('currententrychange', fire);
+      nav.addEventListener('navigatesuccess', fire);
+    }
+  } catch {
+    // ignore if Navigation API is unavailable
+  }
+
+  // Fallback for isolated-world same-realm history calls / tests
   try {
     const origPush = history.pushState.bind(history);
     const origReplace = history.replaceState.bind(history);
@@ -108,15 +150,26 @@ function ensureRouteHook(): void {
       return ret;
     };
   } catch {
-    // history patch is best-effort; popstate still works
+    // history patch is best-effort
   }
+
+  return state;
 }
 
 function subscribeRoute(cb: RouteSubscriber): () => void {
-  ensureRouteHook();
-  const subs = (window as unknown as Record<string, Set<RouteSubscriber>>)[ROUTE_SUBS_KEY];
-  subs.add(cb);
-  return () => subs.delete(cb);
+  const state = ensureRouteHook();
+  state.subs.add(cb);
+  // Lightweight URL-change watcher catches MAIN-world history.pushState even if Navigation API is absent
+  if (state.pollTimer === null) {
+    state.pollTimer = window.setInterval(() => state.checkNow(), 400);
+  }
+  return () => {
+    state.subs.delete(cb);
+    if (state.subs.size === 0 && state.pollTimer !== null) {
+      window.clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  };
 }
 
 export default defineContentScript({
