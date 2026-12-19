@@ -206,19 +206,57 @@
   function icon(name) { return ICON_BASE + name; }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d || 0); }
 
-  // ---------- interactive state bridge (WM_MOUSEACTIVATE gate) ----------
+  // ---------- interactive state bridge (WM_MOUSEACTIVATE + WS_EX_NOACTIVATE gate) ----------
   var interactive = false;
-  function setInteractive(next) {
-    if (next === interactive) return;
+  var hoverInteractive = false;
+  var focusInteractive = false;
+  function isEditableInteractive(el) {
+    if (!el || !el.closest || !el.closest("[data-interactive]")) return false;
+    var tag = el.tagName;
+    if (tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "INPUT") {
+      var t = String(el.type || "text").toLowerCase();
+      return t !== "checkbox" && t !== "radio" && t !== "button" && t !== "submit";
+    }
+    return false;
+  }
+  function syncInteractive(force) {
+    var next = !!(hoverInteractive || focusInteractive);
+    if (!force && next === interactive) return;
     interactive = next;
     send({ action: "interactive_state", active: interactive });
   }
+  function resetInteractive(force) {
+    hoverInteractive = false;
+    focusInteractive = false;
+    syncInteractive(!!force);
+  }
   document.addEventListener("mouseover", function (e) {
-    setInteractive(!!(e.target && e.target.closest && e.target.closest("[data-interactive]")));
+    hoverInteractive = !!(e.target && e.target.closest && e.target.closest("[data-interactive]"));
+    syncInteractive(false);
   });
   document.addEventListener("mouseout", function (e) {
     var to = e.relatedTarget;
-    setInteractive(!!(to && to.closest && to.closest("[data-interactive]")));
+    hoverInteractive = !!(to && to.closest && to.closest("[data-interactive]"));
+    syncInteractive(false);
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (e.target && e.target.closest && e.target.closest("[data-interactive]")) {
+      hoverInteractive = true;
+      syncInteractive(false);
+    }
+  }, true);
+  document.addEventListener("focusin", function (e) {
+    if (isEditableInteractive(e.target)) {
+      focusInteractive = true;
+      syncInteractive(false);
+    }
+  });
+  document.addEventListener("focusout", function () {
+    setTimeout(function () {
+      focusInteractive = isEditableInteractive(document.activeElement);
+      syncInteractive(false);
+    }, 0);
   });
 
   // ---------- dragging (host moves window using Cursor.Position; pointer capture prevents stuck drag) ----------
@@ -250,7 +288,10 @@
   });
   titlebar.addEventListener("pointerup", endDrag);
   titlebar.addEventListener("pointercancel", endDrag);
-  window.addEventListener("blur", endDrag);
+  window.addEventListener("blur", function () {
+    endDrag();
+    resetInteractive(false);
+  });
 
   function updatePinUi() {
     var b = document.getElementById("btnPin");
@@ -294,15 +335,34 @@
     if (it.rarity === "Gem") return "game/poe2-gem.webp";
     return null;
   }
+  function extractPriceCurrency(priceText) {
+    var s = String(priceText || "").trim();
+    if (!s) return "";
+    var low = s.toLowerCase();
+    if (low.indexOf("mirror") >= 0 || s.indexOf("魔镜") >= 0) return "mirror";
+    if (low.indexOf("divine") >= 0 || s.indexOf("神圣") >= 0) return "divine";
+    if (low.indexOf("exalted") >= 0 || low.indexOf("exalt") >= 0 || s.indexOf("崇高") >= 0) return "exalted";
+    if (low.indexOf("chaos") >= 0 || s.indexOf("混沌") >= 0) return "chaos";
+    if (low.indexOf("annul") >= 0 || s.indexOf("剥离") >= 0) return "annul";
+    if (low.indexOf("vaal") >= 0 || s.indexOf("瓦尔") >= 0) return "vaal";
+    if (low.indexOf("regal") >= 0 || s.indexOf("富豪") >= 0) return "regal";
+    if (low.indexOf("alch") >= 0 || s.indexOf("点金") >= 0) return "alchemy";
+    var m = s.match(/([DEC])(?:\b|[^A-Za-z]|$)/i);
+    if (m) return m[1];
+    return s.slice(-1);
+  }
   function inlineCurrencyIcon(cur) {
-    var c = String(cur || "").toLowerCase();
-    if (c === "divine" || c === "d" || c === "神圣石") return "game/poe2-divine.webp";
-    if (c === "exalted" || c === "e" || c === "崇高石") return "game/poe2-exalted.webp";
+    var c = String(cur || "").trim().toLowerCase();
+    if (c === "divine" || c === "div" || c === "d" || c === "神圣石") return "game/poe2-divine.webp";
+    if (c === "exalted" || c === "exalt" || c === "e" || c === "崇高石") return "game/poe2-exalted.webp";
     if (c === "chaos" || c === "c" || c === "混沌石") return "game/poe2-chaos.webp";
-    if (c === "mirror" || c === "魔镜") return "game/poe2-mirror.webp";
-    if (c === "vaal") return "game/poe2-vaal.webp";
-    if (c === "regal") return "game/poe2-regal.webp";
-    if (c === "alch" || c === "alchemy") return "game/poe2-alchemy.webp";
+    if (c === "mirror" || c === "魔镜" || c === "卡兰德的魔镜") return "game/poe2-mirror.webp";
+    if (c === "annul" || c === "annulment" || c === "剥离石") return "game/poe2-sanctified.webp";
+    if (c === "vaal" || c === "瓦尔宝珠") return "game/poe2-vaal.webp";
+    if (c === "regal" || c === "富豪石") return "game/poe2-regal.webp";
+    if (c === "alch" || c === "alchemy" || c === "点金石") return "game/poe2-alchemy.webp";
+    if (c === "chance" || c === "机会石") return "game/poe2-rarity.webp";
+    if (c === "gcp" || c === "gemcutter") return "game/poe2-gcp.webp";
     return "game/item-coin.webp";
   }
   function fmtPriceHtml(amount, currency) {
@@ -332,12 +392,12 @@
   }
 
   function toDivine(amount, currency, rates) {
-    var d = num(rates.divine_exalted, 250), c = num(rates.chaos_exalted, 14);
-    var cur = String(currency || "").toLowerCase();
-    if (cur === "divine" || cur === "d" || cur === "神圣石") return amount;
-    if (cur === "exalted" || cur === "e" || cur === "崇高石") return d > 0 ? amount / d : 0;
+    var d = num(rates.divine_exalted, 250), c = num(rates.chaos_exalted, 14), m = num(rates.mirror_divine, 1248);
+    var cur = String(currency || "").trim().toLowerCase();
+    if (cur === "divine" || cur === "div" || cur === "d" || cur === "神圣石") return amount;
+    if (cur === "exalted" || cur === "exalt" || cur === "e" || cur === "崇高石") return d > 0 ? amount / d : 0;
     if (cur === "chaos" || cur === "c" || cur === "混沌石") return d > 0 ? (amount * c) / d : 0;
-    if (cur === "mirror" || cur === "魔镜") return amount * 1248;
+    if (cur === "mirror" || cur === "魔镜" || cur === "卡兰德的魔镜") return amount * m;
     return 0;
   }
   function fmtPrice(amount, currency) {
@@ -453,8 +513,7 @@
 
     // 3) price hero
     if (tr.local_price) {
-      var lpMatch = String(tr.local_price).match(/([DEC])(?:\b|[^A-Za-z]|$)/i);
-      var lpCur = lpMatch ? lpMatch[1] : String(tr.local_price).slice(-1);
+      var lpCur = extractPriceCurrency(tr.local_price);
       html += '<div class="price-hero"><div class="big"><img src="' + icon(inlineCurrencyIcon(lpCur)) + '" style="width:20px;height:20px;vertical-align:-3px;margin-right:5px;" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' + esc(tr.local_price) + '</div>' +
         '<div class="src">本地估价 · ' + esc(tr.source_label || "") + '</div></div>';
     } else if (tr.trade_url && tr.listings && tr.listings.length > 0) {
@@ -613,7 +672,7 @@
     var btn = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
     if (!btn) return;
     var act = btn.getAttribute("data-act");
-    if (act === "close") { send({ action: "close_overlay" }); }
+    if (act === "close") { resetInteractive(false); send({ action: "close_overlay" }); }
     else if (act === "pin") { /* handled above */ }
     else if (act === "reload") {
       if (lastMode === "price_check" && lastPayload) {
@@ -622,7 +681,7 @@
       }
     }
   });
-  window.addEventListener("keydown", function (e) { if (e.key === "Escape") send({ action: "close_overlay" }); });
+  window.addEventListener("keydown", function (e) { if (e.key === "Escape") { resetInteractive(false); send({ action: "close_overlay" }); } });
 
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener("message", function (ev) {
@@ -640,6 +699,7 @@
       if (typeof msg.pinned === "boolean") { pinned = msg.pinned; updatePinUi(); }
       lastMode = msg.mode || "";
       renderMessage(lastMode, msg.payload || {});
+      resetInteractive(true);
     });
   }
 })();

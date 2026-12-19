@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Text;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Poe2AllInOne;
 
@@ -727,34 +730,44 @@ namespace ClientTests
 
                 Assert(ovCs.IndexOf("SetNoActivateStyle(false)", StringComparison.Ordinal) >= 0 && ovCs.IndexOf("SetNoActivateStyle(true)", StringComparison.Ordinal) >= 0,
                     "OverlayForm must clear WS_EX_NOACTIVATE on interactive click and restore it on hide/show");
+                Assert(ovCs.IndexOf("NativeMethods.ApplyNoActivateStyle", StringComparison.Ordinal) >= 0,
+                    "OverlayForm.SetNoActivateStyle must delegate to NativeMethods.ApplyNoActivateStyle (with SWP_FRAMECHANGED | SWP_NOACTIVATE)");
                 Assert(System.Text.RegularExpressions.Regex.IsMatch(
                         ovCs,
                         @"act\s*==\s*""interactive_state""[\s\S]{0,300}if\s*\(\s*this\.Visible\s*\)[\s\S]{0,80}SetNoActivateStyle\s*\(\s*!_interactive\s*\)"),
                     "OverlayForm interactive_state handler must sync SetNoActivateStyle(!_interactive) when Visible");
-                // Real Win32 GWL_EXSTYLE toggle check (no activation / no throw)
-                using (System.Windows.Forms.Form probeForm = new System.Windows.Forms.Form())
+                // Real Win32 GWL_EXSTYLE + SWP_NOACTIVATE|SWP_FRAMECHANGED toggle check (must not steal foreground focus)
+                System.Threading.SynchronizationContext prevSyncCtx = System.Threading.SynchronizationContext.Current;
+                try
                 {
-                    IntPtr h = probeForm.Handle;
-                    long ex0 = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
-                    NativeMethods.SetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE, new IntPtr(ex0 | NativeMethods.WS_EX_NOACTIVATE));
-                    long exOn = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
-                    Assert((exOn & NativeMethods.WS_EX_NOACTIVATE) != 0, "Failed to set WS_EX_NOACTIVATE via SetWindowLongPtr");
-                    NativeMethods.SetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE, new IntPtr(exOn & ~NativeMethods.WS_EX_NOACTIVATE));
-                    long exOff = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
-                    Assert((exOff & NativeMethods.WS_EX_NOACTIVATE) == 0, "Failed to clear WS_EX_NOACTIVATE via SetWindowLongPtr");
+                    using (System.Windows.Forms.Form probeForm = new System.Windows.Forms.Form())
+                    {
+                        IntPtr h = probeForm.Handle;
+                        IntPtr fgBefore = NativeMethods.GetForegroundWindow();
+                        Assert(NativeMethods.ApplyNoActivateStyle(h, true), "ApplyNoActivateStyle(true) failed");
+                        long exOn = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
+                        Assert((exOn & NativeMethods.WS_EX_NOACTIVATE) != 0, "Failed to set WS_EX_NOACTIVATE via ApplyNoActivateStyle");
+                        Assert(NativeMethods.ApplyNoActivateStyle(h, false), "ApplyNoActivateStyle(false) failed");
+                        long exOff = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64();
+                        Assert((exOff & NativeMethods.WS_EX_NOACTIVATE) == 0, "Failed to clear WS_EX_NOACTIVATE via ApplyNoActivateStyle");
+                        Assert(NativeMethods.GetForegroundWindow() == fgBefore, "ApplyNoActivateStyle must never steal foreground focus");
+                    }
+                }
+                finally
+                {
+                    System.Threading.SynchronizationContext.SetSynchronizationContext(prevSyncCtx);
                 }
                 Assert(ovCs.IndexOf("DpiHelper.GetDpiForPoint", StringComparison.Ordinal) >= 0,
                     "OverlayForm must resolve DPI via DpiHelper.GetDpiForPoint");
                 int ptDpi = DpiHelper.GetDpiForPoint(new System.Drawing.Point(0, 0));
                 Assert(ptDpi >= 96 && ptDpi <= 384, "GetDpiForPoint(0,0) out of range: " + ptDpi);
 
-                Assert(mainCs.IndexOf("Task activeCapture = null;", StringComparison.Ordinal) >= 0 &&
-                       mainCs.IndexOf("activeCapture != null && !activeCapture.IsCompleted", StringComparison.Ordinal) >= 0 &&
-                       mainCs.IndexOf("return activeCapture;", StringComparison.Ordinal) >= 0 &&
+                Assert(mainCs.IndexOf("new LoginCaptureCoordinator(", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("coordinator.ShouldDeferClose(isUserClose)", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("await coordinator.CaptureBeforeCloseAsync(1500)", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("ev.CloseReason == CloseReason.UserClosing", StringComparison.Ordinal) >= 0 &&
                        mainCs.IndexOf("if (capturing", StringComparison.Ordinal) < 0,
-                    "OpenOfficialLoginWindow must reuse in-flight Task activeCapture instead of returning immediately on capturing==true");
-                Assert(mainCs.IndexOf("ev.Cancel = true;", StringComparison.Ordinal) >= 0 && mainCs.IndexOf("await Task.WhenAny(captureAsync()", StringComparison.Ordinal) >= 0,
-                    "OpenOfficialLoginWindow must defer FormClosing until async cookie capture completes");
+                    "OpenOfficialLoginWindow must use LoginCaptureCoordinator with user-close guard instead of boolean capturing");
                 Assert(mainCs.IndexOf("CrashLogger.Sanitize(ser.Serialize(safeCfg))", StringComparison.Ordinal) >= 0,
                     "ExportDiagnosticsZipAsync must sanitize config_redacted.json");
                 Assert(hkCs.IndexOf("FocusPoe2Window()", StringComparison.Ordinal) >= 0,
@@ -767,11 +780,90 @@ namespace ClientTests
                     "app.js btnMktReload must request disk reload from C#");
                 Assert(ovHtml.IndexOf("setPointerCapture", StringComparison.Ordinal) >= 0 && ovHtml.IndexOf("p.mod_overrides", StringComparison.Ordinal) >= 0,
                     "overlay.html must use pointer capture for drag and preserve mod_overrides across requery");
+                Assert(ovHtml.IndexOf("resetInteractive(true);", StringComparison.Ordinal) >= 0 &&
+                       ovHtml.IndexOf("focusin", StringComparison.Ordinal) >= 0 &&
+                       ovHtml.IndexOf("extractPriceCurrency", StringComparison.Ordinal) >= 0,
+                    "overlay.html must reset interactive state on overlay_render, keep focusin editable interactive, and parse multi-char price currencies");
                 Assert(ovHtml.IndexOf("c === \"mirror\" || c === \"魔镜\"", StringComparison.Ordinal) >= 0 &&
                        ovHtml.IndexOf("mirror: \"魔镜\"", StringComparison.Ordinal) >= 0 &&
                        ovHtml.IndexOf("面镜", StringComparison.Ordinal) < 0,
                     "overlay.html must use 魔镜 (not 面镜) for Mirror of Kalandra alias and formatting");
-                Console.WriteLine("       -> WS_EX_NOACTIVATE interactive sync, GetDpiForPoint(" + ptDpi + "), in-flight activeCapture FormClosing, 魔镜 alias, diag redaction & UI guards verified");
+                Console.WriteLine("       -> WS_EX_NOACTIVATE interactive sync + SWP_FRAMECHANGED, GetDpiForPoint(" + ptDpi + "), LoginCaptureCoordinator, 魔镜 alias, diag redaction & UI guards verified");
+            });
+
+            RunTest("21. [Review] Behavioral LoginCaptureCoordinator Async Races + Authenticated WebProxy Credentials", delegate()
+            {
+                // 21A. In-flight capture coalescing: concurrent TriggerCaptureAsync & CaptureBeforeCloseAsync reuse single in-flight Task
+                int calls1 = 0;
+                TaskCompletionSource<bool> tcs1 = new TaskCompletionSource<bool>();
+                LoginCaptureCoordinator c1 = new LoginCaptureCoordinator(
+                    delegate() { return true; },
+                    delegate() { calls1++; return tcs1.Task; });
+                Task<bool> first1 = c1.TriggerCaptureAsync();
+                Task<bool> dup1 = c1.TriggerCaptureAsync();
+                Assert(object.ReferenceEquals(first1, dup1), "Concurrent TriggerCaptureAsync must return the exact same in-flight Task");
+                Assert(calls1 == 1 && c1.HasInFlight, "Only one GetCookiesAsync call should be in-flight");
+                Assert(c1.ShouldDeferClose(true), "User-initiated close must defer while capture is in-flight");
+                Assert(!c1.ShouldDeferClose(true), "Second close during close re-entry must NOT defer again");
+                Task<bool> closeTask1 = c1.CaptureBeforeCloseAsync(1500);
+                Assert(!closeTask1.IsCompleted && calls1 == 1, "CaptureBeforeCloseAsync must await in-flight capture without starting a duplicate");
+                tcs1.TrySetResult(true);
+                Assert(closeTask1.Wait(1000) && closeTask1.Result, "CaptureBeforeCloseAsync must return true once in-flight capture finds POESESSID");
+                Assert(calls1 == 1 && !c1.HasInFlight, "Should NOT issue redundant 2nd fetch when in-flight capture already succeeded");
+
+                // 21B. Stale in-flight capture returns false -> coordinator runs ONE fresh final capture within remaining budget
+                int calls2 = 0;
+                TaskCompletionSource<bool> tcs2a = new TaskCompletionSource<bool>();
+                TaskCompletionSource<bool> tcs2b = new TaskCompletionSource<bool>();
+                LoginCaptureCoordinator c2 = new LoginCaptureCoordinator(
+                    delegate() { return true; },
+                    delegate()
+                    {
+                        calls2++;
+                        return calls2 == 1 ? tcs2a.Task : tcs2b.Task;
+                    });
+                Task<bool> stale = c2.TriggerCaptureAsync();
+                Assert(stale != null && c2.HasInFlight && calls2 == 1, "Stale capture must be in-flight");
+                Assert(c2.ShouldDeferClose(true), "Should defer close for stale in-flight capture");
+                Task<bool> closeTask2 = c2.CaptureBeforeCloseAsync(1500);
+                tcs2a.TrySetResult(false); // stale pre-redirect snapshot missed POESESSID
+                tcs2b.TrySetResult(true);  // fresh post-redirect snapshot captures POESESSID!
+                Assert(closeTask2.Wait(1000) && closeTask2.Result, "Coordinator must perform one fresh capture when stale in-flight returned false");
+                Assert(calls2 == 2, "Expected exactly 2 capture calls (stale + 1 fresh final), got " + calls2);
+
+                // 21C. Hung capture respects timeout budget cleanly
+                TaskCompletionSource<bool> hung = new TaskCompletionSource<bool>();
+                LoginCaptureCoordinator c3 = new LoginCaptureCoordinator(
+                    delegate() { return true; },
+                    delegate() { return hung.Task; });
+                c3.TriggerCaptureAsync();
+                Stopwatch sw = Stopwatch.StartNew();
+                Task<bool> closeTask3 = c3.CaptureBeforeCloseAsync(120);
+                Assert(closeTask3.Wait(1000) && !closeTask3.Result, "Hung capture must time out returning false");
+                sw.Stop();
+                Assert(sw.ElapsedMilliseconds >= 80 && sw.ElapsedMilliseconds < 900, "Timeout out of bounds: " + sw.ElapsedMilliseconds + "ms");
+
+                // 21D. Non-user shutdown (FormOwnerClosing / ApplicationExitCall) must NEVER defer/cancel close
+                int calls4 = 0;
+                LoginCaptureCoordinator c4 = new LoginCaptureCoordinator(
+                    delegate() { return true; },
+                    delegate() { calls4++; return Task.FromResult(true); });
+                Assert(!c4.ShouldDeferClose(false), "Owner/application shutdown must NOT cancel FormClosing");
+                Assert(c4.IsClosing, "Coordinator must mark IsClosing after non-user close");
+                Task<bool> postClose = c4.TriggerCaptureAsync();
+                Assert(postClose.IsCompleted && !postClose.Result && calls4 == 0, "TriggerCaptureAsync must no-op once closing");
+
+                // 21E. Authenticated HTTP proxy credentials extracted cleanly for .NET Framework WebProxy
+                WebProxy wpAuth = ProxyUtil.CreateWebProxy("http://alice:Secret%4042@127.0.0.1:7890/");
+                Assert(wpAuth.Address != null && wpAuth.Address.AbsoluteUri == "http://127.0.0.1:7890/",
+                    "WebProxy Address should strip UserInfo: " + (wpAuth.Address != null ? wpAuth.Address.AbsoluteUri : "null"));
+                NetworkCredential cred = wpAuth.Credentials as NetworkCredential;
+                Assert(cred != null && cred.UserName == "alice" && cred.Password == "Secret@42",
+                    "WebProxy must populate NetworkCredential from Uri.UserInfo");
+                WebProxy wpPlain = ProxyUtil.CreateWebProxy("http://127.0.0.1:7890/");
+                Assert(wpPlain.Credentials == null, "Plain proxy must not attach credentials");
+
+                Console.WriteLine("       -> LoginCaptureCoordinator (in-flight coalescing, stale->fresh fallback, timeout, owner-exit) & WebProxy auth credentials verified");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

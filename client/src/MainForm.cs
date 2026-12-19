@@ -990,51 +990,35 @@ namespace Poe2AllInOne
             loginForm.Controls.Add(wv);
             System.Windows.Forms.Timer cookieTimer = new System.Windows.Forms.Timer();
             cookieTimer.Interval = 2000;
-            Task activeCapture = null;
-            bool finalCaptureDone = false;
+            string lastCapturedSession = null;
 
-            Func<Task> runCaptureAsync = async delegate()
-            {
-                try
+            LoginCaptureCoordinator coordinator = new LoginCaptureCoordinator(
+                delegate() { return !wv.IsDisposed && wv.CoreWebView2 != null; },
+                async delegate()
                 {
-                    if (wv.IsDisposed || wv.CoreWebView2 == null) return;
+                    if (wv.IsDisposed || wv.CoreWebView2 == null) return false;
                     List<CoreWebView2Cookie> cookies = await wv.CoreWebView2.CookieManager.GetCookiesAsync("https://www.pathofexile.com");
-                    bool got = false;
+                    if (cookies == null) return false;
                     for (int i = 0; i < cookies.Count; i++)
                     {
                         if (string.Equals(cookies[i].Name, "POESESSID", StringComparison.Ordinal) && !string.IsNullOrEmpty(cookies[i].Value))
                         {
-                            _tradeClient.SetSessionCookie("POESESSID", cookies[i].Value); // memory only
-                            got = true;
-                            break;
+                            string tok = cookies[i].Value;
+                            _tradeClient.SetSessionCookie("POESESSID", tok); // memory only
+                            if (!string.Equals(lastCapturedSession, tok, StringComparison.Ordinal))
+                            {
+                                lastCapturedSession = tok;
+                                Dictionary<string, object> ev = new Dictionary<string, object>();
+                                ev["type"] = "login_state_changed";
+                                ev["official_logged_in"] = true;
+                                ev["msg"] = "官网登录态已同步到查价通道（仅内存保存，关闭程序即失效）";
+                                PostToUi(ev);
+                            }
+                            return true;
                         }
                     }
-                    if (got)
-                    {
-                        Dictionary<string, object> ev = new Dictionary<string, object>();
-                        ev["type"] = "login_state_changed";
-                        ev["official_logged_in"] = true;
-                        ev["msg"] = "官网登录态已同步到查价通道（仅内存保存，关闭程序即失效）";
-                        PostToUi(ev);
-                    }
-                }
-                catch
-                {
-                }
-                finally
-                {
-                    activeCapture = null;
-                }
-            };
-
-            Func<Task> captureAsync = delegate()
-            {
-                if (activeCapture != null && !activeCapture.IsCompleted) return activeCapture;
-                if (wv.IsDisposed || wv.CoreWebView2 == null) return Task.FromResult(0);
-                Task t = runCaptureAsync();
-                if (!t.IsCompleted) activeCapture = t;
-                return t;
-            };
+                    return false;
+                });
 
             uint loginBrowserPid = 0;
             loginForm.Shown += async delegate(object s, EventArgs ev)
@@ -1045,9 +1029,9 @@ namespace Poe2AllInOne
                     string pArgs = _settings.GetWebView2ProxyArguments();
                     if (!string.IsNullOrEmpty(pArgs)) opts.AdditionalBrowserArguments = pArgs;
                     CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _settings.GetWebView2UserDataFolder(), opts);
-                    if (loginForm.IsDisposed) return;
+                    if (loginForm.IsDisposed || coordinator.IsClosing) return;
                     await wv.EnsureCoreWebView2Async(env);
-                    if (loginForm.IsDisposed)
+                    if (loginForm.IsDisposed || coordinator.IsClosing)
                     {
                         uint pid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                         try { wv.Dispose(); } catch { }
@@ -1056,27 +1040,30 @@ namespace Poe2AllInOne
                     }
                     loginBrowserPid = wv.CoreWebView2 != null ? wv.CoreWebView2.BrowserProcessId : 0;
                     if (loginBrowserPid != 0) WebViewProcessReaper.Register(loginBrowserPid);
-                    wv.CoreWebView2.NavigationCompleted += async delegate(object ns, CoreWebView2NavigationCompletedEventArgs ne) { await captureAsync(); };
+                    wv.CoreWebView2.NavigationCompleted += async delegate(object ns, CoreWebView2NavigationCompletedEventArgs ne) { await coordinator.TriggerCaptureAsync(); };
                     wv.CoreWebView2.Navigate("https://www.pathofexile.com/trade2/search/poe2");
-                    cookieTimer.Start();
+                    if (!loginForm.IsDisposed && !coordinator.IsClosing)
+                    {
+                        cookieTimer.Start();
+                    }
                 }
                 catch (Exception ex)
                 {
                     CrashLogger.Write("OpenOfficialLoginWindow", ex);
                 }
             };
-            cookieTimer.Tick += async delegate(object s, EventArgs ev) { await captureAsync(); };
+            cookieTimer.Tick += async delegate(object s, EventArgs ev) { await coordinator.TriggerCaptureAsync(); };
             loginForm.FormClosing += async delegate(object s, FormClosingEventArgs ev)
             {
                 cookieTimer.Stop();
-                if (!finalCaptureDone && ((activeCapture != null && !activeCapture.IsCompleted) || (!wv.IsDisposed && wv.CoreWebView2 != null)))
+                bool isUserClose = ev.CloseReason == CloseReason.UserClosing || ev.CloseReason == CloseReason.None;
+                if (coordinator.ShouldDeferClose(isUserClose))
                 {
-                    // Defer close until in-flight or final async GetCookiesAsync finishes so wv.Dispose() never cancels cookie capture!
+                    // Defer user-initiated close until in-flight (plus one fresh fallback if stale) GetCookiesAsync finishes so wv.Dispose() never cancels capture!
                     ev.Cancel = true;
-                    finalCaptureDone = true;
                     try
                     {
-                        await Task.WhenAny(captureAsync(), Task.Delay(1500));
+                        await coordinator.CaptureBeforeCloseAsync(1500);
                     }
                     catch { }
                     if (!loginForm.IsDisposed)

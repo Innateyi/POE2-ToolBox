@@ -925,7 +925,7 @@ namespace Poe2AllInOne
                 else if (!string.IsNullOrEmpty(proxyUri))
                 {
                     handler.UseProxy = true;
-                    handler.Proxy = new WebProxy(new Uri(proxyUri)); // guaranteed http(s):// — never socks5://
+                    handler.Proxy = ProxyUtil.CreateWebProxy(proxyUri); // guaranteed http(s):// with optional NetworkCredential
                 }
                 else if (mode == "custom" && ProxyUtil.IsSocksProxy(_settings.CustomProxy))
                 {

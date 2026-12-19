@@ -91,18 +91,7 @@ namespace Poe2AllInOne
         private void SetNoActivateStyle(bool noActivate)
         {
             if (!this.IsHandleCreated || this.IsDisposed) return;
-            try
-            {
-                long ex = NativeMethods.GetWindowLongPtr(this.Handle, NativeMethods.GWL_EXSTYLE).ToInt64();
-                long next = noActivate ? (ex | NativeMethods.WS_EX_NOACTIVATE) : (ex & ~NativeMethods.WS_EX_NOACTIVATE);
-                if (next != ex)
-                {
-                    NativeMethods.SetWindowLongPtr(this.Handle, NativeMethods.GWL_EXSTYLE, new IntPtr(next));
-                }
-            }
-            catch
-            {
-            }
+            NativeMethods.ApplyNoActivateStyle(this.Handle, noActivate);
         }
 
         protected override void WndProc(ref Message m)
@@ -167,6 +156,11 @@ namespace Poe2AllInOne
                 _interactive = false;
                 SetNoActivateStyle(true);
                 this.Show();
+            }
+            else if (!preserveLocation)
+            {
+                _interactive = false;
+                SetNoActivateStyle(true);
             }
             _idleTimer.Start();
 

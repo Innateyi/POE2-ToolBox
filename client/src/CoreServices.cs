@@ -253,6 +253,131 @@ namespace Poe2AllInOne
             }
             return "";
         }
+
+        /// <summary>
+        /// Builds a .NET Framework WebProxy from an http(s):// URI and explicitly transfers any
+        /// embedded user:pass credentials to WebProxy.Credentials (.NET 4.8 WebProxy(Uri) ignores UserInfo).
+        /// </summary>
+        public static WebProxy CreateWebProxy(string proxyUri)
+        {
+            Uri u = new Uri(proxyUri);
+            UriBuilder clean = new UriBuilder(u.Scheme, u.Host, u.Port);
+            WebProxy wp = new WebProxy(clean.Uri);
+            if (!string.IsNullOrEmpty(u.UserInfo))
+            {
+                int colon = u.UserInfo.IndexOf(':');
+                string user = colon >= 0 ? Uri.UnescapeDataString(u.UserInfo.Substring(0, colon)) : Uri.UnescapeDataString(u.UserInfo);
+                string pass = colon >= 0 ? Uri.UnescapeDataString(u.UserInfo.Substring(colon + 1)) : "";
+                wp.Credentials = new NetworkCredential(user, pass);
+            }
+            return wp;
+        }
+    }
+
+    /// <summary>
+    /// Coordinates periodic and on-close POESESSID cookie captures for the official WebView2 login form:
+    /// - Coalesces concurrent triggers onto the single in-flight Task&lt;bool&gt; (no overlapping GetCookiesAsync calls).
+    /// - On user-initiated FormClosing, awaits any in-flight capture; if an older in-flight capture returned false
+    ///   (e.g., started before redirect committed the cookie), runs ONE fresh final capture within remaining budget.
+    /// - Never cancels owner/app-exit shutdown (only user-initiated close defers).
+    /// </summary>
+    internal sealed class LoginCaptureCoordinator
+    {
+        private readonly Func<bool> _canCapture;
+        private readonly Func<Task<bool>> _captureOnce;
+        private Task<bool> _activeCapture;
+        private int _captureSeq;
+        private bool _closing;
+
+        public LoginCaptureCoordinator(Func<bool> canCapture, Func<Task<bool>> captureOnce)
+        {
+            _canCapture = canCapture;
+            _captureOnce = captureOnce;
+        }
+
+        public bool IsClosing { get { return _closing; } }
+        public bool HasInFlight { get { return _activeCapture != null && !_activeCapture.IsCompleted; } }
+
+        public Task<bool> TriggerCaptureAsync()
+        {
+            if (_activeCapture != null && !_activeCapture.IsCompleted) return _activeCapture;
+            if (_closing) return Task.FromResult(false);
+            if (_canCapture != null && !_canCapture()) return Task.FromResult(false);
+            return StartCaptureInternal();
+        }
+
+        public bool ShouldDeferClose(bool isUserClosing)
+        {
+            if (_closing) return false;
+            _closing = true;
+            if (!isUserClosing) return false;
+            return HasInFlight || (_canCapture != null && _canCapture());
+        }
+
+        public async Task<bool> CaptureBeforeCloseAsync(int timeoutMs)
+        {
+            _closing = true;
+            int budget = timeoutMs > 0 ? timeoutMs : 1500;
+            Stopwatch sw = Stopwatch.StartNew();
+
+            bool attachedToInFlight = _activeCapture != null && !_activeCapture.IsCompleted;
+            Task<bool> first = attachedToInFlight
+                ? _activeCapture
+                : ((_canCapture == null || _canCapture()) ? StartCaptureInternal() : Task.FromResult(false));
+
+            Task winner = await Task.WhenAny(first, Task.Delay(budget));
+            if (winner != first)
+            {
+                return false;
+            }
+
+            bool got = false;
+            try { got = await first; } catch { got = false; }
+            if (got) return true;
+
+            if (attachedToInFlight && (_canCapture == null || _canCapture()))
+            {
+                int remaining = budget - (int)sw.ElapsedMilliseconds;
+                if (remaining >= 50)
+                {
+                    Task<bool> second = StartCaptureInternal();
+                    Task winner2 = await Task.WhenAny(second, Task.Delay(remaining));
+                    if (winner2 == second)
+                    {
+                        try { got = await second; } catch { got = false; }
+                    }
+                }
+            }
+            return got;
+        }
+
+        private Task<bool> StartCaptureInternal()
+        {
+            int seq = ++_captureSeq;
+            Task<bool> t = RunTrackedAsync(seq);
+            if (!t.IsCompleted) _activeCapture = t;
+            return t;
+        }
+
+        private async Task<bool> RunTrackedAsync(int seq)
+        {
+            try
+            {
+                if (_canCapture != null && !_canCapture()) return false;
+                return await _captureOnce();
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (_captureSeq == seq)
+                {
+                    _activeCapture = null;
+                }
+            }
+        }
     }
 
     /// <summary>
