@@ -44,14 +44,33 @@ PATCH_BUNDLE3_DLL: Path = PATCH_BUNDLE3_DIR / "PatchBundle3.dll"
 
 PATCHES_1_0_0C_DIR: Path = TOOLBOX_ROOT / "patches" / "1.0.0c"
 PATCH_1_0_0C_META_PATH: Path = PATCHES_1_0_0C_DIR / "patch_meta.json"
+PATCHES_1_0_0C_ORIGINAL_DIR: Path = TOOLBOX_ROOT / "patches" / "1.0.0c_original"
+PATCH_1_0_0C_ORIGINAL_META_PATH: Path = PATCHES_1_0_0C_ORIGINAL_DIR / "patch_meta.json"
 ASSETS_FONTS_DIR: Path = TOOLBOX_ROOT / "assets" / "fonts"
 ASSETS_RULES_DIR: Path = TOOLBOX_ROOT / "assets" / "rules"
 ASSETS_FILTER_DIR: Path = TOOLBOX_ROOT / "assets" / "filter"
+ASSETS_I18N_DIR: Path = TOOLBOX_ROOT / "assets" / "i18n"
 BACKUPS_DIR: Path = TOOLBOX_ROOT / "backups"
 CACHE_DIR: Path = TOOLBOX_ROOT / "cache"
 REPORTS_DIR: Path = TOOLBOX_ROOT / "reports"
 CONFIG_PATH: Path = TOOLBOX_ROOT / "config.json"
 VERSION_PATH: Path = TOOLBOX_ROOT / "version.json"
+
+VALID_FONT_VARIANTS: tuple[str, ...] = ("sarasa", "original")
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "font_variant": "sarasa",
+    "price_patch_currency": True,
+    "price_patch_uniques": True,
+    "price_patch_tablets": True,
+    "price_patch_island_rumours": True,
+    "unique_min_listing_count": 3,
+    "unique_low_confidence_mode": "tilde",
+    "filter_auto_sync": True,
+    "proxy_mode": "system",
+    "custom_proxy": "",
+    "clipboard_sample_capture": False,
+}
 
 DEFAULT_GITHUB_REPO = "Innateyi/POE2-ToolBox"
 STEAM_POE2_APPID = "2694490"
@@ -161,21 +180,37 @@ def atomic_write_json(path: Path, payload: Any) -> None:
 
 
 def load_config(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
+    merged = dict(DEFAULT_CONFIG)
     if not config_path.is_file():
-        return {}
+        return merged
     try:
         data = json.loads(config_path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        if isinstance(data, dict):
+            merged.update(data)
     except Exception:
-        return {}
+        pass
+    return merged
 
 
 def save_config(data: dict[str, Any], config_path: Path = CONFIG_PATH) -> None:
-    atomic_write_json(config_path, data)
+    merged = dict(DEFAULT_CONFIG)
+    if isinstance(data, dict):
+        merged.update(data)
+    atomic_write_json(config_path, merged)
 
 
-def load_patch_1_0_0c_meta() -> dict[str, Any]:
-    return json.loads(PATCH_1_0_0C_META_PATH.read_text(encoding="utf-8"))
+def get_patch_1_0_0c_dir(font_variant: str = "sarasa") -> Path:
+    fv = (font_variant or "sarasa").strip().lower()
+    if fv == "sarasa":
+        return PATCHES_1_0_0C_DIR
+    if fv == "original":
+        return PATCHES_1_0_0C_ORIGINAL_DIR
+    raise ValueError(f"不支持的字体版本：{font_variant!r}（仅支持 sarasa / original）")
+
+
+def load_patch_1_0_0c_meta(font_variant: str = "sarasa") -> dict[str, Any]:
+    meta_path = get_patch_1_0_0c_dir(font_variant) / "patch_meta.json"
+    return json.loads(meta_path.read_text(encoding="utf-8"))
 
 
 # =============================================================================

@@ -36,9 +36,11 @@ if hasattr(sys.stderr, "reconfigure"):
 from core import (  # noqa: E402
     audit,
     backup,
+    bundles,
     config,
     csd,
     datc64,
+    dict_exporter,
     filter_engine,
     fonts,
     price_engine,
@@ -46,12 +48,16 @@ from core import (  # noqa: E402
     updater,
 )
 from core.filter_vendor import build_filters, validate_filters  # noqa: E402
+from core.price_vendor import build_poe2scout_price_patch as price_builder  # noqa: E402
+from core.price_vendor import poe2_price_labels as price_labels  # noqa: E402
 
 
 # =============================================================================
 # 1. Safety Whitelist, UNC/ADS/ZIP Normalization & Epic Detection
 # =============================================================================
 def test_1_safety_hardening(tmp: Path) -> str:
+    assert "metadata/items/" in safety._FORBIDDEN_PREFIXES, "_FORBIDDEN_PREFIXES 缺少 metadata/items/"
+    assert "shaders/" in safety._FORBIDDEN_PREFIXES, "_FORBIDDEN_PREFIXES 缺少 shaders/"
     bad_paths = [
         "//server/share/data/balance/traditional chinese/words.datc64",
         r"\\server\share\data\balance\traditional chinese\words.datc64",
@@ -62,6 +68,9 @@ def test_1_safety_hardening(tmp: Path) -> str:
         "data/balance/traditional chinese/../words.datc64",
         "data/balance/traditional chinese/words.datcl64",
         "metadata/terrain/ground.tdt",
+        "metadata/items/toweraugment/breachaugment.it",
+        "metadata/items/currency/currencyaddmodtorare.it",
+        "shaders/postprocess.hlsl",
         "art/2dart/fonts/unauthorized.ttf",
     ]
     for bp in bad_paths:
@@ -565,7 +574,7 @@ def test_8_updater_mock_http_and_mirror_policy(tmp: Path) -> str:
 
 
 # =============================================================================
-# 9. Filter Synthetic Price-Tier Transitions, Outlier Guard, WCAG & 146/146 Audio
+# 9. Filter Synthetic Price-Tier Transitions, Outlier Guard, WCAG & 151/151 Audio
 # =============================================================================
 def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     # Create deterministic synthetic price cache covering every single bucket + outlier!
@@ -607,10 +616,13 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
         ("Metadata/Items/Currency/AbyssalBenchTicketJewel", "普通骨骸", "2C"),
         ("Metadata/Items/Currency/AbyssalBenchTicket", "低价骨骸", "1E"),
         ("Metadata/Items/Currency/DistilledEmotion10", "孤独情感", "5D"),
+        ("Metadata/Items/Currency/DistilledEmotion6", "厌恶情感", "8C"),
         ("Metadata/Items/Currency/DistilledEmotion7", "绝望情感", "3C"),
         ("Metadata/Items/Currency/DistilledEmotion2", "内疚情感", "1E"),
+        ("Metadata/Items/Currency/CurrencyJewelQualityLife", "精炼血肉催化剂", "8C"),
         ("Metadata/Items/Currency/CurrencyJewelleryQualityAttack", "掠夺催化剂", "3C"),
         ("Metadata/Items/Currency/CurrencyJewelleryQualityLife", "生命催化剂", "2E"),
+        ("Metadata/Items/Currency/CurrencyArcaneFluxFire", "烈焰溶剂", "2C"),
         ("Metadata/Items/Gem/SupportGemUhtredsOmen", "乌特雷德的预兆", "5D"),
         ("Metadata/Items/Gem/SupportGemAtzirisAllure", "阿兹里的诱惑", "1.5D"),
         ("Metadata/Items/Gem/SupportGemAtzirisImpatience", "阿兹里的焦躁", "7C"),
@@ -666,7 +678,18 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     val = validate_filters.validate_all_filters(filter_dir=out_dir, quiet=True)
     assert val["ok"] is True, f"合成物价校验失败: {val['errors'][:5]}"
     assert not val["warnings"], f"合成物价校验出现警告: {val['warnings']}"
-    assert val["used_sfx_count"] == 146 and val["total_sfx_count"] == 146
+    assert val["used_sfx_count"] == 151 and val["total_sfx_count"] == 151, (val["used_sfx_count"], val["total_sfx_count"])
+
+    # Verify 0 A-da voices and 完美崇高石.mp3 SHA matches Mambo singing source (if present on machine)
+    sm = json.loads((config.ASSETS_FILTER_DIR / "sound_manifest.json").read_text(encoding="utf-8"))
+    assert len(sm["entries"]) == 151
+    assert all("A大" not in str(v.get("source_pack", "")) for v in sm["entries"].values())
+    assert sm["entries"]["完美崇高石.mp3"]["source_pack"] == "曼波唱歌"
+    ref_pex = Path(r"D:\code\POE2\补丁及过滤器参考\1219\Poe2 - 剑心过滤 - 1.0赛季 - 2026.12.19\剑心.曼波唱歌\完美崇高石.mp3")
+    if ref_pex.is_file():
+        disk_pex_sha = hashlib.sha256((config.ASSETS_FILTER_DIR / "AA音效" / "完美崇高石.mp3").read_bytes()).hexdigest()
+        ref_pex_sha = hashlib.sha256(ref_pex.read_bytes()).hexdigest()
+        assert disk_pex_sha == ref_pex_sha, "完美崇高石.mp3 SHA 与曼波唱歌源文件不一致"
 
     # Verify deterministic tier transitions on Tier 3, 4, 5!
     _, _, b3 = validate_filters.parse_filter(out_dir / "AA_3_异界进阶.filter")
@@ -702,7 +725,7 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     assert validate_filters.simulate_drop(b5, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Hide"
     assert validate_filters.simulate_drop(b5, {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Normal", "AlwaysShow": True})[0] == "Show"
 
-    return f"合成物价全阶梯跃迁、v3.0实色填充与字号阶梯、NeverSink 1.0.1a策略、分档对比度、146/146音频全通过 ({val['sim_passed']}/{val['sim_total']})"
+    return f"合成物价全阶梯跃迁、v3.2实色填充与字号阶梯、剑心1219+NeverSink策略、分档对比度、151/151四源音频全通过 ({val['sim_passed']}/{val['sim_total']})"
 
 
 # =============================================================================
@@ -752,13 +775,44 @@ def test_10_filter_engine_edge_cases(tmp: Path) -> str:
 
 
 # =============================================================================
-# 11. CLI JSON Error Envelopes & Explicit Invalid --game-dir Rejection
+# 11. CLI NDJSON Protocol & Sandbox Subcommands Verification
 # =============================================================================
+def _parse_ndjson(stdout: str) -> list[dict[str, Any]]:
+    lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
+    assert lines, "NDJSON stdout 为空"
+    events = [json.loads(ln) for ln in lines]
+    valid_types = {"progress", "log", "result", "error"}
+    for ev in events:
+        assert isinstance(ev, dict) and ev.get("type") in valid_types, f"非法 NDJSON 事件: {ev}"
+        if ev["type"] == "progress":
+            assert isinstance(ev.get("pct"), int) and 0 <= ev["pct"] <= 100
+        elif ev["type"] == "error":
+            assert ev.get("code") and ev.get("msg")
+    return events
+
+
 def test_11_cli_json_error_envelopes(tmp: Path) -> str:
     nonexistent = tmp / "does_not_exist_game_dir"
-    for flag in ("--self-check", "--audit"):
+    sb_cache = tmp / "cli_cache"
+    sb_filter = tmp / "cli_filters"
+    sb_cfg = tmp / "cli_config.json"
+
+    for flag in ("--self-check", "--audit", "--status"):
         proc = subprocess.run(
-            [str(config.PYTHON_EXE), str(TOOLBOX_ROOT / "core" / "cli.py"), flag, "--game-dir", str(nonexistent), "--json"],
+            [
+                str(config.PYTHON_EXE),
+                str(TOOLBOX_ROOT / "core" / "cli.py"),
+                flag,
+                "--game-dir",
+                str(nonexistent),
+                "--cache-root",
+                str(sb_cache),
+                "--filter-dir",
+                str(sb_filter),
+                "--config-path",
+                str(sb_cfg),
+                "--json",
+            ],
             cwd=str(TOOLBOX_ROOT),
             capture_output=True,
             text=True,
@@ -767,19 +821,302 @@ def test_11_cli_json_error_envelopes(tmp: Path) -> str:
             timeout=30,
         )
         assert proc.returncode != 0, f"{flag} 对无效 --game-dir 应返回非 0"
-        data = json.loads(proc.stdout)
-        assert data.get("ok") is False, f"{flag} JSON 应返回 ok=False: {data}"
-    return "--self-check 与 --audit 对无效 --game-dir 均返回非 0 退出码 + 标准 JSON 错误封包"
+        evs = _parse_ndjson(proc.stdout)
+        last = evs[-1]
+        assert last["type"] == "error" and last.get("code"), f"{flag} 末行应为 NDJSON error 事件: {last}"
+
+    # Verify --backup-list, --get-config, --set-config, --sync-filters, --restore-sfx, --uninstall-filters NDJSON!
+    for args_tail, exp_task in (
+        (["--backup-list"], "backup_list"),
+        (["--get-config"], "get_config"),
+        (["--set-config", '{"font_variant":"original","price_patch_tablets":true}'], "set_config"),
+        (["--sync-filters", "--snapshot-only"], "sync_filters"),
+        (["--restore-sfx", "神圣石"], "restore_sfx"),
+        (["--uninstall-filters"], "uninstall_filters"),
+    ):
+        proc = subprocess.run(
+            [
+                str(config.PYTHON_EXE),
+                str(TOOLBOX_ROOT / "core" / "cli.py"),
+                *args_tail,
+                "--cache-root",
+                str(sb_cache),
+                "--filter-dir",
+                str(sb_filter),
+                "--config-path",
+                str(sb_cfg),
+                "--json",
+            ],
+            cwd=str(TOOLBOX_ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+        assert proc.returncode == 0, f"CLI {args_tail} 失败: rc={proc.returncode}\n{proc.stdout}\n{proc.stderr}"
+        evs = _parse_ndjson(proc.stdout)
+        last = evs[-1]
+        assert last["type"] == "result" and last["ok"] is True and last["task"] == exp_task, last
+
+    saved_cfg = config.load_config(sb_cfg)
+    assert saved_cfg["font_variant"] == "original" and saved_cfg["price_patch_tablets"] is True
+    return "全部 CLI NDJSON 子命令(--self-check/--audit/--status/--backup-list/--get|set-config/--sync-filters/--restore-sfx/--uninstall-filters)流式帧与错误封包全通过"
+
+
+# =============================================================================
+# 12. 1219 Safe Patch Fusion Invariants (Dual-Font Sarasa & Original)
+# =============================================================================
+def test_12_1219_patch_fusion_invariants(tmp: Path) -> str:
+    sarasa_dir = config.get_patch_1_0_0c_dir("sarasa")
+    orig_dir = config.get_patch_1_0_0c_dir("original")
+    assert (sarasa_dir / "_.index.bin").is_file() and (orig_dir / "_.index.bin").is_file()
+
+    shade_csds = [
+        "data/statdescriptions/stat_descriptions.csd",
+        "data/statdescriptions/gem_stat_descriptions.csd",
+        "data/statdescriptions/skill_stat_descriptions.csd",
+        "data/statdescriptions/specific_skill_stat_descriptions/create_shadow_illusion.csd",
+        "data/statdescriptions/specific_skill_stat_descriptions/create_void_illusion.csd",
+        "data/statdescriptions/specific_skill_stat_descriptions/nightmare.csd",
+        "data/statdescriptions/specific_skill_stat_descriptions/triggered_volatile_shades_explosion.csd",
+    ]
+    core_paths = shade_csds + [
+        "data/balance/languages.dat",
+        "data/balance/traditional chinese/sanctumroomtypes.datc64",
+        "data/balance/traditional chinese/mappins.datc64",
+        "data/balance/traditional chinese/baseitemtypes.datc64",
+        "data/balance/traditional chinese/words.datc64",
+        "data/balance/traditional chinese/characterpaneltabs.datc64",
+        "data/balance/traditional chinese/gemeffects.datc64",
+        "data/balance/traditional chinese/passiveskills.datc64",
+        "data/balance/traditional chinese/worldareas.datc64",
+        "data/balance/traditional chinese/npcs.datc64",
+        "metadata/ui/uisettings.traditional chinese.xml",
+    ]
+    ext_s = bundles.extract_files_batch(sarasa_dir / "_.index.bin", core_paths)
+    # 1. Locked invariants
+    assert len(ext_s["data/balance/languages.dat"]) == 806, "languages.dat 必须为 806B (13语言)"
+    assert len(ext_s["data/balance/traditional chinese/sanctumroomtypes.datc64"]) == 8098
+    assert not datc64.inspect_sanctum_room_types(ext_s["data/balance/traditional chinese/sanctumroomtypes.datc64"])["needs_fix"]
+    mp_txt = ext_s["data/balance/traditional chinese/mappins.datc64"].decode("utf-16-le", errors="ignore")
+    for tok in ("巨白鲨", "全局护甲", "驱灵仪式", "约马克"):
+        assert tok in mp_txt, f"mappins 缺失 {tok}"
+    # 2. Zero A-da price layer in clean fused baseline
+    bi_st = price_engine.inspect_baseitems_price_state(ext_s["data/balance/traditional chinese/baseitemtypes.datc64"])
+    w_st = price_engine.inspect_words_price_state(ext_s["data/balance/traditional chinese/words.datc64"])
+    assert bi_st["patched_count"] == 0, f"融合底板 baseitemtypes 残留物价标签: {bi_st}"
+    assert w_st["patched_count"] == 0, f"融合底板 words 残留物价标签: {w_st}"
+    # 3. 1219 1.0.0.5.3 terms & fixes
+    for sc in shade_csds:
+        t = csd.decode_csd(ext_s[sc])
+        assert "[Shade|幽影]" in t and "[shade|幽影]" not in t, f"{sc} 未修复 [Shade|幽影]"
+    assert "[ElementalDamage|元素]" in csd.decode_csd(ext_s["data/statdescriptions/stat_descriptions.csd"])
+    cp_raw = ext_s["data/balance/traditional chinese/characterpaneltabs.datc64"]
+    _, _, cp_sep = datc64.parse_datc64(cp_raw)
+    assert "[BuffMagnitude|强度]" in cp_raw[cp_sep:].decode("utf-16-le", errors="ignore")
+    ge_raw = ext_s["data/balance/traditional chinese/gemeffects.datc64"]
+    _, _, ge_sep = datc64.parse_datc64(ge_raw)
+    ge_txt = ge_raw[ge_sep:].decode("utf-16-le", errors="ignore")
+    assert "[Reservation|保留]" in ge_txt and "无法辅助产生[Minion|召唤生物]的技能" in ge_txt
+    bi_raw = ext_s["data/balance/traditional chinese/baseitemtypes.datc64"]
+    _, _, bi_sep = datc64.parse_datc64(bi_raw)
+    bi_txt = bi_raw[bi_sep:].decode("utf-16-le", errors="ignore")
+    for tok in ("血兽树脂", "血兽丝线", "血兽油脂"):
+        assert tok in bi_txt, f"baseitemtypes 缺失 1.0.0.5.3 术语 {tok}"
+    ps_ed = datc64.DatC64Editor(ext_s["data/balance/traditional chinese/passiveskills.datc64"], "passiveskills.datc64")
+    ps_names = {ps_ed.get_str(r, 50) for r in range(ps_ed.rc)}
+    assert "瓦尔冥约" in ps_names and "瓦尔瓦尔冥约" not in ps_names, "passiveskills 瓦尔冥约异常"
+    for tok in ("守刃者", "剑刃王座", "刀剑宗师", "持久运动"):
+        assert tok in ps_names, f"passiveskills 缺失 {tok}"
+    assert any(n and "瓦拉库" in n for n in ps_names), "passiveskills 缺失 瓦拉库"
+    wa_raw = ext_s["data/balance/traditional chinese/worldareas.datc64"]
+    _, _, wa_sep = datc64.parse_datc64(wa_raw)
+    wa_txt = wa_raw[wa_sep:].decode("utf-16-le", errors="ignore")
+    for tok in ("终末堡垒", "隐世洞窟", "渗流之地", "纪念庭园", "陵墓", "中转码头"):
+        assert tok in wa_txt, f"worldareas 缺失 {tok}"
+    npc_raw = ext_s["data/balance/traditional chinese/npcs.datc64"]
+    _, _, npc_sep = datc64.parse_datc64(npc_raw)
+    assert "欧格，绞肉机" in npc_raw[npc_sep:].decode("utf-16-le", errors="ignore")
+    assert fonts.inspect_uisettings_font_state(ext_s["metadata/ui/uisettings.traditional chinese.xml"])["is_sarasa_active"]
+
+    # 4. Original font edition verification
+    ext_o = bundles.extract_files_batch(
+        orig_dir / "_.index.bin",
+        ["data/balance/languages.dat", "metadata/ui/uisettings.traditional chinese.xml"],
+    )
+    assert len(ext_o["data/balance/languages.dat"]) == 806
+    assert not fonts.inspect_uisettings_font_state(ext_o["metadata/ui/uisettings.traditional chinese.xml"])["is_sarasa_active"]
+    return "1219 双字体安全融合底板([Shade|幽影]/瓦拉库/血兽/驱灵仪式/[Reservation|保留]/0物价残留/806B/4元组/原版字体)校验全通过"
+
+
+# =============================================================================
+# 13. Tablet Outbound Host Whitelist & Zero metadata/items/ Generation
+# =============================================================================
+def test_13_tablet_host_whitelist_and_no_metadata_items(tmp: Path) -> str:
+    # 13A. Source code audit: zero occurrences of bare third-party IP anywhere under core/
+    for py_file in (TOOLBOX_ROOT / "core").rglob("*.py"):
+        txt = py_file.read_text(encoding="utf-8", errors="ignore")
+        assert "125.122.32.215" not in txt, f"违禁第三方裸 IP 残留于 {py_file}"
+        assert "--tablet-api-base" not in txt, f"已废弃 --tablet-api-base 残留于 {py_file}"
+
+    # 13B. Host whitelist guard tests
+    for good_url in (
+        "https://poe.ninja/poe2/api/economy/stash/current/item/overview?league=Conquerors&type=PrecursorTablets",
+        "https://api.poe2scout.com/api/leagues",
+        "https://poe2scout.com/api/leagues",
+    ):
+        price_builder._assert_allowed_tablet_url(good_url)
+    for bad_url in (
+        "http://125.122.32.215:2083/api/tablets",
+        "https://evil-poe.ninja.attacker.com/api",
+        "http://127.0.0.1:2083/tablets",
+    ):
+        try:
+            price_builder._assert_allowed_tablet_url(bad_url)
+            raise AssertionError(f"非白名单碑牌 URL 未被拦截: {bad_url}")
+        except ValueError:
+            pass
+
+    # 13C. Default config enables all 3 price layers
+    cfg = config.load_config(tmp / "fresh_cfg.json")
+    assert cfg["price_patch_currency"] is True
+    assert cfg["price_patch_uniques"] is True
+    assert cfg["price_patch_tablets"] is True
+    assert cfg["price_patch_island_rumours"] is True
+
+    # 13D. CLI parser forces tablet affix pricing disabled (zero metadata/items/ writes)
+    parsed = price_builder.parse_args([])
+    assert parsed.no_tablet_affixes is True
+    assert parsed.unique_price_label_mode == "bracket"
+    # Verify disabled stub raises RuntimeError refusing metadata/items/ affix pricing
+    try:
+        price_builder.fetch_tablet_affix_prices()
+        raise AssertionError("fetch_tablet_affix_prices 应抛出 RuntimeError")
+    except RuntimeError:
+        pass
+    return "碑牌出站主机白名单拦截裸 IP + core/ 零残留 125.122.32.215 + 三项物价默认开启 + 词缀贴价永久禁用"
+
+
+# =============================================================================
+# 14. Unified Bracket Price Labels, Low-Confidence Tilde & Strip Compatibility
+# =============================================================================
+def test_14_price_labels_bracket_tilde_and_strip(tmp: Path) -> str:
+    import inspect
+    sig = inspect.signature(price_labels.format_unique_price_name)
+    assert sig.parameters["label_mode"].default == "bracket"
+    assert price_builder.DEFAULT_UNIQUE_PRICE_LABEL_MODE == "bracket"
+
+    # Standard bracket + tilde low-confidence rendering
+    s1 = price_labels.format_unique_price_name("猎首", "85D", styled_price="<fire>{<gradient:rare>{85D}}")
+    assert s1 == "猎首 [<fire>{<gradient:rare>{85D}}]", s1
+    s2 = price_labels.format_unique_price_name("猎首", "~2D", styled_price="<rare>{~2D}")
+    assert s2 == "猎首 [<rare>{~2D}]", s2
+    s3 = price_labels.format_unique_price_name("某暗金", "~15E")
+    assert s3 == "某暗金 [~15E]", s3
+
+    # Strip all legacy + current formats without hurting [L1]~[L4]
+    cases = [
+        ("猎首 [<fire>{<gradient:rare>{85D}}]", "猎首"),
+        ("猎首 [<rare>{~2D}]", "猎首"),
+        ("猎首 [~2D]", "猎首"),
+        ("[1D|猎首]", "猎首"),
+        ("[<rare>{1D}|猎首]", "猎首"),
+        ("猎首 <<[1D]>>", "猎首"),
+        ("神圣石=1D", "神圣石"),
+        ("神圣石=<rare>{1D}", "神圣石"),
+        ("[L3] 高阶心灵精华 [<cold>{3C}]", "[L3] 高阶心灵精华"),
+        ("高阶心灵精华[L3]=<cold>{3C}", "高阶心灵精华[L3]"),
+    ]
+    for raw, exp in cases:
+        got = price_labels.strip_existing_price(raw)
+        assert got == exp, f"strip_existing_price({raw!r}) => {got!r}, expected {exp!r}"
+    return "bracket 默认渲染 + [~价格] 低置信度护栏 + 5种历史价格格式无损剥离且保护 [L1]~[L4] 全通过"
+
+
+# =============================================================================
+# 15. Retired Official SFX Auto-Upgrade vs Genuine User Custom Preservation
+# =============================================================================
+def test_15_retired_sfx_upgrade_and_custom_protection(tmp: Path) -> str:
+    manifest = json.loads((config.ASSETS_FILTER_DIR / "sound_manifest.json").read_text(encoding="utf-8"))
+    retired = list(manifest.get("retired_official_sha256s") or [])
+    assert len(retired) >= 100, f"retired_official_sha256s 数量偏少: {len(retired)}"
+
+    sb_docs = tmp / "docs"
+    sb_cache = tmp / "cache"
+    sb_cfg = tmp / "cfg.json"
+    # Initial install
+    r1 = filter_engine.install_filters_and_audio(
+        filter_dir=sb_docs, cache_root=sb_cache, config_path=sb_cfg, snapshot_only=True, quiet=True
+    )
+    assert r1["sfx_total"] == 151 and r1["sfx_copied"] == 151
+
+    # Simulate:
+    # (a) 完美崇高石.mp3 is replaced with a retired official hash -> wait: write an actual retired blob via manifest or verify SHA matching
+    # Create a mini test assets_dir with one synthetic retired hash matching an old official file's bytes!
+    test_assets = tmp / "assets_filter"
+    shutil.copytree(config.ASSETS_FILTER_DIR, test_assets)
+    fake_old_official_bytes = b"ID3_OLD_RETIRED_OFFICIAL_ADA_VOICE_BYTES"
+    fake_old_sha = hashlib.sha256(fake_old_official_bytes).hexdigest()
+    m_path = test_assets / "sound_manifest.json"
+    m_obj = json.loads(m_path.read_text(encoding="utf-8"))
+    m_obj["retired_official_sha256s"] = sorted(set(m_obj["retired_official_sha256s"]) | {fake_old_sha})
+    m_path.write_text(json.dumps(m_obj, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Seed retired official bytes into 超级传奇.mp3 and genuine user custom bytes into 神圣石.mp3
+    (sb_docs / "AA音效" / "超级传奇.mp3").write_bytes(fake_old_official_bytes)
+    user_custom_bytes = b"ID3_MY_GENUINE_USER_CUSTOM_DIVINE_MP3"
+    (sb_docs / "AA音效" / "神圣石.mp3").write_bytes(user_custom_bytes)
+
+    r2 = filter_engine.install_filters_and_audio(
+        filter_dir=sb_docs, assets_dir=test_assets, cache_root=sb_cache, config_path=sb_cfg, snapshot_only=True, quiet=True
+    )
+    assert "超级传奇.mp3" in r2["sfx_retired_upgraded"], f"旧官方音频未被自动升级: {r2['sfx_retired_upgraded']}"
+    assert (sb_docs / "AA音效" / "超级传奇.mp3").read_bytes() == (test_assets / "AA音效" / "超级传奇.mp3").read_bytes()
+    assert r2["sfx_user_preserved"] == ["神圣石.mp3"], f"真实自改音频未被保护: {r2['sfx_user_preserved']}"
+    assert (sb_docs / "AA音效" / "神圣石.mp3").read_bytes() == user_custom_bytes
+
+    # list_custom_sfx & restore_single_sfx
+    customs = filter_engine.list_custom_sfx(filter_dir=sb_docs, assets_dir=test_assets, cache_root=sb_cache, config_path=sb_cfg)
+    assert [c["filename"] for c in customs] == ["神圣石.mp3"]
+    restored = filter_engine.restore_single_sfx("神圣石", filter_dir=sb_docs, assets_dir=test_assets, cache_root=sb_cache, config_path=sb_cfg)
+    assert restored["status"] == "restored" and restored["changed"] is True
+    assert (sb_docs / "AA音效" / "神圣石.mp3").read_bytes() == (test_assets / "AA音效" / "神圣石.mp3").read_bytes()
+    return f"retired_official_sha256s({len(retired)}条) 自动替换旧官方语音 + 真实自改 MP3 完整保留 + --restore-sfx 单项恢复全通过"
+
+
+# =============================================================================
+# 16. Trilingual Dictionary JSON Schema & >=95% Trade2 Stat Alignment Gate
+# =============================================================================
+def test_16_trilingual_dict_schema_and_stat_gate(tmp: Path) -> str:
+    dict_path = config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json"
+    schema_path = config.ASSETS_I18N_DIR / "poe2_trilingual_dict.schema.json"
+    match_path = config.REPORTS_DIR / "dict_stat_match.json"
+    assert dict_path.is_file(), f"缺少三语词典: {dict_path}"
+    assert schema_path.is_file(), f"缺少词典 Schema: {schema_path}"
+    assert match_path.is_file(), f"缺少词缀匹配报告: {match_path}"
+
+    doc = json.loads(dict_path.read_text(encoding="utf-8"))
+    errs = dict_exporter.validate_trilingual_dict_schema(doc)
+    assert not errs, f"三语词典 Schema 校验失败: {errs[:5]}"
+
+    rep = json.loads(match_path.read_text(encoding="utf-8"))
+    rate_pct = float(rep.get("match_rate_pct", 0.0))
+    assert rate_pct >= 95.0 and rep.get("meets_95pct_gate") is True, f"trade2 stats 匹配率低于 95%: {rate_pct:.2f}%"
+    assert len(doc["base_items"]) >= 5000 and len(doc["stats"]) >= 10000
+    assert any(it["en"] == "Divine Orb" and it["zh_cn"] == "神圣石" and it["zh_tw"] == "神聖石" for it in doc["base_items"])
+    assert any(p["zh_cn"] == "瓦尔冥约" for p in doc["passives"])
+    return f"三语词典 Schema 0 错误，trade2 stats 对齐率 {rate_pct:.2f}% ({rep['matched_trade_stats']}/{rep['total_trade_stats']} >= 95%)，简/繁/英映射完备"
 
 
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 国际服全能补丁工具箱 —— 零夹具单元测试套件 (11 项)")
+    print("POE2 全能助手 —— 单元测试套件 (16 项)")
     print("=" * 78)
 
     tests = [
-        ("1. 白名单 UNC/ADS/ZIP 规范化与 Epic 探测", test_1_safety_hardening),
+        ("1. 白名单 UNC/ADS/ZIP 规范化、metadata/items & shaders 纵深防御与 Epic 探测", test_1_safety_hardening),
         ("2. Audit ReDoS 免疫与漏译启发式", test_2_audit_redos_and_heuristics),
         ("3. Fonts <Props> 官版槽位与前缀碰撞防护", test_3_fonts_xml_rewriting),
         ("4. DatC64 0xBB*8 干扰免疫与空数组游标识别", test_4_datc64_parser_and_cursor_guard),
@@ -787,9 +1124,14 @@ def main() -> int:
         ("6. 物价异常高价护栏与分数汇率归一化", test_6_price_guardrail_and_rates),
         ("7. 备份跨版本恢复硬拦截与路径穿越防护", test_7_backup_cross_version_guard),
         ("8. 自更新本地 Mock HTTP(Q9 镜像确认/自动回滚/状态重置)", test_8_updater_mock_http_and_mirror_policy),
-        ("9. 过滤器合成物价全阶梯/WCAG/146音频覆盖", test_9_filter_synthetic_prices_and_wcag),
+        ("9. 过滤器合成物价全阶梯/WCAG/151项四源音频覆盖", test_9_filter_synthetic_prices_and_wcag),
         ("10. 过滤引擎损坏 JSON 拒绝与暂存防污染", test_10_filter_engine_edge_cases),
-        ("11. CLI 无效 --game-dir 标准 JSON 错误封包", test_11_cli_json_error_envelopes),
+        ("11. CLI NDJSON 协议帧与沙箱全子命令验证", test_11_cli_json_error_envelopes),
+        ("12. 1219 双字体融合底板不变量与 0 物价残留校验", test_12_1219_patch_fusion_invariants),
+        ("13. 碑牌出站主机白名单与零 metadata/items/ 护栏", test_13_tablet_host_whitelist_and_no_metadata_items),
+        ("14. 统一 bracket 渲染、[~价格] 护栏与全格式剥离", test_14_price_labels_bracket_tilde_and_strip),
+        ("15. retired_official_sha256s 旧官方替换与自改音频保护", test_15_retired_sfx_upgrade_and_custom_protection),
+        ("16. 三语词典 JSON Schema 与 >=95% stats 对齐门禁", test_16_trilingual_dict_schema_and_stat_gate),
     ]
 
     passed = 0

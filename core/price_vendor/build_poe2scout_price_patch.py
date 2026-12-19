@@ -126,11 +126,13 @@ DEFAULT_UNIQUE_GOLD_PRICES = (
     / "data_balance_uniquegoldprices.datc64"
 )
 DEFAULT_PATCH_SCRIPT = Path(__file__).with_name("poe2_name_price_patch.py")
-DEFAULT_TABLET_API_BASE = "http://125.122.32.215:2083"
 DEFAULT_POE_NINJA_PRECURSOR_TABLETS_API = "https://poe.ninja/poe2/api/economy/stash/current/item/overview"
-DEFAULT_TABLET_TEMPLATE_IT = "metadata/items/toweraugments/toweraugment.it"
-DEFAULT_TABLET_TEMPLATE_CSD = "data/statdescriptions/tablet_stat_descriptions.csd"
-TABLET_RESOURCE_ROOT = "Metadata/Items/TowerAugments/Poe2Price"
+ALLOWED_TABLET_API_HOSTS = frozenset({
+    "poe.ninja",
+    "www.poe.ninja",
+    "poe2scout.com",
+    "api.poe2scout.com",
+})
 TABLET_SLUGS = (
     "Breach_Tablet",
     "Expedition_Tablet",
@@ -152,13 +154,19 @@ TABLET_BASE_ALIASES = {
     "Temple": "Incursion",
 }
 UNIQUE_MARKUP_PRICE_RE = rf"\[[^\]\r\n|]*{PRICE_TEXT_RE}[^\]\r\n|]*\|[^\]\r\n]+\]"
-DEFAULT_UNIQUE_PRICE_LABEL_MODE = "markup"
+DEFAULT_UNIQUE_PRICE_LABEL_MODE = "bracket"
 UNIQUE_PRICE_LABEL_MODES = (
-    DEFAULT_UNIQUE_PRICE_LABEL_MODE,
+    "bracket",
+    "markup",
     "overlay",
     "newline",
+    "suffix",
+    "compat",
     "off",
 )
+DEFAULT_UNIQUE_MIN_LISTING_COUNT = 3
+DEFAULT_UNIQUE_LOW_CONFIDENCE_MODE = "tilde"
+UNIQUE_LOW_CONFIDENCE_MODES = ("tilde", "skip")
 DISPLAY_NAME_FIELD_INDEX = 8
 DEFAULT_UNIQUE_CATEGORIES = (
     "accessory",
@@ -533,6 +541,8 @@ def patch_unique_word_prices(
     tablet_colors: PriceColorThresholds | None = None,
     preserve_unmatched: bool = False,
     source_data: bytes | None = None,
+    unique_min_listing_count: int = DEFAULT_UNIQUE_MIN_LISTING_COUNT,
+    unique_low_confidence_mode: str = DEFAULT_UNIQUE_LOW_CONFIDENCE_MODE,
 ) -> tuple[int, list[dict[str, str]], list[dict[str, str]]]:
     if tablet_prices is not None:
         tablet_keys = {normalize_name(name) for name in tablet_prices}
@@ -542,11 +552,14 @@ def patch_unique_word_prices(
             if not tablet:
                 continue
             key = 'unique:' + normalize_name(tablet['name_en'])
+            lc = int(tablet.get('listing_count', 0) or 0)
+            pe = to_decimal(tablet.get('price_exalted', 0))
             prices[key] = PriceObservation(
                 api_id=key, en_name=tablet['name_en'], category='UniqueTablets',
-                price_exalted=Decimal(0), value_traded=Decimal(0),
+                price_exalted=pe, value_traded=Decimal(lc),
                 source_pair=tablet['trade_url'], display_price=tablet['price'],
-                native_currency='divine', native_price=Decimal(tablet['amount']),
+                native_currency='divine', native_price=Decimal(str(tablet['amount'])),
+                source_metadata={'listing_count': lc, 'variant_count': 1},
             )
     data = tc_words_path.read_bytes() if source_data is None else source_data
     layout = detect_words_layout(data)
@@ -555,8 +568,16 @@ def patch_unique_word_prices(
     patched: list[dict[str, str]] = []
     missing: list[dict[str, str]] = []
 
+    # Count distinct observations sharing the same unique name to catch multi-variant uniques
+    name_obs_counts: dict[str, int] = {}
+    for obs in prices.values():
+        if obs.api_id.startswith("unique:") and (obs.display_price or has_name_price(obs)):
+            nk = normalize_name(obs.en_name)
+            vc = int((obs.source_metadata or {}).get("variant_count", 1) or 1)
+            name_obs_counts[nk] = max(name_obs_counts.get(nk, 0) + 1, vc)
+
     # Stable order keeps the append heap byte-identical across API reorderings.
-    observations = (prices[key] for key in sorted(prices)) if poe1 else prices.values()
+    observations = [prices[key] for key in sorted(prices)]
     for obs in observations:
         if not obs.api_id.startswith("unique:"):
             continue
@@ -592,11 +613,33 @@ def patch_unique_word_prices(
                 }
             )
             continue
+        # Confidence guardrail: low listing count or multi-variant same-name unique
+        meta = obs.source_metadata or {}
+        listing_count = int(meta.get("listing_count", int(obs.value_traded)) or 0)
+        variant_count = max(int(meta.get("variant_count", 1) or 1), name_obs_counts.get(normalized, 1))
+        has_listing_signal = ("listing_count" in meta) or (obs.value_traded > 0) or (obs.category.startswith("unique:") or obs.category == "UniqueTablets")
+        low_confidence = (variant_count > 1) or (
+            has_listing_signal and unique_min_listing_count > 0 and listing_count < unique_min_listing_count
+        )
+        display_price = obs.display_price
+        if low_confidence:
+            if unique_low_confidence_mode == "skip":
+                missing.append(
+                    {
+                        "api_id": obs.api_id,
+                        "en_name": obs.en_name,
+                        "reason": f"low confidence skipped (listings={listing_count}, variants={variant_count})",
+                    }
+                )
+                continue
+            if display_price and not display_price.startswith("~"):
+                display_price = "~" + display_price
+
         base_name = strip_existing_price(entry.display_name)
         colors = tablet_colors if obs.category == "UniqueTablets" and tablet_prices is not None else color_thresholds
-        styled_price = format_colored_price(obs.display_price, colors) if colors else ""
+        styled_price = format_colored_price(display_price, colors) if colors else ""
         new_name = format_unique_price_name(
-            base_name, obs.display_price, label_mode, styled_price=styled_price
+            base_name, display_price, label_mode, styled_price=styled_price
         )
         set_words_display_name(output, layout, entry, new_name)
         patched_rows.add(unique.row_index)
@@ -606,12 +649,12 @@ def patch_unique_word_prices(
                 "en_name": obs.en_name,
                 "old_name": entry.display_name,
                 "new_name": new_name,
-                "price": obs.display_price,
+                "price": display_price,
                 "api_id": obs.api_id,
                 "price_exalted": str(obs.price_exalted),
                 "source_pair": obs.source_pair,
                 "status": "patched",
-                "reason": "",
+                "reason": ("low_confidence_tilde" if low_confidence else ""),
             }
         )
 
@@ -1511,6 +1554,7 @@ def build_poe_ninja_currency_prices(
             if price_exalted <= 0:
                 continue
             api_id = f"unique:{normalize_name(details_id)}"
+            name_key = normalize_name(name)
             observation = PriceObservation(
                 api_id=api_id,
                 en_name=name,
@@ -1521,26 +1565,36 @@ def build_poe_ninja_currency_prices(
                     f"poe.ninja/{item_type}/{name}; primary_value={primary_value}"
                     f" {primary_unit or 'legacy-divine'}"
                 ),
+                source_metadata={"listing_count": int(listing_count), "variant_count": 1},
             )
-            if item_type == "UniqueArmours":
-                # A unique name may have several base-type rows.  Keep the
-                # most observed row, then the cheaper quote on ties, so the
-                # Words lookup receives one deterministic value per name.
-                name_key = normalize_name(name)
-                previous = unique_observations_by_name.get(name_key)
-                if previous is not None:
-                    previous_rank = (
-                        previous.value_traded,
-                        -previous.price_exalted,
+            # Deduplicate multi-variant uniques across ALL categories deterministically
+            # (keep highest listing count, cheapest on tie) while recording variant_count!
+            previous = unique_observations_by_name.get(name_key)
+            if previous is not None:
+                prev_vc = int((previous.source_metadata or {}).get("variant_count", 1) or 1)
+                new_vc = prev_vc + 1
+                previous_rank = (
+                    previous.value_traded,
+                    -previous.price_exalted,
+                )
+                current_rank = (
+                    observation.value_traded,
+                    -observation.price_exalted,
+                )
+                if current_rank <= previous_rank:
+                    updated_prev = replace(
+                        previous,
+                        source_metadata={**(previous.source_metadata or {}), "variant_count": new_vc},
                     )
-                    current_rank = (
-                        observation.value_traded,
-                        -observation.price_exalted,
-                    )
-                    if current_rank <= previous_rank:
-                        continue
-                    best.pop(previous.api_id, None)
-                unique_observations_by_name[name_key] = observation
+                    unique_observations_by_name[name_key] = updated_prev
+                    best[previous.api_id] = updated_prev
+                    continue
+                best.pop(previous.api_id, None)
+                observation = replace(
+                    observation,
+                    source_metadata={**(observation.source_metadata or {}), "variant_count": new_vc},
+                )
+            unique_observations_by_name[name_key] = observation
             best[api_id] = observation
 
     discovered_categories = [f"{kind}:{item_type}" for kind, item_type, _ in source_specs]
@@ -3214,23 +3268,315 @@ UNIQUE_TABLET_NAMES = frozenset({
 })
 
 
-def _tablet_pricing_disabled(*_args: Any, **_kwargs: Any) -> Any:
-    raise RuntimeError("本工具箱为兼容查价器保持碑牌标价关闭，碑牌定价子模块已精简移除。")
+def _assert_allowed_tablet_url(url: str) -> str:
+    """Enforce outbound host whitelist for tablet pricing: poe.ninja and poe2scout only."""
+    parsed = urllib.parse.urlsplit(str(url))
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    if scheme not in {"http", "https"} or not host:
+        raise ValueError(f"碑牌出站 URL 非法：{url}")
+    if not (
+        host in ALLOWED_TABLET_API_HOSTS
+        or host.endswith(".poe.ninja")
+        or host.endswith(".poe2scout.com")
+    ):
+        raise ValueError(f"碑牌出站主机不在白名单中（仅允许 poe.ninja / poe2scout.com）：{host}")
+    return url
 
 
-_tablet_text_key = _tablet_pricing_disabled
-_tablet_price_from_row = _tablet_pricing_disabled
-fetch_tablet_affix_prices = _tablet_pricing_disabled
-fetch_poe_ninja_precursor_tablets = _tablet_pricing_disabled
-_append_tablet_price_to_csd = _tablet_pricing_disabled
-_redirect_tablet_base_items = _tablet_pricing_disabled
-resolve_latest_tablet_league = _tablet_pricing_disabled
-fetch_tablet_display_rates = _tablet_pricing_disabled
-fetch_poe_ninja_unique_tablets = _tablet_pricing_disabled
-price_tablet_names = _tablet_pricing_disabled
-build_tablet_affix_resources_isolated = _tablet_pricing_disabled
-fetch_cn_whole_tablets = _tablet_pricing_disabled
-apply_whole_tablet_display = _tablet_pricing_disabled
+def _tablet_affixes_disabled(*_args: Any, **_kwargs: Any) -> Any:
+    raise RuntimeError("安全策略强制禁用碑牌词缀贴价（严禁写入 metadata/items/）。")
+
+
+fetch_tablet_affix_prices = _tablet_affixes_disabled
+build_tablet_affix_resources_isolated = _tablet_affixes_disabled
+_append_tablet_price_to_csd = _tablet_affixes_disabled
+_redirect_tablet_base_items = _tablet_affixes_disabled
+
+
+def _rates_from_poe_ninja_core(core: dict[str, Any] | None) -> dict[str, Decimal]:
+    """Build {exalted: 1, chaos: ..., divine: ...} in Exalted units from poe.ninja core.rates."""
+    if not isinstance(core, dict):
+        return {}
+    rates = core.get("rates") or {}
+    div_ex = to_decimal(rates.get("exalted"))
+    if div_ex <= 0:
+        return {}
+    out: dict[str, Decimal] = {"exalted": Decimal("1"), "divine": div_ex}
+    chaos_per_div = to_decimal(rates.get("chaos"))
+    if chaos_per_div > 0:
+        chaos_ex = div_ex / chaos_per_div
+        if chaos_ex > Decimal("1") and chaos_ex < div_ex:
+            out["chaos"] = chaos_ex
+    return out
+
+
+def resolve_latest_tablet_league(
+    client: Any,
+    api_base: str = DEFAULT_SCOUT_API,
+    *,
+    explicit_league: str = "",
+    report: dict[str, Any] | None = None,
+) -> str:
+    """Resolve the active POE2 softcore league via price_sources/league.py (poe2scout -> poe.ninja)."""
+    _assert_allowed_tablet_url(api_base)
+    if explicit_league and explicit_league.strip():
+        if report is not None:
+            report["directory_source"] = "explicit"
+        return explicit_league.strip()
+    selection = resolve_current_leagues(client, api_base)
+    if report is not None:
+        report["directory_source"] = selection.source
+        if selection.discovery_url:
+            report["discovery_url"] = selection.discovery_url
+    if not selection.poe_ninja:
+        raise ValueError("未能解析到当前 poe.ninja 赛季名")
+    return selection.poe_ninja
+
+
+def fetch_tablet_display_rates(
+    client: Any,
+    league: str,
+    *,
+    api_url: str = DEFAULT_POE_NINJA_API_URL,
+) -> tuple[dict[str, Decimal], dict[str, Any]]:
+    """Fetch live D/C/E exchange rates for tablets from poe.ninja Currency overview."""
+    url = _assert_allowed_tablet_url(poe_ninja_api_url(api_url, league, "Currency"))
+    payload = client.get_json(url)
+    rates = _rates_from_poe_ninja_core(payload.get("core") if isinstance(payload, dict) else None)
+    if not rates or rates.get("divine", Decimal("0")) <= 0:
+        raise ValueError(f"poe.ninja 汇率响应缺少有效 divine/exalted：{url}")
+    return rates, {
+        "status": "ok",
+        "source": "poe.ninja",
+        "url": url,
+        "stale": False,
+        "rates_exalted": {k: _format_rate_decimal(v) for k, v in rates.items()},
+    }
+
+
+def _tablet_metadata_path_from_name(name: str) -> tuple[str, str] | None:
+    """Map poe.ninja tablet display name (e.g. 'Irradiated Tablet') to (base_key, Metadata/Items/TowerAugment/...)."""
+    clean = str(name or "").strip()
+    if not clean:
+        return None
+    prefix = clean[:-7].strip() if clean.lower().endswith(" tablet") else clean
+    for alias_prefix, internal_base in TABLET_BASE_ALIASES.items():
+        if prefix.casefold() == alias_prefix.casefold():
+            return internal_base, f"Metadata/Items/TowerAugment/{internal_base}Augment"
+    return None
+
+
+def fetch_poe_ninja_precursor_tablets(
+    client: Any,
+    league: str,
+    *,
+    display_rates: dict[str, Decimal] | None = None,
+    cache_dir: Path | None = None,
+    api_url: str = DEFAULT_POE_NINJA_PRECURSOR_TABLETS_API,
+) -> dict[str, Any]:
+    """Fetch whole precursor tablet prices exclusively from poe.ninja PrecursorTablets."""
+    url = _assert_allowed_tablet_url(poe_ninja_api_url(api_url, league, "PrecursorTablets"))
+    payload = client.get_json(url)
+    validate_poe_ninja_category_payload(payload, "item", "PrecursorTablets")
+
+    core = payload.get("core") or {}
+    rates = dict(display_rates or {}) or _rates_from_poe_ninja_core(core)
+    div_ex = rates.get("divine") or to_decimal((core.get("rates") or {}).get("exalted"))
+    if div_ex <= 0:
+        raise ValueError("poe.ninja PrecursorTablets 缺少有效 Divine/Exalted 汇率")
+    rates.setdefault("exalted", Decimal("1"))
+    rates["divine"] = div_ex
+    primary_unit = str(core.get("primary") or "divine").strip().lower()
+
+    # Group uncorrupted lines by metadata_path; prefer Normal variant, fallback to highest-listing variant
+    grouped: dict[str, dict[str, Any]] = {}
+    for line in payload.get("lines") or []:
+        if line.get("corrupted") is True or str(line.get("corrupted") or "").strip().lower() in {"true", "1", "yes"}:
+            continue
+        en_name = str(line.get("baseType") or line.get("name") or "").strip()
+        mapped = _tablet_metadata_path_from_name(en_name)
+        if not mapped:
+            continue
+        internal_base, metadata_path = mapped
+        pv = to_decimal(line.get("primaryValue"))
+        if pv <= 0:
+            continue
+        price_ex = pv if primary_unit in {"exalted", "exalts", "e"} else pv * div_ex
+        if price_ex <= 0:
+            continue
+        variant = str(line.get("variant") or "Normal").strip()
+        lc = int(to_decimal(line.get("listingCount")))
+        bucket = grouped.setdefault(
+            metadata_path,
+            {"base": internal_base, "metadata_path": metadata_path, "name_en": en_name, "variants": {}},
+        )
+        bucket["variants"][variant] = {
+            "primary_value": pv,
+            "price_exalted": price_ex,
+            "listing_count": lc,
+        }
+
+    base_prices: dict[str, dict[str, Any]] = {}
+    for metadata_path, info in sorted(grouped.items()):
+        variants = info["variants"]
+        chosen_variant = "Normal" if "Normal" in variants else max(
+            variants.keys(), key=lambda v: (variants[v]["listing_count"], -variants[v]["price_exalted"])
+        )
+        sel = variants[chosen_variant]
+        price_ex = sel["price_exalted"]
+        price_text = format_value(price_ex, rates)
+        base_prices[metadata_path] = {
+            "base": info["base"],
+            "metadata_path": metadata_path,
+            "name_en": info["name_en"],
+            "variant": chosen_variant,
+            "price": price_text,
+            "price_exalted": _format_rate_decimal(price_ex),
+            "amount": _format_rate_decimal(sel["primary_value"]),
+            "listing_count": sel["listing_count"],
+            "trade_url": url,
+        }
+
+    return {
+        "status": "ok" if base_prices else "unavailable",
+        "source": "poe.ninja",
+        "url": url,
+        "league": league,
+        "base_prices": base_prices,
+        "rates_exalted": {k: _format_rate_decimal(v) for k, v in rates.items()},
+    }
+
+
+def fetch_poe_ninja_unique_tablets(
+    client: Any,
+    league: str,
+    *,
+    display_rates: dict[str, Decimal] | None = None,
+    cache_dir: Path | None = None,
+    api_url: str = DEFAULT_POE_NINJA_PRECURSOR_TABLETS_API,
+) -> dict[str, Any]:
+    """Fetch unique tablet prices exclusively from poe.ninja UniqueTablets."""
+    url = _assert_allowed_tablet_url(poe_ninja_api_url(api_url, league, "UniqueTablets"))
+    payload = client.get_json(url)
+    validate_poe_ninja_category_payload(payload, "item", "UniqueTablets")
+
+    core = payload.get("core") or {}
+    rates = dict(display_rates or {}) or _rates_from_poe_ninja_core(core)
+    div_ex = rates.get("divine") or to_decimal((core.get("rates") or {}).get("exalted"))
+    if div_ex <= 0:
+        raise ValueError("poe.ninja UniqueTablets 缺少有效 Divine/Exalted 汇率")
+    rates.setdefault("exalted", Decimal("1"))
+    rates["divine"] = div_ex
+    primary_unit = str(core.get("primary") or "divine").strip().lower()
+
+    unique_prices: dict[str, dict[str, Any]] = {}
+    unique_catalog: dict[str, str] = {}
+    for line in payload.get("lines") or []:
+        if line.get("corrupted") is True or str(line.get("corrupted") or "").strip().lower() in {"true", "1", "yes"}:
+            continue
+        name = str(line.get("name") or "").strip()
+        if not name:
+            continue
+        pv = to_decimal(line.get("primaryValue"))
+        if pv <= 0:
+            continue
+        price_ex = pv if primary_unit in {"exalted", "exalts", "e"} else pv * div_ex
+        if price_ex <= 0:
+            continue
+        lc = int(to_decimal(line.get("listingCount")))
+        price_text = format_value(price_ex, rates)
+        key = name.casefold()
+        prev = unique_prices.get(key)
+        if prev is not None and int(prev.get("listing_count", 0)) >= lc:
+            continue
+        unique_catalog[key] = name
+        unique_prices[key] = {
+            "name_en": name,
+            "base_type": str(line.get("baseType") or "").strip(),
+            "price": price_text,
+            "amount": _format_rate_decimal(pv),
+            "price_exalted": _format_rate_decimal(price_ex),
+            "listing_count": lc,
+            "trade_url": url,
+        }
+
+    return {
+        "status": "ok" if unique_prices else "unavailable",
+        "source": "poe.ninja",
+        "url": url,
+        "league": league,
+        "unique_prices": unique_prices,
+        "unique_catalog": unique_catalog,
+        "rates_exalted": {k: _format_rate_decimal(v) for k, v in rates.items()},
+    }
+
+
+def price_tablet_names(
+    data: bytes,
+    base_prices: dict[str, Any],
+    color_thresholds: PriceColorThresholds | None = None,
+) -> tuple[bytes, list[dict[str, str]]]:
+    """Apply `物品名 [价格]` (5-tier colorized) strictly to BaseItemTypes TowerAugment display names."""
+    from poe2_name_price_patch import (
+        append_price_suffix,
+        apply_replacements_append,
+        build_replacements,
+        scan_base_item_names,
+    )
+    cleaned = clean_tablet_layer(data)
+    if not base_prices:
+        return cleaned, []
+    entries = scan_base_item_names(cleaned)
+    by_lower_mp: dict[str, dict[str, Any]] = {}
+    for k, v in base_prices.items():
+        if not isinstance(v, dict) or not v.get("price"):
+            continue
+        mp = str(v.get("metadata_path") or k).strip()
+        if not mp.startswith("Metadata/Items/TowerAugment/"):
+            mapped = _tablet_metadata_path_from_name(str(v.get("name_en") or k))
+            if mapped:
+                mp = mapped[1]
+        by_lower_mp[mp.lower()] = v
+
+    price_rows: list[dict[str, str]] = []
+    report_rows: list[dict[str, str]] = []
+    for entry in entries:
+        info = by_lower_mp.get(entry.metadata_path.lower())
+        if not info:
+            continue
+        price_str = str(info["price"]).strip()
+        if not price_str:
+            continue
+        base_name = strip_existing_price(entry.name)
+        new_name = append_price_suffix(
+            base_name,
+            "=",
+            price_str,
+            colorize=color_thresholds is not None,
+            color_thresholds=color_thresholds,
+        )
+        price_rows.append({"metadata_path": entry.metadata_path, "new_name": new_name})
+        report_rows.append({
+            "metadata_path": entry.metadata_path,
+            "name_en": str(info.get("name_en") or ""),
+            "old_name": entry.name,
+            "new_name": new_name,
+            "price": price_str,
+        })
+    if not price_rows:
+        return cleaned, []
+    replacements, warnings = build_replacements(
+        entries=entries,
+        price_rows=price_rows,
+        separator="=",
+        keep_existing_price=False,
+        mode="append",
+        patch_same_name_duplicates=False,
+    )
+    if warnings:
+        raise ValueError("tablet name pricing failed: " + "; ".join(warnings))
+    return apply_replacements_append(cleaned, replacements), report_rows
 
 
 def _format_rate_decimal(value: Any) -> str:
@@ -3241,8 +3587,8 @@ def _format_rate_decimal(value: Any) -> str:
     return str(value)
 
 
-def apply_cn_whole_tablet_names(patched_dat, output_zip, game_path, report, color_thresholds=None):
-    """Apply only display names, retaining any successful affix inheritance."""
+def apply_whole_tablet_names(patched_dat, output_zip, game_path, report, color_thresholds=None):
+    """Apply precursor tablet display-name prices strictly to localized BaseItemTypes (never English)."""
     if game_path.replace('\\', '/').lower() == ENGLISH_BASEITEMS:
         return []  # English BaseType remains unchanged for item filters.
     original = patched_dat.read_bytes()
@@ -3258,6 +3604,9 @@ def apply_cn_whole_tablet_names(patched_dat, output_zip, game_path, report, colo
         atomic_write_bytes(patched_dat, original)
         raise
     return rows
+
+
+apply_cn_whole_tablet_names = apply_whole_tablet_names
 
 
 def is_chaos_orb(obs: PriceObservation) -> bool:
@@ -3983,41 +4332,37 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=DEFAULT_UNIQUE_PRICE_LABEL_MODE,
         help=(
             "How to label unique item prices in Words.datc64. "
-            "Default markup writes [price|name], which PoE Overlay II and "
-            "Exile Next TX both clean back to the exact unique name in copied item text. "
-            "overlay and newline are retained as legacy migration modes."
+            "Default bracket writes 'name [price]' with 5-tier color tags."
         ),
+    )
+    parser.add_argument(
+        "--unique-min-listing-count",
+        type=int,
+        default=DEFAULT_UNIQUE_MIN_LISTING_COUNT,
+        help="Minimum listing count for confident unique price labels (below uses low-confidence mode).",
+    )
+    parser.add_argument(
+        "--unique-low-confidence-mode",
+        choices=UNIQUE_LOW_CONFIDENCE_MODES,
+        default=DEFAULT_UNIQUE_LOW_CONFIDENCE_MODE,
+        help="How to handle low-listing or multi-variant uniques: 'tilde' ([~price]) or 'skip'.",
     )
     parser.add_argument("--patch-script", type=Path, default=DEFAULT_PATCH_SCRIPT)
     parser.add_argument("--output-zip", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--patched-dat", type=Path)
     parser.add_argument("--patched-words", type=Path)
-    parser.add_argument(
-        "--tablet-api-base",
-        default=DEFAULT_TABLET_API_BASE,
-        help="Optional tablet-affix API base. Failures skip only the tablet layer.",
-    )
-    parser.add_argument("--tablet-template-it", type=Path)
-    parser.add_argument("--tablet-template-csd", type=Path)
-    parser.add_argument("--tablet-mods", type=Path)
-    parser.add_argument("--tablet-stats", type=Path)
-    parser.add_argument("--tablet-tags", type=Path)
-    parser.add_argument("--tablet-map-csd", type=Path)
-    parser.add_argument("--tablet-global-csd", type=Path)
-    parser.add_argument("--tablet-report", type=Path)
     parser.add_argument("--tablet-cache-dir", type=Path,
-                        help="Persistent same-league observations for missing or unavailable tablet quotes")
-    parser.add_argument("--tablet-cn-season", default="",
-                        help="Current CN season ID to corroborate the tablet directory during an outage")
+                        help="Optional cache directory for tablet metadata")
     parser.add_argument(
         "--no-tablet-affixes",
         action="store_true",
-        help="Skip tablet affix labels while keeping the regular price patch.",
+        default=True,
+        help="Always disabled by security policy (never writes metadata/items/).",
     )
     parser.add_argument(
         "--no-tablet-prices", action="store_true",
-        help="Remove tablet base and unique name prices, independently of affix labels.",
+        help="Disable whole precursor tablet and unique tablet name prices.",
     )
     parser.add_argument(
         "--check-words",
@@ -4188,135 +4533,89 @@ def _needs_scout_uniques(ninja: PriceSourceResult, names: dict[str, UniqueName])
                              for name in failed)
 
 
-def _affix_options(args, client, tablet_league, tablet_display_rates):
-    return dict(
-        display_rates=tablet_display_rates,
-        client=client,
-        api_base=args.tablet_api_base,
-        league=tablet_league,
-        template_it=args.tablet_template_it,
-        template_csd=args.tablet_template_csd,
-        source_baseitems=args.tc_baseitems,
-        patched_baseitems=args.patched_dat,
-        output_zip=args.output_zip or (args.out_dir / "物价补丁.zip"),
-        game_path=args.game_path,
-        resource_report=args.tablet_report or (args.out_dir / "tablet_affix.report.json"),
-        english_baseitems=args.en_baseitems,
-        template_map_csd=args.tablet_map_csd,
-        template_global_csd=args.tablet_global_csd,
-        tablet_mods=args.tablet_mods,
-        tablet_stats=args.tablet_stats,
-        tablet_tags=args.tablet_tags,
-        cache_dir=args.tablet_cache_dir,
-        server="cn" if args.price_source == "poecurrency-cn" else "international",
-        league_resolved=True,
-        include_base_prices=False,
-        colorize_price=not args.no_colorize_price and args.mode == "append",
-        price_palette=",".join(args.price_palette),
-    )
-
-
 def _load_tablet_markets(args, client, pool, core_ready):
-    """Resolve the latest league once before starting independent tablet layers."""
-    tablet_server = 'cn' if args.price_source == 'poecurrency-cn' else 'international'
-    tablet_market = {'status': 'disabled', 'server': tablet_server, 'policy': 'latest'}
+    """Fetch whole precursor & unique tablet prices exclusively from poe.ninja (zero affix / IP calls)."""
+    tablet_market: dict[str, Any] = {'status': 'disabled', 'server': 'international', 'source': 'poe.ninja', 'policy': 'latest'}
     tablet_league = ''
-    tablet_display_rates = {}
-    if not args.no_tablet_prices or not args.no_tablet_affixes:
-        try:
-            active_season = args.tablet_cn_season if tablet_server == 'cn' else args.poe_ninja_league
-            tablet_league = resolve_latest_tablet_league(
-                client, args.tablet_api_base, tablet_server, cache_dir=args.tablet_cache_dir,
-                current_season=active_season if args.league_is_current == "true" and args.resolved_leagues else '',
-                report=tablet_market)
-            if tablet_market.get('directory_source') == 'cache':
-                progress("碑牌目录暂不可用，已与本服当前赛季核对，沿用上次目录")
-            tablet_market.update(status='ok', league=tablet_league)
-            progress(f"碑牌统一使用本服最新赛季：{tablet_league}（底材、暗金、词缀）")
-        except Exception as exc:
-            tablet_market.update(status='unavailable', reason=f'{type(exc).__name__}: {exc}')
-            progress(f"碑牌最新赛季暂不可用：{exc}")
-        if tablet_league:
-            try:
-                tablet_display_rates, rate_report = fetch_tablet_display_rates(
-                    client, args.tablet_api_base, tablet_league, tablet_server)
-                tablet_market['exchange_rates'] = rate_report
-                if rate_report['stale']:
-                    progress(f"碑牌汇率已过期，沿用最新赛季有效汇率（{rate_report.get('source_updated_at')}）")
-            except Exception as exc:
-                tablet_market['exchange_rate_warning'] = str(exc)
-                progress(f"碑牌统一汇率不可用，使用各碑牌来源同赛季汇率或原币种：{exc}")
-    tablet_market['display_rates_exalted'] = {key: str(value) for key, value in tablet_display_rates.items()}
-    affix_job = None
-    if (tablet_league and not args.no_build_patch and not args.no_tablet_affixes
-            and args.game_path and args.patched_dat and args.tablet_template_it and args.tablet_template_csd):
-        affix_job = pool.submit(
-            build_tablet_affix_resources_isolated, before_apply=core_ready.result,
-            **_affix_options(args, client, tablet_league, tablet_display_rates),
+    tablet_display_rates: dict[str, Decimal] = {}
+    whole_tablets: dict[str, Any] = {'status': 'disabled'}
+
+    # CN source is manual currency-only and never participates in tablet pricing
+    if args.price_source == 'poecurrency-cn' or args.no_tablet_prices:
+        return tablet_market, tablet_display_rates, whole_tablets, None
+
+    try:
+        explicit_ninja = args.poe_ninja_league if (args.league_is_current == "true" and args.resolved_leagues) else ''
+        tablet_league = resolve_latest_tablet_league(
+            client,
+            api_base=args.api_base,
+            explicit_league=explicit_ninja,
+            report=tablet_market,
         )
-    whole_tablets: dict[str, Any] = {"status": "disabled"}
-    if args.price_source == "poecurrency-cn" and not args.no_tablet_prices:
+        tablet_market.update(status='ok', league=tablet_league)
+        progress(f"碑牌统一使用 poe.ninja 最新赛季：{tablet_league}（整块先驱碑牌 + 暗金碑牌）")
+    except Exception as exc:
+        tablet_market.update(status='unavailable', reason=f'{type(exc).__name__}: {exc}')
+        progress(f"碑牌最新赛季暂不可用：{exc}")
+
+    if tablet_league:
         try:
-            progress("国服整件碑牌与暗金碑牌：获取独立国服行情")
-            if not tablet_league:
-                raise ValueError(tablet_market['reason'])
-            whole_tablets = fetch_cn_whole_tablets(
-                client, args.tablet_api_base, tablet_league,
-                cache_dir=args.tablet_cache_dir, on_retry=progress,
-                exchange_rates=tablet_display_rates,
-            )
-            apply_whole_tablet_display(whole_tablets, tablet_display_rates)
-            policy = "按本服汇率显示 E/C/D，截断小数" if tablet_display_rates else "汇率暂不可用，保留原币种报价"
-            progress(f"国服整件碑牌：{len(whole_tablets['base_prices'])} 类底材、"
-                     f"{len(whole_tablets['unique_prices'])} 种暗金；{policy}")
-            if whole_tablets.get('stale'):
-                progress(f"整件碑牌行情已过期，继续使用同赛季报价（{whole_tablets['updated_at']}）")
+            tablet_display_rates, rate_report = fetch_tablet_display_rates(client, tablet_league)
+            tablet_market['exchange_rates'] = rate_report
         except Exception as exc:
-            whole_tablets = {"status": "unavailable", "reason": f"{type(exc).__name__}: {exc}"}
-            progress(f"国服整件碑牌行情暂不可用：{exc}")
-        (args.out_dir / "whole_tablets.report.json").write_text(
-            json.dumps(whole_tablets, ensure_ascii=False, indent=2), encoding="utf-8"
+            tablet_market['exchange_rate_warning'] = str(exc)
+            progress(f"碑牌汇率查询失败，将直接使用 poe.ninja 响应自带 core.rates：{exc}")
+
+    tablet_market['display_rates_exalted'] = {
+        key: _format_rate_decimal(value) for key, value in tablet_display_rates.items()
+    }
+
+    unique_job = None
+    if tablet_league:
+        unique_job = pool.submit(
+            fetch_poe_ninja_unique_tablets,
+            client,
+            tablet_league,
+            display_rates=tablet_display_rates or None,
+            cache_dir=args.tablet_cache_dir,
         )
+    try:
+        progress("碑牌价格：从 poe.ninja 获取先驱碑牌底材行情")
+        if not tablet_league:
+            raise ValueError(tablet_market.get('reason', '未知赛季'))
+        whole_tablets = fetch_poe_ninja_precursor_tablets(
+            client,
+            tablet_league,
+            display_rates=tablet_display_rates or None,
+            cache_dir=args.tablet_cache_dir,
+        )
+        if not tablet_display_rates and whole_tablets.get('rates_exalted'):
+            tablet_display_rates = {k: Decimal(v) for k, v in whole_tablets['rates_exalted'].items()}
+            tablet_market['display_rates_exalted'] = dict(whole_tablets['rates_exalted'])
+    except Exception as exc:
+        whole_tablets = {'status': 'unavailable', 'reason': f'{type(exc).__name__}: {exc}'}
+        progress(f"先驱碑牌行情暂不可用：{exc}")
 
-    if args.price_source != "poecurrency-cn" and not args.no_tablet_prices:
-        unique_job = None
-        if tablet_league:
-            unique_job = pool.submit(
-                fetch_poe_ninja_unique_tablets, client, tablet_league,
-                display_rates=tablet_display_rates, cache_dir=args.tablet_cache_dir,
-            )
-        try:
-            progress("碑牌价格：获取国际服底材行情")
-            if not tablet_league:
-                raise ValueError(tablet_market['reason'])
-            whole_tablets = fetch_poe_ninja_precursor_tablets(
-                client, tablet_league, display_rates=tablet_display_rates, cache_dir=args.tablet_cache_dir,
-            )
-        except Exception as exc:
-            whole_tablets = {"status": "unavailable", "reason": f"{type(exc).__name__}: {exc}"}
-            progress(f"碑牌价格暂不可用：{exc}")
-        try:
-            if unique_job is None:
-                raise ValueError(tablet_market['reason'])
-            unique_tablets = unique_job.result()
-            whole_tablets.update(unique_prices=unique_tablets['unique_prices'],
-                                 unique_catalog=unique_tablets['unique_catalog'],
-                                 unique_source=unique_tablets['url'], league=tablet_league,
-                                 unique_cache_rows=unique_tablets.get('cache_rows', 0),
-                                 unique_retained_at=unique_tablets.get('retained_at', {}),
-                                 unique_cache_saved_at=unique_tablets.get('cache_saved_at'))
-            if whole_tablets['status'] == 'unavailable':
-                whole_tablets['status'] = 'partial'
-        except Exception as exc:
-            whole_tablets.update(status='partial' if whole_tablets.get('base_prices') else 'unavailable',
-                                 unique_error=f'{type(exc).__name__}: {exc}')
-            progress(f"暗金碑牌最新赛季行情暂不可用：{exc}")
+    try:
+        if unique_job is None:
+            raise ValueError(tablet_market.get('reason', '未知赛季'))
+        unique_tablets = unique_job.result()
+        whole_tablets.update(
+            unique_prices=unique_tablets['unique_prices'],
+            unique_catalog=unique_tablets['unique_catalog'],
+            unique_source=unique_tablets['url'],
+            league=tablet_league,
+        )
+        if whole_tablets.get('status') == 'unavailable':
+            whole_tablets['status'] = 'partial'
+    except Exception as exc:
+        whole_tablets.update(
+            status='partial' if whole_tablets.get('base_prices') else 'unavailable',
+            unique_error=f'{type(exc).__name__}: {exc}',
+        )
+        progress(f"暗金碑牌行情暂不可用：{exc}")
 
-    carried_items = whole_tablets.get('cache_rows', 0) + whole_tablets.get('unique_cache_rows', 0)
-    if carried_items:
-        progress(f"整件碑牌沿用同服同赛季旧报价 {carried_items} 条，获取到有效新价后更新")
-
-    return tablet_market, tablet_display_rates, whole_tablets, affix_job
+    return tablet_market, tablet_display_rates, whole_tablets, None
 
 
 def _build_price_patch(args, client, pool, core_ready) -> int:
@@ -5021,8 +5320,10 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
     summary["unique_color_thresholds"] = unique_colors.to_report_dict() if unique_colors else None
     summary["tablet_name_color_thresholds"] = tablet_colors.to_report_dict() if tablet_colors else None
 
-    # The tablet layer is applied after the regular BaseItemTypes zip exists.
-    summary["tablet_affixes"] = {"status": "disabled"}
+    # Security policy: tablet affix patching (metadata/items/) is unconditionally disabled
+    args.no_tablet_affixes = True
+    summary["tablet_affixes"] = {"status": "disabled", "reason": "disabled_by_security_policy"}
+    summary["tablet_affix_prices_enabled"] = False
 
     if not args.no_build_patch:
         words_game_path = args.words_game_path or derive_words_game_path(
@@ -5063,140 +5364,23 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
                 patched_dat=args.patched_dat,
                 game_path=args.game_path,
             )
-        # Clear tablet name labels and our English redirects before optional work.
-        # A skipped/disabled layer must not leave old tablet prices active.
+        # Clear tablet name labels and any legacy English redirects before optional work.
         if args.en_baseitems and args.en_baseitems.exists() and args.en_baseitems.resolve() != args.tc_baseitems.resolve():
             original_english = args.en_baseitems.read_bytes()
             clean_english = clean_tablet_layer(original_english)
             if clean_english != original_english:
                 upsert_zip_entry(output_zip, "data/balance/baseitemtypes.datc64", clean_english)
-        if not args.no_tablet_affixes:
-            tablet_report_path = args.tablet_report or (args.out_dir / "tablet_affix.report.json")
-            prerequisites = {
-                "game_path": bool(args.game_path),
-                "patched_dat": bool(args.patched_dat and args.patched_dat.exists()),
-            }
-            if not all(prerequisites.values()):
-                missing = ", ".join(name for name, available in prerequisites.items() if not available)
-                summary["tablet_affixes"] = {
-                    "status": "skipped",
-                    "reason": f"tablet prerequisites unavailable: {missing}",
-                }
-                print(
-                    "warning: tablet affix layer skipped; other price layers remain active: "
-                    f"missing {missing}", file=sys.stderr
-                )
-            else:
-                output_backup = output_zip.read_bytes() if output_zip.exists() else None
-                patched_backup = args.patched_dat.read_bytes()
-                try:
-                    if not tablet_league:
-                        raise ValueError(tablet_market['reason'])
-                    progress("获取碑牌词缀价格（失败将跳过碑牌层）")
-                    if affix_job is not None:
-                        core_ready.set_result(True)
-                        summary["tablet_affixes"] = affix_job.result()
-                    else:
-                        summary["tablet_affixes"] = build_tablet_affix_resources_isolated(
-                            **_affix_options(args, client, tablet_league, tablet_display_rates)
-                        )
-                    tablet_result = summary["tablet_affixes"]
-                    schema = tablet_result.get("game_schema")
-                    coverage = tablet_result.get("game_coverage")
-                    if schema and coverage:
-                        progress(
-                            f"碑牌表校验：BaseItemTypes 每行 {schema['base_item_width']} 字节，"
-                            f"Mods.Domain={schema['mods_domain']}，行情覆盖 "
-                            f"{coverage['quoted_combinations']}/{coverage['game_combinations']} 组词缀"
-                        )
-                    for rarity, rarity_name in (("magic", "魔法"), ("rare", "稀有")):
-                        source = tablet_result.get("api", {}).get("rarities", {}).get(rarity, {})
-                        if source.get("status") != "ok":
-                            continue
-                        collection = source.get("partial_snapshot") or {}
-                        if collection.get("expected") and not collection.get("complete"):
-                            progress(f"碑牌{rarity_name}采集中 {collection.get('processed', 0)}/{collection['expected']}，可用 {source['rows']} 条")
-                        if source.get("retained_quotes"):
-                            progress(f"碑牌{rarity_name}本轮 {source['current_rows']} 条，沿用上轮 {source['previous_rows']} 条、"
-                                     f"完整快照 {source['complete_rows']} 条、本地历史 {source['cache_rows']} 条，"
-                                     f"最早沿用采样 {source.get('oldest_retained_at') or '未提供'}")
-                        if source.get("recovered_medians") or source.get("majority_currency_medians"):
-                            progress(f"碑牌{rarity_name}低样本换算暂停，按同季汇率还原中位价 {len(source['recovered_medians'])} 条，"
-                                     f"采用过半币种中位价 {len(source['majority_currency_medians'])} 条，均加 * 供参考")
-                        if source.get("native_only"):
-                            progress(f"国服{rarity_name}词缀暂缺汇率，只采用同一币种的原价，不换算")
-                        if source.get("snapshot_stale"):
-                            sampled_at = source.get("oldest_sample_at") or source.get("published_at") or "未提供"
-                            progress(f"{rarity_name}行情快照已过期，继续使用同赛季旧报价（最早采样：{sampled_at}）")
-                        if source.get("exchange_rates_stale"):
-                            updated_at = source.get("exchange_rates_updated_at") or "未提供"
-                            progress(f"{rarity_name}行情汇率已过期，继续使用同赛季有效汇率（更新时间：{updated_at}）")
-                    validation = tablet_result.get("quote_validation", {})
-                    singles = len(validation.get("single_listings", []))
-                    history = len(validation.get("history_listings", []))
-                    if singles or history:
-                        progress(f"碑牌词缀补价使用本服同赛季单笔挂牌 {singles} 组、历史接口报价 {history} 组，保留原币种")
-                    if tablet_result["status"] == "partial":
-                        unavailable = [name for name in ("api", "poe_ninja_precursor_tablets", "affix_templates")
-                                       if name in tablet_result and tablet_result[name].get("status") != "ok"]
-                        details = []
-                        if unavailable:
-                            details.append("已跳过不可用来源：" + ", ".join(unavailable))
-                        excluded = tablet_result.get("quote_validation", {}).get("excluded", [])
-                        missing = tablet_result.get("game_coverage", {}).get("missing_quotes", [])
-                        low_samples = tablet_result.get("quote_validation", {}).get("low_samples", [])
-                        if low_samples:
-                            details.append(f"{len(low_samples)} 组挂牌样本不足，价格后加 *，仅供参考")
-                        if excluded:
-                            details.append(f"{len(excluded)} 组交易条件或币种无法准确匹配，保留无价")
-                        if missing:
-                            details.append(f"{len(missing)} 组词缀暂未取得可用挂牌，保留原文，下次更新时重查")
-                        if not tablet_result.get("resources"):
-                            details.append("碑牌词缀没有可用在线行情或同赛季缓存，本轮未写入词缀价格")
-                        if not details:
-                            details.append("部分行情沿用同赛季可用报价，详见碑牌报告")
-                        progress("碑牌标价部分完成；" + "；".join(details))
-                    else:
-                        progress("碑牌词缀标价完成")
-                    single = tablet_result.get("quote_validation", {}).get("single_source", [])
-                    if single:
-                        progress(f"{len(single)} 组词缀采用可用的单侧报价")
-                    minimum = tablet_result.get("quote_validation", {}).get("minimum_price", [])
-                    if minimum:
-                        progress(f"{len(minimum)} 组词缀缺少中位价，使用可校验的最低价兜底，来源已记入报告")
-                    references = tablet_result.get("quote_validation", {}).get("reference_quotes", [])
-                    if references:
-                        progress(f"{len(references)} 组词缀显示网站参考报价，查询范围说明已记入报告")
-                except Exception as exc:
-                    if output_backup is None:
-                        output_zip.unlink(missing_ok=True)
-                    else:
-                        output_zip.write_bytes(output_backup)
-                    args.patched_dat.write_bytes(patched_backup)
-                    tablet_report_path.unlink(missing_ok=True)
-                    summary["tablet_affixes"] = {"status": "skipped", "reason": f"{type(exc).__name__}: {exc}"}
-                    temporary_files = []
-                    if args.tablet_template_it:
-                        temporary_files.extend(args.tablet_template_it.parent.glob(".poe2price-*"))
-                    if args.tablet_template_csd:
-                        temporary_files.extend(args.tablet_template_csd.parent.glob(".poe2price-*"))
-                    for temporary in temporary_files:
-                        temporary.unlink(missing_ok=True)
-                    print(
-                        "warning: tablet affix layer skipped; other price layers remain active: "
-                        f"{type(exc).__name__}: {exc}", file=sys.stderr
-                    )
-        # Independent whole-item prices still apply if the modifier layer failed.
+        # Apply whole precursor tablet prices (display name only, zero metadata/items/ files!)
         if (not args.no_tablet_prices and whole_tablets.get('base_prices')
                 and args.patched_dat and args.patched_dat.exists()):
             try:
-                whole_tablets['base_names'] = apply_cn_whole_tablet_names(
+                whole_tablets['base_names'] = apply_whole_tablet_names(
                     args.patched_dat, output_zip, args.game_path, whole_tablets, tablet_colors,
                 )
-                progress(f"写入碑牌名称参考价（{len(whole_tablets['base_names'])} 类）")
+                progress(f"写入先驱碑牌名称参考价（{len(whole_tablets['base_names'])} 类）")
             except Exception as exc:
                 whole_tablets.update(status='partial', base_name_error=str(exc))
-                progress(f"国服整件碑牌名称标价失败：{exc}")
+                progress(f"先驱碑牌名称标价失败：{exc}")
         if can_patch_unique_words:
             if words_game_path:
                 progress("处理传奇装备 Words 价格标记")
@@ -5230,6 +5414,8 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
                             excluded_names=excluded_unique_names,
                             tablet_prices=tablet_price_overrides,
                             color_thresholds=unique_colors, tablet_colors=tablet_colors,
+                            unique_min_listing_count=args.unique_min_listing_count,
+                            unique_low_confidence_mode=args.unique_low_confidence_mode,
                         )
                     unique_words_dat_changed = unique_words_patched > 0 or any(
                         row.get("status") == "cleaned" for row in unique_word_rows

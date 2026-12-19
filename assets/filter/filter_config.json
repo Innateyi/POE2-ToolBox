@@ -1,6 +1,6 @@
 {
   "schema_version": 4,
-  "version": "1.0.1a-aa-v3.1",
+  "version": "1.0.1a-aa-v3.2",
   "league_default": "Conquerors of Wraeclast",
   "sfx_folder": "AA音效",
   "legacy_sfx_folders": [
@@ -95,7 +95,21 @@
       "Greatsword",
       "Heavy Trap",
       "Masterwork Trap",
-      "Mechanised Trap"
+      "Mechanised Trap",
+      "Charged Dirk",
+      "Chieftain Bow",
+      "Fortified Hammer",
+      "Giant Maul",
+      "Greatbow",
+      "Ironwood Greathammer",
+      "Marauding Mace",
+      "Massive Greathammer",
+      "Molten Shortsword",
+      "Morning Star",
+      "Plate Piercer",
+      "Tawhoan Greatclub",
+      "Trarthan Cannon",
+      "Tribal Bow"
     ],
     "armour_offhand": [
       "Visceral Quiver",
@@ -129,7 +143,15 @@
       "Drakeskin Boots",
       "Daggerfoot Shoes",
       "Vaal Greaves",
-      "Blacksteel Sabatons"
+      "Blacksteel Sabatons",
+      "Blacksteel Gauntlets",
+      "Grinning Mask",
+      "Ornate Mitts",
+      "Polished Bracers",
+      "Reckoner Jacket",
+      "Soldier Cuirass",
+      "Tasalian Greaves",
+      "Toxic Quiver"
     ],
     "jewellery_82_craft": [
       "Solar Amulet",

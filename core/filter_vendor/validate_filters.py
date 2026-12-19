@@ -24,6 +24,7 @@ POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v3.0)
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -321,14 +322,40 @@ def validate_all_filters(
                 bg_to_price_tier[(nums[0], nums[1], nums[2])] = pt
 
     manifest_sfx: set[str] = set()
+    manifest_entries: dict[str, Any] = {}
     manifest_path = assets_dir / "sound_manifest.json"
     if manifest_path.is_file():
         manifest_obj = json.loads(manifest_path.read_text(encoding="utf-8"))
         if isinstance(manifest_obj, dict) and isinstance(manifest_obj.get("entries"), dict):
-            manifest_sfx = set(manifest_obj["entries"].keys())
+            manifest_entries = manifest_obj["entries"]
+            manifest_sfx = set(manifest_entries.keys())
 
     errors: list[str] = []
     warnings: list[str] = []
+
+    # 0. Four-source 151-SFX manifest & disk hygiene checks
+    valid_source_packs = {"文子", "剑心高清重制", "曼波唱歌", "曼波纯声", "剑心音效"}
+    if manifest_entries:
+        for sfx_name, meta in manifest_entries.items():
+            sp = str((meta or {}).get("source_pack") or "")
+            if "A大" in sp or sp not in valid_source_packs:
+                errors.append(f"sound_manifest.json: invalid source_pack '{sp}' for {sfx_name}")
+        pex = manifest_entries.get("完美崇高石.mp3") or {}
+        if str(pex.get("source_pack") or "") != "曼波唱歌":
+            errors.append(f"sound_manifest.json: 完美崇高石.mp3 must use source_pack='曼波唱歌', got '{pex.get('source_pack')}'")
+        pex_file = sfx_base / sfx_folder / "完美崇高石.mp3"
+        if pex_file.is_file():
+            actual_pex_sha = hashlib.sha256(pex_file.read_bytes()).hexdigest().lower()
+            expected_pex_sha = str(pex.get("sha256") or "").lower()
+            if expected_pex_sha and actual_pex_sha != expected_pex_sha:
+                errors.append(f"完美崇高石.mp3 SHA mismatch: disk={actual_pex_sha[:16]} vs manifest={expected_pex_sha[:16]}")
+        sfx_disk_dir = sfx_base / sfx_folder
+        if sfx_disk_dir.is_dir():
+            disk_mp3s = {p.name for p in sfx_disk_dir.iterdir() if p.is_file() and p.suffix.lower() == ".mp3"}
+            extra_disk = sorted(disk_mp3s - manifest_sfx)
+            if extra_disk:
+                errors.append(f"Redundant unmanifested MP3 files in {sfx_folder}/ ({len(extra_disk)}): {', '.join(extra_disk[:10])}")
+
     parsed_tiers: dict[int, list[Block]] = {}
     used_sfx: set[str] = set()
 
@@ -602,7 +629,46 @@ def validate_all_filters(
             1: ("Show", p + "瓦尔虹吸者.mp3"), 3: ("Show", p + "瓦尔虹吸者.mp3"),
         }),
         ("液态维金(彻底修复不被Emotion Liquid子串误遮蔽)", {"Class": "Stackable Currency", "BaseType": "Liquid Verisium"}, {
-            1: ("Show", None), 3: ("Show", None), 4: ("Show", None),
+            1: ("Show", p + "卓越维金.mp3"), 3: ("Show", p + "卓越维金.mp3"), 4: ("Show", p + "卓越维金.mp3"), 5: ("Show", p + "卓越维金.mp3"),
+        }),
+        ("传奇维金·梅德韦纹章(不再落入RestEx)", {"Class": "Stackable Currency", "BaseType": "Medved's Crest of the Circle"}, {
+            1: ("Show", p + "传奇维金.mp3"), 3: ("Show", p + "传奇维金.mp3"), 5: ("Show", p + "传奇维金.mp3"),
+        }),
+        ("传奇维金·沃拉娜纹章(不再落入RestEx)", {"Class": "Stackable Currency", "BaseType": "Vorana's Crest of the Scythe"}, {
+            1: ("Show", p + "传奇维金.mp3"), 3: ("Show", p + "传奇维金.mp3"), 5: ("Show", p + "传奇维金.mp3"),
+        }),
+        ("卓越维金·变异维金(不再落入RestEx)", {"Class": "Stackable Currency", "BaseType": "Mutated Verisium"}, {
+            1: ("Show", p + "卓越维金.mp3"), 3: ("Show", p + "卓越维金.mp3"), 5: ("Show", p + "卓越维金.mp3"),
+        }),
+        ("卓越维金·腐化维金(不再落入RestEx)", {"Class": "Stackable Currency", "BaseType": "Corrupted Verisium"}, {
+            1: ("Show", p + "卓越维金.mp3"), 3: ("Show", p + "卓越维金.mp3"), 5: ("Show", p + "卓越维金.mp3"),
+        }),
+        ("卓越维金·先驱者维金(不再落入RestEx)", {"Class": "Stackable Currency", "BaseType": "Founders Verisium"}, {
+            1: ("Show", p + "卓越维金.mp3"), 3: ("Show", p + "卓越维金.mp3"), 5: ("Show", p + "卓越维金.mp3"),
+        }),
+        ("星辉矿石Starlit Ore(不再落入RestEx)", {"Class": "Stackable Currency", "BaseType": "Starlit Ore"}, {
+            1: ("Show", p + "星辉矿石.mp3"), 3: ("Show", p + "星辉矿石.mp3"), 4: ("Show", p + "星辉矿石.mp3"),
+        }),
+        ("圣洁法器Sacred Focus(晋升超级传奇)", {"Class": "Foci", "BaseType": "Sacred Focus", "Rarity": "Unique"}, {
+            1: ("Show", p + "超级传奇.mp3"), 3: ("Show", p + "超级传奇.mp3"), 5: ("Show", p + "超级传奇.mp3"),
+        }),
+        ("灭火咒符Dousing Charm(3档高价咒符)", {"Class": "Charms", "BaseType": "Dousing Charm", "ItemLevel": 80}, {
+            3: ("Show", p + "咒符.mp3"),
+        }),
+        ("已鉴定高价值腰带of Ravaging(4档保留)", {"Class": "Belts", "BaseType": "Rawhide Belt", "Rarity": "Rare", "Identified": True, "ExplicitMods": ["of Ravaging"]}, {
+            4: ("Show", SILENT),
+        }),
+        ("武圣手套ilvl75普通手套(1-4档静音高亮，5档隐藏)", {"Class": "Gloves", "BaseType": "Rawhide Gloves", "Rarity": "Normal", "ItemLevel": 75}, {
+            1: ("Show", SILENT), 2: ("Show", SILENT), 3: ("Show", SILENT), 4: ("Show", SILENT), 5: ("Hide", SILENT),
+        }),
+        ("武圣手套不盖过22品质卓越手套", {"Class": "Gloves", "BaseType": "Rawhide Gloves", "Rarity": "Normal", "ItemLevel": 75, "Quality": 22}, {
+            3: ("Show", p + "卓越品质装备.mp3"), 4: ("Show", p + "卓越品质装备.mp3"),
+        }),
+        ("剑心新增82+白底Blacksteel Gauntlets(全档保留)", {"Class": "Gloves", "BaseType": "Blacksteel Gauntlets", "Rarity": "Normal", "ItemLevel": 82}, {
+            3: ("Show", p + "高物等底材.mp3"), 5: ("Show", p + "高物等底材.mp3"),
+        }),
+        ("剑心新增82+白底Greatbow(全档保留)", {"Class": "Bows", "BaseType": "Greatbow", "Rarity": "Normal", "ItemLevel": 82}, {
+            3: ("Show", p + "高物等底材.mp3"), 5: ("Show", p + "高物等底材.mp3"),
         }),
         ("重铸三耀之火(修复专属语音重铸三耀之火.mp3)", {"Class": "Map Fragments", "BaseType": "The Triskelion Reforged"}, {
             1: ("Show", p + "重铸三耀之火.mp3"), 5: ("Show", p + "重铸三耀之火.mp3"),

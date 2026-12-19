@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 r"""
-POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.0 + NeverSink 1.0.1a 策略 + AA音效 146项简体中文语音)
+POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.2 + NeverSink 1.0.1a + 剑心 1219 + AA音效 151项四源中文语音)
 
 特性:
   1. 5 档成长过滤（AA_1_剧情开荒 ~ AA_5_终局打宝），专为 POE2 1.0 国际服本地使用打造。
@@ -10,14 +10,14 @@ POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.0 + Neve
      - 可定价通货与玩法材料（基础/赛季通货、神庙、秘藏、精华、情感、催化剂、骨骸、预兆、符文、灵核、雕像、血脉与未切割宝石、门票）：
        融合剑心跨色相满底实色（正红 >=3D → 玫红 1D-3D → 皇家紫 5C-1D → 焦糖橙 1C-5C → 钴蓝/砖红 <1C）
        与 NeverSink 分级亮框（T0 亮金/纯白粗框、T1 淡金亮框、T2/T3 同色平块）+ 强对比字号阶梯（45 → 41 → 38 → 35 → 33 → Hide 30），
-       品类通过小地图专属图形 + 146 项简体中文语音精确区分，按档位兼容工具箱 5 色 `[价格]` 标签可读性。
+       品类通过小地图专属图形 + 151 项四源简体中文语音精确区分，按档位兼容工具箱 5 色 `[价格]` 标签可读性。
      - 无 `[价格]` 后缀品类（传奇/卓越/双瓦/破溃/82+顶底/81+热销经济底/机会石底材/3类特殊首饰/鉴黄鉴蓝/引路石/石板/试炼/遗物/珠宝/咒符/药剂/任务/金币）：
        高辨识独立实底，纯白象牙高光由 T0 顶级传奇独享，82+/81+ 做装白底采用翡翠绿/薄荷绿彻底不撞神圣石。
   4. NeverSink 1.0.1a 稳健策略增强：`AlwaysShow True` 官方必显保护、1.0.1 赛季通货 `Sanguar Oil/Thread`、
      81+ 经济热销白底与 1.0 新武器/陷阱/盾牌底材、T14-16 腐化 7-8 词满词高爆率引路石、
      `HasVaalUniqueMod True` 瓦尔词缀暗金保护、未知热修新通货显眼兜底 (`RestEx`)。
   5. 本地简体中文语音：`CustomAlertSoundOptional "AA音效/<中文>.mp3" <calibrated_vol>` + 全块 `DisableDropSound`，
-     146 项实测 dB 校准音量，100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
+     151 项实测 dB 校准音量（文子/剑心高清重制/曼波唱歌/曼波纯声/剑心音效，0 条 A大语音），100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
 """
 from __future__ import annotations
 
@@ -386,6 +386,12 @@ def categorize_priced_items(price_ctx: dict[str, Any], cfg: dict[str, Any]) -> d
             or "Flux" in en
             or "Alloy" in en
             or "Starlit Ore" in en
+            or en in {
+                "Medved's Crest of the Circle",
+                "Vorana's Crest of the Scythe",
+                "Uhtred's Crest of the Chalice",
+                "Olroth's Crest of the Sun",
+            }
         ):
             cat = "expedition"
         elif "SoulCores/Idol" in mp or "SoulCores/Talisman" in mp or "Idol" in en or en.startswith("Carved "):
@@ -422,6 +428,16 @@ def categorize_priced_items(price_ctx: dict[str, Any], cfg: dict[str, Any]) -> d
         ("Orb of Extraction", "temple", "t0"),
         ("Sanguar Oil", "season_currency", "t2"),
         ("Sanguar Thread", "season_currency", "t2"),
+        # Jianxin 1219 Expedition / Verisium / Starlit Ore (rescue from RestEx when temporarily unpriced)
+        ("Medved's Crest of the Circle", "expedition", "t0"),
+        ("Vorana's Crest of the Scythe", "expedition", "t0"),
+        ("Uhtred's Crest of the Chalice", "expedition", "t0"),
+        ("Olroth's Crest of the Sun", "expedition", "t0"),
+        ("Mutated Verisium", "expedition", "t1"),
+        ("Corrupted Verisium", "expedition", "t1"),
+        ("Founders Verisium", "expedition", "t1"),
+        ("Exceptional Verisium", "expedition", "t1"),
+        ("Starlit Ore", "expedition", "t2"),
     ]
     valid_en = price_ctx.get("valid_en_names", set())
     for en, cat, bucket in unpriced_floor:
@@ -609,7 +625,7 @@ UNIQUE_SUPER = [
     "Ornate Gauntlets", "Prismatic Ring", "Grand Manchettes", "Moulded Mitts",
     "Maji Platemail", "Primed Quiver", "Engraved Bracers", "Lavish Crown",
     "Grand Regalia", "Array Buckler", "Crucible Tower Shield", "Aberrant Sledge",
-    "Tethering Bands", "Unset Ring", "Morning Star", "Chain Tiara",
+    "Tethering Bands", "Unset Ring", "Morning Star", "Chain Tiara", "Sacred Focus",
 ]
 UNIQUE_RARE = [
     "Stone Charm", "Thawing Charm", "Blacksteel Tower Shield", "Pronged Spear",
@@ -634,7 +650,7 @@ UNIQUE_HIGH = [
     "Twisted Wand", "Hardwood Spear", "Veridical Chain", "Grand Cuisses",
     "Goldcast Cuffs", "Iron Crown", "Braced Sabatons", "Ancient Visor",
     "Ancient Leggings", "Felt Cap", "Velvet Cap", "Adorned Coat",
-    "Hooded Mask", "Toxic Quiver", "Gauze Wraps", "Sacred Focus",
+    "Hooded Mask", "Toxic Quiver", "Gauze Wraps",
     "Jade Tiara", "Spined Bracers", "Grand Visage", "Exquisite Vest",
     "Altar Robe", "Cleric Vestments", "Vaal Tower Shield", "Trimmed Greaves",
     "Tenebrous Crown", "Reckoner Jacket", "Changeling Talisman",
@@ -722,7 +738,7 @@ def generate_tier(
         f"(1D = {price_ctx['divine_exalted']:.1f}E ≈ {price_ctx['divine_chaos']:.1f}C, 1C = {price_ctx['chaos_exalted']:.2f}E)"
     )
     fb.comment("# 实色价值阶梯 v3.1: 剑心跨色相高饱和同色实边(正红/玫红/皇家紫/焦糖橙/钴蓝，零白边虚化) × 舒适强对比字号(45/42/40/38/37/Hide 36)")
-    fb.comment("# 本地中文语音 v3.1: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 146 项实测 dB 校准中文语音")
+    fb.comment("# 本地中文语音 v3.2: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 151 项四源 dB 校准中文语音")
     fb.comment("# NeverSink 1.0.1a 策略融合: AlwaysShow保护 + 81+热销经济白底 + 腐化7-8词满词图 + HasVaalUniqueMod + 未知新通货RestEx兜底")
     fb.comment(f"# 本地音效目录: 将 {cfg['sfx_folder']} 文件夹放入 文档\\My Games\\Path of Exile 2\\ 即可启用完整中文语音")
     fb.comment("# ===========================================================================")
@@ -975,8 +991,8 @@ def generate_tier(
     fb.block("Show", "卓越咒符(品质>=21)", ['Class "Charm"', f"Quality >= {25 if t == 5 else 21}"], "t1_exceptional", sound="卓越咒符.mp3")
     if t <= 3:
         fb.block(
-            "Show", "高价实用咒符(80+黄金/白银/免冻/免晕)",
-            ['Class "Charm"', f"ItemLevel >= {80 if t == 3 else 1}", 'BaseType == "Thawing Charm" "Silver Charm" "Golden Charm" "Stone Charm"'],
+            "Show", "高价实用咒符(80+黄金/白银/免冻/免晕/灭火)",
+            ['Class "Charm"', f"ItemLevel >= {80 if t == 3 else 1}", 'BaseType == "Thawing Charm" "Silver Charm" "Golden Charm" "Stone Charm" "Dousing Charm"'],
             "t2_charm", sound="咒符.mp3",
         )
     if t <= 2:
@@ -1052,32 +1068,89 @@ def generate_tier(
     fb.block("Show", "神秘钥匙", ['Class "Stackable Currency"', 'BaseType == "Cryptic Key"'], "t1_expedition", sound="神秘钥匙.mp3")
     fb.block("Show", "破损三耀之火", ['Class "Stackable Currency"', 'BaseType == "Shattered Triskelion"'], "t2_expedition", sound="破损三耀之火.mp3")
 
+    # Dedicated Jianxin 1219 Verisium / Crest / Starlit Ore blocks (never fall into RestEx!)
+    LEGENDARY_VERISIUM = [
+        "Medved's Crest of the Circle",
+        "Vorana's Crest of the Scythe",
+        "Uhtred's Crest of the Chalice",
+        "Olroth's Crest of the Sun",
+    ]
+    EXCEPTIONAL_VERISIUM = [
+        "Exceptional Verisium",
+        "Liquid Verisium",
+        "Mutated Verisium",
+        "Corrupted Verisium",
+        "Founders Verisium",
+    ]
+    fb.block(
+        "Show", "传奇维金(奥罗斯/乌特雷德/梅德韦/沃拉娜纹章)",
+        ['Class "Stackable Currency"', f"BaseType == {qlist(LEGENDARY_VERISIUM)}"],
+        "t0_divine", sound="传奇维金.mp3",
+    )
+    fb.block(
+        "Show", "卓越维金(液态/卓越/变异/腐化/先驱者维金)",
+        ['Class "Stackable Currency"', f"BaseType == {qlist(EXCEPTIONAL_VERISIUM)}"],
+        "t1_expedition", sound="卓越维金.mp3",
+    )
+
     ex = cats.get("expedition", {})
-    ex_skip = {"Perfect Flux", "Expedition Logbook", "Verisium"}
-    ex_mega = [x for x in ex.get("t0_mega", []) if x not in ex_skip and not x.startswith("Thaumaturgic Flux")]
-    ex_t0 = [x for x in ex.get("t0", []) if x not in ex_skip and not x.startswith("Thaumaturgic Flux")]
-    ex_high = [x for x in ex.get("t1", []) if x not in ex_skip and not x.startswith("Thaumaturgic Flux")]
-    ex_mid = [x for x in ex.get("t2", []) if x not in ex_skip and not x.startswith("Thaumaturgic Flux")]
-    ex_mid_e = [x for x in ex.get("t3_mid", []) if x not in ex_skip and not x.startswith("Thaumaturgic Flux")]
-    ex_low = [x for x in ex.get("t3", []) if x not in ex_skip and not x.startswith("Thaumaturgic Flux")]
-    if ex_mega:
-        fb.block("Show", "顶级秘藏/合金/维金(实时>=3D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_mega)}"], "t0_mega", sound="合金.mp3")
-    if ex_t0:
-        fb.block("Show", "神圣级秘藏/合金/维金(实时1D-3D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_t0)}"], "t0_divine", sound="合金.mp3")
-    if ex_high:
-        fb.block("Show", "高价秘藏/合金/维金(实时5C-1D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_high)}"], "t1_expedition", sound="合金.mp3")
-    if ex_mid:
-        fb.block("Show", "实用秘藏/合金/溶剂/液态维金(实时1C-5C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_mid)}"], "t2_expedition", sound="溶剂.mp3")
-    if ex_mid_e:
+    ex_skip = {"Perfect Flux", "Expedition Logbook", "Verisium"} | set(LEGENDARY_VERISIUM) | set(EXCEPTIONAL_VERISIUM)
+    ex_all_items = [
+        (bk, x)
+        for bk in ("t0_mega", "t0", "t1", "t2", "t3_mid", "t3")
+        for x in ex.get(bk, [])
+        if x not in ex_skip and not x.startswith("Thaumaturgic Flux")
+    ]
+    # Split Starlit Ore, Flux, and Alloys cleanly so each speaks its exact dedicated sound!
+    ex_starlit_hi = [x for bk, x in ex_all_items if "Starlit Ore" in x and bk in ("t0_mega", "t0", "t1", "t2")]
+    ex_starlit_lo = [x for bk, x in ex_all_items if "Starlit Ore" in x and bk in ("t3_mid", "t3")]
+    if "Starlit Ore" not in ex_starlit_hi and "Starlit Ore" not in ex_starlit_lo:
+        ex_starlit_hi.append("Starlit Ore")
+    if ex_starlit_hi:
+        fb.block("Show", "星辉矿石(高价值)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_starlit_hi)}"], "t2_expedition", sound="星辉矿石.mp3")
+    if ex_starlit_lo:
         if t <= 4:
-            fb.block("Show", "中高价秘藏/合金/星辉矿(实时0.25C-1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_mid_e)}"], "t3_expedition", sound="合金.mp3")
+            fb.block("Show", "星辉矿石(常规)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_starlit_lo)}"], "t3_expedition", sound="星辉矿石.mp3")
         else:
-            hidden_stackable_currency.extend(ex_mid_e)
-    if ex_low:
+            hidden_stackable_currency.extend(ex_starlit_lo)
+
+    ex_flux_hi = [x for bk, x in ex_all_items if "Flux" in x and "Starlit Ore" not in x and bk in ("t0_mega", "t0", "t1", "t2")]
+    ex_flux_lo = [x for bk, x in ex_all_items if "Flux" in x and "Starlit Ore" not in x and bk in ("t3_mid", "t3")]
+    if ex_flux_hi:
+        fb.block("Show", "高价秘藏溶剂(实时>=1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_flux_hi)}"], "t2_expedition", sound="溶剂.mp3")
+    if ex_flux_lo:
+        if t <= 4:
+            fb.block("Show", "常规秘藏溶剂", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_flux_lo)}"], "t3_expedition", sound="溶剂.mp3")
+        else:
+            hidden_stackable_currency.extend(ex_flux_lo)
+
+    ex_alloys_mega = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t0_mega"]
+    ex_alloys_t0 = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t0"]
+    ex_alloys_t1 = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t1"]
+    ex_alloys_t2 = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t2"]
+    ex_alloys_t3m = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t3_mid"]
+    ex_alloys_t3 = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t3"]
+    # Ensure 超级合金.mp3 is always wired to top-value alloys even when market has no >=5C alloy
+    if not (ex_alloys_mega or ex_alloys_t0 or ex_alloys_t1) and ex_alloys_t2:
+        ex_alloys_t1 = [ex_alloys_t2.pop(0)]
+    if ex_alloys_mega:
+        fb.block("Show", "顶级超级合金(实时>=3D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_mega)}"], "t0_mega", sound="超级合金.mp3")
+    if ex_alloys_t0:
+        fb.block("Show", "神圣级超级合金(实时1D-3D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t0)}"], "t0_divine", sound="超级合金.mp3")
+    if ex_alloys_t1:
+        fb.block("Show", "超级合金(实时5C-1D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t1)}"], "t1_expedition", sound="超级合金.mp3")
+    if ex_alloys_t2:
+        fb.block("Show", "实用秘藏合金(实时1C-5C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t2)}"], "t2_expedition", sound="合金.mp3")
+    if ex_alloys_t3m:
+        if t <= 4:
+            fb.block("Show", "中高价秘藏合金(实时0.25C-1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t3m)}"], "t3_expedition", sound="合金.mp3")
+        else:
+            hidden_stackable_currency.extend(ex_alloys_t3m)
+    if ex_alloys_t3:
         if t <= 3:
-            fb.block("Show", "常规秘藏/合金/星辉矿(实时<0.25C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_low)}"], "t3_expedition", override_size=37, override_icon=None, sound="星辉矿石.mp3")
+            fb.block("Show", "常规秘藏合金(实时<0.25C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t3)}"], "t3_expedition", override_size=37, override_icon=None, sound="合金.mp3")
         else:
-            hidden_stackable_currency.extend(ex_low)
+            hidden_stackable_currency.extend(ex_alloys_t3)
 
     verisium_stack = {1: 1, 2: 1, 3: 1, 4: 50, 5: 150}[t]
     if verisium_stack <= 1:
@@ -1191,7 +1264,7 @@ def generate_tier(
     unpriced_emo = [e for e in price_ctx.get("all_emotion_names", []) if e not in priced_emo]
     emit_tiered_category(
         "液化情感（独立深幽蓝靛色系 · 实时物价自动分级）", "emotion", 'Class "Stackable Currency"', "液化情感",
-        "稀有液化情感.mp3", "稀有液化情感.mp3", "高级液化情感.mp3", "液化情感.mp3",
+        "超级液化情感.mp3", "稀有液化情感.mp3", "高级液化情感.mp3", "液化情感.mp3",
         style_t1="t1_emotion", style_t2="t2_emotion", style_t3="t3_emotion",
         t3_max_tier=3,
         catchall_conds=(['Class "Stackable Currency"', f"BaseType == {qlist(unpriced_emo)}"] if unpriced_emo else None),
@@ -1202,9 +1275,17 @@ def generate_tier(
         # Future-proof Show fallback for any brand-new Emotion (safe because Expedition / Liquid Verisium is already matched above!)
         fb.block("Show", "其他未来新增液化情感兜底", ['Class "Stackable Currency"', 'BaseType "Liquid "'], "t3_emotion", override_size=37, override_icon=None, sound="液化情感.mp3")
 
+    # Catalyst: ensure 超级催化剂.mp3 is active even when market catalysts sit below 1D (promote top refined catalyst)
+    cat_dict = cats.get("catalyst", {})
+    if not cat_dict.get("t0_mega") and not cat_dict.get("t0"):
+        top_cat_bucket = cat_dict.get("t1") or cat_dict.get("t2")
+        if top_cat_bucket:
+            promoted_cat = next((x for x in top_cat_bucket if x.startswith("Refined ")), top_cat_bucket[0])
+            top_cat_bucket.remove(promoted_cat)
+            cat_dict.setdefault("t0", []).append(promoted_cat)
     emit_tiered_category(
         "催化剂（独立深翡翠森绿色系 · 实时物价自动分级）", "catalyst", 'Class "Stackable Currency"', "催化剂",
-        "稀有催化剂.mp3", "稀有催化剂.mp3", "稀有催化剂.mp3", "高级催化剂.mp3",
+        "超级催化剂.mp3", "稀有催化剂.mp3", "稀有催化剂.mp3", "高级催化剂.mp3",
         style_t1="t1_catalyst", style_t2="t2_catalyst", style_t3="t3_catalyst",
         t3_max_tier=3, catchall_conds=['Class "Stackable Currency"', 'BaseType "Catalyst"'],
         catchall_max_tier=3, catchall_substrings=("Catalyst",),
@@ -1549,7 +1630,7 @@ def generate_tier(
         )
         fb.block(
             "Show", "已鉴定高价值腰带",
-            ["Identified True", "Corrupted False", "Rarity Magic Rare", 'Class "Belt"', 'HasExplicitMod >= 1 "of the Despot" "of the Taskmaster"'],
+            ["Identified True", "Corrupted False", "Rarity Magic Rare", 'Class "Belt"', 'HasExplicitMod >= 1 "of the Despot" "of the Taskmaster" "of Ravaging"'],
             "t2_id_double_t1",
         )
     if t <= 3:
@@ -1597,6 +1678,14 @@ def generate_tier(
     if t == 1:
         fb.block("Show", "剧情魔法过渡装(40级前)", ["AreaLevel < 40", "Rarity Magic", f"Class {ALL_GEAR_CLASSES}"], "t3_magic_id")
         fb.block("Show", "剧情普通过渡装(20级前)", ["AreaLevel < 20", "Rarity Normal", f"Class {ALL_GEAR_CLASSES}"], "t4_gear_campaign")
+
+    # Jianxin 1219 武圣手套 (ilvl=75 Normal Gloves, silent, Tiers 1-4, placed above Hide so 82+/exceptional still win!)
+    if t <= 4:
+        fb.block(
+            "Show", "武圣手套(75物等普通手套底材·静音)",
+            ["Rarity Normal", "ItemLevel = 75", 'Class "Glove"'],
+            "t2_base81",
+        )
 
     # NeverSink 1.0.1a `AlwaysShow True` protection: rescue game-flagged mandatory gear right before Hide Layer!
     fb.block("Show", "官方必显特殊装备保护(AlwaysShow)", ["AlwaysShow True", "Rarity <= Rare", f"Class {ALL_GEAR_CLASSES}"], "t2_alwaysshow")

@@ -226,6 +226,8 @@ class RetryingRequests:
             return self._ssl_context
 
     def _get_proxies(self) -> dict[str, str]:
+        if os.environ.get("POE2_FORCE_DIRECT", "").strip() == "1":
+            return {}
         if self._proxies is None:
             try:
                 self._proxies = dict(urllib.request.getproxies())
@@ -694,6 +696,8 @@ class RetryingRequests:
         proxy = urllib.parse.urlsplit(proxy_url)
         if proxy.scheme not in {"http", "https"} or proxy.username is not None:
             return self._urlopen_once(url, timeout, deadline, cancel_event)
+        if os.environ.get("POE2_EXPLICIT_PROXY", "").strip() == "1":
+            return self._pooled_request_with_redirects(url, "proxy", proxy_url, deadline, cancel_event)
 
         host_key = (scheme, host.lower(), port)
         probe_lock = self._get_host_probe_lock(host_key)

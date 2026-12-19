@@ -1,7 +1,7 @@
 """Shared unique/tablet name labels and cleanup of previously generated forms."""
 import re
 
-PRICE_TEXT_RE = r"(?:<1|[0-9]+(?:\.[0-9]+)?)[CDE]"
+PRICE_TEXT_RE = r"~?(?:<1|[0-9]+(?:\.[0-9]+)?)[CDE]"
 MARKUP_TAG_RE = r"<[A-Za-z][A-Za-z0-9_:,()+\-\s]*>"
 STYLED_PRICE_TEXT_RE = (
     rf"(?:{PRICE_TEXT_RE}"
@@ -17,10 +17,10 @@ _TABLET_RARITIES = rf"[普魔稀]{PRICE_TEXT_RE}(?:[ \t]+[普魔稀]{PRICE_TEXT_
 _MARKUP_PRICE = re.compile(
     rf"(\s*)\[(?:{STYLED_PRICE_TEXT_RE}|{_TABLET_RARITIES})\|(.+)\](\s*)", re.DOTALL
 )
-# [POE2-BRACKET-PRICE-FORMAT-V1]
+# [POE2-BRACKET-PRICE-FORMAT-V2]
 _SUFFIX = re.compile(
     rf"(?:{UNIQUE_SUFFIX_PRICE_RE}|\[{STYLED_PRICE_TEXT_RE}\| \]"
-    rf"|<<\[{PRICE_TEXT_RE}\]>>|(?:[ \t]*|\r?\n)\[{STYLED_PRICE_TEXT_RE}\]|={STYLED_PRICE_TEXT_RE})(?=\s*\Z)"
+    rf"|[ \t]*<<\[{PRICE_TEXT_RE}\]>>|(?:[ \t]*|\r?\n)\[(?:{STYLED_PRICE_TEXT_RE}|{_TABLET_RARITIES})\]|={STYLED_PRICE_TEXT_RE})(?=\s*\Z)"
 )
 
 
@@ -41,8 +41,12 @@ def strip_existing_price(name: str) -> str:
 
 
 def format_unique_price_name(
-    base_name: str, price: str, label_mode: str, *, styled_price: str = ""
+    base_name: str, price: str, label_mode: str = "bracket", *, styled_price: str = ""
 ) -> str:
+    if label_mode == "bracket":
+        rendered = styled_price or price
+        end = len(base_name.rstrip())
+        return f"{base_name[:end]} [{rendered}]{base_name[end:]}"
     if label_mode in {"suffix", "compat"}:
         # POE1 易刷 removes a trailing bracket. Overlay keeps the right hand
         # side of [A|B] and trims it. Nesting <rare>{...} inside <<...>>

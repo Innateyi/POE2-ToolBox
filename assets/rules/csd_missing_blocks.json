@@ -299,7 +299,7 @@
       ],
       "3 eviscerate_additional_flickers_from_normal_kills eviscerate_additional_flickers_from_magic_kills eviscerate_additional_flickers_from_rare_and_unique_kills": [
         "\t1",
-        "\t\t# # # \"[KillingBlow|击杀]使你获得[EviscerateAdditionalStrikes|额外打击]\""
+        "\t\t# # # \"[KillingBlow|致命一击]会获得[EviscerateAdditionalStrikes|额外打击]\""
       ],
       "1 eviscerate_base_zone_radius": [
         "\t3",
@@ -426,7 +426,7 @@
       ],
       "1 always_light_stun": [
         "\t1",
-        "\t\t# \"[Hit|击中]造成[LightStun|轻度晕眩]\""
+        "\t\t# \"[Hit|击中]会造成[LightStun|轻度晕眩]\""
       ],
       "1 damage_+%_final_per_5%_heavy_stun_threshold_buildup": [
         "\t1",
@@ -771,11 +771,11 @@
       ],
       "1 poison_on_ambushing_hit": [
         "\t1",
-        "\t\t# \"[Ambushing|伏击][Hit|击中]造成[Poison|中毒]\""
+        "\t\t# \"[Ambushing|伏击][Hit|击中]会使目标[Poison|中毒]\""
       ],
       "1 recover_4_life_per_30_life_regeneration_per_minute_every_4_seconds": [
         "\t1",
-        "\t\t1|# \"每 4 秒，你每秒每拥有 0.5 点来自再生的生命回复，便回复 4 点生命\""
+        "\t\t1|# \"每 4 秒，生命再生每秒每恢复 0.5 点生命，就恢复 4 点生命\""
       ],
       "1 strike_skills_used_with_finality_perform_a_final_strike_if_they_have_one": [
         "\t1",

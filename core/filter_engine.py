@@ -1,10 +1,10 @@
 """
-POE2 1.0 AA 混合掉落过滤器 + 146 项简体中文语音统一管理引擎：
+POE2 1.0 AA 混合掉落过滤器 + 151 项四源简体中文语音统一管理引擎：
 - 通过 Win32 SHGetKnownFolderPath(FOLDERID_Documents) 定位真实「文档\\My Games\\Path of Exile 2」
   （完美兼容 OneDrive 重定向与自定义文档盘，64 位指针安全释放）
 - 实时联动工具箱 cache\\price_cache\\<league>\\prices.csv 生成 5 档 AA_1..5_*.filter（无缓存/断网自动回退内置快照）
 - 部署前先在临时暂存目录完成生成 + 全量语法/WCAG/1.0.0c底材/确定性模拟掉落校验，0 错误才原子晋升到 cache/ 并落盘
-- SHA256 指纹保护：同步与卸载时自动识别并完整保留用户自定义的 AA音效/*.mp3，绝不覆盖或误删玩家自改语音
+- SHA256 指纹保护 + retired_official_sha256s：旧版官方音频自动升级替换，用户自定义的 AA音效/*.mp3 永久保留
 - 自动平滑迁移清理旧版托管的 POE2_Mix_*.filter 与 mix_sfx/ 音频（同样保留用户自定义文件）
 """
 from __future__ import annotations
@@ -288,9 +288,10 @@ def inspect_installed_filters(
     filter_dir: Path | str | None = None,
     *,
     assets_dir: Path = config.ASSETS_FILTER_DIR,
+    cache_root: Path = config.CACHE_DIR,
     config_path: Path = config.CONFIG_PATH,
 ) -> dict[str, Any]:
-    """只读检测目标 POE2 文档目录中本工具箱托管过滤器与 AA音效 的安装状态。"""
+    """只读检测目标 POE2 文档目录中本工具箱托管过滤器与 AA音效 的安装状态（含用户自改音效列表）。"""
     target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
     assets_ok = inspect_filter_assets(assets_dir)
     sfx_folder = assets_ok["sfx_folder"]
@@ -304,6 +305,7 @@ def inspect_installed_filters(
             "expected_filters": 5,
             "installed_sfx": 0,
             "expected_sfx": assets_ok["expected_sfx_count"],
+            "custom_sfx": [],
             "auto_sync_enabled": is_auto_sync_enabled(config_path),
         }
 
@@ -314,6 +316,12 @@ def inspect_installed_filters(
 
     present_filters = [f for f in managed_filters if (target_dir / f).is_file()]
     present_sfx = [f for f in managed_sfx if (sfx_dst / f).is_file()]
+    custom_sfx = list_custom_sfx(
+        filter_dir=target_dir,
+        assets_dir=assets_dir,
+        cache_root=cache_root,
+        config_path=config_path,
+    )
 
     legacy_filters = [
         f for f in cfg.get("legacy_filter_filenames", [])
@@ -333,9 +341,116 @@ def inspect_installed_filters(
         "missing_filters": [f for f in managed_filters if f not in present_filters],
         "installed_sfx": len(present_sfx),
         "expected_sfx": len(managed_sfx),
+        "custom_sfx": custom_sfx,
         "legacy_filters_present": legacy_filters,
         "legacy_sfx_dirs_present": legacy_sfx_dirs,
         "auto_sync_enabled": is_auto_sync_enabled(config_path),
+    }
+
+
+def list_custom_sfx(
+    filter_dir: Path | str | None = None,
+    *,
+    assets_dir: Path = config.ASSETS_FILTER_DIR,
+    cache_root: Path = config.CACHE_DIR,
+    config_path: Path = config.CONFIG_PATH,
+) -> list[dict[str, str]]:
+    """列出目标 AA音效 目录中与当前官方/历史官方 SHA256 均不同的用户自改 MP3。"""
+    assets_dir = Path(assets_dir)
+    target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
+    sfx_folder = get_sfx_folder_name(assets_dir)
+    sfx_dst = target_dir / sfx_folder
+    if not sfx_dst.is_dir():
+        return []
+    manifest = _load_sound_manifest(assets_dir)
+    entries: dict[str, Any] = manifest.get("entries") or {}
+    retired_shas: set[str] = {
+        str(h).strip().lower()
+        for h in (manifest.get("retired_official_sha256s") or [])
+        if str(h).strip()
+    }
+    prev_state = _load_install_state(cache_root)
+    same_target = bool(prev_state.get("target_dir")) and _same_dir_path(prev_state["target_dir"], target_dir)
+    prev_hashes: dict[str, str] = dict(prev_state.get("managed_sfx_hashes") or {}) if same_target else {}
+
+    custom: list[dict[str, str]] = []
+    for fname in get_managed_sfx_filenames(assets_dir):
+        dst_p = sfx_dst / fname
+        if not dst_p.is_file():
+            continue
+        official_sha = str((entries.get(fname) or {}).get("sha256") or "").lower()
+        prev_sha = str(prev_hashes.get(fname) or "").lower()
+        dst_sha = _file_sha256(dst_p).lower()
+        if dst_sha == official_sha:
+            continue
+        if prev_sha and dst_sha == prev_sha:
+            continue
+        if dst_sha in retired_shas:
+            continue
+        custom.append({
+            "filename": fname,
+            "path": str(dst_p),
+            "sha256": dst_sha,
+            "official_sha256": official_sha,
+        })
+    return custom
+
+
+def restore_single_sfx(
+    name: str,
+    *,
+    filter_dir: Path | str | None = None,
+    assets_dir: Path = config.ASSETS_FILTER_DIR,
+    cache_root: Path = config.CACHE_DIR,
+    config_path: Path = config.CONFIG_PATH,
+) -> dict[str, Any]:
+    """将单条官方 MP3 音频从工具箱内置 assets/filter/AA音效/ 恢复到目标过滤器目录。"""
+    raw_name = str(name or "").strip()
+    if not raw_name:
+        raise ValueError("音频文件名不能为空")
+    if "/" in raw_name or "\\" in raw_name or ".." in raw_name:
+        raise ValueError(f"非法音频文件名（禁止路径穿越）：{raw_name}")
+    fname = raw_name if raw_name.lower().endswith(".mp3") else f"{raw_name}.mp3"
+
+    assets_dir = Path(assets_dir)
+    cache_root = Path(cache_root)
+    sfx_folder = get_sfx_folder_name(assets_dir)
+    src_p = assets_dir / sfx_folder / fname
+    if not src_p.is_file():
+        raise FileNotFoundError(f"官方音频清单中不存在：{fname}")
+
+    target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
+    dst_dir = target_dir / sfx_folder
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst_p = dst_dir / fname
+
+    src_sha = _file_sha256(src_p).lower()
+    prev_dst_sha = _file_sha256(dst_p).lower() if dst_p.is_file() else ""
+    changed = (prev_dst_sha != src_sha)
+    if changed:
+        config.atomic_copy_file(src_p, dst_p)
+
+    # Update install state hash if tracking the same target_dir
+    state_path = cache_root / "filter_install_state.json"
+    state = _load_install_state(cache_root)
+    if state and state.get("target_dir") and _same_dir_path(state["target_dir"], target_dir):
+        hashes = dict(state.get("managed_sfx_hashes") or {})
+        hashes[fname] = src_sha
+        state["managed_sfx_hashes"] = hashes
+        try:
+            config.atomic_write_json(state_path, state)
+        except Exception:
+            pass
+
+    manifest = _load_sound_manifest(assets_dir)
+    entry = (manifest.get("entries") or {}).get(fname) or {}
+    return {
+        "status": "restored" if changed else "already_official",
+        "filename": fname,
+        "source_pack": str(entry.get("source_pack") or ""),
+        "target_path": str(dst_p),
+        "sha256": src_sha,
+        "changed": changed,
     }
 
 
@@ -530,7 +645,7 @@ def install_filters_and_audio(
     quiet: bool = True,
 ) -> dict[str, Any]:
     """
-    一键生成、校验并部署全部 5 档 AA_1..5_*.filter 与 146 项 AA音效/*.mp3 到 POE2 文档目录：
+    一键生成、校验并部署全部 5 档 AA_1..5_*.filter 与 151 项 AA音效/*.mp3 到 POE2 文档目录：
     - 无需关闭游戏即可随时运行（游戏内点一下过滤器刷新或重新选择即生效）
     - SHA256 增量与自定义语音保护：若玩家替换过 AA音效/<中文>.mp3，同步时自动跳过保留，绝不覆盖
     - 自动安全清理旧版托管的 POE2_Mix_*.filter 与 mix_sfx/*.mp3（保留用户自定义文件）
@@ -577,13 +692,19 @@ def install_filters_and_audio(
             filters_updated.append(fname)
         managed_filter_hashes[fname] = src_sha
 
-    # 2. 增量同步 AA音效/*.mp3，并按 SHA256 自动保护用户自定义替换的同名音频
+    # 2. 增量同步 AA音效/*.mp3，旧官方 SHA256 自动升级，真实用户自改音频严格保留
     sfx_copied = 0
     sfx_skipped = 0
+    sfx_retired_upgraded: list[str] = []
     sfx_user_preserved: list[str] = []
     managed_sfx_hashes: dict[str, str] = {}
     managed_sfx = get_managed_sfx_filenames(assets_dir)
     manifest_entries: dict[str, Any] = manifest.get("entries") or {}
+    retired_shas: set[str] = {
+        str(h).strip().lower()
+        for h in (manifest.get("retired_official_sha256s") or [])
+        if str(h).strip()
+    }
 
     for fname in managed_sfx:
         src_p = sfx_src_dir / fname
@@ -599,12 +720,15 @@ def install_filters_and_audio(
                 sfx_skipped += 1
                 managed_sfx_hashes[fname] = src_sha
                 continue
-            if not overwrite_custom_sfx and (dst_sha != prev_sha):
-                # File on disk differs from both current official hash and last toolbox-installed hash
-                # -> User customized this audio! Preserve untouched!
+            is_retired_official = bool(retired_shas and dst_sha in retired_shas)
+            if not overwrite_custom_sfx and (dst_sha != prev_sha) and not is_retired_official:
+                # File on disk differs from current official, last installed, AND all retired official hashes
+                # -> Genuine user-customized audio! Preserve untouched!
                 sfx_user_preserved.append(fname)
                 managed_sfx_hashes[fname] = prev_sha or src_sha
                 continue
+            if is_retired_official and dst_sha != prev_sha:
+                sfx_retired_upgraded.append(fname)
 
         config.atomic_copy_file(src_p, dst_p)
         sfx_copied += 1
@@ -648,6 +772,7 @@ def install_filters_and_audio(
         "sfx_total": len(managed_sfx),
         "sfx_copied": sfx_copied,
         "sfx_skipped": sfx_skipped,
+        "sfx_retired_upgraded": sfx_retired_upgraded,
         "sfx_user_preserved": sfx_user_preserved,
         "legacy_filters_removed": legacy_filters_removed,
         "legacy_sfx_removed": legacy_sfx_removed,
@@ -718,6 +843,9 @@ def uninstall_managed_filters_and_audio(
                 p_sha = str(prev_sfx_hashes.get(fname) or "").lower()
                 if p_sha:
                     allowed_hashes.add(p_sha)
+                for r_sha in (manifest.get("retired_official_sha256s") or []):
+                    if str(r_sha).strip():
+                        allowed_hashes.add(str(r_sha).strip().lower())
 
                 dst_sha = _file_sha256(fp).lower()
                 if allowed_hashes and dst_sha not in allowed_hashes:

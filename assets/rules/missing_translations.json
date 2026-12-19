@@ -146,7 +146,7 @@
         {
           "id": "MapEpitaph",
           "en": "Epitaph",
-          "cn": "幽殇之园",
+          "cn": "纪念庭园",
           "ref_col": 8
         },
         {
@@ -182,13 +182,13 @@
         {
           "id": "MapMausoleum",
           "en": "Mausoleum",
-          "cn": "王陵",
+          "cn": "陵墓",
           "ref_col": 8
         },
         {
           "id": "MapWharf",
           "en": "Wharf",
-          "cn": "码头",
+          "cn": "中转码头",
           "ref_col": 8
         },
         {
@@ -200,7 +200,7 @@
         {
           "id": "MapAcademy",
           "en": "Epitaph",
-          "cn": "幽殇之园",
+          "cn": "纪念庭园",
           "ref_col": 8
         }
       ]
@@ -214,31 +214,31 @@
         {
           "id": "Metadata/Items/Currency/ConquerorsReforgeWeaponModTier",
           "en": "Sanguar Resin",
-          "cn": "血壤树脂",
+          "cn": "血兽树脂",
           "ref_col": 32
         },
         {
           "id": "Metadata/Items/Currency/ConquerorsReforgeArmourModTier",
           "en": "Sanguar Thread",
-          "cn": "血壤丝线",
+          "cn": "血兽丝线",
           "ref_col": 32
         },
         {
           "id": "Metadata/Items/Currency/ConquerorsReforgeJewelleryModTier",
           "en": "Sanguar Oil",
-          "cn": "血壤圣油",
+          "cn": "血兽油脂",
           "ref_col": 32
         },
         {
           "id": "Metadata/Items/QuestItems/Gallows/Conquerors/CrimsonIron",
           "en": "Sanguar Resin",
-          "cn": "血壤树脂",
+          "cn": "血兽树脂",
           "ref_col": 32
         },
         {
           "id": "Metadata/Items/Currency/ConquerorsReforgeWeaponLowQuest",
           "en": "Sanguar Resin",
-          "cn": "血壤树脂",
+          "cn": "血兽树脂",
           "ref_col": 32
         }
       ]
@@ -253,25 +253,25 @@
         {
           "id": "duelist30",
           "en": "Bladekeeper",
-          "cn": "护刃者",
+          "cn": "守刃者",
           "ref_col": 50
         },
         {
           "id": "duelist33",
           "en": "Throne of Blades",
-          "cn": "刀刃王座",
+          "cn": "剑刃王座",
           "ref_col": 50
         },
         {
           "id": "duelist36",
           "en": "Blademaster",
-          "cn": "刀刃大师",
+          "cn": "刀剑宗师",
           "ref_col": 50
         },
         {
           "id": "duelist39",
           "en": "Perpetual Motion",
-          "cn": "永动机",
+          "cn": "持久运动",
           "ref_col": 50
         },
         {
@@ -379,19 +379,19 @@
         {
           "id": "QuestFlagRewardPassiveTattoo1_",
           "en": "Complete Tawhoa's trial in the Halls of the Dead",
-          "cn": "在亡者之境完成塔赫亚的试炼",
+          "cn": "在亡者之境完成瓦拉库的试炼",
           "ref_col": 492
         },
         {
           "id": "QuestFlagRewardPassiveTattoo1Used",
           "en": "Complete Tawhoa's trial in the Halls of the Dead",
-          "cn": "在亡者之境完成塔赫亚的试炼",
+          "cn": "在亡者之境完成瓦拉库的试炼",
           "ref_col": 492
         },
         {
           "id": "QuestFlagRewardPassiveTattoo1_2Used",
           "en": "Complete Tawhoa's trial in the Halls of the Dead",
-          "cn": "在亡者之境完成塔赫亚的试炼",
+          "cn": "在亡者之境完成瓦拉库的试炼",
           "ref_col": 492
         },
         {
@@ -551,7 +551,7 @@
         {
           "id": "ConquerorsSupplies",
           "en": "Supplies are used to run Missions and upgrade The Last Bastion.",
-          "cn": "补给用于执行任务并升级最后堡垒。",
+          "cn": "补给用于执行任务并升级终末堡垒。",
           "ref_col": 16
         },
         {
@@ -595,7 +595,7 @@
         {
           "id": "AtzirisCommunionSupport",
           "en": "Supports [Persistent] Skills, making them [Reservation|Reserve] Life instead of [Spirit]. Cannot Support Skills which create [Minion|Minions].",
-          "cn": "辅助[Persistent|永久性]技能，使其改为[Reservation|保留]生命而非[Spirit|精魂]。",
+          "cn": "辅助[Persistent|永久性]技能，使其改为[Reservation|保留]生命而非[Spirit|精魂]。无法辅助产生[Minion|召唤生物]的技能。",
           "ref_col": 32
         }
       ]
@@ -1233,7 +1233,7 @@
         {
           "id": "rampage_stack",
           "en": "Killstreak",
-          "cn": "暴走",
+          "cn": "横冲直撞",
           "ref_col": 18
         },
         {
@@ -2042,7 +2042,7 @@
         {
           "id": "Metadata/Monsters/BoneCultists/BoneCultists_Shield/BoneCultistShieldBoss",
           "en": "Og, the Mangler",
-          "cn": "奥格，肢解凶徒",
+          "cn": "欧格，绞肉机",
           "ref_col": 8
         }
       ]

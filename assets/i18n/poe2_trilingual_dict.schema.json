@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POE2 Trilingual Dictionary Schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "game_version",
+    "buildid",
+    "generated_at",
+    "counts",
+    "base_items",
+    "uniques",
+    "skills",
+    "supports",
+    "gem_tags",
+    "passives",
+    "keywords",
+    "world_areas",
+    "mappins_rewards",
+    "stats",
+    "trade_stats_index",
+    "pseudo_stats"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "game_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "buildid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 10
+    },
+    "counts": {
+      "type": "object"
+    },
+    "base_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "metadata_path",
+          "en",
+          "zh_cn",
+          "zh_tw",
+          "class"
+        ]
+      }
+    },
+    "uniques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "en",
+          "zh_cn",
+          "zh_tw"
+        ]
+      }
+    },
+    "skills": {
+      "type": "array"
+    },
+    "supports": {
+      "type": "array"
+    },
+    "gem_tags": {
+      "type": "array"
+    },
+    "passives": {
+      "type": "array"
+    },
+    "keywords": {
+      "type": "array"
+    },
+    "world_areas": {
+      "type": "array"
+    },
+    "mappins_rewards": {
+      "type": "array"
+    },
+    "stats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stat_id",
+          "en",
+          "zh_cn",
+          "zh_tw",
+          "trade_stat_ids"
+        ]
+      }
+    },
+    "trade_stats_index": {
+      "type": "object"
+    },
+    "pseudo_stats": {
+      "type": "array"
+    }
+  }
+}

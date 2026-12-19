@@ -119,6 +119,12 @@ def _raw_patchbundle3_for_fixture(index_bin: Path, entries: dict[str, bytes]) ->
             raise RuntimeError(f"fixture PatchBundle3 failed: {proc.stdout}\n{proc.stderr}")
 
 
+def _parse_ndjson(stdout: str) -> list[dict[str, Any]]:
+    lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
+    assert lines, "NDJSON stdout 为空"
+    return [json.loads(ln) for ln in lines]
+
+
 def _make_sample_prices_csv(path: Path, prices_map: list[tuple[str, str]]) -> Path:
     with path.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["metadata_path", "name", "price", "new_name"])
@@ -158,7 +164,9 @@ def test_1_zero_env_dependency(sandbox_root: Path) -> str:
         errors="replace",
     )
     assert proc.returncode == 0, f"零依赖 .bat --self-check 失败: rc={proc.returncode}\n{proc.stdout}\n{proc.stderr}"
-    res = json.loads(proc.stdout)
+    evs = _parse_ndjson(proc.stdout)
+    assert evs[-1]["type"] == "result" and evs[-1]["ok"] is True, f"自检未通过: {evs[-1]}"
+    res = evs[-1]["data"]
     assert res["ok"] is True, f"自检未通过: {res}"
     assert res["runtime"]["dotnet_runtime_exec"]["ok"] is True
     assert res["fonts"]["assets_valid"] is True
@@ -202,6 +210,7 @@ def test_2_safety_whitelist_and_process_guard(sandbox_root: Path) -> str:
 
     forbidden_paths = [
         "metadata/terrain/test.tdt",
+        "metadata/items/toweraugment/breachaugment.it",
         "data/balance/traditional chinese/baseitemtypes.datcl64",
         "data/balance/baseitemtypes.datc64",
         "art/models/character/body.smd",
@@ -343,7 +352,29 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     assert res_b["status"] == "ok"
     assert not (sb_ada / "Bundles2" / "LibGGPK3").exists(), "覆盖后残留 LibGGPK3 应被清理（且已安全备份）"
     assert res_b["backup"]["had_libggpk3"] is True
-    assert len(res_b["verified_entries"]) == 15
+    assert len(res_b["verified_entries"]) == len(meta["verify_entries"]), (len(res_b["verified_entries"]), len(meta["verify_entries"]))
+
+    # 3E. 原版字体融合底板 (font_variant="original") 覆盖与冷回读验证
+    sb_orig_font = _make_steam_sandbox(
+        sandbox_root, "t3e_orig_font", source_bundles_dir=VANILLA_1217_DIR, buildid="27464856"
+    )
+    meta_orig = config.load_patch_1_0_0c_meta("original")
+    res_orig = installer.install_1_0_0c_ultimate(
+        sb_orig_font,
+        font_variant="original",
+        backup_root=sandbox_root / "t3e_backups",
+        cache_root=sandbox_root / "t3e_cache",
+        apply_prices=False,
+        install_system_font=False,
+        process_names_override=set(),
+    )
+    assert res_orig["status"] == "ok" and len(res_orig["verified_entries"]) == len(meta_orig["verify_entries"])
+    ext_of = bundles.extract_files_batch(
+        sb_orig_font / "Bundles2" / "_.index.bin",
+        [fonts.BUNDLE_UI_TC, "data/balance/languages.dat"],
+    )
+    assert not fonts.inspect_uisettings_font_state(ext_of[fonts.BUNDLE_UI_TC])["is_sarasa_active"]
+    assert len(ext_of["data/balance/languages.dat"]) == 806
 
     # 3C. 事务性回滚验证：模拟冷读回校验失败时自动回滚回 1217 原版（含 skip_backup=True 临时回滚快照）
     sb_rb = _make_steam_sandbox(
@@ -385,8 +416,39 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     return f"官版底板与A大1.0.0c底板均覆盖成功；备份命名={bkp_name}；冷解压验证双TTF/XML/地图钉/圣所4元组/CSD全部字节一致；失败自动回滚100%还原"
 
 
+def _seed_en_words_and_ugp_into_sandbox(idx_bin: Path) -> tuple[bytes, bytes]:
+    """从只读真实游戏目录提取英文 words.datc64 与 uniquegoldprices.datc64 注入沙箱，用于离线三项物价(暗金+碑牌)端到端测试。"""
+    src_idx = (
+        REAL_GAME_DIR / "Bundles2" / "_.index.bin"
+        if (REAL_GAME_DIR is not None and (REAL_GAME_DIR / "Bundles2" / "_.index.bin").is_file())
+        else (VANILLA_1217_DIR / "_.index.bin")
+    )
+    ext = bundles.extract_files_batch(
+        src_idx,
+        [price_engine.BUNDLE_EN_WORDS, price_engine.BUNDLE_UNIQUE_GOLD_PRICES],
+    )
+    _raw_patchbundle3_for_fixture(idx_bin, ext)
+    return ext[price_engine.BUNDLE_EN_WORDS], ext[price_engine.BUNDLE_UNIQUE_GOLD_PRICES]
+
+
+def _make_offline_unique_obs(en_name: str, price_str: str, *, listing_count: int = 25, variant_count: int = 1) -> Any:
+    from decimal import Decimal
+    pb = price_engine.price_builder_mod
+    return pb.PriceObservation(
+        api_id="unique:" + en_name.lower().replace(" ", "-"),
+        en_name=en_name,
+        category="unique_test",
+        price_exalted=Decimal("1000"),
+        value_traded=Decimal("5000"),
+        source_pair="poe.ninja",
+        display_price=price_str,
+        english_name=en_name,
+        source_metadata={"listing_count": listing_count, "variant_count": variant_count},
+    )
+
+
 # =============================================================================
-# 门禁 4：通货物价 `物品名 [价格]` 两轮幂等、旧 `=1D` 迁移、[L1]~[L4]保护、暗金/碑牌零修改、断网缓存
+# 门禁 4：三项物价（通货/暗金/碑牌）`物品名 [价格]` 两轮幂等、旧 `=1D` 迁移、[L1]~[L4]保护、断网缓存
 # =============================================================================
 def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
@@ -396,6 +458,7 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     sb_cache = sandbox_root / "t4_cache"
     sb_cfg = sandbox_root / "t4_config.json"
     idx_bin = sb_game / "Bundles2" / "_.index.bin"
+    en_words_bytes, ugp_bytes = _seed_en_words_and_ugp_into_sandbox(idx_bin)
 
     # 记录初始 Words.datc64 与 BaseItemTypes 签名与碑牌行
     init_ext = bundles.extract_files_batch(
@@ -460,7 +523,26 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
         process_names_override=set(),
     )
 
-    # 步骤 4.2：第 1 轮迁移并标价（从旧 `=1D` 迁移到 `物品名 [价格]` 5档彩色）
+    # 从当前融合底板解析真实暗金 (EN -> CN) 对，覆盖正常置信度 + 低置信度 (~) 暗金 + 先驱碑牌 两轮幂等！
+    orig_words = init_ext["data/balance/traditional chinese/words.datc64"]
+    p_enw = sandbox_root / "t4_enw.datc64"
+    p_tcw = sandbox_root / "t4_tcw.datc64"
+    p_ugp = sandbox_root / "t4_ugp.datc64"
+    p_enw.write_bytes(en_words_bytes)
+    p_tcw.write_bytes(orig_words)
+    p_ugp.write_bytes(ugp_bytes)
+    uniques_map = price_engine.price_builder_mod.load_unique_names(p_ugp, p_enw, p_tcw)
+    sample_uniques = [
+        (en_k, u_obj) for en_k, u_obj in uniques_map.items()
+        if u_obj.display_name and len(u_obj.display_name) >= 2 and "[" not in u_obj.display_name and not u_obj.display_name.isascii()
+    ]
+    assert len(sample_uniques) >= 2, "Words.datc64 中未找到足够暗金样本"
+    u_normal_en, u_normal_obj = sample_uniques[0]
+    u_lowconf_en, u_lowconf_obj = sample_uniques[1]
+    u_normal_name, u_lowconf_name = u_normal_obj.display_name, u_lowconf_obj.display_name
+    sample_tablet_path = next(iter(orig_tablets.keys()))
+
+    # 步骤 4.2：第 1 轮迁移并标价（三项物价：通货 + 暗金含低置信度~ + 先驱碑牌，严格不生成 metadata/items/）
     csv_r1 = _make_sample_prices_csv(
         sandbox_root / "t4_r1.csv",
         [
@@ -476,17 +558,25 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
             (quest_breachstone_path, "12C"),
         ],
     )
+    uniques_r1 = {
+        u_normal_en: _make_offline_unique_obs(u_normal_obj.en_name, "5D", listing_count=30),
+        u_lowconf_en: _make_offline_unique_obs(u_lowconf_obj.en_name, "2D", listing_count=1),
+    }
+    tablets_r1 = {sample_tablet_path: {"metadata_path": sample_tablet_path, "price": "4C"}}
     res1 = price_engine.update_daily_prices(
         sb_game,
         backup_root=sb_bkp,
         cache_root=sb_cache,
         config_path=sb_cfg,
         offline_prices_csv=csv_r1,
+        offline_uniques_prices=uniques_r1,
+        offline_tablet_base_prices=tablets_r1,
+        offline_tablet_unique_prices={},
         process_names_override=set(),
     )
     assert res1["status"] == "ok"
 
-    # 步骤 4.3：第 2 轮更新标价（幂等刷新，绝不叠字！）
+    # 步骤 4.3：第 2 轮更新标价（三项物价幂等刷新，绝不叠字！）
     csv_r2 = _make_sample_prices_csv(
         sandbox_root / "t4_r2.csv",
         [
@@ -502,12 +592,20 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
             (quest_breachstone_path, "15C"),
         ],
     )
+    uniques_r2 = {
+        u_normal_en: _make_offline_unique_obs(u_normal_obj.en_name, "6.5D", listing_count=30),
+        u_lowconf_en: _make_offline_unique_obs(u_lowconf_obj.en_name, "3D", listing_count=1),
+    }
+    tablets_r2 = {sample_tablet_path: {"metadata_path": sample_tablet_path, "price": "6C"}}
     res2 = price_engine.update_daily_prices(
         sb_game,
         backup_root=sb_bkp,
         cache_root=sb_cache,
         config_path=sb_cfg,
         offline_prices_csv=csv_r2,
+        offline_uniques_prices=uniques_r2,
+        offline_tablet_base_prices=tablets_r2,
+        offline_tablet_unique_prices={},
         process_names_override=set(),
     )
     assert res2["status"] == "ok"
@@ -521,7 +619,7 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
         ],
     )
     post_bi = post_ext[price_engine.BUNDLE_TC_BASEITEMS]
-    post_words_sha = bundles.sha256_bytes(post_ext["data/balance/traditional chinese/words.datc64"])
+    post_words = post_ext["data/balance/traditional chinese/words.datc64"]
     post_sig = price_engine.price_patch_mod.build_structure_signature(post_bi)
     post_entries = {e.metadata_path: e.name for e in price_engine.price_patch_mod.scan_base_item_names(post_bi)}
 
@@ -537,10 +635,18 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     assert post_entries[logbook_path] == f"{by_path[logbook_path].name} [5C]", post_entries[logbook_path]
     # 不可交易任务物品必须彻底跳过标价并清除历史残留标签
     assert post_entries[quest_breachstone_path] == by_path[quest_breachstone_path].name, post_entries[quest_breachstone_path]
+    # 先驱碑牌两轮幂等（6C >= 5C 为 <prophecy> 紫色档且零叠字）
+    assert "[<prophecy>{6C}]" in post_entries[sample_tablet_path] and "] [" not in post_entries[sample_tablet_path], post_entries[sample_tablet_path]
+    # 暗金 Words.datc64 两轮幂等（正常暗金 6.5D + 低置信度暗金 ~3D，零叠字）
+    _, _, pw_sep = datc64.parse_datc64(post_words)
+    post_words_txt = post_words[pw_sep:].decode("utf-16-le", errors="ignore")
+    assert f"{u_normal_name} [<rare>{{6.5D}}]" in post_words_txt, f"暗金两轮标价未命中 6.5D ({u_normal_name})"
+    assert f"{u_lowconf_name} [<rare>{{~3D}}]" in post_words_txt, f"低置信度暗金未标 [~3D] ({u_lowconf_name})"
+    assert "] [" not in post_words_txt, "Words.datc64 出现价格叠字！"
     # 严禁任何旧 =价格 或 叠字 `] [`（剥离单个 [L1]~[L4] 阶位标签后必须且仅有一个价格方括号）
     for p in (
         exalted_path, regal_path, chaos_path, divine_path, mirror_path,
-        sample_essence.metadata_path, breachstone_path, audience_path, logbook_path,
+        sample_essence.metadata_path, breachstone_path, audience_path, logbook_path, sample_tablet_path,
     ):
         nm = post_entries[p]
         assert "=" not in nm, f"旧 =价格 残留：{nm}"
@@ -552,14 +658,13 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     assert ess_tag in post_entries[sample_essence.metadata_path], f"精华阶位标签被误删：{post_entries[sample_essence.metadata_path]}"
     assert "[<prophecy>{20C}]" in post_entries[sample_essence.metadata_path], post_entries[sample_essence.metadata_path]
 
-    # 校验暗金(Words)与碑牌零修改、表结构签名一致
-    assert post_words_sha == orig_words_sha, "Words.datc64(暗金)遭到意外修改！"
-    for tp, orig_tn in orig_tablets.items():
-        assert post_entries[tp] == orig_tn, f"碑牌 {tp} 遭到意外修改：{orig_tn} -> {post_entries[tp]}"
+    # 校验表结构签名一致 & 价格状态检出
     assert post_sig["row_count"] == orig_sig["row_count"]
     assert post_sig["row_size"] == orig_sig["row_size"]
     assert post_sig["metadata_paths_sha256"] == orig_sig["metadata_paths_sha256"]
     assert price_engine.baseitems_look_price_patched(post_bi) is True
+    assert price_engine.words_look_price_patched(post_words) is True
+    assert orig_words_sha != bundles.sha256_bytes(post_words)
 
     # 步骤 4.4：断网同赛季缓存兜底 & 严禁跨赛季套用测试
     price_engine.save_verified_season_price_cache(
@@ -598,8 +703,8 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     assert confirmed_meta and confirmed_meta[0]["league"] == "Runes of Aldur"
 
     return (
-        f"旧=1D迁移+两轮幂等刷新通过(例: {post_entries[divine_path]} / {post_entries[sample_essence.metadata_path]})；"
-        "零叠字、暗金/碑牌零修改、表签名一致、断网同季缓存确认与跨季拦截均通过"
+        f"三项物价(通货+暗金含~护栏+碑牌)两轮幂等刷新通过(例: {post_entries[divine_path]} / {post_entries[sample_tablet_path]})；"
+        "旧=1D迁移、零叠字、表签名一致、断网同季缓存确认与跨季拦截均通过"
     )
 
 
@@ -862,22 +967,41 @@ def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
     sb_cfg = sandbox_root / "t7_config.json"
     idx_bin = sb_game / "Bundles2" / "_.index.bin"
     tiny_bin = sb_game / "Bundles2" / "Tiny.V0.1.bundle.bin"
+    en_words_bytes, ugp_bytes = _seed_en_words_and_ugp_into_sandbox(idx_bin)
 
     baseline_idx_sha = bundles.sha256_file(idx_bin)
     baseline_tiny_sha = bundles.sha256_file(tiny_bin)
+    baseline_lib_files = {
+        p.name: bundles.sha256_file(p)
+        for p in sorted((sb_game / "Bundles2" / "LibGGPK3").glob("*"))
+        if p.is_file()
+    } if (sb_game / "Bundles2" / "LibGGPK3").is_dir() else {}
     clean_ext = bundles.extract_files_batch(
         idx_bin,
         [
             price_engine.BUNDLE_TC_BASEITEMS,
+            price_engine.BUNDLE_TC_WORDS,
             price_engine.BUNDLE_TC_ENDGAMEMAPS,
             fonts.BUNDLE_FONT_SLOT_D,
         ],
     )
     clean_bi_sha = bundles.sha256_bytes(clean_ext[price_engine.BUNDLE_TC_BASEITEMS])
+    clean_words_sha = bundles.sha256_bytes(clean_ext[price_engine.BUNDLE_TC_WORDS])
     clean_em_sha = bundles.sha256_bytes(clean_ext[price_engine.BUNDLE_TC_ENDGAMEMAPS])
     clean_font_sha = bundles.sha256_bytes(clean_ext[fonts.BUNDLE_FONT_SLOT_D])
 
-    # 打入通货物价 + 岛屿传言
+    # 解析一条真实暗金，一次性打入三项物价（通货 + 暗金 + 碑牌）+ 岛屿传言
+    p_enw = sandbox_root / "t7_enw.datc64"
+    p_tcw = sandbox_root / "t7_tcw.datc64"
+    p_ugp = sandbox_root / "t7_ugp.datc64"
+    p_enw.write_bytes(en_words_bytes)
+    p_tcw.write_bytes(clean_ext[price_engine.BUNDLE_TC_WORDS])
+    p_ugp.write_bytes(ugp_bytes)
+    u_map = price_engine.price_builder_mod.load_unique_names(p_ugp, p_enw, p_tcw)
+    first_u_en, first_u_obj = next(
+        (k, v) for k, v in u_map.items() if v.display_name and len(v.display_name) >= 2 and not v.display_name.isascii()
+    )
+
     csv_p = _make_sample_prices_csv(
         sandbox_root / "t7_prices.csv",
         [
@@ -891,13 +1015,18 @@ def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
         cache_root=sb_cache,
         config_path=sb_cfg,
         offline_prices_csv=csv_p,
+        offline_uniques_prices={first_u_en: _make_offline_unique_obs(first_u_obj.en_name, "4D", listing_count=20)},
+        offline_tablet_base_prices={"Metadata/Items/TowerAugment/BreachAugment": {"metadata_path": "Metadata/Items/TowerAugment/BreachAugment", "price": "5C"}},
+        offline_tablet_unique_prices={},
         include_island_rumours=True,
         process_names_override=set(),
     )
     assert upd["status"] == "ok"
     assert (sb_game / "Bundles2" / "LibGGPK3").is_dir()
+    pl_st = price_engine.get_price_layer_status(sb_cache)
+    assert pl_st["has_snapshot"] is True and pl_st["updated_at"]
 
-    # 7A. 仅清除物价与岛屿传言层（选项 [6]-B）
+    # 7A. 仅清除物价与岛屿传言层（三表字节级还原：BaseItemTypes + Words + EndgameMaps）
     clr = price_engine.clear_price_layer_only(
         sb_game,
         backup_root=sb_bkp,
@@ -909,11 +1038,13 @@ def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
         idx_bin,
         [
             price_engine.BUNDLE_TC_BASEITEMS,
+            price_engine.BUNDLE_TC_WORDS,
             price_engine.BUNDLE_TC_ENDGAMEMAPS,
             fonts.BUNDLE_FONT_SLOT_D,
         ],
     )
     assert bundles.sha256_bytes(after_clr[price_engine.BUNDLE_TC_BASEITEMS]) == clean_bi_sha, "清物价层后 BaseItemTypes SHA256 与初始洁净基线不一致！"
+    assert bundles.sha256_bytes(after_clr[price_engine.BUNDLE_TC_WORDS]) == clean_words_sha, "清物价层后 Words SHA256 与初始洁净基线不一致！"
     assert bundles.sha256_bytes(after_clr[price_engine.BUNDLE_TC_ENDGAMEMAPS]) == clean_em_sha, "清物价层后 EndgameMaps SHA256 与初始洁净基线不一致！"
     assert bundles.sha256_bytes(after_clr[fonts.BUNDLE_FONT_SLOT_D]) == clean_font_sha, "清物价层不应破坏更纱黑体！"
 
@@ -928,9 +1059,14 @@ def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
     assert rst["status"] == "restored"
     assert bundles.sha256_file(idx_bin) == baseline_idx_sha
     assert bundles.sha256_file(tiny_bin) == baseline_tiny_sha
-    assert not (sb_game / "Bundles2" / "LibGGPK3").exists(), "恢复首次基线后应清除新增的 LibGGPK3"
+    restored_lib_files = {
+        p.name: bundles.sha256_file(p)
+        for p in sorted((sb_game / "Bundles2" / "LibGGPK3").glob("*"))
+        if p.is_file()
+    } if (sb_game / "Bundles2" / "LibGGPK3").is_dir() else {}
+    assert restored_lib_files == baseline_lib_files, f"恢复首次基线后 LibGGPK3 与基线不一致: {restored_lib_files} != {baseline_lib_files}"
 
-    return "仅清物价层后 BaseItemTypes/EndgameMaps SHA256 与洁净基线100%吻合且更纱黑体保留；恢复首次基线后 _.index.bin/Tiny SHA256 100%吻合"
+    return "仅清物价层后 BaseItemTypes/Words/EndgameMaps 三表 SHA256 与洁净基线100%字节吻合且更纱黑体保留；恢复首次基线后 _.index.bin/Tiny SHA256 100%吻合"
 
 
 # =============================================================================
@@ -1018,7 +1154,7 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
 
     # 9A. 校验内置资产完整性 + 首轮生成、WCAG/模拟掉落校验与全量部署（离线快照兜底）
     assets_st = filter_engine.inspect_filter_assets()
-    assert assets_st["ok"] is True and assets_st["sfx_count"] == 146 and assets_st["sfx_folder"] == "AA音效", f"内置过滤资产异常: {assets_st}"
+    assert assets_st["ok"] is True and assets_st["sfx_count"] == 151 and assets_st["sfx_folder"] == "AA音效", f"内置过滤资产异常: {assets_st}"
 
     res1 = filter_engine.install_filters_and_audio(
         filter_dir=sb_docs,
@@ -1029,8 +1165,8 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     )
     assert res1["status"] == "ok"
     assert res1["filters_total"] == 5 and len(res1["filters_updated"]) == 5
-    assert res1["sfx_total"] == 146 and res1["sfx_copied"] == 146 and res1["sfx_skipped"] == 0
-    assert res1["sim_passed"] == res1["sim_total"] and res1["sim_total"] >= 150
+    assert res1["sfx_total"] == 151 and res1["sfx_copied"] == 151 and res1["sfx_skipped"] == 0
+    assert res1["sim_passed"] == res1["sim_total"] and res1["sim_total"] >= 200
     assert res1["legacy_filters_removed"] == ["POE2_Mix_1_剧情开荒.filter"]
     assert res1["legacy_sfx_removed"] == 1
     assert not (sb_docs / "POE2_Mix_1_剧情开荒.filter").exists()
@@ -1049,7 +1185,7 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
         quiet=True,
     )
     assert len(res2["filters_updated"]) == 0 and len(res2["filters_unchanged"]) == 5
-    assert res2["sfx_copied"] == 0 and res2["sfx_skipped"] == 145
+    assert res2["sfx_copied"] == 0 and res2["sfx_skipped"] == 150
     assert res2["sfx_user_preserved"] == ["神圣石.mp3"]
     assert (sb_docs / "AA音效" / "神圣石.mp3").read_bytes() == custom_divine
 
@@ -1060,7 +1196,7 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     filter_engine.set_auto_sync_enabled(True, sb_cfg)
     assert filter_engine.is_auto_sync_enabled(sb_cfg) is True
 
-    # 9D. 安全卸载：仅删本工具箱 5 档 AA_*.filter 与 145 项官方语音，完整保留自建过滤与玩家自改的神圣石.mp3！
+    # 9D. 安全卸载：仅删本工具箱 5 档 AA_*.filter 与 150 项官方语音，完整保留自建过滤与玩家自改的神圣石.mp3！
     ures = filter_engine.uninstall_managed_filters_and_audio(
         filter_dir=sb_docs,
         cache_root=sb_cache,
@@ -1068,13 +1204,12 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
     )
     assert ures["status"] == "uninstalled"
     assert len(ures["removed_filters"]) == 5
-    assert ures["removed_sfx_count"] == 145
+    assert ures["removed_sfx_count"] == 150
     assert ures["preserved_custom_sfx"] == ["神圣石.mp3"]
     assert (sb_docs / "AA音效" / "神圣石.mp3").read_bytes() == custom_divine
     assert user_filter.is_file() and user_custom_old_mp3.is_file(), "卸载误删了用户自建文件！"
 
-    # 9E. 验证非交互 CLI 参数 `--sync-filters --filter-dir <sb_docs> --cache-root <sb_cache> --snapshot-only --json`
-    #     使用 --cache-root 严格隔离，绝不污染工具箱真实 cache/filter_install_state.json！
+    # 9E. 验证非交互 CLI 参数 `--sync-filters --filter-dir <sb_docs> --cache-root <sb_cache> --snapshot-only --json` (NDJSON)
     proc = subprocess.run(
         [
             str(config.PYTHON_EXE),
@@ -1084,6 +1219,8 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
             str(sb_docs),
             "--cache-root",
             str(sb_cache),
+            "--config-path",
+            str(sb_cfg),
             "--snapshot-only",
             "--json",
         ],
@@ -1094,18 +1231,20 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
         errors="replace",
     )
     assert proc.returncode == 0, f"CLI --sync-filters 失败: {proc.stdout}\n{proc.stderr}"
-    cli_out = json.loads(proc.stdout)
-    assert cli_out["status"] == "ok" and cli_out["filters_total"] == 5
+    cli_evs = _parse_ndjson(proc.stdout)
+    assert cli_evs[-1]["type"] == "result" and cli_evs[-1]["ok"] is True
+    cli_out = cli_evs[-1]["data"]
+    assert cli_out["status"] == "ok" and cli_out["filters_total"] == 5 and cli_out["sfx_total"] == 151
     assert cli_out["sfx_user_preserved"] == ["神圣石.mp3"]
 
     return (
-        f"5档AA过滤生成+校验({res1['sim_passed']}/{res1['sim_total']})、146项中文语音同步、"
-        "旧版POE2_Mix/mix_sfx迁移清理、SHA256自改语音保护、CLI --sync-filters 沙箱隔离全部通过"
+        f"5档AA过滤生成+校验({res1['sim_passed']}/{res1['sim_total']})、151项四源中文语音同步、"
+        "旧版POE2_Mix/mix_sfx迁移清理、SHA256自改语音保护、CLI --sync-filters NDJSON 沙箱隔离全部通过"
     )
 
 
 # =============================================================================
-# 门禁 10：GitHub 自更新白名单扩展（支持过滤器与 146 项 AA音效 MP3，拒绝非法文件）
+# 门禁 10：GitHub 自更新白名单扩展（支持过滤器与 151 项 AA音效 MP3，拒绝非法文件）
 # =============================================================================
 def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
     allowed_cases = [
@@ -1161,7 +1300,7 @@ def main() -> int:
         ("7. 一键备份恢复（首次基线）& 仅清物价层", test_7_restore_baseline_and_clear_price_layer),
         ("8. 备份极简滚动保留（永久基线+单份最近覆盖前）", test_8_backup_rolling_retention),
         ("9. 5档AA过滤生成/校验/SHA256自改语音保护/安全卸载", test_9_filter_and_audio_integration),
-        ("10. GitHub自更新白名单（过滤器与146项AA音效安全隔离）", test_10_updater_filter_whitelist),
+        ("10. GitHub自更新白名单（过滤器与151项AA音效安全隔离）", test_10_updater_filter_whitelist),
     ]
 
     passed = 0

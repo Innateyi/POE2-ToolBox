@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
 """
-POE2 国际服全能补丁工具箱 —— 统一主入口与极简 4 项交互菜单。
-- 直接按回车默认执行 [1] 每日一键同步（实时通货物价 + 岛屿传言 + 5 档 AA 混合过滤器与 146 项中文语音）
+POE2 国际服全能补丁工具箱 / POE2 全能助手 —— 统一后端 CLI 与交互菜单。
+- 直接按回车默认执行 [1] 每日一键同步（实时三项物价 + 岛屿传言 + 5 档 AA 混合过滤器与 151 项四源中文语音）
 - [2] 一键安装/修复完整版（自动分流 1.0.0c 终极融合覆写 / 大更新跨版本增量修复 + 物价 + 过滤器与语音）
 - [3] 维护、过滤管理与恢复（独立安装/卸载过滤器免关游戏、开关自动联动、备份恢复、清物价、字体、审计、自检）
-- [4] 从 GitHub 一键更新工具箱与资源（源码 + 规则库 + 过滤器与 146 项 AA音效 + 按需同步 Release 底板）
+- [4] 从 GitHub 一键更新工具箱与资源（源码 + 规则库 + 过滤器与 151 项 AA音效 + 按需同步 Release 底板）
+- 非交互 `--json` 模式统一输出 NDJSON 事件流（progress / log / result / error），作为桌面客户端唯一后端协议
 - 零系统环境依赖，全部基于工具箱内置 runtime\\python、runtime\\dotnet、BundleExtractor、PatchBundle3
 """
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import io
 import json
 import os
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +39,7 @@ from core import (  # noqa: E402
     backup,
     bundles,
     config,
+    dict_exporter,
     filter_engine,
     fonts,
     installer,
@@ -168,7 +176,7 @@ def _print_filter_install_result(fres: dict[str, Any], *, heading: str = "过滤
 
 
 def _run_linked_filter_sync_if_enabled() -> None:
-    """在 [1] 或 [2] 完成后按用户配置自动联动同步 5 档 AA 过滤器与 146 项中文语音（异常不回滚游戏补丁）。"""
+    """在 [1] 或 [2] 完成后按用户配置自动联动同步 5 档 AA 过滤器与 151 项中文语音（异常不回滚游戏补丁）。"""
     if not filter_engine.is_auto_sync_enabled():
         print("\n[过滤器联动] 已在 [3] -> [2] 中关闭自动同步，已跳过（如需手动同步请进 [3] -> [1]）。")
         return
@@ -179,7 +187,7 @@ def _run_linked_filter_sync_if_enabled() -> None:
             "请在主菜单选择 [4] 从 GitHub 一键补齐后再试。"
         )
         return
-    sfx_cnt = assets_st.get("expected_sfx_count", 146)
+    sfx_cnt = assets_st.get("expected_sfx_count", 151)
     print(f"\n>>> 正在自动同步生成、校验并部署 5 档 AA 混合过滤器与 {sfx_cnt} 项中文语音...")
     try:
         fres = filter_engine.install_filters_and_audio(quiet=True)
@@ -194,6 +202,9 @@ def _run_linked_filter_sync_if_enabled() -> None:
 def run_self_check(
     *,
     game_dir: Path | None = None,
+    filter_dir: Path | None = None,
+    cache_root: Path = config.CACHE_DIR,
+    config_path: Path = config.CONFIG_PATH,
     auto_fix_system_font: bool = True,
     allow_font_download: bool = False,
 ) -> dict[str, Any]:
@@ -251,10 +262,22 @@ def run_self_check(
     ]
     rules_ok = all((config.ASSETS_RULES_DIR / f).is_file() for f in rules_files)
     filter_assets = filter_engine.inspect_filter_assets()
-    filter_installed = filter_engine.inspect_installed_filters()
+    filter_installed = filter_engine.inspect_installed_filters(
+        filter_dir=filter_dir,
+        cache_root=cache_root,
+        config_path=config_path,
+    )
+    patch_orig_ok = (
+        (config.PATCHES_1_0_0C_ORIGINAL_DIR / "_.index.bin").is_file()
+        and (config.PATCHES_1_0_0C_ORIGINAL_DIR / "Tiny.V0.1.bundle.bin").is_file()
+        and config.PATCH_1_0_0C_ORIGINAL_META_PATH.is_file()
+    )
+    dict_present = (config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json").is_file()
     checks["assets"] = {
         "patch_1_0_0c_present": patch_ok,
+        "patch_1_0_0c_original_present": patch_orig_ok,
         "rules_present": rules_ok,
+        "trilingual_dict_present": dict_present,
         "filter_assets": filter_assets,
     }
     checks["filter"] = filter_installed
@@ -290,7 +313,7 @@ def run_self_check(
             resolved_game = None
             explicit_game_invalid = True
     else:
-        resolved_game = config.resolve_or_detect_game_dir()
+        resolved_game = config.resolve_or_detect_game_dir(config_path=config_path)
 
     game_check: dict[str, Any] = {"detected": False, "path": str(resolved_game) if resolved_game else None}
     if explicit_game_invalid:
@@ -345,13 +368,13 @@ def _print_self_check(res: dict[str, Any]) -> None:
     sfx_folder = fa.get("sfx_folder") or "AA音效"
     print(
         f"  内置过滤器与语音  ：{'正常' if fa.get('ok') else '缺失/损坏'} "
-        f"({sfx_folder} {fa.get('sfx_count', 0)}/{fa.get('expected_sfx_count', 146)} 项)"
+        f"({sfx_folder} {fa.get('sfx_count', 0)}/{fa.get('expected_sfx_count', 151)} 项)"
     )
     fi = res.get("filter") or {}
     print(f"  过滤器部署目录    ：{fi.get('target_dir', '未知')}")
     print(
         f"  本地过滤器状态    ：{fi.get('installed_filters', 0)}/{fi.get('expected_filters', 5)} 档 | "
-        f"{sfx_folder} {fi.get('installed_sfx', 0)}/{fi.get('expected_sfx', 146)} 项 | "
+        f"{sfx_folder} {fi.get('installed_sfx', 0)}/{fi.get('expected_sfx', 151)} 项 | "
         f"自动联动={'开启' if fi.get('auto_sync_enabled', True) else '关闭'}"
     )
     fc = res["fonts"]
@@ -595,7 +618,7 @@ def _action_3_maintenance_menu(game_dir: Path | None) -> Path | None:
         fi = filter_engine.inspect_installed_filters()
         auto_txt = "开启" if fi.get("auto_sync_enabled", True) else "关闭"
         sfx_folder = fi.get("sfx_folder") or "AA音效"
-        exp_sfx = fi.get("expected_sfx", 146)
+        exp_sfx = fi.get("expected_sfx", 151)
         print()
         print(_hr("="))
         print("【维护、过滤器管理与恢复工具】")
@@ -842,7 +865,7 @@ def _action_4_github_update() -> tuple[int | None, bool]:
     print(f"  本地版本   ：{lv.get('toolbox_version', '未知')} ({lv.get('release_date', '')})")
     print(f"  更新仓库   ：{cur['repo']} @ {cur['branch']} | 线路模式：{cur['mirror_mode']}")
     print("  安全承诺   ：绝不覆盖 config.json、backups/、cache/、reports/、runtime/、assets/fonts/；写前自动备份。")
-    print("  [1] (默认回车) 立即检查并一键更新最新版（源码 + 规则库 + 过滤器与146项AA音效 + 按需同步 Release 底板）")
+    print("  [1] (默认回车) 立即检查并一键更新最新版（源码 + 规则库 + 过滤器与151项AA音效 + 按需同步 Release 底板）")
     print("  [2] 仅检查 GitHub 远程版本状态（只读，不修改任何文件）")
     print("  [3] 强制重新同步 GitHub 最新源码、规则库与过滤器/AA音效（不下载大体积 .bin 底板）")
     print("  [4] 配置 GitHub 仓库 / 国内镜像加速 / 代理")
@@ -907,7 +930,7 @@ def _action_4_github_update() -> tuple[int | None, bool]:
     if sub == "1":
         plan_lines: list[str] = []
         if code_needed:
-            plan_lines.append("  1) 源码、跨版本规则库、过滤器脚本与 146 项 AA音效（含兼容版本清单，未变文件自动跳过）")
+            plan_lines.append("  1) 源码、跨版本规则库、过滤器脚本与 151 项 AA音效（含兼容版本清单，未变文件自动跳过）")
         if bins_needed:
             bins = chk["local_patch_bins"]
             need_names = ", ".join(list(bins.get("missing", [])) + list(bins.get("mismatched", [])))
@@ -997,7 +1020,7 @@ def interactive_loop(initial_game_dir: Path | None = None) -> int:
         fi = filter_engine.inspect_installed_filters()
         auto_txt = "开启" if fi.get("auto_sync_enabled", True) else "关闭"
         sfx_folder = fi.get("sfx_folder") or "AA音效"
-        exp_sfx = fi.get("expected_sfx", 146)
+        exp_sfx = fi.get("expected_sfx", 151)
         print()
         print(_hr("="))
         print(f"   POE2 国际服全能补丁工具箱 v{ver_label} (便携零依赖 · 零封号安全版)")
@@ -1084,27 +1107,555 @@ def interactive_loop(initial_game_dir: Path | None = None) -> int:
             return 0
 
 
-def _emit_cli_error(prefix: str, exc: Exception | str, *, as_json: bool) -> int:
-    msg = str(exc)
-    if as_json:
-        print(json.dumps({"ok": False, "error": msg}, ensure_ascii=False, indent=2))
+# =============================================================================
+# NDJSON 协议输出器（M1.6：桌面客户端唯一后端接口）
+# =============================================================================
+class _StdoutToNdjsonLog(io.TextIOBase):
+    """在 --json 模式下将内部模块的意外 print() 转为合法 NDJSON log 事件，避免污染流。"""
+
+    def __init__(self, emitter: "_NdjsonEmitter") -> None:
+        self._emitter = emitter
+        self._buf = ""
+
+    def write(self, s: str) -> int:
+        if not s:
+            return 0
+        self._buf += s
+        while "\n" in self._buf:
+            line, self._buf = self._buf.split("\n", 1)
+            text = line.strip()
+            if text:
+                self._emitter.log("info", text)
+        return len(s)
+
+    def flush(self) -> None:
+        text = self._buf.strip()
+        self._buf = ""
+        if text:
+            self._emitter.log("info", text)
+
+
+class _NdjsonEmitter:
+    """统一输出 NDJSON 事件（progress / log / result / error），每行一个 JSON 对象并立即 flush。"""
+
+    def __init__(self, *, as_json: bool, task: str) -> None:
+        self.as_json = as_json
+        self.task = task
+        self._raw_out = sys.stdout
+        self._orig_stdout: Any = None
+
+    def __enter__(self) -> "_NdjsonEmitter":
+        if self.as_json:
+            self._orig_stdout = sys.stdout
+            self._raw_out = self._orig_stdout
+            sys.stdout = _StdoutToNdjsonLog(self)  # type: ignore[assignment]
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        if self.as_json and self._orig_stdout is not None:
+            try:
+                sys.stdout.flush()
+            except Exception:
+                pass
+            sys.stdout = self._orig_stdout
+            self._orig_stdout = None
+
+    def _write_event(self, payload: dict[str, Any]) -> None:
+        line = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        self._raw_out.write(line + "\n")
+        self._raw_out.flush()
+
+    def progress(self, pct: int, msg: str) -> None:
+        clamped = max(0, min(100, int(pct)))
+        if self.as_json:
+            self._write_event({"type": "progress", "task": self.task, "pct": clamped, "msg": msg})
+
+    def log(self, level: str, msg: str) -> None:
+        if self.as_json:
+            self._write_event({"type": "log", "level": level, "msg": msg})
+
+    def result(self, data: dict[str, Any], *, ok: bool = True) -> int:
+        if self.as_json:
+            self._write_event({"type": "result", "task": self.task, "ok": bool(ok), "data": data})
+        return 0 if ok else 1
+
+    def error(self, code: str, msg: str, *, prefix: str = "错误") -> int:
+        if self.as_json:
+            self._write_event({"type": "error", "task": self.task, "code": code, "msg": msg})
+        else:
+            print(f"[{prefix}] {msg}", file=sys.stderr)
+        return 1
+
+
+def _resolve_sandbox_paths(
+    args: argparse.Namespace,
+) -> tuple[Path, Path, Path, Path]:
+    """解析沙箱隔离路径：(cache_root, backup_root, reports_dir, config_path)。"""
+    cache_root = args.cache_root.resolve() if args.cache_root is not None else config.CACHE_DIR
+    if args.backup_root is not None:
+        backup_root = args.backup_root.resolve()
+    elif args.cache_root is not None:
+        backup_root = cache_root / "backups"
     else:
-        print(f"[{prefix}] {msg}", file=sys.stderr)
-    return 1
+        backup_root = config.BACKUPS_DIR
+    reports_dir = (cache_root / "reports") if args.cache_root is not None else config.REPORTS_DIR
+    config_path = args.config_path.resolve() if args.config_path is not None else config.CONFIG_PATH
+    return cache_root, backup_root, reports_dir, config_path
+
+
+def _resolve_game_dir_strict(
+    game_dir_arg: Path | None,
+    *,
+    config_path: Path = config.CONFIG_PATH,
+) -> tuple[Path | None, str | None]:
+    """严格解析游戏目录：若显式传入无效 --game-dir 则立即报错，绝不静默回退到其他目录。"""
+    if game_dir_arg is not None:
+        if not config.is_valid_poe2_bundles2_dir(game_dir_arg):
+            return None, f"指定的游戏目录无效（未找到 Bundles2\\_.index.bin）：{game_dir_arg}"
+        return game_dir_arg.resolve(), None
+    detected = config.resolve_or_detect_game_dir(config_path=config_path)
+    if not detected:
+        return None, "未检测到 POE2 游戏目录，请通过 --game-dir 指定。"
+    return detected, None
+
+
+def _inspect_dict_meta(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {"exists": False, "path": str(path)}
+    try:
+        # Read only header fields without parsing the entire 11MB file if possible; json.loads is ~0.08s
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "exists": True,
+            "path": str(path),
+            "schema_version": data.get("schema_version"),
+            "game_version": data.get("game_version"),
+            "buildid": data.get("buildid"),
+            "generated_at": data.get("generated_at"),
+            "size_bytes": path.stat().st_size,
+        }
+    except Exception as exc:
+        return {"exists": True, "path": str(path), "error": str(exc)}
+
+
+def run_status(
+    *,
+    game_dir: Path | None = None,
+    filter_dir: Path | None = None,
+    cache_root: Path = config.CACHE_DIR,
+    backup_root: Path = config.BACKUPS_DIR,
+    config_path: Path = config.CONFIG_PATH,
+) -> dict[str, Any]:
+    """只读采集客户端总览所需的全部状态（补丁是否仍生效/字体版本/物价快照时间/过滤器与自改音效/词库/备份）。"""
+    cfg = config.load_config(config_path)
+    resolved_game: Path | None = None
+    game_error: str | None = None
+    if game_dir is not None:
+        if config.is_valid_poe2_bundles2_dir(game_dir):
+            resolved_game = game_dir.resolve()
+        else:
+            game_error = f"指定的游戏目录无效（未找到 Bundles2\\_.index.bin）：{game_dir}"
+    else:
+        resolved_game = config.resolve_or_detect_game_dir(config_path=config_path)
+
+    game_status: dict[str, Any] = {
+        "detected": resolved_game is not None,
+        "path": str(resolved_game) if resolved_game else None,
+        "error": game_error,
+        "version": None,
+        "buildid_compatible": False,
+        "patch_active": False,
+        "needs_reinstall": False,
+        "patch_status_reason": "",
+        "active_font_variant": "unknown",
+        "blocking_processes": [],
+        "in_game_price_layer": {},
+    }
+
+    if resolved_game is not None:
+        try:
+            is_exact, ver = _detect_exact_1_0_0c_for_routing(resolved_game)
+            game_status["version"] = ver.to_dict()
+            game_status["buildid_compatible"] = bool(is_exact)
+        except Exception as exc:
+            game_status["version_error"] = str(exc)
+
+        game_status["blocking_processes"] = safety.find_blocking_processes(resolved_game)
+
+        # Read-only check if our 1219 safe patch is currently active in Bundles2
+        index_bin = resolved_game / "Bundles2" / "_.index.bin"
+        probe_paths = [
+            "data/balance/languages.dat",
+            "data/balance/traditional chinese/mappins.datc64",
+            "metadata/ui/uisettings.traditional chinese.xml",
+            price_engine.BUNDLE_TC_BASEITEMS,
+            price_engine.BUNDLE_TC_WORDS,
+            price_engine.BUNDLE_TC_ENDGAMEMAPS,
+        ]
+        try:
+            ext = bundles.extract_files_batch(index_bin, probe_paths, allow_missing=True)
+            sarasa_meta = config.load_patch_1_0_0c_meta("sarasa")
+            orig_meta = config.load_patch_1_0_0c_meta("original")
+            sarasa_ver = sarasa_meta.get("verify_entries") or {}
+            orig_ver = orig_meta.get("verify_entries") or {}
+
+            lang_bytes = ext.get("data/balance/languages.dat")
+            mp_bytes = ext.get("data/balance/traditional chinese/mappins.datc64")
+            ui_bytes = ext.get("metadata/ui/uisettings.traditional chinese.xml")
+
+            lang_sha = hashlib.sha256(lang_bytes).hexdigest().lower() if lang_bytes else ""
+            mp_sha = hashlib.sha256(mp_bytes).hexdigest().lower() if mp_bytes else ""
+            ui_sha = hashlib.sha256(ui_bytes).hexdigest().lower() if ui_bytes else ""
+
+            exp_lang_sha = str((sarasa_ver.get("data/balance/languages.dat") or {}).get("sha256") or "").lower()
+            exp_mp_sha = str((sarasa_ver.get("data/balance/traditional chinese/mappins.datc64") or {}).get("sha256") or "").lower()
+            exp_ui_sarasa = str((sarasa_ver.get("metadata/ui/uisettings.traditional chinese.xml") or {}).get("sha256") or "").lower()
+            exp_ui_orig = str((orig_ver.get("metadata/ui/uisettings.traditional chinese.xml") or {}).get("sha256") or "").lower()
+
+            mp_has_reward_marker = False
+            mp_has_1219_marker = False
+            if mp_bytes:
+                mp_text = mp_bytes.decode("utf-16-le", errors="ignore")
+                mp_has_reward_marker = ("巨白鲨" in mp_text) or ("驱灵仪式" in mp_text)
+                mp_has_1219_marker = ("驱灵仪式" in mp_text) and ("约马克" in mp_text)
+
+            lang_ok = bool(lang_bytes and len(lang_bytes) == 806 and (not exp_lang_sha or lang_sha == exp_lang_sha))
+            mp_1219_ok = bool((exp_mp_sha and mp_sha == exp_mp_sha) or mp_has_1219_marker)
+            patch_active = bool(lang_ok and mp_has_reward_marker)
+            patch_is_latest_1219 = bool(lang_ok and mp_1219_ok)
+
+            font_variant = "unknown"
+            if ui_bytes:
+                if exp_ui_sarasa and ui_sha == exp_ui_sarasa:
+                    font_variant = "sarasa"
+                elif exp_ui_orig and ui_sha == exp_ui_orig:
+                    font_variant = "original"
+                else:
+                    ui_txt = ui_bytes.decode("utf-16-le", errors="ignore")
+                    if "Sarasa" in ui_txt or "FZFWZhuZiAOldMincho" in ui_txt:
+                        font_variant = "sarasa" if "Sarasa" in ui_txt else "original"
+
+            game_status["patch_active"] = patch_active
+            game_status["patch_is_latest_1219"] = patch_is_latest_1219
+            game_status["needs_reinstall"] = not patch_is_latest_1219
+            game_status["active_font_variant"] = font_variant
+            game_status["patch_checks"] = {
+                "languages_806b": lang_ok,
+                "mappins_rewards": mp_has_reward_marker,
+                "mappins_1219": mp_1219_ok,
+                "tiny_bundle_present": (resolved_game / "Bundles2" / "Tiny.V0.1.bundle.bin").is_file(),
+            }
+            if patch_is_latest_1219:
+                game_status["patch_status_reason"] = "1219 安全融合补丁 (1.0.0.5.3) 生效中"
+            elif patch_active:
+                game_status["patch_status_reason"] = "检测到旧版工具箱补丁（非 1219 融合版），建议一键升级至 1.0.0c(1.0.0.5.3)"
+            else:
+                game_status["patch_status_reason"] = "未检测到本助手汉化补丁（可能是首次安装，或已被 Steam 更新/验证文件覆盖，需要重新安装）"
+
+            in_game_price: dict[str, Any] = {}
+            if price_engine.BUNDLE_TC_BASEITEMS in ext:
+                in_game_price["currency"] = price_engine.inspect_baseitems_price_state(
+                    ext[price_engine.BUNDLE_TC_BASEITEMS]
+                )
+            if price_engine.BUNDLE_TC_WORDS in ext:
+                in_game_price["uniques"] = price_engine.inspect_words_price_state(
+                    ext[price_engine.BUNDLE_TC_WORDS]
+                )
+            if price_engine.BUNDLE_TC_ENDGAMEMAPS in ext:
+                in_game_price["island_rumours"] = price_engine.inspect_endgamemaps_rumour_state(
+                    ext[price_engine.BUNDLE_TC_ENDGAMEMAPS]
+                )
+            game_status["in_game_price_layer"] = in_game_price
+        except Exception as exc:
+            game_status["patch_probe_error"] = str(exc)
+
+    price_status = price_engine.get_price_layer_status(cache_root=cache_root)
+    filter_status = filter_engine.inspect_installed_filters(
+        filter_dir=filter_dir,
+        cache_root=cache_root,
+        config_path=config_path,
+    )
+    backups_list = backup.list_backups(backup_root=backup_root)
+    local_ver = updater.load_local_version()
+    dict_main = _inspect_dict_meta(config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json")
+    dict_ext = _inspect_dict_meta(config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json")
+
+    return {
+        "ok": game_error is None,
+        "toolbox": {
+            "version": local_ver.get("toolbox_version"),
+            "release_date": local_ver.get("release_date"),
+        },
+        "game": game_status,
+        "price_layer": price_status,
+        "filters": filter_status,
+        "custom_sfx": filter_status.get("custom_sfx", []),
+        "backups_count": len(backups_list),
+        "dictionary": {
+            "assets": dict_main,
+            "extension": dict_ext,
+        },
+        "config": {
+            "font_variant": cfg.get("font_variant", "sarasa"),
+            "price_patch_currency": bool(cfg.get("price_patch_currency", True)),
+            "price_patch_uniques": bool(cfg.get("price_patch_uniques", True)),
+            "price_patch_tablets": bool(cfg.get("price_patch_tablets", True)),
+            "price_patch_island_rumours": bool(cfg.get("price_patch_island_rumours", True)),
+            "unique_min_listing_count": int(cfg.get("unique_min_listing_count", 3)),
+            "unique_low_confidence_mode": str(cfg.get("unique_low_confidence_mode", "tilde")),
+            "filter_auto_sync": bool(cfg.get("filter_auto_sync", True)),
+            "proxy_mode": str(cfg.get("proxy_mode", "system")),
+            "custom_proxy": str(cfg.get("custom_proxy", "")),
+            "clipboard_sample_capture": bool(cfg.get("clipboard_sample_capture", False)),
+        },
+    }
+
+
+NET_DIAG_TARGETS: tuple[tuple[str, str], ...] = (
+    ("pathofexile.com", "https://www.pathofexile.com/api/trade2/data/stats"),
+    ("poe.ninja", "https://poe.ninja/poe2/api/data/index-state"),
+    ("poe2scout.com", "https://poe2scout.com/api/leagues"),
+    ("poe2db.tw", "https://poe2db.tw/cn/"),
+    ("github.com", "https://api.github.com/repos/yehshune/PoeXD-Extension"),
+)
+
+
+def _probe_one_endpoint(
+    host: str,
+    url: str,
+    *,
+    proxy_mode: str,
+    proxy_url: str,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    # SOCKS5 proxies are handled via Windows built-in curl.exe since urllib only supports HTTP(S) proxies
+    if proxy_mode == "custom" and proxy_url.lower().startswith("socks"):
+        try:
+            proc = subprocess.run(
+                [
+                    "curl.exe",
+                    "-sS",
+                    "-o",
+                    os.devnull,
+                    "-w",
+                    "%{http_code}",
+                    "--max-time",
+                    str(int(timeout)),
+                    "--proxy",
+                    proxy_url,
+                    "-A",
+                    "POE2-AllInOne-Helper/2.0",
+                    url,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout + 3,
+            )
+            ms = int((time.perf_counter() - t0) * 1000)
+            code = int(proc.stdout.strip()) if proc.stdout.strip().isdigit() else 0
+            ok = proc.returncode == 0 and 200 <= code < 400
+            return {
+                "host": host,
+                "url": url,
+                "ok": ok,
+                "status_code": code,
+                "latency_ms": ms,
+                "error": "" if ok else (proc.stderr.strip() or f"HTTP {code}"),
+            }
+        except Exception as exc:
+            ms = int((time.perf_counter() - t0) * 1000)
+            return {"host": host, "url": url, "ok": False, "status_code": 0, "latency_ms": ms, "error": str(exc)}
+
+    handlers: list[Any] = []
+    if proxy_mode == "direct":
+        handlers.append(urllib.request.ProxyHandler({}))
+    elif proxy_mode == "custom" and proxy_url:
+        handlers.append(urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url}))
+    opener = urllib.request.build_opener(*handlers)
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "POE2-AllInOne-Helper/2.0",
+            "Accept": "application/json,text/html,*/*;q=0.8",
+        },
+        method="GET",
+    )
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            resp.read(256)
+            code = int(getattr(resp, "status", 200) or 200)
+            ms = int((time.perf_counter() - t0) * 1000)
+            return {
+                "host": host,
+                "url": url,
+                "ok": 200 <= code < 400,
+                "status_code": code,
+                "latency_ms": ms,
+                "error": "",
+            }
+    except urllib.error.HTTPError as exc:
+        ms = int((time.perf_counter() - t0) * 1000)
+        # 403/429 still proves TCP+TLS reachability; report status_code accurately
+        return {
+            "host": host,
+            "url": url,
+            "ok": False,
+            "status_code": int(exc.code),
+            "latency_ms": ms,
+            "error": f"HTTP {exc.code}: {exc.reason}",
+        }
+    except Exception as exc:
+        ms = int((time.perf_counter() - t0) * 1000)
+        return {
+            "host": host,
+            "url": url,
+            "ok": False,
+            "status_code": 0,
+            "latency_ms": ms,
+            "error": str(exc),
+        }
+
+
+def run_net_diag(
+    *,
+    proxy: str | None = None,
+    no_proxy: bool = False,
+    config_path: Path = config.CONFIG_PATH,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    """并发测速诊断 5 个核心国际服/行情/扩展端点，严格遵循统一代理配置。"""
+    cfg = config.load_config(config_path)
+    mode = str(cfg.get("proxy_mode") or "system").strip().lower()
+    proxy_url = str(cfg.get("custom_proxy") or "").strip()
+    if no_proxy:
+        mode = "direct"
+        proxy_url = ""
+    elif proxy and proxy.strip():
+        mode = "custom"
+        proxy_url = proxy.strip()
+
+    results_by_host: dict[str, dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=len(NET_DIAG_TARGETS)) as pool:
+        futs = {
+            pool.submit(_probe_one_endpoint, host, url, proxy_mode=mode, proxy_url=proxy_url, timeout=timeout): host
+            for host, url in NET_DIAG_TARGETS
+        }
+        for fut in as_completed(futs):
+            item = fut.result()
+            results_by_host[item["host"]] = item
+
+    ordered = [results_by_host[h] for h, _ in NET_DIAG_TARGETS]
+    ok_count = sum(1 for r in ordered if r["ok"])
+    return {
+        "proxy_mode": mode,
+        "proxy_url": proxy_url if mode == "custom" else "",
+        "reachable_count": ok_count,
+        "total_count": len(ordered),
+        "all_ok": ok_count == len(ordered),
+        "targets": ordered,
+    }
+
+
+def _resolve_backup_target(backup_id: str, backup_root: Path) -> Path:
+    bkps = backup.list_backups(backup_root=backup_root)
+    if not bkps:
+        raise FileNotFoundError(f"备份目录 {backup_root} 中暂无任何可用备份。")
+    raw = str(backup_id or "").strip()
+    if raw.lower() == "baseline":
+        for b in bkps:
+            if b.get("protected"):
+                return Path(b["backup_dir"])
+        return Path(bkps[-1]["backup_dir"])
+    if raw.isdigit():
+        idx = int(raw)
+        if 1 <= idx <= len(bkps):
+            return Path(bkps[idx - 1]["backup_dir"])
+    for b in bkps:
+        if b.get("folder_name") == raw:
+            return Path(b["backup_dir"])
+    cand = backup_root / raw
+    if cand.is_dir():
+        return cand
+    raise FileNotFoundError(f"未找到指定备份：{raw}（请先执行 --backup-list 查看可用备份名称或编号）")
+
+
+def _print_status_human(st: dict[str, Any]) -> None:
+    print()
+    print(_hr("="))
+    print("【POE2 全能助手当前状态】")
+    g = st.get("game") or {}
+    print(f"  游戏目录      ：{g.get('path') or '未检测到'}")
+    if g.get("error"):
+        print(f"  目录错误      ：{g['error']}")
+    else:
+        ver = g.get("version") or {}
+        print(f"  版本与兼容    ：{ver.get('version_tag', '未知')} | 1.0.0c精确锁={'通过' if g.get('buildid_compatible') else '跨版本'}")
+        print(f"  补丁状态      ：{'已生效' if g.get('patch_active') else '未生效/需重装'}（{g.get('patch_status_reason', '')}）")
+        print(f"  激活字体      ：{g.get('active_font_variant', 'unknown')}")
+    pl = st.get("price_layer") or {}
+    if pl.get("has_snapshot"):
+        stale = " [已过期>24h]" if pl.get("is_stale_24h") else ""
+        print(f"  物价快照      ：{pl.get('updated_at')} ({pl.get('league')}){stale}")
+    else:
+        print("  物价快照      ：尚未生成或已清除")
+    fl = st.get("filters") or {}
+    print(
+        f"  过滤与音效    ：{fl.get('installed_filters', 0)}/{fl.get('expected_filters', 5)} 档 | "
+        f"{fl.get('sfx_folder', 'AA音效')} {fl.get('installed_sfx', 0)}/{fl.get('expected_sfx', 151)} 项 | "
+        f"自改语音={len(st.get('custom_sfx') or [])} 项"
+    )
+    print(f"  可用备份数    ：{st.get('backups_count', 0)}")
+    print(_hr("="))
+
+
+def _print_net_diag_human(diag: dict[str, Any]) -> None:
+    print()
+    print(_hr("="))
+    print(f"【网络连通性诊断】代理模式={diag['proxy_mode']}" + (f" ({diag['proxy_url']})" if diag.get("proxy_url") else ""))
+    for t in diag["targets"]:
+        mark = "OK  " if t["ok"] else "FAIL"
+        detail = f"HTTP {t['status_code']}" if t["status_code"] else t["error"]
+        print(f"  [{mark}] {t['host']:18s} | {t['latency_ms']:4d} ms | {detail}")
+    print(_hr("="))
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="POE2 国际服全能补丁工具箱")
+    parser = argparse.ArgumentParser(description="POE2 国际服全能补丁工具箱 / POE2 全能助手后端 CLI")
     parser.add_argument("--game-dir", type=Path, default=None, help="指定游戏目录（覆盖 config.json）")
     parser.add_argument("--filter-dir", type=Path, default=None, help="指定本地过滤器目录（覆盖 config.json）")
     parser.add_argument("--cache-root", type=Path, default=None, help="指定缓存目录（沙箱测试隔离用，默认 cache/）")
+    parser.add_argument("--backup-root", type=Path, default=None, help="指定备份目录（默认 backups/，传入 --cache-root 时默认隔离在 cache_root/backups）")
+    parser.add_argument("--config-path", type=Path, default=None, help="指定配置文件路径（沙箱测试隔离用，默认 config.json）")
+
+    # 核心子命令（M1.6 定稿）
+    parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照/过滤器/自改音效综合状态")
+    parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复 1219 融合补丁（自动分流 1.0.0c 覆写 / 跨版本增量）")
+    parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=更纱黑体 / original=原版字体）")
+    parser.add_argument("--no-prices", action="store_true", help="配合 --apply-patch 仅安装汉化补丁，不叠加实时物价层")
+    parser.add_argument("--daily-sync", action="store_true", help="非交互执行每日一键同步（三项实时物价 + 岛屿传言 + 5档过滤与151项音效）")
+    parser.add_argument("--price-only", action="store_true", help="非交互仅更新三项实时物价与岛屿传言层")
+    parser.add_argument("--clean-price", action="store_true", help="非交互无损清除物价与岛屿传言层（三表字节级还原）")
+    parser.add_argument("--export-dict", action="store_true", help="非交互导出简/繁/英三语词典并校验 Schema 与 stats 对齐率")
+    parser.add_argument("--sync-extension", action="store_true", help="配合 --export-dict 将三语词典同步写入 extension/dist/data/")
+    parser.add_argument("--sync-filters", action="store_true", help="非交互生成、校验并一键部署 5 档 AA 过滤器与 151 项中文语音")
+    parser.add_argument("--uninstall-filters", action="store_true", help="非交互卸载托管的 5 档 AA 过滤器与官方语音（保留自改语音）")
+    parser.add_argument("--restore-sfx", type=str, default=None, metavar="NAME", help="将指定单条官方语音（如 神圣石 或 神圣石.mp3）恢复到过滤器目录")
+    parser.add_argument("--snapshot-only", action="store_true", help="配合 --sync-filters / --daily-sync 使用内置行情快照生成过滤器")
+    parser.add_argument("--backup-list", action="store_true", help="非交互列出所有版本化备份（含永久保护基线标记）")
+    parser.add_argument("--restore", type=str, default=None, metavar="ID", help="非交互恢复指定备份（支持目录名、1起编号或 baseline）")
+    parser.add_argument("--net-diag", action="store_true", help="非交互并发测速诊断官网/poe.ninja/poe2scout/poe2db/github 连通性")
+    parser.add_argument("--get-config", action="store_true", help="非交互输出当前合并默认项后的配置 JSON")
+    parser.add_argument("--set-config", type=str, default=None, metavar="JSON", help="非交互合并更新 config.json 中的指定键值")
+
+    # 原有子命令完整保留
     parser.add_argument("--self-check", action="store_true", help="非交互执行环境与资产自检并退出")
-    parser.add_argument("--sync-filters", action="store_true", help="非交互生成、校验并一键部署 5 档 AA 过滤器与 146 项中文语音")
-    parser.add_argument("--snapshot-only", action="store_true", help="配合 --sync-filters 使用内置行情快照生成过滤器")
     parser.add_argument("--audit", action="store_true", help="非交互执行只读大更新审计并退出")
     parser.add_argument("--check-update", action="store_true", help="非交互从 GitHub 检查最新版本并退出")
     parser.add_argument("--update", action="store_true", help="非交互一键从 GitHub 更新源码、规则库、过滤资源与新版 Release 底板")
-    parser.add_argument("--force", action="store_true", help="配合 --update 即使版本号未变也强制重下校验源码与资源")
+    parser.add_argument("--force", action="store_true", help="配合 --update 强制重下源码，或配合 --restore 允许跨版本强制还原")
     parser.add_argument("--code-only", action="store_true", help="配合 --update 仅更新主分支源码、规则与过滤资源，跳过 Release 底板 .bin 同步")
     parser.add_argument("--allow-mirror-code", action="store_true", help="配合 --update 允许在 GitHub 直连失败时通过第三方镜像下载可执行源码包")
     parser.add_argument("--rollback-update", action="store_true", help="非交互回滚上一次工具箱自更新")
@@ -1112,136 +1663,483 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", type=str, default=None, help="临时覆盖 GitHub 仓库 (owner/repo)")
     parser.add_argument("--branch", type=str, default=None, help="临时覆盖 GitHub 分支名")
     parser.add_argument("--mirror", type=str, default=None, help="临时覆盖线路模式 (auto / direct / 自定义镜像前缀)")
-    parser.add_argument("--proxy", type=str, default=None, help="临时覆盖 HTTP(S) 代理地址")
-    parser.add_argument("--json", action="store_true", help="以 JSON 格式输出结果")
+    parser.add_argument("--proxy", type=str, default=None, help="临时覆盖 HTTP(S)/SOCKS5 代理地址")
+    parser.add_argument("--no-proxy", action="store_true", help="强制直连（忽略系统代理与自定义代理）")
+    parser.add_argument("--json", action="store_true", help="以 NDJSON 事件流格式输出结果（桌面客户端标准协议）")
     args = parser.parse_args(argv)
 
+    cache_root, backup_root, reports_dir, config_path = _resolve_sandbox_paths(args)
+
+    # ---- 1. --status ----
+    if args.status:
+        with _NdjsonEmitter(as_json=args.json, task="status") as em:
+            try:
+                em.progress(10, "正在探测游戏目录、补丁与过滤器状态...")
+                st = run_status(
+                    game_dir=args.game_dir,
+                    filter_dir=args.filter_dir,
+                    cache_root=cache_root,
+                    backup_root=backup_root,
+                    config_path=config_path,
+                )
+                em.progress(100, "状态探测完成")
+                if not args.json:
+                    _print_status_human(st)
+                    return 0 if st["ok"] else 1
+                if not st["ok"]:
+                    return em.error("INVALID_GAME_DIR", str(st["game"].get("error") or "状态探测异常"))
+                return em.result(st, ok=True)
+            except Exception as exc:
+                return em.error("STATUS_FAILED", str(exc), prefix="状态探测失败")
+
+    # ---- 2. --self-check ----
     if args.self_check:
-        try:
-            res = run_self_check(game_dir=args.game_dir, auto_fix_system_font=False)
-            if args.json:
-                print(json.dumps(res, ensure_ascii=False, indent=2))
-            else:
-                _print_self_check(res)
-            return 0 if res["ok"] else 1
-        except Exception as exc:
-            return _emit_cli_error("环境自检失败", exc, as_json=args.json)
+        with _NdjsonEmitter(as_json=args.json, task="self_check") as em:
+            try:
+                em.progress(15, "正在检查便携运行时、补丁底板、规则库、过滤器与字体...")
+                res = run_self_check(
+                    game_dir=args.game_dir,
+                    filter_dir=args.filter_dir,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                    auto_fix_system_font=False,
+                )
+                em.progress(100, "环境自检完成")
+                if not args.json:
+                    _print_self_check(res)
+                    return 0 if res["ok"] else 1
+                if not res["ok"]:
+                    err_msg = str((res.get("game") or {}).get("error") or "环境或资产自检未通过")
+                    return em.result(res, ok=False) if not (res.get("game") or {}).get("error") else em.error("SELF_CHECK_FAILED", err_msg)
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("SELF_CHECK_FAILED", str(exc), prefix="环境自检失败")
 
-    if args.sync_filters:
-        try:
-            kwargs: dict[str, Any] = {
-                "filter_dir": args.filter_dir,
-                "snapshot_only": args.snapshot_only,
-                "quiet": True,
-            }
-            if args.cache_root is not None:
-                kwargs["cache_root"] = args.cache_root
-            fres = filter_engine.install_filters_and_audio(**kwargs)
-            if args.json:
-                print(json.dumps(fres, ensure_ascii=False, indent=2))
-            else:
-                _print_filter_install_result(fres)
-            return 0
-        except Exception as exc:
-            return _emit_cli_error("过滤器部署失败", exc, as_json=args.json)
-
-    if args.audit:
-        try:
-            if args.game_dir is not None:
-                if not config.is_valid_poe2_bundles2_dir(args.game_dir):
-                    return _emit_cli_error(
-                        "审计失败",
-                        f"指定的游戏目录无效（未找到 Bundles2\\_.index.bin）：{args.game_dir}",
-                        as_json=args.json,
+    # ---- 3. --apply-patch ----
+    if args.apply_patch:
+        with _NdjsonEmitter(as_json=args.json, task="apply_patch") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                if not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="补丁安装失败")
+                cfg = config.load_config(config_path)
+                font_variant = args.font or str(cfg.get("font_variant") or "sarasa")
+                em.progress(10, f"正在识别客户端版本（目标字体：{font_variant}）...")
+                is_exact, ver = _detect_exact_1_0_0c_for_routing(gdir)
+                apply_prices = not bool(args.no_prices)
+                if is_exact:
+                    em.progress(30, "匹配 1.0.0c 安全底板，正在备份并写入融合补丁...")
+                    res = installer.install_1_0_0c_ultimate(
+                        gdir,
+                        font_variant=font_variant,
+                        backup_root=backup_root,
+                        cache_root=cache_root,
+                        config_path=config_path,
+                        apply_prices=apply_prices,
+                        install_system_font=(font_variant == "sarasa" and args.cache_root is None),
+                        version_info=ver,
+                        proxy=args.proxy,
+                        no_proxy=args.no_proxy,
                     )
-                gdir: Path | None = args.game_dir.resolve()
-            else:
-                gdir = config.resolve_or_detect_game_dir()
-            if not gdir:
-                return _emit_cli_error("审计失败", "未检测到 POE2 游戏目录，请通过 --game-dir 指定。", as_json=args.json)
-            res = audit.run_audit(gdir, save_files=True)
-            if args.json:
-                print(json.dumps({k: v for k, v in res.items() if k != "summary_text"}, ensure_ascii=False, indent=2))
-            else:
-                print(res["summary_text"])
-            return 0
-        except Exception as exc:
-            return _emit_cli_error("审计失败", exc, as_json=args.json)
-
-    if args.export_release_dir is not None:
-        try:
-            exp = updater.export_release_assets(args.export_release_dir)
-            if args.json:
-                print(json.dumps(exp, ensure_ascii=False, indent=2))
-            else:
-                print(f"[完成] 已导出并校验 GitHub Release 附件到：{exp['output_dir']}")
-                for f in exp["exported_files"]:
-                    print(f"  - {f}")
-                print(f"  - {Path(exp['checksums_file']).name}")
-            return 0
-        except Exception as exc:
-            return _emit_cli_error("导出 Release 附件失败", exc, as_json=args.json)
-
-    if args.rollback_update:
-        try:
-            rb = updater.rollback_last_self_update()
-            if args.json:
-                print(json.dumps(rb, ensure_ascii=False, indent=2))
-            else:
-                print(f"[完成] 已回滚到 {rb['restored_version']}（恢复 {len(rb['restored_files'])} 项，移除新增 {len(rb['removed_files'])} 项）")
-            return 0
-        except Exception as exc:
-            return _emit_cli_error("自更新回滚失败", exc, as_json=args.json)
-
-    if args.check_update or args.update:
-        try:
-            chk = updater.check_for_updates(
-                repo_override=args.repo,
-                branch_override=args.branch,
-                mirror_override=args.mirror,
-                proxy_override=args.proxy,
-            )
-            if args.check_update and not args.update:
-                if args.json:
-                    print(json.dumps(chk, ensure_ascii=False, indent=2))
+                    mode = "1.0.0c_ultimate"
                 else:
-                    _print_update_check_result(chk)
-                return 0
+                    em.progress(30, "检测到新版本客户端，正在执行跨版本增量安全修复...")
+                    res = installer.apply_cross_version_enhancements(
+                        gdir,
+                        font_variant=font_variant,
+                        backup_root=backup_root,
+                        cache_root=cache_root,
+                        reports_dir=reports_dir,
+                        config_path=config_path,
+                        apply_prices=apply_prices,
+                        install_system_font=(font_variant == "sarasa" and args.cache_root is None),
+                        proxy=args.proxy,
+                        no_proxy=args.no_proxy,
+                    )
+                    mode = "cross_version"
+                em.progress(100, "补丁写入与冷解压 SHA256 校验全部通过")
+                out_payload = {"mode": mode, "font_variant": font_variant, "apply_prices": apply_prices, **res}
+                if not args.json:
+                    print(f"[完成] 补丁安装成功（模式={mode}，字体={font_variant}）")
+                    return 0
+                return em.result(out_payload, ok=True)
+            except Exception as exc:
+                return em.error("APPLY_PATCH_FAILED", str(exc), prefix="补丁安装失败")
 
-            out: dict[str, Any] = {"check": chk}
-            if args.force or chk.get("code_update_available"):
-                out["code_update"] = updater.apply_code_and_rules_update(
-                    chk,
+    # ---- 4. --daily-sync ----
+    if args.daily_sync:
+        with _NdjsonEmitter(as_json=args.json, task="daily_sync") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                if not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="每日同步失败")
+                em.progress(15, "正在拉取最新三项物价（通货/暗金/先驱碑牌）与岛屿传言...")
+                pres = price_engine.update_daily_prices(
+                    gdir,
+                    backup_root=backup_root,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                )
+                if pres.get("status") != "ok":
+                    return em.error("PRICE_SYNC_FAILED", str(pres.get("reason") or pres), prefix="每日同步失败")
+                em.progress(65, "物价写入完成，正在生成、校验并部署 5 档过滤器与 151 项音效...")
+                fres: dict[str, Any] | None = None
+                if filter_engine.is_auto_sync_enabled(config_path):
+                    fres = filter_engine.install_filters_and_audio(
+                        filter_dir=args.filter_dir,
+                        cache_root=cache_root,
+                        config_path=config_path,
+                        snapshot_only=args.snapshot_only,
+                        quiet=True,
+                    )
+                em.progress(100, "每日一键同步全部完成")
+                payload = {"price_sync": pres, "filter_sync": fres}
+                if not args.json:
+                    print("[完成] 每日一键同步（实时三项物价 + 岛屿传言 + 过滤器与 151 项音效）已完成！")
+                    if fres:
+                        _print_filter_install_result(fres)
+                    return 0
+                return em.result(payload, ok=True)
+            except Exception as exc:
+                return em.error("DAILY_SYNC_FAILED", str(exc), prefix="每日同步失败")
+
+    # ---- 5. --price-only ----
+    if args.price_only:
+        with _NdjsonEmitter(as_json=args.json, task="price_only") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                if not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="物价更新失败")
+                em.progress(20, "正在拉取 poe.ninja / poe2scout 三项实时物价并写入游戏...")
+                pres = price_engine.update_daily_prices(
+                    gdir,
+                    backup_root=backup_root,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                )
+                if pres.get("status") != "ok":
+                    return em.error("PRICE_UPDATE_FAILED", str(pres.get("reason") or pres), prefix="物价更新失败")
+                em.progress(100, "实时物价与岛屿传言层更新完成")
+                if not args.json:
+                    pinfo = pres.get("price") or {}
+                    print(f"[完成] 实时物价更新成功：赛季={pinfo.get('league')}，通货={pinfo.get('matched_items', 0)}")
+                    return 0
+                return em.result(pres, ok=True)
+            except Exception as exc:
+                return em.error("PRICE_UPDATE_FAILED", str(exc), prefix="物价更新失败")
+
+    # ---- 6. --clean-price ----
+    if args.clean_price:
+        with _NdjsonEmitter(as_json=args.json, task="clean_price") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                if not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="清除物价层失败")
+                em.progress(25, "正在无损清除三张表物价与岛屿传言层...")
+                res = price_engine.clear_price_layer_only(
+                    gdir,
+                    backup_root=backup_root,
+                    cache_root=cache_root,
+                )
+                em.progress(100, "物价层清除完成")
+                if not args.json:
+                    print(f"[完成] 清除物价层状态：{res.get('status')}")
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("CLEAN_PRICE_FAILED", str(exc), prefix="清除物价层失败")
+
+    # ---- 7. --export-dict ----
+    if args.export_dict:
+        with _NdjsonEmitter(as_json=args.json, task="export_dict") as em:
+            try:
+                em.progress(15, "正在从融合补丁与原版基线导出简/繁/英三语词典...")
+                out_dir = (cache_root / "i18n") if args.cache_root is not None else config.ASSETS_I18N_DIR
+                out_path = out_dir / "poe2_trilingual_dict.json"
+                schema_path = out_dir / "poe2_trilingual_dict.schema.json"
+                match_path = reports_dir / "dict_stat_match.json"
+                ext_out = (
+                    (cache_root / "extension_data" / "poe2_trilingual_dict.json")
+                    if args.cache_root is not None
+                    else (config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json")
+                )
+                res = dict_exporter.export_trilingual_dictionary(
+                    game_dir=args.game_dir,
+                    output_path=out_path,
+                    schema_output_path=schema_path,
+                    match_report_path=match_path,
+                    sync_extension=bool(args.sync_extension),
+                    extension_output_path=ext_out,
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                )
+                em.progress(100, "三语词典导出与 Schema 校验完成")
+                if not args.json:
+                    print(
+                        f"[完成] 三语词典已导出至 {res['output_path']} | "
+                        f"stats 对齐率={res['stat_match_rate']:.2%}"
+                    )
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("EXPORT_DICT_FAILED", str(exc), prefix="三语词典导出失败")
+
+    # ---- 8. --sync-filters ----
+    if args.sync_filters:
+        with _NdjsonEmitter(as_json=args.json, task="sync_filters") as em:
+            try:
+                em.progress(20, "正在生成、全量校验并部署 5 档 AA 过滤器与 151 项四源语音...")
+                fres = filter_engine.install_filters_and_audio(
+                    filter_dir=args.filter_dir,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                    snapshot_only=args.snapshot_only,
+                    quiet=True,
+                )
+                em.progress(100, "过滤器与 151 项语音同步完成")
+                if not args.json:
+                    _print_filter_install_result(fres)
+                    return 0
+                return em.result(fres, ok=True)
+            except Exception as exc:
+                return em.error("SYNC_FILTERS_FAILED", str(exc), prefix="过滤器部署失败")
+
+    # ---- 9. --uninstall-filters ----
+    if args.uninstall_filters:
+        with _NdjsonEmitter(as_json=args.json, task="uninstall_filters") as em:
+            try:
+                em.progress(30, "正在安全卸载托管过滤器与官方语音（保留用户自改语音）...")
+                ures = filter_engine.uninstall_managed_filters_and_audio(
+                    filter_dir=args.filter_dir,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                )
+                em.progress(100, "过滤器卸载完成")
+                if not args.json:
+                    print(f"[完成] 过滤器卸载状态：{ures['status']}（移除过滤 {len(ures['removed_filters'])} 档，语音 {ures['removed_sfx_count']} 项）")
+                    return 0
+                return em.result(ures, ok=True)
+            except Exception as exc:
+                return em.error("UNINSTALL_FILTERS_FAILED", str(exc), prefix="过滤器卸载失败")
+
+    # ---- 10. --restore-sfx <name> ----
+    if args.restore_sfx is not None:
+        with _NdjsonEmitter(as_json=args.json, task="restore_sfx") as em:
+            try:
+                em.progress(30, f"正在恢复官方语音：{args.restore_sfx}...")
+                rres = filter_engine.restore_single_sfx(
+                    args.restore_sfx,
+                    filter_dir=args.filter_dir,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                )
+                em.progress(100, f"语音 {rres['filename']} 已恢复官方版")
+                if not args.json:
+                    print(f"[完成] 已恢复官方语音：{rres['filename']} ({rres['source_pack']}) -> {rres['target_path']}")
+                    return 0
+                return em.result(rres, ok=True)
+            except Exception as exc:
+                return em.error("RESTORE_SFX_FAILED", str(exc), prefix="恢复官方语音失败")
+
+    # ---- 11. --backup-list ----
+    if args.backup_list:
+        with _NdjsonEmitter(as_json=args.json, task="backup_list") as em:
+            try:
+                em.progress(30, "正在扫描版本化备份目录...")
+                bkps = backup.list_backups(backup_root=backup_root)
+                em.progress(100, f"共找到 {len(bkps)} 个备份")
+                payload = {"backup_root": str(backup_root), "count": len(bkps), "backups": bkps}
+                if not args.json:
+                    if not bkps:
+                        print(f"备份目录 {backup_root} 暂无备份。")
+                    else:
+                        for idx, b in enumerate(bkps, 1):
+                            prot = " [永久保护]" if b.get("protected") else ""
+                            print(f"  [{idx}] {b['folder_name']}{prot} | {b.get('created_at')} | {b.get('operation')}")
+                    return 0
+                return em.result(payload, ok=True)
+            except Exception as exc:
+                return em.error("BACKUP_LIST_FAILED", str(exc), prefix="获取备份列表失败")
+
+    # ---- 12. --restore <id> ----
+    if args.restore is not None:
+        with _NdjsonEmitter(as_json=args.json, task="restore") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                if not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="备份恢复失败")
+                target_bkp = _resolve_backup_target(args.restore, backup_root)
+                em.progress(30, f"正在恢复备份 {target_bkp.name} 并执行 SHA256 校验...")
+                res = backup.restore_backup(
+                    target_bkp,
+                    gdir,
+                    allow_version_mismatch=bool(args.force),
+                )
+                em.progress(100, "备份恢复与 SHA256 校验完成")
+                if not args.json:
+                    print(f"[完成] 已恢复备份 {res['folder_name']}（校验 {len(res['verified_files'])} 个文件）")
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("RESTORE_FAILED", str(exc), prefix="备份恢复失败")
+
+    # ---- 13. --net-diag ----
+    if args.net_diag:
+        with _NdjsonEmitter(as_json=args.json, task="net_diag") as em:
+            try:
+                em.progress(15, "正在并发测试 5 个核心服务端点连通性与延迟...")
+                diag = run_net_diag(
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                    config_path=config_path,
+                )
+                em.progress(100, f"网络诊断完成（可达 {diag['reachable_count']}/{diag['total_count']}）")
+                if not args.json:
+                    _print_net_diag_human(diag)
+                    return 0
+                return em.result(diag, ok=True)
+            except Exception as exc:
+                return em.error("NET_DIAG_FAILED", str(exc), prefix="网络诊断失败")
+
+    # ---- 14. --get-config / --set-config ----
+    if args.get_config:
+        with _NdjsonEmitter(as_json=args.json, task="get_config") as em:
+            try:
+                cfg = config.load_config(config_path)
+                if not args.json:
+                    print(json.dumps(cfg, ensure_ascii=False, indent=2))
+                    return 0
+                return em.result({"config_path": str(config_path), "config": cfg}, ok=True)
+            except Exception as exc:
+                return em.error("GET_CONFIG_FAILED", str(exc), prefix="读取配置失败")
+
+    if args.set_config is not None:
+        with _NdjsonEmitter(as_json=args.json, task="set_config") as em:
+            try:
+                patch = json.loads(args.set_config)
+                if not isinstance(patch, dict):
+                    raise ValueError("--set-config 参数必须是 JSON 对象")
+                cfg = config.load_config(config_path)
+                cfg.update(patch)
+                config.save_config(cfg, config_path)
+                saved = config.load_config(config_path)
+                if not args.json:
+                    print(json.dumps(saved, ensure_ascii=False, indent=2))
+                    return 0
+                return em.result({"config_path": str(config_path), "config": saved}, ok=True)
+            except Exception as exc:
+                return em.error("SET_CONFIG_FAILED", str(exc), prefix="保存配置失败")
+
+    # ---- 15. --audit ----
+    if args.audit:
+        with _NdjsonEmitter(as_json=args.json, task="audit") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
+                if not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="审计失败")
+                em.progress(20, "正在执行大更新只读差异与漏译审计...")
+                res = audit.run_audit(gdir, reports_dir=reports_dir, save_files=True)
+                em.progress(100, "只读审计完成")
+                if not args.json:
+                    print(res["summary_text"])
+                    return 0
+                return em.result({k: v for k, v in res.items() if k != "summary_text"}, ok=True)
+            except Exception as exc:
+                return em.error("AUDIT_FAILED", str(exc), prefix="审计失败")
+
+    # ---- 16. --export-release-dir ----
+    if args.export_release_dir is not None:
+        with _NdjsonEmitter(as_json=args.json, task="export_release") as em:
+            try:
+                em.progress(20, "正在导出并校验 GitHub Release 附件...")
+                exp = updater.export_release_assets(args.export_release_dir)
+                em.progress(100, "Release 附件导出完成")
+                if not args.json:
+                    print(f"[完成] 已导出并校验 GitHub Release 附件到：{exp['output_dir']}")
+                    for f in exp["exported_files"]:
+                        print(f"  - {f}")
+                    print(f"  - {Path(exp['checksums_file']).name}")
+                    return 0
+                return em.result(exp, ok=True)
+            except Exception as exc:
+                return em.error("EXPORT_RELEASE_FAILED", str(exc), prefix="导出 Release 附件失败")
+
+    # ---- 17. --rollback-update ----
+    if args.rollback_update:
+        with _NdjsonEmitter(as_json=args.json, task="rollback_update") as em:
+            try:
+                em.progress(20, "正在回滚上一次自更新快照...")
+                rb = updater.rollback_last_self_update()
+                em.progress(100, "自更新回滚完成")
+                if not args.json:
+                    print(f"[完成] 已回滚到 {rb['restored_version']}（恢复 {len(rb['restored_files'])} 项，移除新增 {len(rb['removed_files'])} 项）")
+                    return 0
+                return em.result(rb, ok=True)
+            except Exception as exc:
+                return em.error("ROLLBACK_UPDATE_FAILED", str(exc), prefix="自更新回滚失败")
+
+    # ---- 18. --check-update / --update ----
+    if args.check_update or args.update:
+        task_name = "update" if args.update else "check_update"
+        with _NdjsonEmitter(as_json=args.json, task=task_name) as em:
+            try:
+                eff_proxy = "" if args.no_proxy else args.proxy
+                em.progress(15, "正在连接 GitHub 检查最新版本...")
+                chk = updater.check_for_updates(
                     repo_override=args.repo,
                     branch_override=args.branch,
                     mirror_override=args.mirror,
-                    proxy_override=args.proxy,
-                    allow_mirror_code=bool(args.allow_mirror_code),
+                    proxy_override=eff_proxy,
+                    config_path=config_path,
+                    cache_root=cache_root,
                 )
-            else:
-                out["code_update"] = {
-                    "status": "already_up_to_date",
-                    "updated_files": [],
-                    "added_files": [],
-                }
-            if (not args.code_only) and chk.get("patch_bins_update_available"):
-                out["patch_bins_update"] = updater.apply_release_patch_bins_update(
-                    chk,
-                    repo_override=args.repo,
-                    mirror_override=args.mirror,
-                    proxy_override=args.proxy,
-                )
-            if args.json:
-                print(json.dumps(out, ensure_ascii=False, indent=2))
-            else:
-                _print_update_check_result(chk)
-                cu = out["code_update"]
-                print(f"[源码/规则/过滤更新] 状态={cu['status']}，更新={len(cu['updated_files'])}，新增={len(cu['added_files'])}")
-                if "patch_bins_update" in out:
-                    print(f"[底板 .bin 同步] 状态={out['patch_bins_update']['status']}，文件={out['patch_bins_update']['downloaded']}")
-            return 0
-        except Exception as exc:
-            return _emit_cli_error("GitHub 更新失败", exc, as_json=args.json)
+                if args.check_update and not args.update:
+                    em.progress(100, "更新检查完成")
+                    if not args.json:
+                        _print_update_check_result(chk)
+                        return 0
+                    return em.result(chk, ok=True)
+
+                out: dict[str, Any] = {"check": chk}
+                if args.force or chk.get("code_update_available"):
+                    em.progress(45, "正在下载并校验源码/规则/过滤音效更新包...")
+                    out["code_update"] = updater.apply_code_and_rules_update(
+                        chk,
+                        repo_override=args.repo,
+                        branch_override=args.branch,
+                        mirror_override=args.mirror,
+                        proxy_override=eff_proxy,
+                        allow_mirror_code=bool(args.allow_mirror_code),
+                    )
+                else:
+                    out["code_update"] = {
+                        "status": "already_up_to_date",
+                        "updated_files": [],
+                        "added_files": [],
+                    }
+                if (not args.code_only) and chk.get("patch_bins_update_available"):
+                    em.progress(75, "正在同步 GitHub Release 补丁底板并校验 SHA256...")
+                    out["patch_bins_update"] = updater.apply_release_patch_bins_update(
+                        chk,
+                        repo_override=args.repo,
+                        mirror_override=args.mirror,
+                        proxy_override=eff_proxy,
+                    )
+                em.progress(100, "更新任务完成")
+                if not args.json:
+                    _print_update_check_result(chk)
+                    cu = out["code_update"]
+                    print(f"[源码/规则/过滤更新] 状态={cu['status']}，更新={len(cu['updated_files'])}，新增={len(cu['added_files'])}")
+                    if "patch_bins_update" in out:
+                        print(f"[底板 .bin 同步] 状态={out['patch_bins_update']['status']}，文件={out['patch_bins_update']['downloaded']}")
+                    return 0
+                return em.result(out, ok=True)
+            except Exception as exc:
+                return em.error("UPDATE_FAILED", str(exc), prefix="GitHub 更新失败")
 
     return interactive_loop(initial_game_dir=args.game_dir)
 

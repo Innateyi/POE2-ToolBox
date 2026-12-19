@@ -1,5 +1,5 @@
 {
-  "patch_id": "1.0.0c_ultimate_safe_sarasa",
+  "patch_id": "1.0.0c_1.0.0.5.3_ultimate_safe_sarasa",
   "game_version": "1.0.0c",
   "steam_appid": "2694490",
   "steam_buildid": "27464856",
@@ -23,12 +23,12 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142265008,
-      "sha256": "2de586bb3714d93abbf1e8d235740d23b23fbcfdcc143c8f487c7c2a31f904b5"
+      "size": 142933187,
+      "sha256": "de6d6cd64c91affa30f3ed30e02de3de57bb36db6d8290b3cbc5224fcd0a98c6"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 60301385,
-      "sha256": "0f9aee92b02ab7467c3b1b6c41e6354e7ce0f32a49a9a6ce4b6be70922d6e3b5"
+      "size": 59197804,
+      "sha256": "cb468e2f3e18bfaa3e1db383734fadacce0f983d6bc76d90a519a694a606093c"
     }
   },
   "verify_entries": {
@@ -49,28 +49,28 @@
       "sha256": "3c527e9aed900b654b2de3b0e0d2ad1b832b5255312e3640443a905718671b2f"
     },
     "data/balance/traditional chinese/mappins.datc64": {
-      "size": 397884,
-      "sha256": "951331405b5c5580ad2dff61bf3a77e0906d01c1607c877ff5d5295464479344"
+      "size": 397940,
+      "sha256": "548ae9248f1e7aad985c29c7e89db992ada63dc05ab9731916e37945b6ce6b03"
     },
     "data/balance/traditional chinese/sanctumroomtypes.datc64": {
       "size": 8098,
       "sha256": "eed3271aef6137d92cb22267ecd4ad2aca22c893b27f655abb0be36e45ceaf91"
     },
     "data/balance/traditional chinese/baseitemtypes.datc64": {
-      "size": 3150269,
-      "sha256": "c37f7599afa0713ffb26efcfef032d1ffdc8691a434577f887ef5d22b822ab1f"
+      "size": 3150427,
+      "sha256": "63476de5638eeaf3268a1d930ef342b9d68e53ae5f0209c1a3a6c59b06c3a795"
     },
     "data/balance/traditional chinese/endgamemaps.datc64": {
-      "size": 95056,
-      "sha256": "9b8ad801d7ee540367c96552cdd5b0920c196a36abe5a0ae54a7239129ac31a4"
+      "size": 95190,
+      "sha256": "86c81457eb7bb454edd9eedff516f325308d0353ecc8c393bd9087e2aca81440"
     },
     "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
-      "size": 7124,
-      "sha256": "c31fa35ad02422d8cd181501f9e36acf10e74b9fe1ec6ed4855020b2d9e0627e"
+      "size": 7126,
+      "sha256": "5d0f7f4b007744ee245c2acc869de901012b48b7894171a5ceed6f5b91add4e1"
     },
     "data/statdescriptions/stat_descriptions.csd": {
-      "size": 6369506,
-      "sha256": "50f8abafe815cc5c9e8f36e5788e0a086b29891cd5a17275e0fe8572f6f5beb2"
+      "size": 6369584,
+      "sha256": "0233666b8c8bc176a655f765509234e3e65d94ab4b896b6a8181aa6a1aedfbe2"
     },
     "data/balance/traditional chinese/acts.datc64": {
       "size": 4432,
@@ -91,6 +91,28 @@
     "data/balance/traditional chinese/ritualrunetypes.datc64": {
       "size": 7026,
       "sha256": "692ecf05c2830c76a778e0d9b60a10e4f2b07a1a0d912961e688b93f79e89cd7"
+    },
+    "data/balance/languages.dat": {
+      "size": 806,
+      "sha256": "0784b45fdd9d525d56de39fd0b2f3845356818aa46fc79397ecce4e9b2c25c94"
+    },
+    "data/balance/traditional chinese/characterpaneltabs.datc64": {
+      "size": 3623,
+      "sha256": "d4d1cea707e0f58f247ee4d5c9eacfed6cc376fdfd8edf050c9d615635540968"
+    },
+    "data/balance/traditional chinese/gemeffects.datc64": {
+      "size": 701660,
+      "sha256": "a85e660b738e406f8f109744f28e229158f250ef9bb1429f648cff446d2b4345"
+    },
+    "data/balance/traditional chinese/worldareas.datc64": {
+      "size": 537654,
+      "sha256": "c6ee7545cc6b6ec87478adb882428900d95bd9f25ab2c6ed84f44c507b095f7a"
+    },
+    "data/balance/traditional chinese/words.datc64": {
+      "size": 491496,
+      "sha256": "f0f6b98aed6ff9bd0662d7010f84b000a30fa14fef946bc339b04c23945258cf"
     }
-  }
+  },
+  "font_variant": "sarasa",
+  "source_localization_version": "1.0.0c(1.0.0.5.3)_20261219"
 }

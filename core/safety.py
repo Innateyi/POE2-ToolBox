@@ -53,6 +53,7 @@ _ALLOWED_EXPEDITION_UI_RE = re.compile(
 # 明确记录绝对禁止的后缀与前缀（双重防线）
 _FORBIDDEN_SUFFIXES = (".datcl64", ".tdt", ".tgt", ".tgr", ".pet", ".epk", ".hlsl", ".fx", ".smd", ".ao", ".aoc", ".dll", ".exe")
 _FORBIDDEN_PREFIXES = (
+    "metadata/items/",
     "metadata/terrain/",
     "metadata/particles/",
     "metadata/effects/",

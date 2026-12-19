@@ -313,10 +313,10 @@ def load_price_rows(path: Path) -> list[dict[str, str]]:
         return rows
 
 
-_PRICE_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)([A-Za-z]+)\s*$")
-# [POE2-BRACKET-PRICE-FORMAT-V1]
+_PRICE_RE = re.compile(r"^\s*(~?)([0-9]+(?:\.[0-9]+)?)([A-Za-z]+)\s*$")
+# [POE2-BRACKET-PRICE-FORMAT-V2]
 _EQUALS_PRICE_SUFFIX = re.compile(rf"(?:={STYLED_PRICE_TEXT_RE}|[ \t]*\[{STYLED_PRICE_TEXT_RE}\])(?=\s*\Z)")
-_COLOR_PRICE_RE = re.compile(r"^\s*(<1|[0-9]+(?:\.[0-9]+)?)([CDE])\s*$")
+_COLOR_PRICE_RE = re.compile(r"^\s*(?:~?)(<1|[0-9]+(?:\.[0-9]+)?)([CDE])\s*$")
 _DEFAULT_T0_DIVINE = Decimal("10")
 _DEFAULT_HIGH_C_CHAOS = Decimal("10")
 _MIN_DYNAMIC_SAMPLE_SIZE = 8
@@ -608,11 +608,11 @@ def compact_price_variants(price: str) -> list[str]:
     if not match:
         return unique_texts(variants)
 
-    number_text, unit = match.groups()
+    prefix_tilde, number_text, unit = match.groups()
     stripped = number_text.rstrip("0").rstrip(".") if "." in number_text else number_text
-    variants.append(f"{stripped}{unit}")
+    variants.append(f"{prefix_tilde}{stripped}{unit}")
     if stripped.startswith("0."):
-        variants.append(f"{stripped[1:]}{unit}")
+        variants.append(f"{prefix_tilde}{stripped[1:]}{unit}")
 
     try:
         number = Decimal(number_text)
@@ -621,9 +621,9 @@ def compact_price_variants(price: str) -> list[str]:
 
     if number >= Decimal("10"):
         rounded = number.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-        variants.append(f"{rounded}{unit}")
+        variants.append(f"{prefix_tilde}{rounded}{unit}")
     elif Decimal("0") < number < Decimal("1"):
-        variants.append(f"<1{unit}")
+        variants.append(f"{prefix_tilde}<1{unit}")
 
     return unique_texts(variants)
 

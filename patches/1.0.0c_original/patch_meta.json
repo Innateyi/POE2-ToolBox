@@ -1,0 +1,110 @@
+{
+  "patch_id": "1.0.0c_1.0.0.5.3_ultimate_safe_original_font",
+  "game_version": "1.0.0c",
+  "steam_appid": "2694490",
+  "steam_buildid": "27464856",
+  "compatible_steam_buildids": [
+    "27464856",
+    "27491293"
+  ],
+  "buildid_notes": {
+    "27464856": "1.0.0c 初始版本",
+    "27491293": "2026-12-18 纯 EXE 热修（仅更新 PathOfExileSteam.exe 与 PathOfExile_x64Steam.exe，Bundles2 零改动）"
+  },
+  "index_file_count": 4915200,
+  "index_bundle_count": 28333,
+  "baseitemtypes_signature": {
+    "signature_version": 2,
+    "row_count": 5921,
+    "row_size": 365,
+    "metadata_paths_sha256": "c21020499edbd0dab5571cc58d72c7bca30da29f5dfc2e866d51589e6a227aa1",
+    "fixed_rows_sha256": "9a16b47555d2960b5e3ba6f524644a1273bfcda65a18bab79c8e2765fee0603a",
+    "compatibility_sha256": "86f5b80ae34a511c219ab58a643e53fa1622b62cceaae8513e123250a3ed8950"
+  },
+  "files": {
+    "_.index.bin": {
+      "size": 142933344,
+      "sha256": "22da8f6b06611b4b526fca318895ff8eeb5db6e07eb314699c699f66ede4815f"
+    },
+    "Tiny.V0.1.bundle.bin": {
+      "size": 33137652,
+      "sha256": "3f9a859de5495d6c8eab9c7ccd8f45dc0fce45947851622db2a5eecc3688bf57"
+    }
+  },
+  "verify_entries": {
+    "metadata/ui/uisettings.traditional chinese.xml": {
+      "size": 14924,
+      "sha256": "e027f20c7a8d8b4a72a1bf83320c89dc5266de3c01dc9f47518f850ed3ea4871"
+    },
+    "metadata/ui/uisettings.console.xml": {
+      "size": 19732,
+      "sha256": "c6a48f7259fcfd3e9ce08ecf3194d2ef290a3d54f8415452306d8a2c1a7666a9"
+    },
+    "data/balance/traditional chinese/mappins.datc64": {
+      "size": 397940,
+      "sha256": "548ae9248f1e7aad985c29c7e89db992ada63dc05ab9731916e37945b6ce6b03"
+    },
+    "data/balance/traditional chinese/sanctumroomtypes.datc64": {
+      "size": 8098,
+      "sha256": "eed3271aef6137d92cb22267ecd4ad2aca22c893b27f655abb0be36e45ceaf91"
+    },
+    "data/balance/traditional chinese/baseitemtypes.datc64": {
+      "size": 3150427,
+      "sha256": "63476de5638eeaf3268a1d930ef342b9d68e53ae5f0209c1a3a6c59b06c3a795"
+    },
+    "data/balance/traditional chinese/endgamemaps.datc64": {
+      "size": 95190,
+      "sha256": "86c81457eb7bb454edd9eedff516f325308d0353ecc8c393bd9087e2aca81440"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
+      "size": 7126,
+      "sha256": "5d0f7f4b007744ee245c2acc869de901012b48b7894171a5ceed6f5b91add4e1"
+    },
+    "data/statdescriptions/stat_descriptions.csd": {
+      "size": 6369584,
+      "sha256": "0233666b8c8bc176a655f765509234e3e65d94ab4b896b6a8181aa6a1aedfbe2"
+    },
+    "data/balance/traditional chinese/acts.datc64": {
+      "size": 4432,
+      "sha256": "7e598f3df12fdc1d4fdf86877220bc73cbb804dd77ae30f606c3bd7b8a0fe95e"
+    },
+    "data/balance/traditional chinese/cosmeticspaneltab.datc64": {
+      "size": 1774,
+      "sha256": "ab450d813ac606f849816ff2cb316e8ebf66ba6e40dd3d2b3eb1dcb5931d925a"
+    },
+    "data/balance/traditional chinese/memorylinetype.datc64": {
+      "size": 4522,
+      "sha256": "c8750dc7ef629b0d04cc64ec68ada1f1f8c2ba235dff8fbba71e1df793a2f4a2"
+    },
+    "data/balance/traditional chinese/races.datc64": {
+      "size": 2794,
+      "sha256": "9bddcdf02ea8b4f8b582c1abc3a99b1909905cbd5b2650f5acf04cf78f989dcc"
+    },
+    "data/balance/traditional chinese/ritualrunetypes.datc64": {
+      "size": 7026,
+      "sha256": "692ecf05c2830c76a778e0d9b60a10e4f2b07a1a0d912961e688b93f79e89cd7"
+    },
+    "data/balance/languages.dat": {
+      "size": 806,
+      "sha256": "0784b45fdd9d525d56de39fd0b2f3845356818aa46fc79397ecce4e9b2c25c94"
+    },
+    "data/balance/traditional chinese/characterpaneltabs.datc64": {
+      "size": 3623,
+      "sha256": "d4d1cea707e0f58f247ee4d5c9eacfed6cc376fdfd8edf050c9d615635540968"
+    },
+    "data/balance/traditional chinese/gemeffects.datc64": {
+      "size": 701660,
+      "sha256": "a85e660b738e406f8f109744f28e229158f250ef9bb1429f648cff446d2b4345"
+    },
+    "data/balance/traditional chinese/worldareas.datc64": {
+      "size": 537654,
+      "sha256": "c6ee7545cc6b6ec87478adb882428900d95bd9f25ab2c6ed84f44c507b095f7a"
+    },
+    "data/balance/traditional chinese/words.datc64": {
+      "size": 491496,
+      "sha256": "f0f6b98aed6ff9bd0662d7010f84b000a30fa14fef946bc339b04c23945258cf"
+    }
+  },
+  "font_variant": "original",
+  "source_localization_version": "1.0.0c(1.0.0.5.3)_20261219"
+}
