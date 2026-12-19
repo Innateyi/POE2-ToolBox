@@ -518,7 +518,7 @@ const handleRenameEscape = (event: KeyboardEvent) =>
 
 <style scoped>
 /*
- * 拖曳中移除 content-visibility: auto 与 contain-intrinsic-*（根除 Blink AXBlockFlowData STATUS_BREAKPOINT 崩溃）
+ * 嚴禁對資料夾容器啟用離屏內容虛擬化（根除 Blink AXBlockFlowData STATUS_BREAKPOINT 崩潰）
  */
 .group-container {
   contain: layout style;

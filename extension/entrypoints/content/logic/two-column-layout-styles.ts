@@ -7,7 +7,7 @@
  *   1. 禁止使用 `backdrop-filter: blur(...)`（避免每幀 GPU readback 重繪）。
  *   2. 禁止在捲動容器上使用 `container-type: inline-size`（改由控制器僅於寬度變化時寫入 `data-*` 旗標）。
  *   3. 捲動容器套用 `contain` 與 `overscroll-behavior: contain`（避免對超大內捲動區加 `will-change: scroll-position` 造成 GPU 層重配尖峰）；左篩選欄與 sticky `.row.row-total` 採不透明深色底，右欄 `.results` 則維持透明以保留官方結果卡微透背景的視覺質感。
- *   4. 對 `.resultset > .row` 套用 `content-visibility: auto` 與 `contain-intrinsic-block-size: auto ...`，跳過畫面外結果卡的排版與繪製。
+ *   4. 為防止觸發 Chromium Blink 無障礙樹崩潰（AXBlockFlowData::ComputeNeighborOnLine），結果列一律強制保持 visible 渲染且絕不使用離屏內容虛擬化屬性。
  */
 import {
   TWO_COLUMN_COLLAPSED_WIDTH,
@@ -568,8 +568,9 @@ export function buildTwoColumnLayoutCss(): string {
       max-width: 920px !important;
     }
 
-    /* Blink a11y crash prevention: keep result rows visible */
-    ${ACTIVE_SCOPE} ${TRADE_ROOT} .results:not([${PAGE_GUIDE_MOCK_ATTR}]) .resultset > .row {
+    /* Blink a11y crash prevention: keep result & exchange rows visible */
+    ${ACTIVE_SCOPE} ${TRADE_ROOT} .results:not([${PAGE_GUIDE_MOCK_ATTR}]) .resultset > .row,
+    ${ACTIVE_SCOPE} ${TRADE_ROOT} .results:not([${PAGE_GUIDE_MOCK_ATTR}]) .resultset.exchange > .row.exchange {
       content-visibility: visible !important;
       scroll-margin-top: 52px !important;
     }

@@ -121,10 +121,14 @@ if (fs.existsSync(srcDict)) {
   console.warn('[M3 Build] WARN: assets/i18n/poe2_trilingual_dict.json missing, runtime i18n not generated.');
 }
 
-// Post-build gate: scan EVERY .css, .js, .html in extension/dist/ for content-visibility: auto or contain-intrinsic-*
+// Post-build gate (Blink AXBlockFlowData STATUS_BREAKPOINT crash prevention):
+// Scan BOTH source (entrypoints/components/assets/utils/lib/src) AND extension/dist/**/*.{css,js,html}
+// for kebab-case AND camelCase offscreen content-visibility/contain-intrinsic declarations (0 hits allowed).
 const forbiddenPatterns = [
   /content-visibility\s*:\s*auto/gi,
   /contain-intrinsic-(?:size|block-size|inline-size|width|height)\s*:/gi,
+  /\bcontentVisibility\b/g,
+  /\bcontainIntrinsic(?:Size|BlockSize|InlineSize|Width|Height)?\b/g,
 ];
 
 function walk(dir, out = []) {
@@ -153,13 +157,27 @@ for (const file of distFiles) {
     pat.lastIndex = 0;
     const m = pat.exec(txt);
     if (m) {
-      violations.push(`${path.relative(DIST_DIR, file)}: matched "${m[0]}"`);
+      violations.push(`dist/${path.relative(DIST_DIR, file)}: matched "${m[0]}"`);
+    }
+  }
+}
+for (const srcSub of ['entrypoints', 'components', 'assets', 'utils', 'lib', 'src']) {
+  const dirPath = path.join(EXT_ROOT, srcSub);
+  if (!fs.existsSync(dirPath)) continue;
+  for (const file of walk(dirPath).filter((f) => /\.(ts|tsx|vue|css|js|html)$/i.test(f))) {
+    const txt = fs.readFileSync(file, 'utf8');
+    for (const pat of forbiddenPatterns) {
+      pat.lastIndex = 0;
+      const m = pat.exec(txt);
+      if (m) {
+        violations.push(`src/${path.relative(EXT_ROOT, file)}: matched "${m[0]}"`);
+      }
     }
   }
 }
 
 if (violations.length > 0) {
-  console.error('[M3 Build FAIL] Found forbidden Blink-crash CSS in extension/dist/:');
+  console.error('[M3 Build FAIL] Found forbidden Blink-crash CSS/JS in extension source/dist:');
   for (const v of violations) console.error('  -', v);
   process.exit(1);
 }
@@ -249,7 +267,20 @@ for (const w of warList) {
     throw new Error(`[M3 Build FAIL] Duplicate matches in web_accessible_resources for ${JSON.stringify(w.resources)}`);
   }
 }
+if (manifest.key) {
+  throw new Error('[M3 Build FAIL] dist/manifest.json must NOT carry upstream hardcoded key (would collide with Web Store PoeXD ID)');
+}
+for (const reqJson of [
+  'json/poe2/locales/zh-CN/trade-filters.json',
+  'json/poe2/locales/zh-CN/trade-stats.json',
+  'json/poe2/locales/zh-CN/result-labels.json',
+  'json/locales/zh-CN/trade-ui.json',
+]) {
+  if (!fs.existsSync(path.join(DIST_DIR, reqJson))) {
+    throw new Error(`[M3 Build FAIL] Missing PoE2 native market translation JSON in dist/: ${reqJson}`);
+  }
+}
 
 console.log(
-  `[M3 Build OK] MV${manifest.manifest_version} built to extension/dist/ (${distFiles.length} code/style files scanned, 0 content-visibility:auto hits, WAR/host_permissions/content_scripts 100% closed-loop).`,
+  `[M3 Build OK] MV${manifest.manifest_version} built to extension/dist/ (${distFiles.length} dist files + source scanned, 0 Blink-crash CSS/JS hits, 0 upstream key collision, native PoE2 trade-ui/trade-filters/result-labels verified, WAR/host_permissions/content_scripts 100% closed-loop).`,
 );

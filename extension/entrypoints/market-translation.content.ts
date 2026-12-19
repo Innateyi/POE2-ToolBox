@@ -16,13 +16,8 @@ export default defineContentScript({
   matches: MARKET_TRANSLATION_MATCH_PATTERNS,
   runAt: 'document_start',
   main(ctx) {
-    // On PoE2 trade2 pages, yield DOM translation to our Unified Single-Engine i18n
-    // (unified-i18n.content.ts) backed by the 1.0.0.5.3 trilingual dict so there is zero DOM fighting.
-    const pathLower = (window.location.pathname || '').toLowerCase();
-    const hostLower = (window.location.hostname || '').toLowerCase();
-    if (pathLower.includes('/trade2') || hostLower.includes('pathofexile2.com')) {
-      return;
-    }
+    // Native PoeXD market translation is the single authoritative translator on official /trade & /trade2
+    // (backed by full PoE2 trade-ui / trade-filters / trade-stats / result-labels / pinyin JSONs).
     const stopPromise = startMarketTranslationRuntime({
       doc: document,
       hostname: window.location.hostname,

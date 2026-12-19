@@ -16,16 +16,10 @@ const E2E_PROFILE_DIR = resolve('.wxt/chrome-e2e-profile');
 mkdirSync(E2E_PROFILE_DIR, { recursive: true });
 
 /**
- * 固定 Chromium 擴充 ID 的公鑰（公開資訊，非機密）。
- * 只用於開發與 GitHub Release 的自行安裝版；商店版必須移除，由商店指派 ID。
+ * 已移除上游 PoeXD 硬编码 `key`（原本固定生成商店扩展 ID `pmebgakijignfpnafmepcfaehbbncjk`），
+ * 避免与用户可能同时安装的商店原版 PoeXD 发生扩展 ID 冲突。
  */
-const CHROMIUM_PUBLIC_KEY =
-  'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA38lV1t8dnLyIqWAW0nmMfS8tsCj8qvQRIjH/JGvKwEvFI7mSGmzON564dYdlnR2fROnIFvkCthkPXdAidfYaFQ6/2PsgEC9UmnFybomH/MSmS0rnS5ZbWL7gYhxzE/TN0v5oN1kx7SR78jNyuZ+3xC1cGM2goPhYNVmSYCo3oxtnRyjHSkOtgZIwuuLsIs31G1Mxlk/93yH77EfH1XywImWtxn/xyzf86GDOyAMJNuZgDySVCoOTOkjfn9Vi3hSCKHtTdHpLxvMsJQbONckLisMhByoRn0zmKbOpVeFCUQAVvxqZ1dClDugZKXADN6uEHhNbFhy3qA6pjjRzSl77sQIDAQAB';
-
-/** `POEXD_STORE_BUILD=1` 時產生商店上架用建置（不含 key） */
-const IS_STORE_BUILD = process.env.POEXD_STORE_BUILD === '1';
-
-const GECKO_ID = 'poexd-trade-helper@yehshune';
+const GECKO_ID = 'poe2-allinone-toolbox@innateyi';
 
 /**
  * 清掉 dev 設定檔裡的 service worker 儲存區（註冊資料與腳本快取）。
@@ -113,10 +107,12 @@ export default defineConfig({
   manifest: ({ browser }) => {
     const isFirefox = browser === 'firefox';
     return {
-      ...(!isFirefox && !IS_STORE_BUILD ? { key: CHROMIUM_PUBLIC_KEY } : {}),
       default_locale: 'en',
       name: '__MSG_extName__',
       description: '__MSG_extDescription__',
+      action: {
+        default_title: 'POE2 全能助手扩展',
+      },
       // alarms：Market Analytics 定時同步售出紀錄（ADR-0025），不會觸發權限提示
       permissions: ['storage', 'unlimitedStorage', 'alarms'],
       // Minimal host_permissions strictly covering supported PoE2 trade & ecosystem sites

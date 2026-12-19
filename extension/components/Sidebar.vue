@@ -547,7 +547,10 @@ onUnmounted(() => {
                   :size="'var(--pxd-brand-icon-expanded-size)'"
                   class="text-primary shrink-0"
                 />
-                <div class="flex items-baseline gap-[var(--pxd-space-sm)] min-w-0 shrink">
+                <div
+                  class="flex items-baseline gap-[var(--pxd-space-sm)] min-w-0 shrink"
+                  title="POE2 全能助手扩展（基于 PoeXD 防崩版）"
+                >
                   <span
                     class="app-title pxd-header-title text-[length:var(--pxd-font-heading)] font-bold text-primary tracking-[1px] shrink-0"
                     >PoeXD</span
@@ -556,6 +559,10 @@ onUnmounted(() => {
                     v-if="appVersion"
                     class="app-version pxd-header-version text-[length:var(--pxd-font-caption)] text-muted-foreground shrink-0"
                     >{{ appVersion }}</span
+                  >
+                  <span
+                    class="text-[10px] text-muted-foreground/80 shrink-0 hidden sm:inline"
+                    >· POE2 助手</span
                   >
                 </div>
               </div>

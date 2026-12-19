@@ -14,13 +14,8 @@ export default defineContentScript({
   runAt: 'document_start',
   world: 'MAIN',
   main() {
-    // Mirror isolated-world market-translation.content.ts: yield immediately on PoE2 trade2 pages
-    // so window.fetch never waits on MARKET_TRANSLATION_TIMEOUT_MS when unified-i18n owns PoE2!
-    const pathLower = (window.location.pathname || '').toLowerCase();
-    const hostLower = (window.location.hostname || '').toLowerCase();
-    if (pathLower.includes('/trade2') || hostLower.includes('pathofexile2.com')) {
-      return;
-    }
+    // Runs on both PoE1 /trade and PoE2 /trade2 (and pathofexile2.com) at document_start so
+    // official trade UI & /api/trade2/data/* payloads are translated completely by one native engine.
     startMarketTranslationPage(window, { timeoutMs: MARKET_TRANSLATION_TIMEOUT_MS });
   },
 });

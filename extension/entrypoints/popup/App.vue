@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { shallowRef, computed, onMounted, onUnmounted, nextTick, useTemplateRef } from 'vue';
-import ToolboxIcon from '@/components/ui/ToolboxIcon.vue';
 import { Separator } from '@/components/ui/separator';
 import { getPreferences, type Preferences, type PreferencesModule } from '@/utils/preferences';
 import { DEFAULT_PREFERENCES } from '@/utils/preferences-contract';
@@ -13,6 +12,10 @@ import { extensionMessaging } from '@/utils/extension-protocol';
 import { useMarketAnalyticsModuleSwitch } from '@/components/market-analytics/useMarketAnalyticsModuleSwitch';
 
 const containerRef = useTemplateRef<HTMLElement>('containerRef');
+const brandIconUrl =
+  typeof chrome !== 'undefined' && chrome?.runtime?.getURL
+    ? chrome.runtime.getURL('icon/48.png')
+    : 'icon/48.png';
 const preferencesState = shallowRef<Preferences>({ ...DEFAULT_PREFERENCES });
 const loading = shallowRef(true);
 // 兩個遊戲版本都關閉市集統計模組時不顯示入口
@@ -119,14 +122,19 @@ onUnmounted(() => {
     <!-- Header -->
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-[var(--pxd-space-sm,6px)]">
-        <ToolboxIcon :size="24" class="text-primary shrink-0" />
+        <img
+          :src="brandIconUrl"
+          alt="POE2 全能助手"
+          class="w-6 h-6 rounded shrink-0"
+        />
         <div class="flex flex-col">
           <div class="flex items-center gap-1.5">
             <h1
               class="text-[length:var(--pxd-font-section-title,14px)] font-medium text-foreground leading-none"
             >
-              PoeXD
+              POE2 全能助手
             </h1>
+            <span class="text-[10px] text-muted-foreground leading-none">(PoeXD 内核)</span>
           </div>
           <p
             class="text-[length:var(--pxd-font-caption,12px)] text-muted-foreground mt-1 leading-none"

@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "PoeXD – PoE 1 & 2 市集中文化・交易助手"
+    "message": "POE2 全能助手 · 市集与全站汉化扩展"
   },
   "extDescription": {
-    "message": "流放之路 Path of Exile 官方交易市集中文化工具（PoE 1 & 2）：提供简繁汉化与中英对照、PoB 购物清单与 pobb.in 翻译、线上搜索主控台、词缀筛选与书签管理。"
+    "message": "POE2 全能助手合体防崩扩展（基于 PoeXD 改造并兼容书签，集成 trade2 / poe.ninja / pobb.in / poe2scout / P2 站点统一三语汉化）。"
   }
 }

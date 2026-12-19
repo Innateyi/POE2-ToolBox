@@ -112,8 +112,7 @@ function resolveLocateScrollViewport(row: HTMLElement, doc: Document): LocateScr
 /**
  * 共用的官方結果列捲動與短暫高亮定位器（供結果看板與找相似 Pareto 圖共用）。
  *
- * 官方結果列啟用 `content-visibility: auto` 與 `contain-intrinsic-block-size` 離屏虛擬化；
- * 若用 `behavior: 'smooth'` 跨越多筆未渲染列，沿途卡片排版後高度改變會讓平滑捲動偏離目標。
+ * 若用 `behavior: 'smooth'` 跨越多筆尚未完成圖片載入的結果列，沿途卡片高度微調會讓平滑捲動偏離目標。
  * 改採 `behavior: 'instant'` 直接跳至目標區段，再於接下來數幀 rAF 確認目標與相鄰列實際排版後
  * 是否仍有位移並補做即時校準（使用者主動捲動或再次定位時立即中止）。
  */

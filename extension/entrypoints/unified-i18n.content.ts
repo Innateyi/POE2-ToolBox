@@ -9,7 +9,6 @@ import {
   type TrilingualDictRaw,
   type UnifiedI18nSettings,
 } from '@/src/i18n/translator-core';
-import { attachTrade2ChineseSearchHelper } from '@/src/i18n/trade2-search-helper';
 import { attachPoeNinjaEnhancer } from '@/src/i18n/poe-ninja-enhancer';
 import { extensionMessaging } from '@/utils/extension-protocol';
 
@@ -174,10 +173,6 @@ function subscribeRoute(cb: RouteSubscriber): () => void {
 
 export default defineContentScript({
   matches: [
-    'https://*.pathofexile.com/trade2*',
-    'https://*.pathofexile2.com/trade*',
-    'https://*.pathofexile2.com/*/trade*',
-    'https://*.pathofexile.tw/trade2*',
     'https://poe.ninja/*',
     'https://pobb.in/*',
     'https://poe2scout.com/*',
@@ -200,9 +195,8 @@ export default defineContentScript({
 
     const engine = new UnifiedTranslatorEngine(dict);
     let activeSite: SiteId | null = null;
-    let siteCfg = settings.sites.trade2;
+    let siteCfg = settings.sites.poe_ninja;
     let stopObserver: (() => void) | null = null;
-    let stopTrade2Search: (() => void) | null = null;
     let stopNinjaEnhancer: (() => void) | null = null;
 
     const applyActiveMode = () => {
@@ -224,10 +218,6 @@ export default defineContentScript({
         stopObserver();
         stopObserver = null;
       }
-      if (stopTrade2Search) {
-        stopTrade2Search();
-        stopTrade2Search = null;
-      }
       if (stopNinjaEnhancer) {
         stopNinjaEnhancer();
         stopNinjaEnhancer = null;
@@ -239,7 +229,8 @@ export default defineContentScript({
       const nextSite = detectSiteId(window.location.hostname, window.location.pathname);
       if (nextSite === activeSite) return; // same site/SPA route -> keep existing observers & widgets (no duplicates)
       teardownSite();
-      if (!nextSite) return;
+      // Yield official /trade2 pages completely to native PoeXD market-translation (single-engine, zero DOM fighting).
+      if (!nextSite || nextSite === 'trade2') return;
       activeSite = nextSite;
       siteCfg = settings.sites[nextSite];
       // P2 指南/过滤器/合成模拟站点：跳过表单与代码块，避免破坏计算器输入与过滤器编辑器
@@ -247,9 +238,6 @@ export default defineContentScript({
         nextSite === 'maxroll' || nextSite === 'mobalytics' || nextSite === 'filterblade' || nextSite === 'craftofexile';
       applyActiveMode();
 
-      if (nextSite === 'trade2') {
-        stopTrade2Search = attachTrade2ChineseSearchHelper(document, engine, () => settings.trade2ChineseInput);
-      }
       if (nextSite === 'poe_ninja') {
         stopNinjaEnhancer = attachPoeNinjaEnhancer(
           document,

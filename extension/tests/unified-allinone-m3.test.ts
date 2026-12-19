@@ -65,18 +65,36 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     expect(fs.existsSync(path.join(DIST_DIR, 'NOTICE.md'))).toBe(true);
   });
 
-  it('2. extension/dist/**/*.{css,js,html} has ZERO content-visibility: auto & contain-intrinsic-*', () => {
-    const files = walkFiles(DIST_DIR).filter((f) => /\.(css|js|html)$/i.test(f));
-    expect(files.length).toBeGreaterThan(5);
-    let cvHits = 0;
-    let ciHits = 0;
-    for (const file of files) {
+  it('2. extension source & dist/**/*.{css,js,html} have ZERO Blink-crash CSS/JS (content-visibility:auto, contain-intrinsic-*, contentVisibility, containIntrinsic)', () => {
+    const distFiles = walkFiles(DIST_DIR).filter((f) => /\.(css|js|html)$/i.test(f));
+    expect(distFiles.length).toBeGreaterThan(5);
+    const pats = [
+      /content-visibility\s*:\s*auto/i,
+      /contain-intrinsic-(?:size|block-size|inline-size|width|height)\s*:/i,
+      /\bcontentVisibility\b/,
+      /\bcontainIntrinsic(?:Size|BlockSize|InlineSize|Width|Height)?\b/,
+    ];
+    let distHits = 0;
+    for (const file of distFiles) {
       const txt = fs.readFileSync(file, 'utf8');
-      if (/content-visibility\s*:\s*auto/i.test(txt)) cvHits++;
-      if (/contain-intrinsic-(?:size|block-size|inline-size|width|height)\s*:/i.test(txt)) ciHits++;
+      for (const pat of pats) {
+        if (pat.test(txt)) distHits++;
+      }
     }
-    expect(cvHits).toBe(0);
-    expect(ciHits).toBe(0);
+    expect(distHits).toBe(0);
+
+    let srcHits = 0;
+    for (const sub of ['entrypoints', 'components', 'assets', 'utils', 'lib', 'src']) {
+      const dir = path.join(EXT_ROOT, sub);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of walkFiles(dir).filter((f) => /\.(ts|tsx|vue|css|js|html)$/i.test(f))) {
+        const txt = fs.readFileSync(file, 'utf8');
+        for (const pat of pats) {
+          if (pat.test(txt)) srcHits++;
+        }
+      }
+    }
+    expect(srcHits).toBe(0);
   });
 
   it('3. All 5 real PoeXD bookmark JSON fixtures load & round-trip losslessly', () => {
@@ -382,13 +400,53 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     expect(runtimeEngine.translateText('+110 to maximum Life', 'zh_cn')).toContain('生命上限');
     expect(runtimeEngine.search('ls', 10).some((c) => c.en === 'Headhunter')).toBe(true);
 
-    // M3-02: MAIN-world market-translation-main.content.ts MUST yield on PoE2 /trade2 & pathofexile2.com
+    // Item 11: Native PoeXD market-translation (MAIN + isolated) owns official /trade & /trade2 (no early return on /trade2)
+    // while unified-i18n yields on trade2 so there is strictly ONE translator per page with zero DOM fighting.
     const mainScriptSrc = fs.readFileSync(
       path.join(EXT_ROOT, 'entrypoints', 'market-translation-main.content.ts'),
       'utf8',
     );
-    expect(mainScriptSrc).toContain('/trade2');
-    expect(mainScriptSrc).toContain('pathofexile2.com');
+    const isoScriptSrc = fs.readFileSync(
+      path.join(EXT_ROOT, 'entrypoints', 'market-translation.content.ts'),
+      'utf8',
+    );
+    expect(mainScriptSrc).not.toMatch(/if\s*\([^)]*\/trade2[^)]*\)\s*\{?\s*return\s*;/);
+    expect(isoScriptSrc).not.toMatch(/if\s*\([^)]*\/trade2[^)]*\)\s*\{?\s*return\s*;/);
+    expect(unifiedCs?.matches?.some((p) => p.includes('pathofexile.com') || p.includes('pathofexile2.com'))).toBe(false);
+    const unifiedSrcCheck = fs.readFileSync(
+      path.join(EXT_ROOT, 'entrypoints', 'unified-i18n.content.ts'),
+      'utf8',
+    );
+    expect(unifiedSrcCheck).toContain("nextSite === 'trade2'");
+
+    // Official PoE2 zh-CN market-translation JSONs exist in dist/ and are exposed in web_accessible_resources
+    const tradeWar = warList.find((w) => (w.resources || []).includes('json/locales/*/trade-ui.json'));
+    expect(tradeWar).toBeTruthy();
+    expect(tradeWar?.resources).toContain('json/poe2/locales/*/trade-filters.json');
+    expect(tradeWar?.resources).toContain('json/poe2/locales/*/result-labels.json');
+    for (const rel of [
+      'json/poe2/locales/zh-CN/trade-filters.json',
+      'json/poe2/locales/zh-CN/trade-stats.json',
+      'json/poe2/locales/zh-CN/result-labels.json',
+      'json/locales/zh-CN/trade-ui.json',
+    ]) {
+      expect(fs.existsSync(path.join(DIST_DIR, rel)), `Missing dist/${rel}`).toBe(true);
+    }
+
+    // Item 10: Distinct brand name, icons & NO upstream hardcoded key (avoids pmebgakijignfpnafmepcfaehbbncjk collision)
+    const mFull = m as { key?: string; action?: { default_title?: string; default_popup?: string } };
+    expect(mFull.key).toBeUndefined();
+    expect(mFull.action?.default_title).toBe('POE2 全能助手扩展');
+    expect(mFull.action?.default_popup).toBeTruthy();
+    const zhCnLoc = JSON.parse(fs.readFileSync(path.join(DIST_DIR, '_locales', 'zh_CN', 'messages.json'), 'utf8'));
+    const zhTwLoc = JSON.parse(fs.readFileSync(path.join(DIST_DIR, '_locales', 'zh_TW', 'messages.json'), 'utf8'));
+    const enLoc = JSON.parse(fs.readFileSync(path.join(DIST_DIR, '_locales', 'en', 'messages.json'), 'utf8'));
+    expect(zhCnLoc.extName.message).toBe('POE2 全能助手 · 市集与全站汉化扩展');
+    expect(zhTwLoc.extName.message).toBe('POE2 全能助手 · 市集與全站漢化擴展');
+    expect(enLoc.extName.message).toBe('POE2 All-In-One Toolbox · Trade & i18n');
+    for (const sz of [16, 32, 48, 96, 128]) {
+      expect(fs.existsSync(path.join(DIST_DIR, 'icon', `${sz}.png`)), `Missing dist/icon/${sz}.png`).toBe(true);
+    }
   });
 
   it('8. [Review] Isolated-world SPA route watcher detects MAIN-world history.pushState via Navigation API + URL observer with cleanup', () => {

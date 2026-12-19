@@ -10,8 +10,11 @@
     "96": "icon/96.png",
     "128": "icon/128.png"
   },
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA38lV1t8dnLyIqWAW0nmMfS8tsCj8qvQRIjH/JGvKwEvFI7mSGmzON564dYdlnR2fROnIFvkCthkPXdAidfYaFQ6/2PsgEC9UmnFybomH/MSmS0rnS5ZbWL7gYhxzE/TN0v5oN1kx7SR78jNyuZ+3xC1cGM2goPhYNVmSYCo3oxtnRyjHSkOtgZIwuuLsIs31G1Mxlk/93yH77EfH1XywImWtxn/xyzf86GDOyAMJNuZgDySVCoOTOkjfn9Vi3hSCKHtTdHpLxvMsJQbONckLisMhByoRn0zmKbOpVeFCUQAVvxqZ1dClDugZKXADN6uEHhNbFhy3qA6pjjRzSl77sQIDAQAB",
   "default_locale": "en",
+  "action": {
+    "default_title": "POE2 全能助手扩展",
+    "default_popup": "popup.html"
+  },
   "permissions": [
     "storage",
     "unlimitedStorage",
@@ -118,10 +121,6 @@
   ],
   "background": {
     "service_worker": "background.js"
-  },
-  "action": {
-    "default_title": "PoeXD",
-    "default_popup": "popup.html"
   },
   "options_ui": {
     "open_in_tab": false,
@@ -238,10 +237,6 @@
       "matches": [
         "https://*.craftofexile.com/*",
         "https://*.filterblade.xyz/*",
-        "https://*.pathofexile.com/trade2*",
-        "https://*.pathofexile.tw/trade2*",
-        "https://*.pathofexile2.com/*/trade*",
-        "https://*.pathofexile2.com/trade*",
         "https://maxroll.gg/poe2*",
         "https://mobalytics.gg/poe-2*",
         "https://pobb.in/*",

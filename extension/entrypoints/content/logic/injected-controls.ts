@@ -239,8 +239,9 @@ export function injectCustomStyles(): void {
       border-radius: var(--radius) !important;
     }
 
-    /* Blink a11y crash prevention: keep result rows visible */
-    ${TRADE_ROOT_SELECTOR} .results:not([${PAGE_GUIDE_MOCK_ATTR}]) .resultset > .row {
+    /* Blink a11y crash prevention: keep result & exchange rows visible */
+    ${TRADE_ROOT_SELECTOR} .results:not([${PAGE_GUIDE_MOCK_ATTR}]) .resultset > .row,
+    ${TRADE_ROOT_SELECTOR} .results:not([${PAGE_GUIDE_MOCK_ATTR}]) .resultset.exchange > .row.exchange {
       content-visibility: visible !important;
     }
   `;
