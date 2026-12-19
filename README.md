@@ -87,7 +87,7 @@ POE2全能补丁工具箱/
 │   ├── lib/                        # 本地化固定版本 WebView2 SDK（1.0.4402.50，SHA256 锁定）
 │   ├── src/                        # 13 份 C# 5.0 源码（托盘/悬浮窗/热键/三语查价/限流/Client.txt/OCR）
 │   ├── web/                        # 4 份原生双主题 Web UI（index.html/styles.css/app.js/overlay.html）
-│   └── tests/                      # C# 客户端自动化单测（21 项，覆盖 112 份三语剪贴板夹具、全量 IPC 契约与异步竞态）
+│   └── tests/                      # C# 客户端自动化单测（23 项，覆盖 112 份三语剪贴板夹具、全量 IPC 契约与异步竞态）
 ├── extension/                      # M3 合体 MV3 浏览器扩展工程（MIT PoeXD + 统一翻译单引擎）
 │   ├── LICENSE / NOTICE.md         # MIT 许可与第三方来源/权限审计说明
 │   ├── scripts/build-dist.mjs      # 一键构建 MV3 至 extension/dist/ 并执行 0 崩溃 + WAR 闭环门禁扫描
