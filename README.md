@@ -2,7 +2,7 @@
 
 面向 **Path of Exile 2 国际服（Steam / Epic）** 的一站式桌面辅助工具，集成双字体汉化、实时物价、5 档过滤器与 151 项中文掉落音效、游戏内悬浮查价及浏览器市集扩展。
 
-> **下载安装**：前往 [Releases](https://github.com/Innateyi/POE2-ToolBox/releases/latest) 下载 **`POE2全能助手_Setup_v3.2.3.exe`** 直接安装使用（支持覆盖升级，自动保留全部配置、备份与登录状态）。
+> **下载安装**：前往 [Releases](https://github.com/Innateyi/POE2-ToolBox/releases/latest) 下载 **`POE2全能助手_Setup_v3.2.4.exe`** 直接安装使用（支持覆盖升级，自动保留全部配置、备份与登录状态）。
 
 ---
 
@@ -32,7 +32,7 @@
 
 ## 快速开始
 
-1. **安装软件**：运行 [POE2全能助手_Setup_v3.2.3.exe](https://github.com/Innateyi/POE2-ToolBox/releases/latest)（默认安装至 `E:\Program Files\POE2-ToolBox`，用户配置、缓存与基线备份独立存放在 `%LOCALAPPDATA%\POE2-ToolBox`）。
+1. **安装软件**：运行 [POE2全能助手_Setup_v3.2.4.exe](https://github.com/Innateyi/POE2-ToolBox/releases/latest)（默认安装至 `E:\Program Files\POE2-ToolBox`，用户配置、缓存与基线备份独立存放在 `%LOCALAPPDATA%\POE2-ToolBox`）。
 2. **安装补丁与每日同步**：打开客户端，首次前往「汉化与物价」安装融合补丁；日常游戏前点击首页 **「每日一键同步」** 即可更新当日物价与过滤器。
 3. **安装浏览器扩展**：进入「浏览器扩展」点击对应浏览器按钮 → 打开右上角 **开发者模式** → 点 **加载已解压的扩展程序**，粘贴已自动复制的路径确认即可。
 
@@ -84,4 +84,4 @@ powershell -ExecutionPolicy Bypass -File .\installer\build_installer.ps1
 ## 开源致谢
 
 - 浏览器扩展基于 MIT 协议的 [yehshune/PoeXD-Extension](https://github.com/yehshune/PoeXD-Extension) 集成构建，完整许可与第三方声明见 [extension/NOTICE.md](extension/NOTICE.md)。
-- 实时行情数据来源于 [poe.ninja](https://poe.ninja/) 与 [poe2scout](https://poe2scout.com/)；中文字体使用 [Sarasa Gothic（更纱黑体）](https://github.com/be5invis/Sarasa-Gothic)；更纱混合字体的 ASCII 数字/英文来自游戏内置 Fontin Smallcaps（仅作比例还原，不单独分发）。
+- 实时行情数据来源于 [poe.ninja](https://poe.ninja/) 与 [poe2scout](https://poe2scout.com/)；中文字体底板使用 [未来荧黑 Glow Sans SC Normal](https://github.com/welai/glow-sans)（GlowSansSC-Normal Regular/Medium，经 OTF→TTF 转换并收窄数字 0–9 与冒号至 86%；兼容槽位家族名保留 `Sarasa UI SC`）；游戏原版字体槽位的 ASCII 数字/英文来自游戏内置 Fontin Smallcaps（仅作比例还原，不单独分发）。

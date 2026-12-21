@@ -1,8 +1,8 @@
 {
-  "toolbox_version": "3.2.3",
+  "toolbox_version": "3.2.4",
   "game_version": "1.0.0c",
   "release_date": "2026-12-22",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "POE2 全能助手 v3.2.3：字体底板换装未来荧黑 GlowSansSC-Normal（D 槽 Regular / E 槽 Medium，OTF→TTF 转换并把垂直度量收敛到 hhea 889/-254/90、typo 800/-200/90、win 889/254 防上下削边；数字 0-9 与冒号横向收窄 86% 解决血球右侧时钟被雕花遮挡，系统兜底与 bundle 注入版字节一致防同名遮蔽）；系统字体覆盖遇 WinError 5/32 自动改名 .old 回退并清理残留，新增「修复系统字体」按钮与 --repair-system-font；新增 --no-system-font / --sandbox-output 显式沙箱门禁，修复 --export-dict 在只读安装目录的明确回退提示；三语词典加载按修改时间优先较新文件；--status/--self-check 输出 system_font 状态。"
+  "notes": "POE2 全能助手 v3.2.4：客户端 UI 字体与游戏补丁字体彻底解耦（统一 Windows 系统 UI 字体栈），面向用户展示名统一为未来荧黑（GlowSansSC-Normal）并补充系统字体警示说明；价格展示层归一化中文单位与 ~/～ 前缀为 ≈、首页主副价格同币种去重；概览页路径防断词、热门通货卡片防遮挡、行情速览可滚动提示；系统字体修复新增管理员门禁的 FontCache 停启回退并修复后自动刷新状态；浏览器扩展更换主客户端官方图标（16/32/48/128 RGBA）、版本对齐 3.2.4、设置统一收口 chrome.storage.local 与无损增量迁移、新增设置 JSON 导入导出与本地/远端检查更新及原位重载升级；客户端浏览器扩展页展示扩展版本与目录并补原位升级说明。"
 }
