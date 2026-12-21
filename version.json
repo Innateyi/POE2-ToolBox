@@ -1,8 +1,8 @@
 {
-  "toolbox_version": "3.2.2",
+  "toolbox_version": "3.2.3",
   "game_version": "1.0.0c",
-  "release_date": "2026-12-21",
+  "release_date": "2026-12-22",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "POE2 全能助手 v3.2.2：应用图标更换为暖米色渐变圆角放大镜（8 帧多尺寸 ICO 16~256，品牌 logo/favicon 同步为 64/128 PNG + 新 SVG，按系统 DPI 自动选帧）；悬浮查价窗顶部筛选开关（范围搜索/腐化筛选/大类/锁底材/物等/品质/插槽等）持久化到 config.json，重开悬浮窗或再次查价自动沿用；系统更纱字体自检改为比对内置混合字体 SHA256，旧版纯 Sarasa 会被识别并升级；托盘菜单按锚点所在显示器 DPI 自适应；浏览器扩展/外链打开增加白名单校验；安装包必需文件清单补齐新品牌图标。"
+  "notes": "POE2 全能助手 v3.2.3：字体底板换装未来荧黑 GlowSansSC-Normal（D 槽 Regular / E 槽 Medium，OTF→TTF 转换并把垂直度量收敛到 hhea 889/-254/90、typo 800/-200/90、win 889/254 防上下削边；数字 0-9 与冒号横向收窄 86% 解决血球右侧时钟被雕花遮挡，系统兜底与 bundle 注入版字节一致防同名遮蔽）；系统字体覆盖遇 WinError 5/32 自动改名 .old 回退并清理残留，新增「修复系统字体」按钮与 --repair-system-font；新增 --no-system-font / --sandbox-output 显式沙箱门禁，修复 --export-dict 在只读安装目录的明确回退提示；三语词典加载按修改时间优先较新文件；--status/--self-check 输出 system_font 状态。"
 }

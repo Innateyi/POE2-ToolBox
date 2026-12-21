@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.2.2).
+    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.2.3).
 
 .DESCRIPTION
     1. Locates ISCC.exe (Inno Setup 6). If missing, prints manual installation steps and exits 2.
