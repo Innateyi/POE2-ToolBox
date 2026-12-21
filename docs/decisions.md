@@ -1,4 +1,4 @@
-# 决策记录（POE2 全能助手 v3.1.0 界面与查价器重构 → v3.2.1 落地口径）
+# 决策记录（POE2 全能助手 v3.1.0 界面与查价器重构 → v3.2.2 落地口径）
 
 > 记录方式：每轮「需求盘问」后追加。格式：日期 / 编号 / 决策 / 理由 / 被否决备选。
 > 适用工程：`client/`（WinForms + WebView2，.NET Framework 4.8，C# 5.0 `csc.exe` 离线编译，无 csproj / 无 NuGet）。
@@ -125,3 +125,14 @@
 - 测试：客户端单测新增第 39 项（范围搜索 on/off/override/负向取反、corrupted.exact 双向、未鉴定暗金 implicit-only、T1/T2 与 crafted/desecrated 规则、旧入口 400 同步静态门禁、`search_stat_range` 选项透传与浮窗开关）；第 34 项默认查询断言同步为 `corrupted:false`。39/39 PASS。
 - 理由：与 EE2 行为对齐，减少「未腐化物品被腐化低价挂单污染」「暗金显性词缀锁死」「工艺词缀过约束」「旧入口 400 直接降级」四类查价失真。
 - 被否决：把范围搜索做成逐词缀开关（UI 过重，且浮窗已有 Min/Max 手填）；对通货/宝石也强制 `corrupted:false`（通货不可腐化，徒增过滤器）。
+
+### D21 · v3.2.2 新图标替换、悬浮查价选项持久化与稳定性修复
+- 决策（全部在 v3.2.2 本地版本内落地）：
+  1. **应用图标替换**：由源图（1024×1024 透明 PNG）经 `D:/code/POE2/_work/new_icon/build_icon.py` 生成 8 帧 ICO（256/128/64/48/32/24/20/16，PNG 压缩帧，91,318 B）替换 `client/app_icon.ico`；`client/app_icon_256.png` 与品牌位图 `assets/icons/brand/logo-64.png` / `logo-128.png`（透明圆角）同步替换，`assets/icons/brand/logo.svg` 与 `client/web/logo.svg` 改为同款米色放大镜 SVG；`index.html` 新增 PNG favicon，主窗/浮窗品牌图改用 `logo-64.png`（去掉 `.brand-logo` 额外 5px 圆角裁切）；`icon_manifest.json` 与 `scripts/generate_icon_library.py` 同步登记 `logo_64` / `logo_128`；`MainForm` 用 `SystemInformation.IconSize`、托盘用 `SystemInformation.SmallIconSize` 选帧并释放旧句柄；安装包必需文件清单与单测第 19 项白名单补齐两张品牌 PNG。
+  2. **悬浮查价选项持久化（P1）**：新增 `AppSettings.OverlayTradeOpts`（config.json 键 `overlay_trade_opts`）。`requery_trade` 经 `TradeOptsParser.FromOptsDictionary` 校验后由 `RememberOverlayTradeOpts` 写回（仅变更时落盘）；`price_check` 的 `defOpts` 改为 `BuildDefaultOverlayTradeOpts()`，骨架帧与后台实时查价均沿用上次保存的范围搜索 / 腐化筛选 / 大类 / 锁底材 / 物等 / 品质 / 插槽 / 状态选项。修复前每次按热键都从 `new TradeSearchOptions()` 起步，用户勾选的「范围搜索」等开关在悬浮窗重开或下一次查价时被重置。
+  3. **系统字体自检按哈希判定（P1）**：`core/fonts.py::check_system_sarasa_status` 新增 `assets_fonts_dir` 参数，比对已安装字体与内置混合字体的 SHA256（返回 `bundle_match` / `mismatched_files`），`install_system_sarasa_silent` 以同一口径判断并在覆盖旧文件时记录 `replaced_outdated`；`cli.py` / `audit.py` 传 `config.ASSETS_FONTS_DIR`。修复前仅按体积 >1024 B 判断，v3.2.0 及更早装过纯 Sarasa 的机器会被误判为「已安装」而跳过混合字体升级。
+  4. **托盘菜单按锚点显示器取 DPI（P2）**：`TrayMenuForm.ResolveDpiScale(anchor)` 优先 `DpiHelper.GetDpiForPoint(anchor)`，无锚点时回退 `DeviceDpi`，修复混合 DPI 多屏下托盘菜单尺寸/圆角按主屏比例绘制的问题。
+  5. **外链/浏览器启动白名单（P2）**：`open_browser_extensions` 校验 `exe_path` 仅限 Program Files / Program Files (x86) / LocalAppData 下的 `msedge.exe` / `chrome.exe` / `brave.exe`，`url` 仅限 `chrome://` / `edge://` / `brave://` / `https://`；`open_url`（主窗与悬浮窗）改为 `Uri.TryCreate` 绝对 URI + 仅 http/https（悬浮窗仅 https）。
+  6. **文档与版本号**：`version.json` → `3.2.2`；README / README_使用说明 / `index.html`（`verLabel`、`updateCurrentVer`）/ `app.js` 兜底版本串统一为 3.2.2，移除残留 `v3.1.0` 字面量；安装包脚本头注释同步。
+- 暂缓（仅记录，需用户批准或属大改）：混合字体仍以 `Sarasa UI SC` 原名注册系统字体（D19 已接受；彻底隔离需重命名 name 表并重建字体，属 48MB 资产重生成）；旧 `SearchAndFetchAsync` 未接 CancellationToken（已无调用方，仅保留兼容）；`desaturated` 作为 `desecrated` 别名的容错保留；`price_unit_style="cn"` 旧配置值兼容保留。
+- 测试：客户端单测新增第 40 项（ICO 8 帧 / 品牌 PNG / favicon / DPI 选帧）与第 41 项（`overlay_trade_opts` 往返 + 脏值回落、Program 接线、托盘锚点 DPI、外链白名单、v3.2.2 字面量）；Python 单测第 29 项补充系统字体哈希自检断言。

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.1.0).
+    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.2.2).
 
 .DESCRIPTION
     1. Locates ISCC.exe (Inno Setup 6). If missing, prints manual installation steps and exits 2.
@@ -215,6 +215,8 @@ $RequiredFiles = @(
     'extension\dist\data\poe2_trilingual_dict.json',
     'assets\icons\icon_manifest.json',
     'assets\icons\brand\logo.svg',
+    'assets\icons\brand\logo-64.png',
+    'assets\icons\brand\logo-128.png',
     'assets\icons\game\poe2-divine.webp',
     'assets\filter\filter_config.json',
     'assets\filter\sound_manifest.json',

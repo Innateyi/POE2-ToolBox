@@ -1,8 +1,8 @@
 {
-  "toolbox_version": "3.2.1",
+  "toolbox_version": "3.2.2",
   "game_version": "1.0.0c",
   "release_date": "2026-12-21",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "POE2 全能助手 v3.2.1：更纱黑体版升级为混合字体（ASCII 数字/字母/半角标点采用游戏原版 Fontin Smallcaps，CJK 保持 Sarasa UI SC，hhea/OS/2 垂直度量对齐原版 889/-254/90 与 800/-200/90），修复血球右侧 HUD 时钟文字溢出并保留原版暗黑奇幻数字比例；1.0.0c_original 原版字体底板保持零改动；移除纯 Sarasa 联网兜底避免回归；重建 patches/1.0.0c 与 patch_meta 校验、新增混合字体度量单测。"
+  "notes": "POE2 全能助手 v3.2.2：应用图标更换为暖米色渐变圆角放大镜（8 帧多尺寸 ICO 16~256，品牌 logo/favicon 同步为 64/128 PNG + 新 SVG，按系统 DPI 自动选帧）；悬浮查价窗顶部筛选开关（范围搜索/腐化筛选/大类/锁底材/物等/品质/插槽等）持久化到 config.json，重开悬浮窗或再次查价自动沿用；系统更纱字体自检改为比对内置混合字体 SHA256，旧版纯 Sarasa 会被识别并升级；托盘菜单按锚点所在显示器 DPI 自适应；浏览器扩展/外链打开增加白名单校验；安装包必需文件清单补齐新品牌图标。"
 }
