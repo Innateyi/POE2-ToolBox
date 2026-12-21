@@ -502,6 +502,13 @@
     if (Object.prototype.hasOwnProperty.call(CURRENCY_ZH_MAP, k)) return CURRENCY_ZH_MAP[k];
     return [String(c || ""), String(c || "")];
   }
+  // v3.2.3：价格/汇率展示文本统一为「数字 + 半角空格 + 单位简称（D/E/C）」，
+  // 仅做展示归一化（如 "1248D" → "1248 D"、"1D = 264E" → "1 D = 264 E"），不改变内部币种键名与请求逻辑。
+  function fmtPriceUnit(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return "—";
+    return s.replace(/(\d)\s*([DEC])(?![A-Za-z])/g, "$1 $2");
+  }
   function fmtPriceCn(amount, currency) {
     var m = currencyZhMeta(currency);
     var a = (typeof amount === "number") ? (Math.round(amount * 100) / 100) : amount;
@@ -761,7 +768,7 @@
     if (sum) {
       var shownNote = total > items.length ? ("（展示前 " + items.length + " 条）") : "";
       sum.textContent = "联赛：" + (data.league || "—") + " · 快照时间：" + ((data.fetched_at || "").slice(0, 19).replace("T", " ")) +
-        " · 1D = " + dRate + "E · 共命中 " + total + " 条" + shownNote + (query ? "（关键词：" + query + "）" : "");
+        " · 1 D = " + dRate + " E · 共命中 " + total + " 条" + shownNote + (query ? "（关键词：" + query + "）" : "");
     }
     if (items.length === 0) {
       tb.innerHTML = '<tr><td colspan="5" class="muted">没有符合条件的物品，请放宽预算或关键词。</td></tr>';
@@ -780,7 +787,7 @@
       var div = it.divine != null ? Number(it.divine).toFixed(2) + " D" : "—";
       return '<tr><td>' + renderMarketImgTag("mkt-icon", it, cat) + escapeHtml(label) + '</td>' +
         '<td class="mono">' + escapeHtml(it.en || "—") + '</td><td>' + catLabel + '</td>' +
-        '<td class="mkt-price">' + escapeHtml(it.price || "—") + '</td><td>' + escapeHtml(div) + '</td></tr>';
+        '<td class="mkt-price">' + escapeHtml(fmtPriceUnit(it.price || "—")) + '</td><td>' + escapeHtml(div) + '</td></tr>';
     }).join("");
   }
   async function searchMarket(forceReload) {
@@ -835,10 +842,10 @@
     var icoStyle = 'width:18px;height:18px;vertical-align:-3px;margin-right:3px;';
     var dStr = divE ? (Number(divE) % 1 === 0 ? String(Number(divE)) : Number(divE).toFixed(1)) : "?";
     var cStr = chaosE ? (Number(chaosE) % 1 === 0 ? String(Number(chaosE)) : Number(chaosE).toFixed(1)) : "?";
-    return '<img src="' + iconUrl("game/poe2-divine.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="D" />1D = ' +
-      '<img src="' + iconUrl("game/poe2-exalted.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="E" />' + escapeHtml(dStr) + 'E' +
+    return '<img src="' + iconUrl("game/poe2-divine.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="神圣石" title="神圣石" />1 D = ' +
+      '<img src="' + iconUrl("game/poe2-exalted.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="崇高石" title="崇高石" />' + escapeHtml(dStr) + ' E' +
       ' &nbsp;|&nbsp; ' +
-      '<img src="' + iconUrl("game/poe2-chaos.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="C" />1C = ' + escapeHtml(cStr) + 'E' +
+      '<img src="' + iconUrl("game/poe2-chaos.webp") + '" width="18" height="18" style="' + icoStyle + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="混沌石" title="混沌石" />1 C = ' + escapeHtml(cStr) + ' E' +
       (sourceBadge ? (' ' + sourceBadge) : '');
   }
 
@@ -896,7 +903,7 @@
           '<span class="home-hot-name">' + escapeHtml(label) + '</span>' +
         '</span>' +
         '<span class="home-hot-right">' +
-          '<span class="mkt-price">' + escapeHtml(it.price || "—") + '</span>' +
+          '<span class="mkt-price">' + escapeHtml(fmtPriceUnit(it.price || "—")) + '</span> ' +
           '<span class="muted mono">' + escapeHtml(divTxt) + '</span>' +
         '</span></button>';
     }).join("");
@@ -948,7 +955,7 @@
           '<div class="home-curr-info">' +
             '<div class="home-curr-name">' + escapeHtml(cleanMarketLabel(hit.cn || spec.cn)) + '</div>' +
             '<div class="home-curr-en mono">' + escapeHtml(spec.en) + '</div>' +
-            '<div class="home-curr-price"><span class="home-curr-val">' + escapeHtml(hit.price || "—") + '</span><span class="home-curr-sub">' + escapeHtml(subText) + '</span></div>' +
+            '<div class="home-curr-price"><span class="home-curr-val">' + escapeHtml(fmtPriceUnit(hit.price || "—")) + '</span> <span class="home-curr-sub">' + escapeHtml(subText) + '</span></div>' +
           '</div>' +
         '</button>'
       );

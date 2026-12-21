@@ -3379,6 +3379,37 @@ console.log('NODE_OK hotkey');
                 }
             });
 
+            RunTest("43. [v3.2.3] 首页物价单位口径：数字 + 半角空格 + D/E/C（fmtPriceUnit）与卡片/汇率/速览渲染门禁", delegate()
+            {
+                string appJs43 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                Assert(appJs43.IndexOf("function fmtPriceUnit(raw)", StringComparison.Ordinal) >= 0, "app.js missing fmtPriceUnit helper");
+                Assert(appJs43.IndexOf("fmtPriceUnit(hit.price || \"—\")", StringComparison.Ordinal) >= 0, "home currency card must format price with fmtPriceUnit");
+                Assert(appJs43.IndexOf("fmtPriceUnit(it.price || \"—\")", StringComparison.Ordinal) >= 0, "home hot row / market table must format price with fmtPriceUnit");
+                Assert(appJs43.IndexOf("'</span> <span class=\"home-curr-sub\">'", StringComparison.Ordinal) >= 0, "home-curr-price spans must keep a literal space for copy/selection");
+                Assert(appJs43.IndexOf("1 D = ", StringComparison.Ordinal) >= 0 && appJs43.IndexOf("1 C = ", StringComparison.Ordinal) >= 0, "rate card must render 1 D = ... E / 1 C = ... E with spaces");
+                Assert(appJs43.IndexOf("alt=\"神圣石\"", StringComparison.Ordinal) >= 0 && appJs43.IndexOf("alt=\"崇高石\"", StringComparison.Ordinal) >= 0 && appJs43.IndexOf("alt=\"混沌石\"", StringComparison.Ordinal) >= 0,
+                    "rate card currency icons must use Chinese full names in alt/title");
+
+                string nodeScript43 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const app = fs.readFileSync(path.join(root, 'client', 'web', 'app.js'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const code = grab(app, 'function fmtPriceUnit(raw) {', 'function fmtPriceCn(amount, currency) {');
+const api = new Function(code + '\nreturn { fmtPriceUnit: fmtPriceUnit };')();
+const cases = [['1248D', '1248 D'], ['1.5D', '1.5 D'], ['1D', '1 D'], ['4E', '4 E'], ['1.2C', '1.2 C'], ['1D = 264E', '1 D = 264 E'], ['≈ 4.16D', '≈ 4.16 D'], ['1248 D', '1248 D'], ['', '—'], ['Divine Orb', 'Divine Orb'], ['1Divine', '1Divine']];
+for (let i = 0; i < cases.length; i++) { const got = api.fmtPriceUnit(cases[i][0]); must(got === cases[i][1], 'fmtPriceUnit(' + JSON.stringify(cases[i][0]) + ') = ' + JSON.stringify(got) + ', want ' + JSON.stringify(cases[i][1])); }
+console.log('FMT_PRICE_UNIT_OK');
+";
+                string out43 = "", err43 = "";
+                int rc43 = RunNodeScript(repoRoot, nodeScript43, out out43, out err43);
+                Assert(rc43 == 0 && out43.IndexOf("FMT_PRICE_UNIT_OK", StringComparison.Ordinal) >= 0,
+                    "fmtPriceUnit node assertions failed rc=" + rc43 + " out=" + out43 + " err=" + err43);
+                Console.WriteLine("       -> fmtPriceUnit: 1248D→1248 D / 1.5D→1.5 D / 1D→1 D / 4E→4 E / 1.2C→1.2 C / 1D = 264E→1 D = 264 E; card/rate/hot-row render gates verified");
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;
