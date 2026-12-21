@@ -1,47 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="POE2 全能助手">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1a202b"/>
-      <stop offset="0.55" stop-color="#0d1118"/>
-      <stop offset="1" stop-color="#05070b"/>
+      <stop offset="0" stop-color="#F8F3E8"/>
+      <stop offset="0.55" stop-color="#F1E9DA"/>
+      <stop offset="1" stop-color="#E8DDC8"/>
     </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0.2" y2="1">
-      <stop offset="0" stop-color="#ffe6a8"/>
-      <stop offset="0.35" stop-color="#e8b45a"/>
-      <stop offset="0.7" stop-color="#b0772c"/>
-      <stop offset="1" stop-color="#6e4618"/>
-    </linearGradient>
-    <linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#c9924a"/>
-      <stop offset="0.5" stop-color="#7b4f22"/>
-      <stop offset="1" stop-color="#3f2610"/>
-    </linearGradient>
-    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f3cf86"/>
-      <stop offset="0.6" stop-color="#a56d2a"/>
-      <stop offset="1" stop-color="#5a3814"/>
-    </linearGradient>
-    <radialGradient id="gem" cx="0.4" cy="0.35" r="0.75">
-      <stop offset="0" stop-color="#fff4c9"/>
-      <stop offset="0.35" stop-color="#ffb43c"/>
-      <stop offset="0.75" stop-color="#d8611c"/>
-      <stop offset="1" stop-color="#6b2208"/>
-    </radialGradient>
   </defs>
-  <rect x="6" y="6" width="244" height="244" rx="46" fill="url(#bg)" stroke="#2c3444" stroke-width="4"/>
-  <!-- wings -->
-  <path d="M70 98 C48 82 34 68 22 50 C50 58 68 70 86 86 Z" fill="url(#wing)" stroke="#3f2610" stroke-width="2"/>
-  <path d="M64 112 C42 104 26 96 10 88 C38 88 60 92 82 100 Z" fill="url(#wing)" opacity="0.9" stroke="#3f2610" stroke-width="2"/>
-  <path d="M186 98 C208 82 222 68 234 50 C206 58 188 70 170 86 Z" fill="url(#wing)" stroke="#3f2610" stroke-width="2"/>
-  <path d="M192 112 C214 104 230 96 246 88 C218 88 196 92 174 100 Z" fill="url(#wing)" opacity="0.9" stroke="#3f2610" stroke-width="2"/>
-  <!-- shield -->
-  <path d="M128 40 L206 68 L198 146 C194 178 166 202 128 216 C90 202 62 178 58 146 L50 68 Z" fill="url(#bronze)" stroke="url(#gold)" stroke-width="5"/>
-  <path d="M128 56 L190 78 L184 142 C180 166 158 186 128 198 C98 186 76 166 72 142 L66 78 Z" fill="#141a24" stroke="#e8b45a" stroke-width="2.5"/>
-  <!-- rune lines -->
-  <path d="M128 72 L128 108 M128 146 L128 182 M104 110 L152 110 M102 146 L154 146" stroke="#e8b45a" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
-  <path d="M88 92 L104 104 M168 92 L152 104 M92 160 L108 150 M164 160 L148 150" stroke="#b0772c" stroke-width="3" stroke-linecap="round"/>
-  <!-- gem -->
-  <circle cx="128" cy="128" r="26" fill="url(#gem)" stroke="#ffe6a8" stroke-width="3"/>
-  <circle cx="120" cy="119" r="7" fill="#fff8dc" opacity="0.75"/>
-  <path d="M128 30 L134 42 L128 54 L122 42 Z" fill="url(#gold)"/>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)" stroke="#E0D5C0" stroke-width="2"/>
+  <circle cx="112" cy="110" r="47" fill="none" stroke="#2F2C27" stroke-width="18"/>
+  <path d="M150 148 L188 186" fill="none" stroke="#2F2C27" stroke-width="26" stroke-linecap="round"/>
+  <path d="M84 106 A40 40 0 0 1 122 80" fill="none" stroke="#D9820F" stroke-width="9" stroke-linecap="round"/>
 </svg>

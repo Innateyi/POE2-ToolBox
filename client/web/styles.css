@@ -136,7 +136,7 @@ tr:hover td { background: var(--glass); }
   width: var(--sidebar-w); flex: 0 0 var(--sidebar-w); display: flex; align-items: center; gap: 8px;
   padding: 0 12px; background: var(--bg1); border-right: 1px solid var(--line-soft);
 }
-.brand-logo { width: 20px; height: 20px; border-radius: 5px; flex: 0 0 20px; }
+.brand-logo { width: 20px; height: 20px; border-radius: 0; flex: 0 0 20px; object-fit: contain; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .brand-text h1 { font-size: 13px; font-weight: 700; color: var(--text); letter-spacing: .2px; white-space: nowrap; }
 .ver-link {

@@ -212,7 +212,8 @@ def main() -> int:
         if p.is_dir():
             shutil.rmtree(p)
 
-    # 2. Brand logo SVG (ensure brand/logo.svg and client/web/logo.svg stay synced)
+    # 2. Brand logo SVG + PNG (keep brand/logo.svg & client/web/logo.svg synced; logo-64/128.png are
+    #    raster renders of the beige magnifier app icon used by the WebView2 titlebar/sidebar/favicon)
     brand_dir = OUT / "brand"
     brand_dir.mkdir(parents=True, exist_ok=True)
     brand_logo = brand_dir / "logo.svg"
@@ -221,6 +222,8 @@ def main() -> int:
         shutil.copy2(web_logo, brand_logo)
     elif brand_logo.is_file() and not web_logo.is_file():
         shutil.copy2(brand_logo, web_logo)
+    for sz in (64, 128):
+        assert (brand_dir / f"logo-{sz}.png").is_file(), f"Missing brand logo-{sz}.png"
 
     # 3. Copy official PoE2 / Atlas / Item .webp icons
     copied_webps = sync_official_game_webps()
@@ -275,6 +278,8 @@ def main() -> int:
         "generated_by": "scripts/generate_icon_library.py",
         "brand": {
             "logo": "brand/logo.svg",
+            "logo_64": "brand/logo-64.png",
+            "logo_128": "brand/logo-128.png",
             "app_icon": "../../client/app_icon.ico",
             "app_icon_png": "../../client/app_icon_256.png",
         },
