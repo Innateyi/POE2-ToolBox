@@ -23,6 +23,7 @@ from ctypes import wintypes
 import os
 import re
 import struct
+import subprocess
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -216,7 +217,91 @@ def check_system_sarasa_status(
     }
 
 
-FONT_INSTALL_BUSY_HINT = "系统字体被占用或无写权限，请关闭游戏/浏览器等程序或重启后重试"
+FONT_INSTALL_BUSY_HINT = (
+    "系统字体被占用或无写权限，请先从系统托盘彻底退出工具箱、关闭游戏与浏览器后重试，"
+    "或重启电脑后再修复"
+)
+
+
+def _permission_winerror(exc: BaseException) -> int | None:
+    """沿 __cause__/__context__ 链提取 PermissionError 的 WinError（如 32 文件被占用）。"""
+    cur: BaseException | None = exc
+    for _ in range(5):
+        if cur is None:
+            break
+        w = getattr(cur, "winerror", None)
+        if w is not None:
+            try:
+                return int(w)
+            except (TypeError, ValueError):
+                return None
+        cur = cur.__cause__ or cur.__context__
+    return None
+
+
+def _is_admin_process() -> bool:
+    """当前进程是否具备管理员权限（非 Windows 或检测失败一律视为 False）。"""
+    if os.name != "nt":
+        return False
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def _is_real_user_fonts_dir(fonts_dir: Path) -> bool:
+    """目标是否为真实用户系统字体目录（排除沙箱/自定义目录，防止误停系统服务）。"""
+    try:
+        target = os.path.normcase(os.path.abspath(str(Path(fonts_dir))))
+        real = os.path.normcase(os.path.abspath(str(get_user_fonts_dir())))
+        return target == real
+    except Exception:
+        return False
+
+
+def _font_cache_is_stopped() -> bool:
+    try:
+        cp = subprocess.run(
+            ["sc.exe", "query", "FontCache"],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        return "STOPPED" in (cp.stdout or "").upper()
+    except Exception:
+        return False
+
+
+def _stop_font_cache_service() -> bool:
+    """停止 Windows FontCache 服务（仅真实系统修复路径 + 管理员权限下调用）；返回是否已停止。"""
+    if os.name != "nt":
+        return False
+    try:
+        if _font_cache_is_stopped():
+            return True
+        subprocess.run(
+            ["sc.exe", "stop", "FontCache"],
+            capture_output=True, text=True, timeout=20, check=False,
+        )
+        for _ in range(10):
+            time.sleep(0.4)
+            if _font_cache_is_stopped():
+                return True
+        return _font_cache_is_stopped()
+    except Exception:
+        return False
+
+
+def _start_font_cache_service() -> bool:
+    """恢复启动 Windows FontCache 服务（best-effort，永不抛异常）。"""
+    if os.name != "nt":
+        return False
+    try:
+        cp = subprocess.run(
+            ["sc.exe", "start", "FontCache"],
+            capture_output=True, text=True, timeout=20, check=False,
+        )
+        return cp.returncode == 0
+    except Exception:
+        return False
 
 
 def _unique_old_font_path(dst: Path) -> Path:
@@ -254,13 +339,51 @@ def _replace_font_file_with_rename_fallback(
     *,
     replaced_outdated: list[str],
     rename_fallback_used: list[bool],
+    allow_fontcache_restart: bool = False,
 ) -> None:
     """
     原子覆盖单个系统字体文件；若 os.replace 因文件被占用抛 PermissionError（WinError 5/32）：
     1) 将已存在的 dst 改名为同目录唯一 .old.<ts> 临时旧名腾出目标路径；
     2) 将 src 原子写入空出的 dst（记录 rename_fallback_used=True；旧文件与目标哈希不同计入 replaced_outdated）；
     3) 若写入新 dst 失败，立即 best-effort 把 .old.* 改回原 dst，再抛出中文可读异常。
+    v3.2.4：当调用方已通过安全门禁（CLI --repair-system-font + 真实系统字体目录 + 管理员），
+    且错误确为 WinError 32（文件被 FontCache 占用）时，尝试一次「停 FontCache → 重试替换 → finally 恢复启动」。
     """
+    try:
+        _replace_font_file_once(
+            src,
+            dst,
+            replaced_outdated=replaced_outdated,
+            rename_fallback_used=rename_fallback_used,
+        )
+        return
+    except PermissionError as exc:
+        if _permission_winerror(exc) != 32 or not allow_fontcache_restart:
+            raise
+        stopped = _stop_font_cache_service()
+        if not stopped:
+            raise
+        try:
+            _replace_font_file_once(
+                src,
+                dst,
+                replaced_outdated=replaced_outdated,
+                rename_fallback_used=rename_fallback_used,
+            )
+        finally:
+            try:
+                _start_font_cache_service()
+            except Exception:
+                pass
+
+
+def _replace_font_file_once(
+    src: Path,
+    dst: Path,
+    *,
+    replaced_outdated: list[str],
+    rename_fallback_used: list[bool],
+) -> None:
     try:
         config.atomic_copy_file(src, dst)
         return
@@ -310,8 +433,9 @@ def install_system_sarasa_silent(
     user_fonts_dir: Path | None = None,
     register_hkcu: bool = True,
     notify_windows: bool = True,
+    allow_fontcache_restart: bool = False,
 ) -> dict[str, Any]:
-    """如当前用户系统缺少或版本不匹配更纱字体，从工具箱内置目录静默安装（无需管理员 UAC）。"""
+    """如当前用户系统缺少或版本不匹配未来荧黑字体，从工具箱内置目录静默安装（无需管理员 UAC）。"""
     src_reg = Path(assets_fonts_dir) / FONT_REG_FILENAME
     src_sb = Path(assets_fonts_dir) / FONT_SB_FILENAME
     validate_sarasa_ttf(src_reg, expect_semibold=False)
@@ -323,6 +447,12 @@ def install_system_sarasa_silent(
         assets_fonts_dir=assets_fonts_dir,
     )
     fonts_dir = Path(user_fonts_dir) if user_fonts_dir is not None else get_user_fonts_dir()
+    # v3.2.4 安全门禁：仅 CLI 显式允许 + 真实用户字体目录 + 管理员权限，才允许遇 WinError 32 停 FontCache 重试
+    can_restart_fontcache = bool(
+        allow_fontcache_restart
+        and _is_real_user_fonts_dir(fonts_dir)
+        and _is_admin_process()
+    )
     if status_before["installed"]:
         _cleanup_old_font_files(fonts_dir)
         return {"action": "already_installed", "status": status_before}
@@ -341,6 +471,7 @@ def install_system_sarasa_silent(
                 dst,
                 replaced_outdated=replaced_outdated,
                 rename_fallback_used=rename_fallback_used,
+                allow_fontcache_restart=can_restart_fontcache,
             )
             installed_files.append(dst.name)
 

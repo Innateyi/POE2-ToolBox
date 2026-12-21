@@ -313,9 +313,9 @@ def run_audit(
     if sanctum_status.get("needs_fix"):
         reasons.append(f"sanctumroomtypes 存在 {sanctum_status['collapsed_one_tuple_rows']} 行单元素逗号折叠 Bug")
     if not font_state["uisettings_tc"].get("is_sarasa_active"):
-        reasons.append("游戏 UI 配置（TC XML）尚未启用更纱黑体（Sarasa UI SC）")
+        reasons.append("游戏 UI 配置（TC XML）尚未启用未来荧黑（GlowSansSC-Normal，槽位名 Sarasa UI SC）")
     if not font_state["uisettings_console"].get("missing") and not font_state["uisettings_console"].get("is_sarasa_active"):
-        reasons.append("游戏手柄/控制台 UI 配置（Console XML）尚未启用更纱黑体")
+        reasons.append("游戏手柄/控制台 UI 配置（Console XML）尚未启用未来荧黑")
 
     needs_new_fusion = (not ver.is_1_0_0c_exact) and (
         bool(schema_changed_tables) or total_focus_untranslated > 30 or total_csd_missing_tc > 10
@@ -323,7 +323,7 @@ def run_audit(
     if needs_new_fusion:
         recommendation = (
             "【建议重新做新版融合/补译优化】检测到游戏已更新且存在表结构变化或较多未汉化词条。"
-            "现阶段可直接运行主菜单 [2] 一键安装/修复（将自动切换为跨版本动态增量修复，安全注入更纱黑体、补齐兼容修复与实时物价），"
+            "现阶段可直接运行主菜单 [2] 一键安装/修复（将自动切换为跨版本动态增量修复，安全注入未来荧黑、补齐兼容修复与实时物价），"
             "待新版 A 大汉化发布后再结合本审计清单制作新版终极融合包。"
         )
     elif not ver.is_1_0_0c_exact:
@@ -338,7 +338,7 @@ def run_audit(
         )
     else:
         recommendation = (
-            "【状态完美，无需重新制作融合补丁】1.0.0c 核心表完整、圣所 4 元组正常、更纱黑体已生效，"
+            "【状态完美，无需重新制作融合补丁】1.0.0c 核心表完整、圣所 4 元组正常、未来荧黑已生效，"
             "日常只需直接回车运行 [1] 同步实时物价、岛屿传言与过滤器即可。"
         )
 
@@ -461,9 +461,9 @@ def format_audit_report_text(rep: dict[str, Any]) -> str:
     lines.extend([
         "",
         "【4. 字体、实时物价与岛屿传言状态】",
-        f"  游戏 UI 更纱黑体 (TC XML)     ：{'已启用' if fs['uisettings_tc'].get('is_sarasa_active') else '未启用'}",
-        f"  游戏 UI 更纱黑体 (Console XML)：{'已启用' if fs['uisettings_console'].get('is_sarasa_active') else '未启用'}",
-        f"  当前用户系统更纱黑体          ：{'已安装' if fs['system_sarasa'].get('installed') else '缺失或版本过期（可在 [3] -> [8] 静默补装）'}",
+        f"  游戏 UI 未来荧黑 (TC XML)     ：{'已启用' if fs['uisettings_tc'].get('is_sarasa_active') else '未启用'}",
+        f"  游戏 UI 未来荧黑 (Console XML)：{'已启用' if fs['uisettings_console'].get('is_sarasa_active') else '未启用'}",
+        f"  当前用户系统未来荧黑          ：{'已安装' if fs['system_sarasa'].get('installed') else '缺失或版本过期（可在 [3] -> [8] 静默补装）'}",
         f"  通货物价层                    ：{'已标价' if ps.get('patched') else '未标价'} "
         f"(新[价格]={ps.get('bracket_format_count', 0)}, 旧=价格={ps.get('legacy_equals_count', 0)})",
         f"  岛屿传言层                    ：{'兼容' if rm.get('compatible') else '结构不兼容'} / "

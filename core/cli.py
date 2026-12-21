@@ -392,12 +392,12 @@ def _print_self_check(res: dict[str, Any]) -> None:
         f"自动联动={'开启' if fi.get('auto_sync_enabled', True) else '关闭'}"
     )
     fc = res["fonts"]
-    print(f"  内置更纱黑体 TTF  ：{'校验通过 (TrueType+name表)' if fc.get('assets_valid') else '缺失/异常: ' + fc.get('assets_error', '')}")
+    print(f"  内置未来荧黑 TTF  ：{'校验通过 (TrueType+name表)' if fc.get('assets_valid') else '缺失/异常: ' + fc.get('assets_error', '')}")
     sf = res.get("system_font") or {}
     sf_detail = "已安装" if sf.get("installed") else "未安装"
     if sf.get("bundle_match") is False:
         sf_detail += f"（版本不匹配：{', '.join(sf.get('mismatched_files') or [])}，请点「修复系统字体」）"
-    print(f"  用户系统更纱黑体  ：{sf_detail}")
+    print(f"  用户系统未来荧黑  ：{sf_detail}")
     gc = res["game"]
     if gc.get("error"):
         print(f"  游戏目录          ：[错误] {gc['error']}")
@@ -475,7 +475,7 @@ def _detect_exact_1_0_0c_for_routing(game_dir: Path) -> tuple[bool, config.GameV
 
 
 def _run_cross_version_repair(game_dir: Path, *, with_filter_sync: bool = True) -> None:
-    print("\n>>> 正在执行跨版本动态修复增强 + 更纱黑体 + 实时物价（不覆盖新版索引）...")
+    print("\n>>> 正在执行跨版本动态修复增强 + 未来荧黑 + 实时物价（不覆盖新版索引）...")
     res = installer.apply_cross_version_enhancements(
         game_dir,
         apply_prices=True,
@@ -483,7 +483,7 @@ def _run_cross_version_repair(game_dir: Path, *, with_filter_sync: bool = True) 
     )
     st = res["steps"]
     print("\n[完成] 跨版本动态修复增强写入并通过冷读回校验！")
-    print(f"  更纱黑体  ：{st['fonts']}")
+    print(f"  未来荧黑  ：{st['fonts']}")
     print(f"  地图钉    ：{st['mappins']}")
     print(f"  圣所4元组 ：{st['sanctum']}")
     print(
@@ -515,7 +515,7 @@ def _action_2_smart_install(game_dir: Path) -> None:
             version_info=ver,
         )
         print("\n[完成] 1.0.0c 终极融合完全版覆盖成功，全部关键条目冷解压回读 SHA256 100% 一致！")
-        print(f"  校验条目数：{len(res['verified_entries'])} 项（含更纱黑体双字重、UI XML、第1~6章地图钉、圣所4元组、缺失CSD与5张净化表）")
+        print(f"  校验条目数：{len(res['verified_entries'])} 项（含未来荧黑双字重、UI XML、第1~6章地图钉、圣所4元组、缺失CSD与5张净化表）")
         b = res["backup"]
         print(f"  备份目录  ：{b['folder_name']} ({b['backup_kind']})")
         pr = res.get("price_result") or {}
@@ -545,7 +545,7 @@ def _sub_restore_or_clear(game_dir: Path) -> bool:
     print(_hr("-"))
     print("【一键恢复游戏备份 / 仅清除物价层】")
     print("  [A] 从 backups\\ 中选择版本备份，一键完整恢复并校验 SHA256")
-    print("  [B] 仅清除物价与岛屿传言层（保留汉化与更纱黑体）")
+    print("  [B] 仅清除物价与岛屿传言层（保留汉化与未来荧黑）")
     print("  [0] 返回上级菜单")
     sub = input("请选择 [A/B/0]：").strip().upper()
     if sub in ("", "0"):
@@ -591,12 +591,12 @@ def _sub_restore_or_clear(game_dir: Path) -> bool:
         print(f"\n[完成] 已完整恢复到 {res['folder_name']}，全部 {len(res['verified_files'])} 个文件 SHA256 100% 校验吻合！")
         return True
     if sub == "B":
-        print("\n>>> 正在清除通货物价与岛屿传言层（完整保留汉化与更纱黑体）...")
+        print("\n>>> 正在清除通货物价与岛屿传言层（完整保留汉化与未来荧黑）...")
         res = price_engine.clear_price_layer_only(game_dir)
         if res["status"] == "already_clean":
             print("\n[提示] 当前游戏未检测到通货物价或岛屿传言标记，无需修改。")
         else:
-            print("\n[完成] 已清除物价与岛屿传言层并通过冷读回校验！汉化与更纱黑体保持原样。")
+            print("\n[完成] 已清除物价与岛屿传言层并通过冷读回校验！汉化与未来荧黑保持原样。")
             print(f"  明细：{json.dumps(res['cleaned'], ensure_ascii=False)}")
         return True
     print(f"[提示] 无效选项：{sub!r}")
@@ -646,7 +646,7 @@ def _action_3_maintenance_menu(game_dir: Path | None) -> Path | None:
         print(f"  [3] 一键卸载本工具箱托管的 AA_*.filter 与 {sfx_folder}          [保留用户自建过滤与自改语音]")
         print("  [4] 打开本地过滤器目录                                     [含中文语音对照表与自定义指南]")
         print("  [5] 一键恢复游戏备份 / 仅清除物价与岛屿传言层")
-        print("  [6] 强制跨版本增量修复 / 单独注入更纱黑体                  [1.0.0c 下保留外置底包专用]")
+        print("  [6] 强制跨版本增量修复 / 单独注入未来荧黑                  [1.0.0c 下保留外置底包专用]")
         print("  [7] 大更新差异与漏译只读审计检测                           [只读，输出 reports\\audit_*.txt]")
         print("  [8] 环境、游戏目录、过滤器目录与字体自检 / 配置")
         print("  [0] 返回主菜单")
@@ -714,15 +714,15 @@ def _action_3_maintenance_menu(game_dir: Path | None) -> Path | None:
                 if gdir:
                     game_dir = gdir
                     print("\n  [A] 强制执行跨版本动态增量修复（不覆盖原索引，适合保留新版 A 大底包）")
-                    print("  [B] 仅单独注入 / 修复更纱黑体（跨版本通用）")
+                    print("  [B] 仅单独注入 / 修复未来荧黑（跨版本通用）")
                     print("  [0] 取消")
                     m = input("请选择 [A/B/0]：").strip().upper()
                     if m == "A":
                         _run_cross_version_repair(gdir, with_filter_sync=True)
                     elif m == "B":
-                        print("\n>>> 正在单独注入/修复更纱黑体（跨版本通用）...")
+                        print("\n>>> 正在单独注入/修复未来荧黑（跨版本通用）...")
                         res = fonts.inject_sarasa_fonts(gdir)
-                        print("\n[完成] 更纱黑体双字重与 UI XML 已注入并通过冷读回 SHA256 校验！")
+                        print("\n[完成] 未来荧黑双字重与 UI XML 已注入并通过冷读回 SHA256 校验！")
                         print(f"  XML 改写状态：{res['font_meta']['xml_status']}")
                         print(f"  用户系统字体：{res['system_font']}")
                     else:
@@ -1687,10 +1687,10 @@ def main(argv: list[str] | None = None) -> int:
     # 核心子命令（M1.6 定稿）
     parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照/过滤器/自改音效综合状态")
     parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复安全融合补丁（自动分流精确底板覆写 / 跨版本增量）")
-    parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=更纱黑体 / original=原版字体）")
+    parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=未来荧黑（GlowSansSC-Normal） / original=原版字体）")
     parser.add_argument("--no-prices", action="store_true", help="配合 --apply-patch 仅安装汉化补丁，不叠加实时物价层")
     parser.add_argument("--no-system-font", action="store_true", help="配合 --apply-patch 禁用写入用户级系统字体目录（沙箱测试/只读环境显式开关）")
-    parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统更纱字体（自动处理 WinError 5 占用改名回退）")
+    parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统未来荧黑字体（自动处理 WinError 5 占用改名回退）")
     parser.add_argument("--sandbox-output", action="store_true", help="配合 --export-dict 显式启用沙箱输出隔离（不写 assets/i18n 与扩展目录）")
     parser.add_argument("--daily-sync", action="store_true", help="非交互执行每日一键同步（三项实时物价 + 岛屿传言 + 5档过滤与151项音效）")
     parser.add_argument("--price-only", action="store_true", help="非交互仅更新三项实时物价与岛屿传言层")
@@ -1782,7 +1782,10 @@ def main(argv: list[str] | None = None) -> int:
         with _NdjsonEmitter(as_json=args.json, task="repair_system_font") as em:
             try:
                 em.progress(20, "正在校验内置字体并修复用户级系统字体...")
-                res = fonts.install_system_sarasa_silent(assets_fonts_dir=config.ASSETS_FONTS_DIR)
+                res = fonts.install_system_sarasa_silent(
+                    assets_fonts_dir=config.ASSETS_FONTS_DIR,
+                    allow_fontcache_restart=True,
+                )
                 em.progress(100, "系统字体修复完成")
                 if not args.json:
                     if res.get("action") == "already_installed":

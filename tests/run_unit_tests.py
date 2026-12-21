@@ -2656,10 +2656,201 @@ def test_30_v323_font_rename_fallback_and_cli_gates(tmp: Path) -> str:
     return "WinError 5 改名回退/失败回滚/残留清理、--no-system-font 与 --sandbox-output 门禁、只读回退提示、--repair-system-font 错误映射与 system_font 状态全通过"
 
 
+def test_31_v324_fontcache_fallback_and_asset_lock(tmp: Path) -> str:
+    """v3.2.4：FontCache 停/启回退（全 mock）+ 安全门禁（非真实目录/非管理员/非 CLI 跳过）+ 字体与底板哈希未变。"""
+    import contextlib
+    import io
+
+    from core import cli as cli_mod
+
+    assets_dir = config.ASSETS_FONTS_DIR
+    src_reg = assets_dir / fonts.FONT_REG_FILENAME
+    src_sb = assets_dir / fonts.FONT_SB_FILENAME
+
+    def _perm32(dst: Path) -> PermissionError:
+        return PermissionError(
+            13,
+            "The process cannot access the file because it is being used by another process",
+            str(dst),
+            32,
+        )
+
+    orig_copy = config.atomic_copy_file
+    orig_get_dir = fonts.get_user_fonts_dir
+    orig_is_admin = fonts._is_admin_process
+    orig_is_real = fonts._is_real_user_fonts_dir
+    orig_stop = fonts._stop_font_cache_service
+    orig_start = fonts._start_font_cache_service
+    orig_install_sys = fonts.install_system_sarasa_silent
+
+    # ---- 31A. 管理员 + 真实用户字体目录 + CLI 允许：WinError 32 -> 停 FontCache -> 重试成功 -> finally 恢复启动 ----
+    uf_ok = tmp / "uf_fontcache_ok"
+    uf_ok.mkdir(parents=True, exist_ok=True)
+    (uf_ok / fonts.FONT_REG_FILENAME).write_bytes(b"OLDREG" * 600)
+    (uf_ok / fonts.FONT_SB_FILENAME).write_bytes(b"OLDSB" * 600)
+    state = {"stopped": False, "stop_calls": 0, "start_calls": 0}
+
+    def _copy_32_until_stopped(src, dst, **kw):
+        if not state["stopped"]:
+            raise _perm32(Path(dst))
+        return orig_copy(src, dst, **kw)
+
+    def _mock_stop():
+        state["stop_calls"] += 1
+        state["stopped"] = True
+        return True
+
+    def _mock_start():
+        state["start_calls"] += 1
+        return True
+
+    fonts.get_user_fonts_dir = lambda: uf_ok
+    fonts._is_admin_process = lambda: True
+    fonts._is_real_user_fonts_dir = lambda p: True
+    fonts._stop_font_cache_service = _mock_stop
+    fonts._start_font_cache_service = _mock_start
+    config.atomic_copy_file = _copy_32_until_stopped
+    try:
+        res = fonts.install_system_sarasa_silent(
+            assets_fonts_dir=assets_dir,
+            user_fonts_dir=uf_ok,
+            register_hkcu=False,
+            notify_windows=False,
+            allow_fontcache_restart=True,
+        )
+    finally:
+        config.atomic_copy_file = orig_copy
+    assert res["action"] == "installed", res
+    assert state["stop_calls"] == 1 and state["start_calls"] == 1, state
+    assert bundles.sha256_file(uf_ok / fonts.FONT_REG_FILENAME) == bundles.sha256_file(src_reg)
+    assert bundles.sha256_file(uf_ok / fonts.FONT_SB_FILENAME) == bundles.sha256_file(src_sb)
+    assert res["status"]["installed"] is True and res["status"]["bundle_match"] is True
+
+    # ---- 31B. 重试仍失败：finally 仍会恢复启动 FontCache ----
+    uf_fail = tmp / "uf_fontcache_fail"
+    uf_fail.mkdir(parents=True, exist_ok=True)
+    (uf_fail / fonts.FONT_REG_FILENAME).write_bytes(b"OLDREG2" * 600)
+    (uf_fail / fonts.FONT_SB_FILENAME).write_bytes(b"OLDSB2" * 600)
+    state_fail = {"stop_calls": 0, "start_calls": 0}
+
+    def _copy_always_32(src, dst, **kw):
+        raise _perm32(Path(dst))
+
+    def _mock_stop_fail():
+        state_fail["stop_calls"] += 1
+        return True
+
+    def _mock_start_fail():
+        state_fail["start_calls"] += 1
+        return True
+
+    fonts._stop_font_cache_service = _mock_stop_fail
+    fonts._start_font_cache_service = _mock_start_fail
+    config.atomic_copy_file = _copy_always_32
+    try:
+        try:
+            fonts.install_system_sarasa_silent(
+                assets_fonts_dir=assets_dir,
+                user_fonts_dir=uf_fail,
+                register_hkcu=False,
+                notify_windows=False,
+                allow_fontcache_restart=True,
+            )
+            raise AssertionError("重试仍失败时应抛出 PermissionError")
+        except PermissionError as exc:
+            assert "系统字体被占用或无写权限" in str(exc) and "系统托盘" in str(exc), str(exc)
+    finally:
+        config.atomic_copy_file = orig_copy
+    assert state_fail["stop_calls"] == 1 and state_fail["start_calls"] == 1, state_fail
+    assert (uf_fail / fonts.FONT_REG_FILENAME).read_bytes() == b"OLDREG2" * 600
+
+    # ---- 31C. 非真实用户字体目录 / 非管理员 / 未允许（默认 False）均跳过 FontCache 回退 ----
+    cases = [
+        ("non_real_dir", False, True, True),
+        ("non_admin", True, False, True),
+        ("not_allowed", True, True, False),
+    ]
+    for label, is_real, is_admin, allowed in cases:
+        uf_case = tmp / ("uf_" + label)
+        uf_case.mkdir(parents=True, exist_ok=True)
+        (uf_case / fonts.FONT_REG_FILENAME).write_bytes(b"OLD" * 400)
+        (uf_case / fonts.FONT_SB_FILENAME).write_bytes(b"OLD" * 400)
+        calls = {"stop": 0, "start": 0}
+
+        def _stop_case():
+            calls["stop"] += 1
+            return True
+
+        def _start_case():
+            calls["start"] += 1
+            return True
+
+        fonts._is_real_user_fonts_dir = lambda p, v=is_real: v
+        fonts._is_admin_process = lambda v=is_admin: v
+        fonts._stop_font_cache_service = _stop_case
+        fonts._start_font_cache_service = _start_case
+        config.atomic_copy_file = _copy_always_32
+        try:
+            try:
+                fonts.install_system_sarasa_silent(
+                    assets_fonts_dir=assets_dir,
+                    user_fonts_dir=uf_case,
+                    register_hkcu=False,
+                    notify_windows=False,
+                    allow_fontcache_restart=allowed,
+                )
+                raise AssertionError(f"{label}: 应抛出 PermissionError")
+            except PermissionError:
+                pass
+        finally:
+            config.atomic_copy_file = orig_copy
+        assert calls["stop"] == 0 and calls["start"] == 0, f"{label} 不应触发 FontCache 操作: {calls}"
+
+    # ---- 31D. CLI --repair-system-font 必须显式传 allow_fontcache_restart=True ----
+    captured: dict[str, Any] = {}
+
+    def _fake_install(**kw):
+        captured.update(kw)
+        return {
+            "action": "already_installed",
+            "status": {"installed": True, "bundle_match": True, "mismatched_files": []},
+        }
+
+    fonts.install_system_sarasa_silent = _fake_install
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_mod.main(["--repair-system-font", "--json"])
+        assert rc == 0, buf.getvalue()
+        assert captured.get("allow_fontcache_restart") is True, captured
+    finally:
+        fonts.install_system_sarasa_silent = orig_install_sys
+
+    # ---- 31E. 字体与锁定底板哈希未变（v3.2.4 不改动字体/补丁底板） ----
+    fonts.get_user_fonts_dir = orig_get_dir
+    fonts._is_admin_process = orig_is_admin
+    fonts._is_real_user_fonts_dir = orig_is_real
+    fonts._stop_font_cache_service = orig_stop
+    fonts._start_font_cache_service = orig_start
+    expected_files = {
+        "assets/fonts/SarasaUiSC-Regular.ttf": "a11812ce6a72a8f8ad3f47936f67d8624f353eade2124989fce711f7c2c55d25",
+        "assets/fonts/SarasaUiSC-SemiBold.ttf": "19744bbd280c2888468101bc037f68ed2fad8bc5f3b23f80a1b147e8155e2870",
+        "patches/1.0.0c/Tiny.V0.1.bundle.bin": "7a154cd42afe0ca50a2dc01b3ff9d5fa0fc394b9a8ed7ae16a950b3734ebe51e",
+        "patches/1.0.0c/_.index.bin": "9a8de8ffe1decec610faa18ee2ab01ef9b936572527ca35835860bbcd6eba7e1",
+    }
+    for rel, exp in expected_files.items():
+        fp = config.TOOLBOX_ROOT / rel
+        assert fp.is_file(), f"缺少锁定资产：{rel}"
+        got = hashlib.sha256(fp.read_bytes()).hexdigest()
+        assert got == exp, f"{rel} 哈希发生变化：{got} != {exp}"
+
+    return "FontCache 停/启回退(成功/失败均恢复)、非真实目录/非管理员/未允许跳过门禁、CLI 透传 allow_fontcache_restart 与字体/底板哈希未变全通过"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (30 项)")
+    print("POE2 全能助手 —— 单元测试套件 (31 项)")
     print("=" * 78)
 
     tests = [
@@ -2693,6 +2884,7 @@ def main() -> int:
         ("28. [Review v3/v4] Sparkline 平稳/极小序列 0.01 缩放 · affinities 行宽不符拒绝+未译英文原地补译 · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope", test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope),
         ("29. [v3.2.1→v3.2.3] 未来荧黑字体度量(889/-254/90 · 800/-200/90 · win 889/254 · USE_TYPO_METRICS) · 数字/冒号收窄 86% · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
         ("30. [v3.2.3] WinError 5 改名回退/失败回滚/残留清理 · --no-system-font/--sandbox-output 门禁 · 只读回退 · --repair-system-font · system_font 状态", test_30_v323_font_rename_fallback_and_cli_gates),
+        ("31. [v3.2.4] FontCache 停/启回退 mock · 非真实目录/非管理员/未允许跳过 · CLI 透传 · 字体与底板哈希未变", test_31_v324_fontcache_fallback_and_asset_lock),
     ]
 
     passed = 0
