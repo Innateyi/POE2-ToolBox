@@ -1350,12 +1350,14 @@ namespace ClientTests
                 string whHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "whisper.html"), Encoding.UTF8);
                 string indexHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
                 string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
-                foreach (string token in new string[] { "fmtPriceHtml", "extractPriceCurrency", "renderHistogram", "sparkline_7d", "sparkline_30d", "foldListings", "renderWaystoneBanner", "renderSparkline", "scheduleRequery", "relax-bar", "CURRENCY_META", "renderRegexBuilderHtml" })
+                foreach (string token in new string[] { "fmtPriceHtml", "extractPriceCurrency", "renderPriceSummary", "sparkline_7d", "sparkline_30d", "foldListings", "renderWaystoneBanner", "renderSparkline", "scheduleRequery", "relax-bar", "CURRENCY_META", "renderRegexBuilderHtml" })
                 {
                     Assert(ovHtml.IndexOf(token, StringComparison.Ordinal) >= 0, "overlay.html missing feature token: " + token);
                 }
-                // dynamic histogram: buckets built from listings rather than fixed static thresholds
-                Assert(ovHtml.IndexOf("bucket", StringComparison.OrdinalIgnoreCase) >= 0, "overlay.html histogram should be dynamic buckets");
+                // v3.2.6：价格分布 6 桶柱状图已彻底移除，改为单行大字「价格区间 | 均价 | 总数」汇总
+                Assert(ovHtml.IndexOf("renderHistogram", StringComparison.Ordinal) < 0 && ovHtml.IndexOf("class=\"hist\"", StringComparison.Ordinal) < 0 && ovHtml.IndexOf("hist-summary", StringComparison.Ordinal) < 0,
+                    "overlay.html histogram must be removed (replaced by compact price summary)");
+                Assert(ovHtml.IndexOf("price-summary", StringComparison.Ordinal) >= 0 && ovHtml.IndexOf("avg ", StringComparison.Ordinal) >= 0, "overlay.html must render compact price summary line");
                 Assert(whHtml.IndexOf("whisper_queue", StringComparison.Ordinal) >= 0 && whHtml.IndexOf("whisper_locate", StringComparison.Ordinal) >= 0 && whHtml.IndexOf("whisper_trade_done", StringComparison.Ordinal) >= 0, "whisper.html missing queue protocol handlers");
                 foreach (string token in new string[] { "selOverlayTheme", "selOverlayPosMode", "btnResetOverlayPos", "rngWhisperVol", "chkWhisperMute", "btnPreviewWhisperSfx", "txtWaystoneRules", "btnSaveWaystoneRules" })
                 {
@@ -3280,7 +3282,7 @@ console.log('NODE_OK hotkey');
                     string verJson41 = File.ReadAllText(Path.Combine(repoRoot, "version.json"), Encoding.UTF8);
                     Assert(index41.IndexOf("v3.1.0", StringComparison.Ordinal) < 0, "index.html still has stale v3.1.0 literal");
                     Assert(appJs41.IndexOf("|| \"3.1.0\"", StringComparison.Ordinal) < 0, "app.js still has stale 3.1.0 fallback");
-                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.5\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.5");
+                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.6\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.6");
 
                     Console.WriteLine("       -> overlay_trade_opts round-trip (12 keys) + dirty fallback, Program wiring, tray anchor DPI, browser exe/url whitelist, v3.2.2 literals verified");
                 }
@@ -3482,6 +3484,130 @@ console.log('V324_PRICE_OK');
                 Assert(rc44 == 0 && out44.IndexOf("V324_PRICE_OK", StringComparison.Ordinal) >= 0,
                     "v3.2.4 price node assertions failed rc=" + rc44 + " out=" + out44 + " err=" + err44);
                 Console.WriteLine("       -> font decoupled, Chinese units/~ normalized, same-currency dedup gates, overview layout, extension page linkage verified");
+            });
+
+            RunTest("45. [v3.2.6] Widowhail 双语剪贴板：官方简中展示 + 超上限266自动勾选锁死Min + 符文不勾选 + corrupted=true + securable + overlay 去柱状图", delegate()
+            {
+                string clip45 = "物品类别: 弓\r\n稀有度: 传奇\r\n遗孀之雹 (Widowhail)\r\n粗制弓 (Crude Bow)\r\n--------\r\n弓: 物品等级 81\r\n品质: +20%\r\n物理伤害: 7-11\r\n火焰伤害: 13-16\r\n暴击率: 5.00%\r\n每秒攻击次数: 1.20\r\n--------\r\n需求: 等级 30\r\n--------\r\n插槽: S S\r\n--------\r\n附加 13 - 16 火焰伤害 (rune)\r\n每击败一名敌人获得 35 点生命 (rune)\r\n--------\r\n装备箭袋获得的加成提高 266(150-250)%\r\n--------\r\n被腐化\r\n";
+                ParsedItem it45 = ItemParser.Parse(clip45, dict);
+                Assert(it45.Valid, "Widowhail clip must parse");
+                Assert(it45.ItemLevel == 81, "prefixed '弓: 物品等级 81' must parse ilvl=81, got " + it45.ItemLevel);
+                Assert(it45.Corrupted, "corrupted flag must be true");
+
+                // A. 展示层：纯官方简体中文，剥离双语英文括号
+                Assert(it45.NameCn == "遗孀之雹", "NameCn must be 遗孀之雹, got " + it45.NameCn);
+                Assert(it45.NameCn.IndexOf("Widowhail", StringComparison.Ordinal) < 0, "NameCn must not keep (Widowhail)");
+                Assert(it45.BaseTypeCn == "粗制弓", "BaseTypeCn must be 粗制弓, got " + it45.BaseTypeCn);
+                Assert(it45.BaseTypeCn.IndexOf("Crude Bow", StringComparison.Ordinal) < 0, "BaseTypeCn must not keep (Crude Bow)");
+
+                // B. 词缀自动选择：超上限 266 自动勾选并锁死 Min；符文恒不勾选
+                int core45 = -1;
+                int rune45 = 0;
+                for (int i = 0; i < it45.Mods.Count; i++)
+                {
+                    ParsedMod m = it45.Mods[i];
+                    if (m.TradeStatId == "explicit.stat_1200678966") core45 = i;
+                    if (string.Equals(m.Category, "rune", StringComparison.OrdinalIgnoreCase))
+                    {
+                        rune45++;
+                        Assert(!m.Selected, "rune mod must stay unchecked: " + m.CleanText);
+                        Assert(!m.MinLocked, "rune mod must not lock min: " + m.CleanText);
+                        Assert(m.DisplayTextCn.IndexOf("(rune)", StringComparison.OrdinalIgnoreCase) < 0 && m.DisplayTextCn.IndexOf("rune", StringComparison.OrdinalIgnoreCase) < 0,
+                            "rune display text must strip (rune) marker, got " + m.DisplayTextCn);
+                    }
+                }
+                Assert(rune45 == 2, "expected 2 rune mods, got " + rune45);
+                Assert(core45 >= 0, "missing core stat explicit.stat_1200678966");
+                ParsedMod core45m = it45.Mods[core45];
+                Assert(core45m.SuperRoll, "266 > 250 must be detected as SuperRoll");
+                Assert(core45m.Selected, "super-roll unique mod must be auto-selected");
+                Assert(core45m.MinLocked, "super-roll unique mod must lock min");
+                Assert(core45m.DefaultMinText == "266", "DefaultMinText must be 266 (not 226), got " + core45m.DefaultMinText);
+                Assert(core45m.DisplayTextCn == "装备箭袋获得的加成提高 266%", "DisplayTextCn must be official zh_cn template with 266 filled, got " + core45m.DisplayTextCn);
+
+                // C. API 请求体（无前端 override）：英文名/基底 + 核心词缀启用且 min=266 + corrupted=true + securable
+                string json45 = ItemParser.BuildTrade2QueryJson(it45, null, new TradeSearchOptions(), dict);
+                JavaScriptSerializer ser45 = new JavaScriptSerializer();
+                ser45.MaxJsonLength = 16 * 1024 * 1024;
+                Dictionary<string, object> root45 = (Dictionary<string, object>)ser45.DeserializeObject(json45);
+                Dictionary<string, object> query45 = (Dictionary<string, object>)root45["query"];
+                Assert(query45.ContainsKey("name") && (string)query45["name"] == "Widowhail", "API query.name must stay English Widowhail");
+                Assert(query45.ContainsKey("type") && (string)query45["type"] == "Crude Bow", "API query.type must stay English Crude Bow");
+                Dictionary<string, object> status45 = (Dictionary<string, object>)query45["status"];
+                Assert((string)status45["option"] == "securable", "default status.option must be securable, got " + status45["option"]);
+                Dictionary<string, object> filters45 = (Dictionary<string, object>)query45["filters"];
+                Dictionary<string, object> misc45 = (Dictionary<string, object>)((Dictionary<string, object>)filters45["misc_filters"])["filters"];
+                Assert(misc45.ContainsKey("corrupted") && (string)((Dictionary<string, object>)misc45["corrupted"])["option"] == "true",
+                    "corrupted.option must be \"true\" for corrupted item under auto");
+                Assert((string)((Dictionary<string, object>)misc45["twice_corrupted"])["option"] == "false", "twice_corrupted must be false");
+                Assert((string)((Dictionary<string, object>)misc45["sanctified"])["option"] == "false", "sanctified must be false");
+                Dictionary<string, object> statGroup45 = (Dictionary<string, object>)((object[])query45["stats"])[0];
+                object[] statFilters45 = (object[])statGroup45["filters"];
+                bool found45 = false;
+                for (int i = 0; i < statFilters45.Length; i++)
+                {
+                    Dictionary<string, object> sf = (Dictionary<string, object>)statFilters45[i];
+                    string sid = sf.ContainsKey("id") ? (string)sf["id"] : "";
+                    Assert(sid.IndexOf("rune", StringComparison.OrdinalIgnoreCase) < 0, "rune stat must not be sent: " + sid);
+                    if (sid == "explicit.stat_1200678966")
+                    {
+                        found45 = true;
+                        Assert(sf.ContainsKey("disabled") && !(bool)sf["disabled"], "core stat must be enabled");
+                        Dictionary<string, object> val = (Dictionary<string, object>)sf["value"];
+                        Assert(val.ContainsKey("min") && Convert.ToInt32(val["min"], CultureInfo.InvariantCulture) == 266,
+                            "core stat min must be 266, json=" + json45);
+                    }
+                }
+                Assert(found45, "API stats must include explicit.stat_1200678966; json=" + json45);
+
+                // D. 前端回传 override + SearchStatRange：locked 词缀仍必须原样写入 266，不得退回 (150-250) 档位或 ×0.85
+                List<Dictionary<string, object>> ovs45 = new List<Dictionary<string, object>>();
+                for (int i = 0; i < it45.Mods.Count; i++)
+                {
+                    ParsedMod m = it45.Mods[i];
+                    Dictionary<string, object> ov = new Dictionary<string, object>();
+                    ov["id"] = m.TradeStatId;
+                    ov["enabled"] = m.Selected;
+                    ov["min"] = m.Selected ? m.DefaultMinText : "";
+                    ov["max"] = "";
+                    ov["invert"] = m.InvertValue;
+                    ov["index"] = i;
+                    ov["locked"] = m.MinLocked;
+                    ovs45.Add(ov);
+                }
+                string json45b = ItemParser.BuildTrade2QueryJson(it45, ovs45, new TradeSearchOptions { SearchStatRange = true }, dict);
+                Dictionary<string, object> root45b = (Dictionary<string, object>)ser45.DeserializeObject(json45b);
+                Dictionary<string, object> query45b = (Dictionary<string, object>)root45b["query"];
+                object[] statFilters45b = (object[])((Dictionary<string, object>)((object[])query45b["stats"])[0])["filters"];
+                bool found45b = false;
+                for (int i = 0; i < statFilters45b.Length; i++)
+                {
+                    Dictionary<string, object> sf = (Dictionary<string, object>)statFilters45b[i];
+                    string sid = sf.ContainsKey("id") ? (string)sf["id"] : "";
+                    if (sid == "explicit.stat_1200678966")
+                    {
+                        found45b = true;
+                        Dictionary<string, object> val = (Dictionary<string, object>)sf["value"];
+                        Assert(val.ContainsKey("min") && Convert.ToInt32(val["min"], CultureInfo.InvariantCulture) == 266,
+                            "locked override min must stay 266 even with SearchStatRange=true, json=" + json45b);
+                    }
+                }
+                Assert(found45b, "override query must include explicit.stat_1200678966; json=" + json45b);
+
+                // E. overlay.html：去柱状图 + 单行价格汇总 + 单行挂单表格 + 展示层 cnClean
+                string overlay45 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(overlay45.IndexOf("renderHistogram", StringComparison.Ordinal) < 0, "renderHistogram must be removed");
+                Assert(overlay45.IndexOf("medianOf", StringComparison.Ordinal) < 0, "medianOf histogram helper must be removed");
+                Assert(overlay45.IndexOf("class=\"hist", StringComparison.Ordinal) < 0, "histogram DOM/class must be removed");
+                Assert(overlay45.IndexOf("function renderPriceSummary", StringComparison.Ordinal) >= 0, "missing renderPriceSummary");
+                Assert(overlay45.IndexOf("price-summary", StringComparison.Ordinal) >= 0, "missing .price-summary single-line summary");
+                Assert(overlay45.IndexOf("function cnClean", StringComparison.Ordinal) >= 0, "missing cnClean display sanitizer");
+                Assert(overlay45.IndexOf("function listingRowHtml", StringComparison.Ordinal) >= 0, "missing listingRowHtml single-row renderer");
+                Assert(overlay45.IndexOf("class=\"ltable\"", StringComparison.Ordinal) >= 0, "missing .ltable single-row listing table");
+                Assert(overlay45.IndexOf("[\"securable\", \"即刻交易\"]", StringComparison.Ordinal) >= 0 || overlay45.IndexOf("[\"securable\",\"即刻交易\"]", StringComparison.Ordinal) >= 0,
+                    "status pill must offer 即刻交易 (securable)");
+                Assert(overlay45.IndexOf("font-variant-numeric: tabular-nums", StringComparison.Ordinal) >= 0, "price numerals must use tabular-nums");
+                Console.WriteLine("       -> NameCn=遗孀之雹 / BaseCn=粗制弓 / DisplayCn=装备箭袋获得的加成提高 266% / min=266 locked / rune off / corrupted=true / status=securable; overlay summary+table gates OK");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");
