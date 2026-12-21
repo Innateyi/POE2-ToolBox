@@ -293,7 +293,7 @@ def run_self_check(
         font_check["assets_valid"] = False
         font_check["assets_error"] = str(exc)
 
-    sys_status = fonts.check_system_sarasa_status()
+    sys_status = fonts.check_system_sarasa_status(assets_fonts_dir=config.ASSETS_FONTS_DIR)
     if auto_fix_system_font and font_check.get("assets_valid") and not sys_status["installed"]:
         try:
             install_res = fonts.install_system_sarasa_silent()

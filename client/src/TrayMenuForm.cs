@@ -189,10 +189,19 @@ namespace Poe2AllInOne
             return new Size(width, _contentHeight);
         }
 
-        private double ResolveDpiScale()
+        /// <summary>
+        /// v3.2.2：优先按锚点所在显示器取 DPI（混合 DPI 多屏时托盘在副屏右键不会沿用主屏/旧 DPI 尺寸），
+        /// 无锚点时退回窗口自身 DeviceDpi。
+        /// </summary>
+        private double ResolveDpiScale(Point? anchor = null)
         {
             int dpi = 96;
-            try { dpi = this.DeviceDpi; } catch { dpi = 96; }
+            try
+            {
+                if (anchor.HasValue) dpi = DpiHelper.GetDpiForPoint(anchor.Value);
+                else dpi = this.DeviceDpi;
+            }
+            catch { dpi = 96; }
             if (dpi < 96) dpi = 96;
             return dpi / 96.0;
         }
@@ -228,7 +237,7 @@ namespace Poe2AllInOne
             if (this.IsDisposed) return;
             _model = model ?? new TrayMenuModel();
             _palette = ResolvePalette(_model.Theme);
-            _dpiScale = ResolveDpiScale();
+            _dpiScale = ResolveDpiScale(anchor);
             _hoverIndex = -1;
 
             Rectangle wa = Screen.FromPoint(anchor).WorkingArea;

@@ -288,7 +288,8 @@ def run_audit(
     font_state = {
         "uisettings_tc": ui_tc_state,
         "uisettings_console": ui_con_state,
-        "system_sarasa": fonts.check_system_sarasa_status(),
+        # v3.2.2：附带内置混合字体哈希比对，旧版纯 Sarasa 不再被误判为已安装
+        "system_sarasa": fonts.check_system_sarasa_status(assets_fonts_dir=config.ASSETS_FONTS_DIR),
     }
     tc_em = extracted.get(price_engine.BUNDLE_TC_ENDGAMEMAPS)
     if tc_em is not None:
@@ -462,7 +463,7 @@ def format_audit_report_text(rep: dict[str, Any]) -> str:
         "【4. 字体、实时物价与岛屿传言状态】",
         f"  游戏 UI 更纱黑体 (TC XML)     ：{'已启用' if fs['uisettings_tc'].get('is_sarasa_active') else '未启用'}",
         f"  游戏 UI 更纱黑体 (Console XML)：{'已启用' if fs['uisettings_console'].get('is_sarasa_active') else '未启用'}",
-        f"  当前用户系统更纱黑体          ：{'已安装' if fs['system_sarasa'].get('installed') else '缺失（可在 [3] -> [8] 静默补装）'}",
+        f"  当前用户系统更纱黑体          ：{'已安装' if fs['system_sarasa'].get('installed') else '缺失或版本过期（可在 [3] -> [8] 静默补装）'}",
         f"  通货物价层                    ：{'已标价' if ps.get('patched') else '未标价'} "
         f"(新[价格]={ps.get('bracket_format_count', 0)}, 旧=价格={ps.get('legacy_equals_count', 0)})",
         f"  岛屿传言层                    ：{'兼容' if rm.get('compatible') else '结构不兼容'} / "

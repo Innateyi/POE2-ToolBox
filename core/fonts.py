@@ -139,7 +139,14 @@ def check_system_sarasa_status(
     *,
     user_fonts_dir: Path | None = None,
     check_registry: bool = True,
+    assets_fonts_dir: Path | None = None,
 ) -> dict[str, Any]:
+    """
+    检查用户级系统更纱字体状态。
+
+    v3.2.2：传入 assets_fonts_dir 时额外比对已安装文件与内置混合字体的 SHA256，
+    避免 v3.2.1 之前装过的纯 Sarasa（体积同样 >1024 字节）被误判为已安装而跳过混合字体升级。
+    """
     fonts_dir = Path(user_fonts_dir) if user_fonts_dir is not None else get_user_fonts_dir()
     reg_file = fonts_dir / FONT_REG_FILENAME
     sb_file = fonts_dir / FONT_SB_FILENAME
@@ -176,13 +183,32 @@ def check_system_sarasa_status(
             missing_reg_entries = [FONT_REG_FILENAME, FONT_SB_FILENAME]
             reg_key_ok = False
 
+    bundle_match = True
+    mismatched_files: list[str] = []
+    if assets_fonts_dir is not None:
+        adir = Path(assets_fonts_dir)
+        src_reg = adir / FONT_REG_FILENAME
+        src_sb = adir / FONT_SB_FILENAME
+        if src_reg.is_file() and src_sb.is_file():
+            try:
+                if reg_ok and bundles.sha256_file(reg_file) != bundles.sha256_file(src_reg):
+                    bundle_match = False
+                    mismatched_files.append(FONT_REG_FILENAME)
+                if sb_ok and bundles.sha256_file(sb_file) != bundles.sha256_file(src_sb):
+                    bundle_match = False
+                    mismatched_files.append(FONT_SB_FILENAME)
+            except OSError:
+                bundle_match = False
+
     return {
         "user_fonts_dir": str(fonts_dir),
         "regular_file_exists": reg_ok,
         "semibold_file_exists": sb_ok,
         "registry_ok": reg_key_ok,
         "missing_registry_entries": missing_reg_entries,
-        "installed": reg_ok and sb_ok and reg_key_ok,
+        "bundle_match": bundle_match,
+        "mismatched_files": mismatched_files,
+        "installed": reg_ok and sb_ok and reg_key_ok and bundle_match,
     }
 
 
@@ -202,6 +228,7 @@ def install_system_sarasa_silent(
     status_before = check_system_sarasa_status(
         user_fonts_dir=user_fonts_dir,
         check_registry=register_hkcu,
+        assets_fonts_dir=assets_fonts_dir,
     )
     if status_before["installed"]:
         return {"action": "already_installed", "status": status_before}
@@ -248,10 +275,12 @@ def install_system_sarasa_silent(
     status_after = check_system_sarasa_status(
         user_fonts_dir=user_fonts_dir,
         check_registry=register_hkcu,
+        assets_fonts_dir=assets_fonts_dir,
     )
     return {
         "action": "installed",
         "copied_files": installed_files,
+        "replaced_outdated": list(status_before.get("mismatched_files") or []),
         "status": status_after,
     }
 

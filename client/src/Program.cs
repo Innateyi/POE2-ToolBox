@@ -150,7 +150,8 @@ namespace Poe2AllInOne
             try
             {
                 string icoPath = Path.Combine(_settings.RepoRoot, "client", "app_icon.ico");
-                if (File.Exists(icoPath)) _trayOwnedIcon = new Icon(icoPath);
+                // 托盘按 SmallIconSize（随 DPI 为 16/20/24px）选取对应帧，避免 32px 帧缩小发虚
+                if (File.Exists(icoPath)) _trayOwnedIcon = new Icon(icoPath, SystemInformation.SmallIconSize);
                 else _trayOwnedIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
                 _trayIcon.Icon = _trayOwnedIcon ?? SystemIcons.Application;
             }
@@ -575,6 +576,48 @@ namespace Poe2AllInOne
             return TradeOptsParser.FromMessage(msg);
         }
 
+        /// <summary>v3.2.2：从持久化设置还原悬浮窗查价筛选选项（未保存过则返回默认 TradeSearchOptions）。</summary>
+        private TradeSearchOptions BuildDefaultOverlayTradeOpts()
+        {
+            try
+            {
+                if (_settings != null && _settings.OverlayTradeOpts != null && _settings.OverlayTradeOpts.Count > 0)
+                {
+                    return TradeOptsParser.FromOptsDictionary(_settings.OverlayTradeOpts);
+                }
+            }
+            catch { }
+            return new TradeSearchOptions();
+        }
+
+        /// <summary>v3.2.2：悬浮窗 requery_trade 携带的规范化选项写回 config.json（仅变更时落盘）。</summary>
+        private void RememberOverlayTradeOpts(TradeSearchOptions opts)
+        {
+            try
+            {
+                if (_settings == null || opts == null) return;
+                Dictionary<string, object> dto = BuildOptsDto(opts);
+                bool same = _settings.OverlayTradeOpts != null && _settings.OverlayTradeOpts.Count == dto.Count;
+                if (same)
+                {
+                    foreach (KeyValuePair<string, object> kv in dto)
+                    {
+                        object old;
+                        if (!_settings.OverlayTradeOpts.TryGetValue(kv.Key, out old) ||
+                            !string.Equals(Convert.ToString(old, CultureInfo.InvariantCulture), Convert.ToString(kv.Value, CultureInfo.InvariantCulture), StringComparison.Ordinal))
+                        {
+                            same = false;
+                            break;
+                        }
+                    }
+                }
+                if (same) return;
+                _settings.OverlayTradeOpts = new Dictionary<string, object>(dto, StringComparer.OrdinalIgnoreCase);
+                _settings.Save();
+            }
+            catch { }
+        }
+
         private static bool ToBool(object o, bool def)
         {
             if (o == null) return def;
@@ -756,7 +799,8 @@ namespace Poe2AllInOne
                     // P1-7：捕获不可变的 CancellationToken 供后台任务与 UI 回调使用（CTS 被释放后 Token 属性会抛 ODE，CancellationToken 结构体不会）
                     CancellationToken ct = cts.Token;
 
-                    TradeSearchOptions defOpts = new TradeSearchOptions();
+                    // v3.2.2：骨架/后台实时查价沿用悬浮窗上次保存的筛选选项（范围搜索等），避免重开悬浮窗被重置为默认值
+                    TradeSearchOptions defOpts = BuildDefaultOverlayTradeOpts();
                     Dictionary<string, object> rates1 = new Dictionary<string, object>();
                     rates1["divine_exalted"] = mkt.DivineExalted;
                     rates1["chaos_exalted"] = mkt.ChaosExalted;
@@ -900,7 +944,12 @@ namespace Poe2AllInOne
                 else if (act == "open_url")
                 {
                     string url = msg.ContainsKey("url") && msg["url"] != null ? msg["url"].ToString() : "";
-                    if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Process.Start(url);
+                    // v3.2.2：绝对 URI + 仅 https（与主窗体 open_url 同口径）
+                    Uri openUri;
+                    if (Uri.TryCreate(url, UriKind.Absolute, out openUri) && openUri.Scheme == Uri.UriSchemeHttps)
+                    {
+                        try { Process.Start(openUri.AbsoluteUri); } catch { }
+                    }
                 }
                 else if (act == "requery_trade")
                 {
@@ -918,6 +967,8 @@ namespace Poe2AllInOne
                         }
                     }
                     TradeSearchOptions opts = ParseOptsFromMessage(msg);
+                    // v3.2.2：悬浮窗筛选开关（范围搜索/腐化/物等/品质/插槽等）持久化到 config.json
+                    RememberOverlayTradeOpts(opts);
                     // P1-4：C# 侧 Interlocked 单调自增 seq（绝不信任前端回传的 request_seq，避免重复/回退/超时错配）
                     CancelPriceCheckCts();
                     CancellationTokenSource rqCts = new CancellationTokenSource();
@@ -1551,58 +1602,6 @@ namespace Poe2AllInOne
             _tradeClient.Dispose();
             _cli.Dispose();
             ExitThread();
-        }
-    }
-
-    /// <summary>查价选项 DTO 解析（Program 悬浮窗请求 / MainForm parse_and_price 共用，含 ilvl/品质/符文孔/腐化 4 项筛选）。</summary>
-    internal static class TradeOptsParser
-    {
-        public static TradeSearchOptions FromMessage(Dictionary<string, object> msg)
-        {
-            TradeSearchOptions o = new TradeSearchOptions();
-            if (msg == null) return o;
-            Dictionary<string, object> opts = msg.ContainsKey("opts") ? msg["opts"] as Dictionary<string, object> : null;
-            if (opts == null) return o;
-            if (opts.ContainsKey("status_option") && opts["status_option"] != null)
-            {
-                string st = opts["status_option"].ToString();
-                if (st == "securable" || st == "available" || st == "online" || st == "any") o.StatusOption = st;
-            }
-            if (opts.ContainsKey("use_category")) o.UseCategory = Bool(opts["use_category"], o.UseCategory);
-            if (opts.ContainsKey("lock_base_type")) o.LockBaseType = Bool(opts["lock_base_type"], o.LockBaseType);
-            if (opts.ContainsKey("lock_item_level")) o.LockItemLevel = Bool(opts["lock_item_level"], o.LockItemLevel);
-            if (opts.ContainsKey("use_equipment_filters")) o.UseEquipmentFilters = Bool(opts["use_equipment_filters"], o.UseEquipmentFilters);
-            if (opts.ContainsKey("use_pseudo")) o.UsePseudo = Bool(opts["use_pseudo"], o.UsePseudo);
-            if (opts.ContainsKey("include_low_value_mods")) o.IncludeLowValueMods = Bool(opts["include_low_value_mods"], o.IncludeLowValueMods);
-            if (opts.ContainsKey("search_stat_range")) o.SearchStatRange = Bool(opts["search_stat_range"], o.SearchStatRange);
-            if (opts.ContainsKey("value_factor") && opts["value_factor"] != null)
-            {
-                // P1-3：固定 InvariantCulture，避免非英文系统区域把 "0.85" 解析失败或把 "0,85" 误读
-                double vf;
-                if (double.TryParse(opts["value_factor"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out vf) && vf >= 0.3 && vf <= 1.2) o.ValueFactor = vf;
-            }
-            int iv;
-            if (opts.ContainsKey("min_item_level") && opts["min_item_level"] != null && int.TryParse(opts["min_item_level"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 100) o.MinItemLevel = iv;
-            if (opts.ContainsKey("min_quality") && opts["min_quality"] != null && int.TryParse(opts["min_quality"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 30) o.MinQuality = iv;
-            if (opts.ContainsKey("min_rune_sockets") && opts["min_rune_sockets"] != null && int.TryParse(opts["min_rune_sockets"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 5) o.MinRuneSockets = iv;
-            if (opts.ContainsKey("corrupted_filter") && opts["corrupted_filter"] != null)
-            {
-                // P0-5：auto（按物品自身状态）| any（显式不限）| yes（已腐化）| no（未腐化）；兼容旧值 corrupted/true/false
-                string cf = (opts["corrupted_filter"].ToString() ?? "").Trim().ToLowerInvariant();
-                if (cf == "corrupted" || cf == "true") cf = "yes";
-                else if (cf == "false" || cf == "uncorrupted") cf = "no";
-                if (cf == "auto" || cf == "any" || cf == "yes" || cf == "no") o.CorruptedFilter = cf;
-            }
-            return o;
-        }
-
-        private static bool Bool(object o, bool def)
-        {
-            if (o == null) return def;
-            if (o is bool) return (bool)o;
-            bool b;
-            if (bool.TryParse(o.ToString(), out b)) return b;
-            return def;
         }
     }
 

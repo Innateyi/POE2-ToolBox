@@ -94,7 +94,9 @@ namespace Poe2AllInOne
                 string icoPath = Path.Combine(_settings.RepoRoot, "client", "app_icon.ico");
                 if (File.Exists(icoPath))
                 {
-                    _formIcon = new Icon(icoPath);
+                    // 按系统窗体图标尺寸选取对应帧（16/20/24/32 多尺寸 ICO），避免默认帧缩放发虚
+                    Size want = SystemInformation.IconSize;
+                    _formIcon = new Icon(icoPath, want);
                     this.Icon = _formIcon;
                 }
                 else
@@ -820,6 +822,7 @@ namespace Poe2AllInOne
             DisposeWebViewNow();
             if (_formIcon != null)
             {
+                try { this.Icon = null; } catch { }
                 try { _formIcon.Dispose(); } catch { }
                 _formIcon = null;
             }
@@ -1236,7 +1239,10 @@ namespace Poe2AllInOne
                 try { Clipboard.SetText(extDir); } catch { }
                 try
                 {
-                    if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
+                    // v3.2.2：前端回传的 exe_path/url 做白名单校验，避免被伪造消息拉起任意程序/协议
+                    if (!IsAllowedBrowserExe(exe)) exe = "";
+                    if (!IsAllowedBrowserUrl(url)) url = "chrome://extensions/";
+                    if (!string.IsNullOrEmpty(exe))
                     {
                         Process.Start(exe, url);
                     }
@@ -1310,9 +1316,12 @@ namespace Poe2AllInOne
             if (cmd == "open_url")
             {
                 string url = req.ContainsKey("url") && req["url"] != null ? req["url"].ToString() : "";
-                if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                // v3.2.2：绝对 URI + http/https 双重校验（拒绝 "https://" 前缀拼接的畸形地址）
+                Uri openUri;
+                if (Uri.TryCreate(url, UriKind.Absolute, out openUri)
+                    && (openUri.Scheme == Uri.UriSchemeHttps || openUri.Scheme == Uri.UriSchemeHttp))
                 {
-                    try { Process.Start(url); } catch { }
+                    try { Process.Start(openUri.AbsoluteUri); } catch { }
                 }
                 SendReply(reqId, true, new Dictionary<string, object>());
                 return;
@@ -1843,6 +1852,45 @@ namespace Poe2AllInOne
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["error"] = msg;
             return d;
+        }
+
+        /// <summary>v3.2.2：open_browser_extensions 的 exe_path 仅允许 Program Files / Program Files (x86) / LocalAppData 下的三大 Chromium 浏览器。</summary>
+        private static bool IsAllowedBrowserExe(string exe)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(exe)) return false;
+                string full = Path.GetFullPath(exe);
+                if (!File.Exists(full)) return false;
+                string name = Path.GetFileName(full).ToLowerInvariant();
+                if (name != "msedge.exe" && name != "chrome.exe" && name != "brave.exe") return false;
+                string[] roots = new string[]
+                {
+                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+                };
+                for (int i = 0; i < roots.Length; i++)
+                {
+                    string root = roots[i];
+                    if (string.IsNullOrEmpty(root)) continue;
+                    string norm = Path.GetFullPath(root).TrimEnd('\\') + "\\";
+                    if (full.StartsWith(norm, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>v3.2.2：浏览器扩展页地址白名单（chrome/edge/brave 内置页或 https）。</summary>
+        private static bool IsAllowedBrowserUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return false;
+            string u = url.Trim();
+            return u.StartsWith("chrome://", StringComparison.OrdinalIgnoreCase)
+                || u.StartsWith("edge://", StringComparison.OrdinalIgnoreCase)
+                || u.StartsWith("brave://", StringComparison.OrdinalIgnoreCase)
+                || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

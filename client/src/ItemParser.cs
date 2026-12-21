@@ -2383,4 +2383,69 @@ namespace Poe2AllInOne
             }
         }
     }
+
+    /// <summary>查价选项 DTO 解析（Program 悬浮窗请求 / MainForm parse_and_price 共用，含 ilvl/品质/符文孔/腐化 4 项筛选）。</summary>
+    internal static class TradeOptsParser
+    {
+        public static TradeSearchOptions FromOptsDictionary(Dictionary<string, object> opts)
+        {
+            TradeSearchOptions o = new TradeSearchOptions();
+            if (opts != null) ApplyOpts(o, opts);
+            return o;
+        }
+
+        public static TradeSearchOptions FromMessage(Dictionary<string, object> msg)
+        {
+            TradeSearchOptions o = new TradeSearchOptions();
+            if (msg == null) return o;
+            Dictionary<string, object> opts = msg.ContainsKey("opts") ? msg["opts"] as Dictionary<string, object> : null;
+            if (opts == null) return o;
+            ApplyOpts(o, opts);
+            return o;
+        }
+
+        private static void ApplyOpts(TradeSearchOptions o, Dictionary<string, object> opts)
+        {
+            if (o == null || opts == null) return;
+            if (opts.ContainsKey("status_option") && opts["status_option"] != null)
+            {
+                string st = opts["status_option"].ToString();
+                if (st == "securable" || st == "available" || st == "online" || st == "any") o.StatusOption = st;
+            }
+            if (opts.ContainsKey("use_category")) o.UseCategory = Bool(opts["use_category"], o.UseCategory);
+            if (opts.ContainsKey("lock_base_type")) o.LockBaseType = Bool(opts["lock_base_type"], o.LockBaseType);
+            if (opts.ContainsKey("lock_item_level")) o.LockItemLevel = Bool(opts["lock_item_level"], o.LockItemLevel);
+            if (opts.ContainsKey("use_equipment_filters")) o.UseEquipmentFilters = Bool(opts["use_equipment_filters"], o.UseEquipmentFilters);
+            if (opts.ContainsKey("use_pseudo")) o.UsePseudo = Bool(opts["use_pseudo"], o.UsePseudo);
+            if (opts.ContainsKey("include_low_value_mods")) o.IncludeLowValueMods = Bool(opts["include_low_value_mods"], o.IncludeLowValueMods);
+            if (opts.ContainsKey("search_stat_range")) o.SearchStatRange = Bool(opts["search_stat_range"], o.SearchStatRange);
+            if (opts.ContainsKey("value_factor") && opts["value_factor"] != null)
+            {
+                // P1-3：固定 InvariantCulture，避免非英文系统区域把 "0.85" 解析失败或把 "0,85" 误读
+                double vf;
+                if (double.TryParse(opts["value_factor"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out vf) && vf >= 0.3 && vf <= 1.2) o.ValueFactor = vf;
+            }
+            int iv;
+            if (opts.ContainsKey("min_item_level") && opts["min_item_level"] != null && int.TryParse(opts["min_item_level"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 100) o.MinItemLevel = iv;
+            if (opts.ContainsKey("min_quality") && opts["min_quality"] != null && int.TryParse(opts["min_quality"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 30) o.MinQuality = iv;
+            if (opts.ContainsKey("min_rune_sockets") && opts["min_rune_sockets"] != null && int.TryParse(opts["min_rune_sockets"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 5) o.MinRuneSockets = iv;
+            if (opts.ContainsKey("corrupted_filter") && opts["corrupted_filter"] != null)
+            {
+                // P0-5：auto（按物品自身状态）| any（显式不限）| yes（已腐化）| no（未腐化）；兼容旧值 corrupted/true/false
+                string cf = (opts["corrupted_filter"].ToString() ?? "").Trim().ToLowerInvariant();
+                if (cf == "corrupted" || cf == "true") cf = "yes";
+                else if (cf == "false" || cf == "uncorrupted") cf = "no";
+                if (cf == "auto" || cf == "any" || cf == "yes" || cf == "no") o.CorruptedFilter = cf;
+            }
+        }
+
+        private static bool Bool(object o, bool def)
+        {
+            if (o == null) return def;
+            if (o is bool) return (bool)o;
+            bool b;
+            if (bool.TryParse(o.ToString(), out b)) return b;
+            return def;
+        }
+    }
 }

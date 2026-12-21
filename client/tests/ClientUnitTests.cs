@@ -3120,15 +3120,165 @@ console.log('NODE_OK hotkey');
 
                 // ---------- G. 选项透传与浮窗开关（静态门禁） ----------
                 string progCs39 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                // v3.2.2：TradeOptsParser 迁至 ItemParser.cs（便于单测直接调用），两处文件均须保留 search_stat_range 往返
+                string itemCs39 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "ItemParser.cs"), Encoding.UTF8);
                 string overlay39 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
                 Assert(progCs39.IndexOf("d[\"search_stat_range\"] = o.SearchStatRange;", StringComparison.Ordinal) >= 0 &&
-                       progCs39.IndexOf("opts.ContainsKey(\"search_stat_range\")", StringComparison.Ordinal) >= 0,
-                    "Program.cs must round-trip opts.search_stat_range");
+                       itemCs39.IndexOf("opts.ContainsKey(\"search_stat_range\")", StringComparison.Ordinal) >= 0,
+                    "Program.cs/ItemParser.cs must round-trip opts.search_stat_range");
                 Assert(overlay39.IndexOf("data-opt=\"search_stat_range\"", StringComparison.Ordinal) >= 0 &&
                        overlay39.IndexOf("search_stat_range: chk('input[data-opt=\"search_stat_range\"]')", StringComparison.Ordinal) >= 0,
                     "overlay.html must render and collect the search_stat_range toggle");
 
                 Console.WriteLine("       -> searchStatRange(on/off/override/inverted), corrupted.exact(auto true+false/any), unidentified unique implicit-only, T1/T2 + crafted/desecrated rules, legacy 400 relax sync, opts plumbing verified");
+            });
+
+            // 40. [Icon v3.2.2] 新米色放大镜图标：多尺寸 ICO 帧、品牌 PNG 与 Web 引用、DPI 选帧
+            RunTest("40. [Icon v3.2.2] multi-frame app_icon.ico, beige brand PNG logo/favicon refs & DPI-aware icon frame selection", delegate()
+            {
+                string icoPath40 = Path.Combine(repoRoot, "client", "app_icon.ico");
+                Assert(File.Exists(icoPath40), "client/app_icon.ico missing");
+                byte[] ico = File.ReadAllBytes(icoPath40);
+                Assert(ico.Length > 22 && ico[0] == 0 && ico[1] == 0 && ico[2] == 1 && ico[3] == 0, "app_icon.ico must be a valid ICO container");
+                int frames = ico[4] | (ico[5] << 8);
+                Assert(frames == 8, "app_icon.ico must contain 8 frames, got " + frames);
+                List<int> sizes = new List<int>();
+                for (int i = 0; i < frames; i++)
+                {
+                    int dim = ico[6 + i * 16] == 0 ? 256 : ico[6 + i * 16];
+                    sizes.Add(dim);
+                }
+                foreach (int want in new int[] { 16, 20, 24, 32, 48, 64, 128, 256 })
+                    Assert(sizes.Contains(want), "app_icon.ico missing " + want + "px frame");
+                int lastEntry = 6 + (frames - 1) * 16;
+                long lastOff = BitConverter.ToUInt32(ico, lastEntry + 12);
+                long lastLen = BitConverter.ToUInt32(ico, lastEntry + 8);
+                Assert(lastOff + lastLen == ico.Length, "app_icon.ico frame table bounds mismatch");
+
+                string png256 = Path.Combine(repoRoot, "client", "app_icon_256.png");
+                Assert(File.Exists(png256), "client/app_icon_256.png missing");
+                using (Bitmap bmp = new Bitmap(png256))
+                {
+                    Assert(bmp.Width == 256 && bmp.Height == 256, "app_icon_256.png must be 256x256, got " + bmp.Width + "x" + bmp.Height);
+                    Assert(bmp.GetPixel(0, 0).A == 0 && bmp.GetPixel(255, 255).A == 0, "app_icon_256.png corners must be transparent");
+                    Assert(bmp.GetPixel(128, 128).A == 255, "app_icon_256.png center must be opaque");
+                }
+
+                string iconsRoot40 = Path.Combine(repoRoot, "assets", "icons");
+                foreach (int sz in new int[] { 64, 128 })
+                {
+                    string bp = Path.Combine(iconsRoot40, "brand", "logo-" + sz + ".png");
+                    Assert(File.Exists(bp), "assets/icons/brand/logo-" + sz + ".png missing");
+                    using (Bitmap bmp = new Bitmap(bp))
+                    {
+                        Assert(bmp.Width == sz && bmp.Height == sz, "brand logo-" + sz + ".png wrong size " + bmp.Width + "x" + bmp.Height);
+                        Assert(bmp.GetPixel(0, 0).A == 0, "brand logo-" + sz + ".png corner must be transparent");
+                    }
+                }
+
+                string index40 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                string overlay40 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                string styles40 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "styles.css"), Encoding.UTF8);
+                Assert(index40.IndexOf("brand/logo-64.png", StringComparison.Ordinal) >= 0, "index.html must use brand/logo-64.png");
+                Assert(index40.IndexOf("rel=\"icon\"", StringComparison.Ordinal) >= 0, "index.html must declare PNG favicon");
+                Assert(overlay40.IndexOf("brand/logo-64.png", StringComparison.Ordinal) >= 0, "overlay.html must use brand/logo-64.png");
+                Assert(index40.IndexOf("brand/logo.svg", StringComparison.Ordinal) < 0 && overlay40.IndexOf("brand/logo.svg", StringComparison.Ordinal) < 0,
+                    "web UI must no longer reference old logo.svg");
+                Assert(styles40.IndexOf("border-radius: 5px; flex: 0 0 20px", StringComparison.Ordinal) < 0, "brand-logo must not clip new rounded PNG with extra border-radius");
+
+                string main40 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), Encoding.UTF8);
+                string prog40 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                Assert(main40.IndexOf("new Icon(icoPath, want)", StringComparison.Ordinal) >= 0 && main40.IndexOf("SystemInformation.IconSize", StringComparison.Ordinal) >= 0,
+                    "MainForm must pick icon frame via SystemInformation.IconSize");
+                Assert(prog40.IndexOf("new Icon(icoPath, SystemInformation.SmallIconSize)", StringComparison.Ordinal) >= 0,
+                    "Program tray icon must pick frame via SystemInformation.SmallIconSize");
+
+                Console.WriteLine("       -> 8-frame ICO (16..256), transparent-corner 256 PNG, brand logo-64/128 PNG + favicon refs, DPI-aware frame selection verified");
+            });
+
+            // 41. [v3.2.2] 悬浮查价筛选选项持久化 + 托盘锚点 DPI + 打开链接白名单 + 版本号清理
+            RunTest("41. [v3.2.2] overlay trade opts persistence (search_stat_range/corrupted/ilvl...) + tray anchor DPI + open_url/browser exe whitelist", delegate()
+            {
+                string tmpDir41 = Path.Combine(Path.GetTempPath(), "poe2_ut41_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tmpDir41);
+                try
+                {
+                    string cfgPath41 = Path.Combine(tmpDir41, "config.json");
+                    AppSettings s1 = new AppSettings(repoRoot, tmpDir41, cfgPath41);
+                    s1.OverlayTradeOpts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    s1.OverlayTradeOpts["status_option"] = "any";
+                    s1.OverlayTradeOpts["search_stat_range"] = true;
+                    s1.OverlayTradeOpts["corrupted_filter"] = "any";
+                    s1.OverlayTradeOpts["use_category"] = false;
+                    s1.OverlayTradeOpts["lock_base_type"] = true;
+                    s1.OverlayTradeOpts["lock_item_level"] = true;
+                    s1.OverlayTradeOpts["use_equipment_filters"] = false;
+                    s1.OverlayTradeOpts["use_pseudo"] = false;
+                    s1.OverlayTradeOpts["value_factor"] = 0.9;
+                    s1.OverlayTradeOpts["min_item_level"] = 60;
+                    s1.OverlayTradeOpts["min_quality"] = 15;
+                    s1.OverlayTradeOpts["min_rune_sockets"] = 2;
+                    s1.Save();
+                    Assert(File.Exists(cfgPath41), "AppSettings.Save must write config.json");
+                    string cfgRaw41 = File.ReadAllText(cfgPath41, Encoding.UTF8);
+                    Assert(cfgRaw41.IndexOf("overlay_trade_opts", StringComparison.Ordinal) >= 0, "config.json must persist overlay_trade_opts");
+
+                    AppSettings s2 = new AppSettings(repoRoot, tmpDir41, cfgPath41);
+                    Assert(s2.OverlayTradeOpts != null && s2.OverlayTradeOpts.Count == 12, "OverlayTradeOpts must round-trip 12 keys, got " + (s2.OverlayTradeOpts == null ? -1 : s2.OverlayTradeOpts.Count));
+                    TradeSearchOptions ro = TradeOptsParser.FromOptsDictionary(s2.OverlayTradeOpts);
+                    Assert(ro.StatusOption == "any", "saved status_option not restored: " + ro.StatusOption);
+                    Assert(ro.SearchStatRange, "saved search_stat_range=true not restored");
+                    Assert(ro.CorruptedFilter == "any", "saved corrupted_filter=any not restored: " + ro.CorruptedFilter);
+                    Assert(!ro.UseCategory && ro.LockBaseType && ro.LockItemLevel && !ro.UseEquipmentFilters && !ro.UsePseudo, "saved bool opts not restored");
+                    Assert(ro.MinItemLevel == 60 && ro.MinQuality == 15 && ro.MinRuneSockets == 2, "saved int opts not restored");
+                    Assert(Math.Abs(ro.ValueFactor - 0.9) < 1e-9, "saved value_factor not restored: " + ro.ValueFactor);
+
+                    // 非法/越界值仍走原有校验回落默认，不允许脏配置破坏查询
+                    Dictionary<string, object> dirty = new Dictionary<string, object>();
+                    dirty["search_stat_range"] = false;
+                    dirty["corrupted_filter"] = "bogus";
+                    dirty["min_quality"] = 999;
+                    dirty["status_option"] = "evil";
+                    TradeSearchOptions roBad = TradeOptsParser.FromOptsDictionary(dirty);
+                    Assert(!roBad.SearchStatRange, "dirty search_stat_range should apply false");
+                    Assert(roBad.CorruptedFilter == "auto", "dirty corrupted_filter must fall back to auto, got " + roBad.CorruptedFilter);
+                    Assert(roBad.MinQuality == 0, "out-of-range min_quality must be ignored, got " + roBad.MinQuality);
+                    Assert(roBad.StatusOption == "securable", "invalid status_option must be ignored, got " + roBad.StatusOption);
+
+                    string appCfg41 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "AppConfig.cs"), Encoding.UTF8);
+                    string prog41 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                    string overlay41 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                    Assert(appCfg41.IndexOf("overlay_trade_opts", StringComparison.Ordinal) >= 0, "AppConfig must read/write overlay_trade_opts");
+                    Assert(prog41.IndexOf("TradeSearchOptions defOpts = BuildDefaultOverlayTradeOpts();", StringComparison.Ordinal) >= 0, "price_check must build defOpts from saved overlay opts");
+                    Assert(prog41.IndexOf("RememberOverlayTradeOpts(opts);", StringComparison.Ordinal) >= 0, "requery_trade must persist overlay opts");
+                    Assert(prog41.IndexOf("FromOptsDictionary", StringComparison.Ordinal) >= 0, "TradeOptsParser must expose FromOptsDictionary");
+                    Assert(overlay41.IndexOf("data-opt=\"search_stat_range\"", StringComparison.Ordinal) >= 0 && overlay41.IndexOf("function collectOpts", StringComparison.Ordinal) >= 0,
+                        "overlay must keep search_stat_range toggle + collectOpts");
+
+                    string tray41 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "TrayMenuForm.cs"), Encoding.UTF8);
+                    Assert(tray41.IndexOf("DpiHelper.GetDpiForPoint(anchor.Value)", StringComparison.Ordinal) >= 0 && tray41.IndexOf("ResolveDpiScale(anchor)", StringComparison.Ordinal) >= 0,
+                        "TrayMenuForm must resolve DPI from anchor monitor");
+                    Assert(tray41.IndexOf("dpi = this.DeviceDpi;", StringComparison.Ordinal) >= 0, "TrayMenuForm must keep DeviceDpi fallback when no anchor");
+
+                    string main41 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), Encoding.UTF8);
+                    Assert(main41.IndexOf("IsAllowedBrowserExe(exe)", StringComparison.Ordinal) >= 0 && main41.IndexOf("IsAllowedBrowserUrl(url)", StringComparison.Ordinal) >= 0,
+                        "open_browser_extensions must whitelist exe_path and url");
+                    Assert(main41.IndexOf("Uri.TryCreate(url, UriKind.Absolute, out openUri)", StringComparison.Ordinal) >= 0, "open_url must validate absolute URI");
+                    Assert(prog41.IndexOf("openUri.Scheme == Uri.UriSchemeHttps", StringComparison.Ordinal) >= 0, "overlay open_url must require https");
+
+                    string index41 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                    string appJs41 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                    string verJson41 = File.ReadAllText(Path.Combine(repoRoot, "version.json"), Encoding.UTF8);
+                    Assert(index41.IndexOf("v3.1.0", StringComparison.Ordinal) < 0, "index.html still has stale v3.1.0 literal");
+                    Assert(appJs41.IndexOf("|| \"3.1.0\"", StringComparison.Ordinal) < 0, "app.js still has stale 3.1.0 fallback");
+                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.2\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.2");
+
+                    Console.WriteLine("       -> overlay_trade_opts round-trip (12 keys) + dirty fallback, Program wiring, tray anchor DPI, browser exe/url whitelist, v3.2.2 literals verified");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmpDir41, true); } catch { }
+                }
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

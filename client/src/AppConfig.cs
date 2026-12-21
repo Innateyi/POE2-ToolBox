@@ -39,6 +39,9 @@ namespace Poe2AllInOne
         public int OverlayIdleDisposeSec;
         // 托盘「悬浮查价」总开关：关闭后注销查价类热键并隐藏查价悬浮窗（密语等其它功能不受影响）
         public bool OverlayEnabled;
+        // v3.2.2：悬浮查价窗顶部筛选开关（范围搜索/腐化筛选/大类/锁底材/物等/品质/插槽等）持久化，
+        // 避免悬浮窗销毁重开或再次按热键时被 BuildOptsDto(new TradeSearchOptions()) 重置为默认值
+        public Dictionary<string, object> OverlayTradeOpts;
         // 「仅游戏中显示」的进程名前缀白名单（逗号分隔，默认 PathOfExile）
         public string GameProcessNames;
         // 模块 3：悬浮窗独立深色主题 + 位置/尺寸记忆
@@ -148,6 +151,7 @@ namespace Poe2AllInOne
             OverlayScale = 1.0;
             OverlayIdleDisposeSec = 30;
             OverlayEnabled = true;
+            OverlayTradeOpts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             GameProcessNames = "PathOfExile";
             OverlayTheme = "dark";
             OverlayPositionMode = "remember";
@@ -255,6 +259,15 @@ namespace Poe2AllInOne
                 OverlayScale = GetDouble(map, "overlay_scale", OverlayScale);
                 OverlayIdleDisposeSec = GetInt(map, "overlay_idle_dispose_sec", OverlayIdleDisposeSec);
                 OverlayEnabled = GetBool(map, "overlay_enabled", OverlayEnabled);
+                OverlayTradeOpts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                object otoObj;
+                if (map.TryGetValue("overlay_trade_opts", out otoObj) && otoObj is Dictionary<string, object>)
+                {
+                    foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)otoObj)
+                    {
+                        if (kv.Key != null) OverlayTradeOpts[kv.Key] = kv.Value;
+                    }
+                }
                 GameProcessNames = GetStr(map, "game_process_names", GameProcessNames);
                 if (string.IsNullOrEmpty(GameProcessNames) || GameProcessNames.Trim().Length == 0) GameProcessNames = "PathOfExile";
                 OverlayTheme = GetStr(map, "overlay_theme", OverlayTheme);
@@ -349,6 +362,8 @@ namespace Poe2AllInOne
                 outMap["overlay_scale"] = OverlayScale;
                 outMap["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
                 outMap["overlay_enabled"] = OverlayEnabled;
+                if (OverlayTradeOpts != null && OverlayTradeOpts.Count > 0) outMap["overlay_trade_opts"] = OverlayTradeOpts;
+                else outMap.Remove("overlay_trade_opts");
                 outMap["game_process_names"] = GameProcessNames;
                 outMap["overlay_theme"] = OverlayTheme;
                 outMap["overlay_position_mode"] = OverlayPositionMode;

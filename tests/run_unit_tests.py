@@ -1386,6 +1386,8 @@ def test_19_deep_audit_m1_and_palette_regressions(tmp: Path) -> str:
         "assets/icons/game/poe2-divine.webp",
         "assets/icons/nav/overview.svg",
         "assets/icons/brand/logo.svg",
+        "assets/icons/brand/logo-64.png",
+        "assets/icons/brand/logo-128.png",
         "extension/dist/json/game-icons/poe2-divine.webp",
         "client/app_icon.ico",
         "client/app_icon_256.png",
@@ -2316,7 +2318,31 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     except RuntimeError as exc:
         assert "混合字体" in str(exc)
 
-    return "混合字体双字重度量(889/-254/90, 800/-200/90, win 889/254)、patch_meta 哈希与防回归护栏全通过"
+    # v3.2.2：系统字体自检比对内置混合字体 SHA256 —— 旧版纯 Sarasa（同样 >1024 字节）不得被误判为已安装而跳过升级
+    fake_assets = tmp / "v322_fake_assets_fonts"
+    fake_user = tmp / "v322_fake_user_fonts"
+    fake_assets.mkdir(parents=True, exist_ok=True)
+    fake_user.mkdir(parents=True, exist_ok=True)
+    (fake_assets / fonts.FONT_REG_FILENAME).write_bytes(b"A" * 2048)
+    (fake_assets / fonts.FONT_SB_FILENAME).write_bytes(b"B" * 2048)
+    (fake_user / fonts.FONT_REG_FILENAME).write_bytes(b"C" * 2048)
+    (fake_user / fonts.FONT_SB_FILENAME).write_bytes(b"D" * 2048)
+    st_old = fonts.check_system_sarasa_status(
+        user_fonts_dir=fake_user, check_registry=False, assets_fonts_dir=fake_assets
+    )
+    assert st_old["regular_file_exists"] and st_old["semibold_file_exists"]
+    assert st_old["bundle_match"] is False and st_old["installed"] is False, st_old
+    assert set(st_old["mismatched_files"]) == {fonts.FONT_REG_FILENAME, fonts.FONT_SB_FILENAME}, st_old
+    (fake_user / fonts.FONT_REG_FILENAME).write_bytes(b"A" * 2048)
+    (fake_user / fonts.FONT_SB_FILENAME).write_bytes(b"B" * 2048)
+    st_new = fonts.check_system_sarasa_status(
+        user_fonts_dir=fake_user, check_registry=False, assets_fonts_dir=fake_assets
+    )
+    assert st_new["bundle_match"] is True and st_new["installed"] is True and st_new["mismatched_files"] == [], st_new
+    st_legacy = fonts.check_system_sarasa_status(user_fonts_dir=fake_user, check_registry=False)
+    assert st_legacy["installed"] is True and st_legacy["bundle_match"] is True, st_legacy
+
+    return "混合字体双字重度量(889/-254/90, 800/-200/90, win 889/254)、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
 
 
 def main() -> int:
