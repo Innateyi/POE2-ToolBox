@@ -133,6 +133,24 @@ namespace Poe2AllInOne
             return args;
         }
 
+        // Windows 环境变量名大小写不敏感，但 .NET Framework 的 EnvironmentVariables 字典区分大小写；
+        // 当宿主环境同时存在 HTTP_PROXY / http_proxy 等混合大小写变量时，直接索引赋值会抛 ArgumentException。
+        private static void RemoveEnvCaseInsensitive(ProcessStartInfo psi, string key)
+        {
+            List<string> keys = new List<string>();
+            foreach (string existing in psi.EnvironmentVariables.Keys)
+            {
+                if (string.Equals(existing, key, StringComparison.OrdinalIgnoreCase)) keys.Add(existing);
+            }
+            for (int i = 0; i < keys.Count; i++) psi.EnvironmentVariables.Remove(keys[i]);
+        }
+
+        private static void SetEnvCaseInsensitive(ProcessStartInfo psi, string key, string value)
+        {
+            RemoveEnvCaseInsensitive(psi, key);
+            psi.EnvironmentVariables[key] = value;
+        }
+
         public CliRunResult RunSync(
             List<string> subCommandArgs,
             Action<string> onNdjsonLine,
@@ -162,17 +180,17 @@ namespace Poe2AllInOne
             string mode = (_settings.ProxyMode ?? "system").Trim().ToLowerInvariant();
             if (mode == "direct")
             {
-                psi.EnvironmentVariables["POE2_FORCE_DIRECT"] = "1";
-                psi.EnvironmentVariables.Remove("HTTP_PROXY");
-                psi.EnvironmentVariables.Remove("HTTPS_PROXY");
-                psi.EnvironmentVariables.Remove("POE2_EXPLICIT_PROXY");
+                SetEnvCaseInsensitive(psi, "POE2_FORCE_DIRECT", "1");
+                RemoveEnvCaseInsensitive(psi, "HTTP_PROXY");
+                RemoveEnvCaseInsensitive(psi, "HTTPS_PROXY");
+                RemoveEnvCaseInsensitive(psi, "POE2_EXPLICIT_PROXY");
             }
             else if (mode == "custom" && !string.IsNullOrEmpty(_settings.CustomProxy))
             {
-                psi.EnvironmentVariables["HTTP_PROXY"] = _settings.CustomProxy.Trim();
-                psi.EnvironmentVariables["HTTPS_PROXY"] = _settings.CustomProxy.Trim();
-                psi.EnvironmentVariables["POE2_EXPLICIT_PROXY"] = "1";
-                psi.EnvironmentVariables.Remove("POE2_FORCE_DIRECT");
+                SetEnvCaseInsensitive(psi, "HTTP_PROXY", _settings.CustomProxy.Trim());
+                SetEnvCaseInsensitive(psi, "HTTPS_PROXY", _settings.CustomProxy.Trim());
+                SetEnvCaseInsensitive(psi, "POE2_EXPLICIT_PROXY", "1");
+                RemoveEnvCaseInsensitive(psi, "POE2_FORCE_DIRECT");
             }
 
             StringBuilder stderrSb = new StringBuilder();
