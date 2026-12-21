@@ -112,6 +112,19 @@ export default defineConfig({
       description: '__MSG_extDescription__',
       action: {
         default_title: 'POE2 全能助手扩展',
+        default_icon: {
+          16: 'icon/16.png',
+          32: 'icon/32.png',
+          48: 'icon/48.png',
+          128: 'icon/128.png',
+        },
+      },
+      // v3.2.4：统一使用主客户端官方图标生成的四档 RGBA PNG（16/32/48/128）
+      icons: {
+        16: 'icon/16.png',
+        32: 'icon/32.png',
+        48: 'icon/48.png',
+        128: 'icon/128.png',
       },
       // alarms：Market Analytics 定時同步售出紀錄（ADR-0025），不會觸發權限提示
       permissions: ['storage', 'unlimitedStorage', 'alarms'],

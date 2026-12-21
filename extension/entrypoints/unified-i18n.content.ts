@@ -11,6 +11,7 @@ import {
 } from '@/src/i18n/translator-core';
 import { attachPoeNinjaEnhancer } from '@/src/i18n/poe-ninja-enhancer';
 import { extensionMessaging } from '@/utils/extension-protocol';
+import { mergeUnifiedI18n } from '@/utils/toolbox-settings';
 
 const RUNTIME_DICT_PATH = 'data/poe2_runtime_i18n.json';
 const RUNTIME_DICT_MAX_BYTES = 3 * 1024 * 1024;
@@ -249,7 +250,19 @@ export default defineContentScript({
               ...settings,
               sites: { ...settings.sites, poe_ninja: siteCfg },
             };
-            void chrome.storage.local.set({ [UNIFIED_SETTINGS_STORAGE_KEY]: settings });
+            // v3.2.4：只合并写回 poe_ninja 站点配置，保留其他站点与未知字段，避免整包覆盖用户设置
+            void chrome.storage.local
+              .get([UNIFIED_SETTINGS_STORAGE_KEY])
+              .then((latest: Record<string, unknown>) => {
+                const merged = mergeUnifiedI18n(latest[UNIFIED_SETTINGS_STORAGE_KEY], {
+                  sites: { poe_ninja: siteCfg },
+                });
+                settings = merged;
+                return chrome.storage.local.set({ [UNIFIED_SETTINGS_STORAGE_KEY]: merged });
+              })
+              .catch(() => {
+                void chrome.storage.local.set({ [UNIFIED_SETTINGS_STORAGE_KEY]: settings });
+              });
             const root = document.body || document.documentElement;
             if (root) engine.translateSubtree(root, nextMode, true);
             applyActiveMode();

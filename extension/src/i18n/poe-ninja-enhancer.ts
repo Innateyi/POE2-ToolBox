@@ -1,4 +1,5 @@
 import type { SearchCandidate, TranslationMode, UnifiedTranslatorEngine } from './translator-core';
+import { NINJA_SIDEBAR_POS_KEY } from '@/utils/toolbox-settings';
 
 const PANEL_ID = 'poe2-ninja-helper-panel';
 const POS_STORAGE_KEY = 'poe2_ninja_sidebar_pos_v2';
@@ -33,20 +34,51 @@ export function attachPoeNinjaEnhancer(
     'border:1px solid rgba(229,184,92,0.55)',
     'border-radius:10px',
     'box-shadow:0 10px 28px rgba(0,0,0,0.55)',
-    'font-family:"Sarasa UI SC","Microsoft YaHei UI",sans-serif',
+    'font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif',
     'font-size:13px',
   ].join(';');
 
-  // Restore saved drag coordinates
+  // Restore saved drag coordinates：优先 chrome.storage.local；一次性迁移旧 localStorage 位置并保留回退兼容
+  const applySavedPos = (pos: unknown) => {
+    if (!pos || typeof pos !== 'object') return;
+    const p = pos as { left?: unknown; top?: unknown };
+    if (typeof p.left === 'number' && typeof p.top === 'number' && Number.isFinite(p.left) && Number.isFinite(p.top)) {
+      panel.style.right = 'auto';
+      panel.style.left = `${Math.max(8, Math.min(window.innerWidth - 310, p.left))}px`;
+      panel.style.top = `${Math.max(8, Math.min(window.innerHeight - 100, p.top))}px`;
+    }
+  };
+  let legacyPos: { left?: number; top?: number } | null = null;
   try {
     const saved = localStorage.getItem(POS_STORAGE_KEY);
     if (saved) {
-      const pos = JSON.parse(saved) as { left?: number; top?: number };
-      if (typeof pos.left === 'number' && typeof pos.top === 'number') {
-        panel.style.right = 'auto';
-        panel.style.left = `${Math.max(8, Math.min(window.innerWidth - 310, pos.left))}px`;
-        panel.style.top = `${Math.max(8, Math.min(window.innerHeight - 100, pos.top))}px`;
+      const parsed = JSON.parse(saved) as { left?: number; top?: number };
+      if (typeof parsed.left === 'number' && typeof parsed.top === 'number') {
+        legacyPos = parsed;
+        applySavedPos(parsed);
       }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      void chrome.storage.local
+        .get([NINJA_SIDEBAR_POS_KEY])
+        .then((stored: Record<string, unknown>) => {
+          const saved = stored[NINJA_SIDEBAR_POS_KEY];
+          if (saved && typeof saved === 'object') {
+            applySavedPos(saved);
+          } else if (legacyPos) {
+            const migrated = {
+              left: Math.round(legacyPos.left ?? 0),
+              top: Math.round(legacyPos.top ?? 0),
+            };
+            return chrome.storage.local.set({ [NINJA_SIDEBAR_POS_KEY]: migrated });
+          }
+          return undefined;
+        })
+        .catch(() => {});
     }
   } catch {
     // ignore storage errors
@@ -114,7 +146,16 @@ export function attachPoeNinjaEnhancer(
     dragging = false;
     try {
       const rect = panel.getBoundingClientRect();
-      localStorage.setItem(POS_STORAGE_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+      const pos = { left: Math.round(rect.left), top: Math.round(rect.top) };
+      // 统一收口到 chrome.storage.local；localStorage 仅作旧版回退镜像
+      try {
+        localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(pos));
+      } catch {
+        // ignore
+      }
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        void chrome.storage.local.set({ [NINJA_SIDEBAR_POS_KEY]: pos }).catch(() => {});
+      }
     } catch {
       // ignore
     }

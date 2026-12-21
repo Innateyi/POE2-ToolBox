@@ -49,7 +49,7 @@ export function attachTrade2ChineseSearchHelper(
         'border:1px solid #e5b85c',
         'border-radius:8px',
         'box-shadow:0 8px 24px rgba(0,0,0,0.55)',
-        'font-family:"Sarasa UI SC","Microsoft YaHei UI",sans-serif',
+        'font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif',
         'font-size:13px',
       ].join(';');
       (doc.body || doc.documentElement).appendChild(el);

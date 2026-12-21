@@ -228,6 +228,33 @@ if (Array.isArray(manifest.web_accessible_resources)) {
 }
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
 
+// v3.2.4：写入扩展版本清单 extension/dist/version.json，供扩展内「检查更新 & 原位升级」本地渠道读取
+try {
+  const extPkg = JSON.parse(fs.readFileSync(path.join(EXT_ROOT, 'package.json'), 'utf8'));
+  const extVersion = String(manifest.version || extPkg.version || '').trim();
+  let toolboxVersion = extVersion;
+  try {
+    const rootVersion = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'version.json'), 'utf8'));
+    if (rootVersion && typeof rootVersion.toolbox_version === 'string') {
+      toolboxVersion = rootVersion.toolbox_version.trim();
+    }
+  } catch {
+    // 根版本清单缺失时退回扩展自身版本
+  }
+  fs.writeFileSync(
+    path.join(DIST_DIR, 'version.json'),
+    JSON.stringify(
+      { version: extVersion, extensionVersion: extVersion, toolboxVersion },
+      null,
+      2,
+    ) + '\n',
+    'utf8',
+  );
+  console.log(`[M3 Build] Wrote extension/dist/version.json (version=${extVersion}, toolboxVersion=${toolboxVersion})`);
+} catch (err) {
+  console.warn('[M3 Build] WARN: failed to write version.json:', err);
+}
+
 // Closed-loop manifest gate
 const rawManifestText = fs.readFileSync(manifestPath, 'utf8');
 if (BANNED_DOMAIN_RE.test(rawManifestText)) {

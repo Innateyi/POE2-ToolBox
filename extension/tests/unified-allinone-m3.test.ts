@@ -444,7 +444,7 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     expect(zhCnLoc.extName.message).toBe('POE2 全能助手 · 市集与全站汉化扩展');
     expect(zhTwLoc.extName.message).toBe('POE2 全能助手 · 市集與全站漢化擴展');
     expect(enLoc.extName.message).toBe('POE2 All-In-One Toolbox · Trade & i18n');
-    for (const sz of [16, 32, 48, 96, 128]) {
+    for (const sz of [16, 32, 48, 128]) {
       expect(fs.existsSync(path.join(DIST_DIR, 'icon', `${sz}.png`)), `Missing dist/icon/${sz}.png`).toBe(true);
     }
   });

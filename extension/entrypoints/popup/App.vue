@@ -16,6 +16,15 @@ const brandIconUrl =
   typeof chrome !== 'undefined' && chrome?.runtime?.getURL
     ? chrome.runtime.getURL('icon/48.png')
     : 'icon/48.png';
+const extensionVersion =
+  typeof chrome !== 'undefined' && chrome?.runtime?.getManifest
+    ? chrome.runtime.getManifest().version
+    : '';
+function openOptionsPage() {
+  if (typeof chrome !== 'undefined' && chrome?.runtime?.openOptionsPage) {
+    void chrome.runtime.openOptionsPage();
+  }
+}
 const preferencesState = shallowRef<Preferences>({ ...DEFAULT_PREFERENCES });
 const loading = shallowRef(true);
 // 兩個遊戲版本都關閉市集統計模組時不顯示入口
@@ -239,6 +248,23 @@ onUnmounted(() => {
           >
         </button>
       </template>
+    </div>
+
+    <!-- v3.2.4：版本展示与设置/更新入口 -->
+    <div
+      class="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-border/60 text-[length:var(--pxd-font-micro,11px)] text-muted-foreground"
+    >
+      <span class="font-mono" data-extension-version>v{{ extensionVersion || '—' }}</span>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-open-options
+          class="text-primary hover:underline cursor-pointer bg-transparent border-0 p-0"
+          @click="openOptionsPage"
+        >
+          检查更新 / 导入导出设置
+        </button>
+      </div>
     </div>
   </div>
 </template>

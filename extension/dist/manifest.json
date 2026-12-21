@@ -2,17 +2,22 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "1.18.1",
+  "version": "3.2.4",
   "icons": {
     "16": "icon/16.png",
     "32": "icon/32.png",
     "48": "icon/48.png",
-    "96": "icon/96.png",
     "128": "icon/128.png"
   },
   "default_locale": "en",
   "action": {
     "default_title": "POE2 全能助手扩展",
+    "default_icon": {
+      "16": "icon/16.png",
+      "32": "icon/32.png",
+      "48": "icon/48.png",
+      "128": "icon/128.png"
+    },
     "default_popup": "popup.html"
   },
   "permissions": [

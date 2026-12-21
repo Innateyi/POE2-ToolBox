@@ -37,6 +37,7 @@ import {
   parseOnboardingState,
 } from '@/utils/onboarding';
 import { legacyThemeDefaultOnUpdate, THEME_STORAGE_KEY } from '@/utils/legacy-theme-default';
+import { migrateToolboxSettings } from '@/utils/toolbox-settings';
 
 let searchRecordModule: SearchRecordRuntime | undefined;
 let searchRecordReady: Promise<SearchRecordOutcome> | undefined;
@@ -46,9 +47,17 @@ let marketAnalyticsCoordinator: SaleLedgerCoordinator | undefined;
 
 export default defineBackground(() => {
   console.log('PoeXD-Extention background service worker initialized.', { id: browser.runtime.id });
+  // v3.2.4：Service Worker 啟動時也執行一次冪等無損遷移（只補缺失欄位），涵蓋未觸發 onInstalled 的原地重載場景
+  void migrateToolboxSettings(chrome.storage.local).catch((error: unknown) =>
+    console.error('[Settings] 無損遷移失敗:', error),
+  );
   // 在全新安裝或版本更新時寫入引導／改版提示狀態；需在 Service Worker 啟動時同步註冊才收得到事件
   browser.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
     const version = browser.runtime.getManifest().version;
+    // v3.2.4：無損增量遷移（只補缺失欄位，絕不整包覆蓋使用者設定）；install/update 都會執行
+    void migrateToolboxSettings(chrome.storage.local).catch((error: unknown) =>
+      console.error('[Settings] 無損遷移失敗:', error),
+    );
     const initial = createInstallOnboardingState(reason, version);
     if (initial) {
       void browser.storage.local
