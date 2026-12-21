@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.2.3).
+    Build the POE2 全能助手 Inno Setup installer (pure-installed architecture, v3.2.4).
 
 .DESCRIPTION
     1. Locates ISCC.exe (Inno Setup 6). If missing, prints manual installation steps and exits 2.
@@ -211,6 +211,11 @@ $RequiredFiles = @(
     'client\app_icon.ico',
     'client\app_icon_256.png',
     'extension\dist\manifest.json',
+    'extension\dist\version.json',
+    'extension\dist\icon\16.png',
+    'extension\dist\icon\32.png',
+    'extension\dist\icon\48.png',
+    'extension\dist\icon\128.png',
     'extension\dist\data\poe2_runtime_i18n.json',
     'extension\dist\data\poe2_trilingual_dict.json',
     'assets\icons\icon_manifest.json',
@@ -251,6 +256,15 @@ if (Test-Path -LiteralPath $ExtManifest) {
         $rawM = [System.IO.File]::ReadAllText($ExtManifest, [System.Text.Encoding]::UTF8)
         $m = $rawM | ConvertFrom-Json
         if (-not $m.manifest_version) { $errors.Add('extension/dist/manifest.json 缺少 manifest_version') }
+        if ([string]$m.version -ne [string]$AppVersion) { $errors.Add("extension/dist/manifest.json version=$($m.version) 与工具箱版本 $AppVersion 不一致") }
+        foreach ($sz in @('16', '32', '48', '128')) {
+            $icProp = $null
+            if ($m.icons) { $icProp = $m.icons.PSObject.Properties[$sz] }
+            if (-not $icProp -or [string]::IsNullOrWhiteSpace([string]$icProp.Value)) { $errors.Add("extension/dist/manifest.json 缺少 icons.$sz") }
+            $actProp = $null
+            if ($m.action -and $m.action.default_icon) { $actProp = $m.action.default_icon.PSObject.Properties[$sz] }
+            if (-not $actProp -or [string]::IsNullOrWhiteSpace([string]$actProp.Value)) { $errors.Add("extension/dist/manifest.json 缺少 action.default_icon.$sz") }
+        }
         if ($rawM -notmatch 'poe2_runtime_i18n\.json') { $errors.Add('extension/dist/manifest.json 缺少 data/poe2_runtime_i18n.json web_accessible_resources') }
         if ($rawM -match 'qq\.com|kakaogames\.com') { $errors.Add('extension/dist/manifest.json 残留无关域名(qq/kakaogames)') }
     } catch { $errors.Add("extension/dist/manifest.json 解析失败: $($_.Exception.Message)") }
