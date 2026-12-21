@@ -1,26 +1,26 @@
 """
-更纱黑体 UI 简体字体管理模块：
-1. 纯 Python TrueType 校验（验证 \x00\x01\x00\x00 文件头与 name 表家族名）
-2. 自动自检并用户级静默安装到 %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts + HKCU 注册表（零 UAC 弹窗）
-3. 若 assets\\fonts\\*.ttf 意外缺失，支持从 GitHub 官方 be5invis/Sarasa-Gothic Release 兜底下载
-   （优先用 Windows 内置 tar.exe / Python zipfile 解压，不假设系统有 7z.exe，失败不阻塞物价更新）
+更纱黑体 UI 简体混合字体管理模块（v3.2.1 起）：
+1. 混合字体资产（assets/fonts/SarasaUiSC-*.ttf，由 scripts/build_hybrid_font.py 生成）：
+   - ASCII 0x20-0x7E（数字/字母/半角标点）取自游戏原版 Fontin Smallcaps（2048->1000 UPM 缩放），
+     保留原版暗黑奇幻旧式数字比例，避免 HUD 血球旁时钟等固定槽位溢出；
+   - CJK 字形与 1.0em 字宽保持 Sarasa UI SC / SemiBold 不变；
+   - hhea/OS/2 垂直度量对齐 Fontin Smallcaps 缩放值（hhea 889/-254/90，typo 800/-200/90，win 889/254）；
+   - name 表家族名仍为 Sarasa UI SC / Sarasa UI SC SemiBold，XML/系统字体注册无需改结构。
+2. 纯 Python TrueType 校验（验证 \\x00\\x01\\x00\\x00 文件头与 name 表家族名）
+3. 自动自检并用户级静默安装到 %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts + HKCU 注册表（零 UAC 弹窗）；
+   注意：系统安装的也是同一份混合字体，其他软件若显式选择 "Sarasa UI SC" 家族，其拉丁小写会呈现
+   Fontin Smallcaps 小型大写样式；Windows 默认界面字体不受影响（详见 docs/decisions.md D19）。
 4. 动态安全改写 uisettings.traditional chinese.xml 与 uisettings.console.xml（保留 ClearTypeNatural 与原有 FZFW 路径）
-5. 跨版本单独注入更纱黑体双字重（仅复用既有 FZFW 字体槽位哈希，绝不新增路径）
+5. 跨版本单独注入混合字体双字重（仅复用既有 FZFW 字体槽位哈希，绝不新增路径）
 """
 from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
-import json
 import os
 import re
-import shutil
 import struct
-import subprocess
-import tempfile
-import urllib.request
 import xml.etree.ElementTree as ET
-import zipfile
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -41,9 +41,6 @@ BUNDLE_UI_CONSOLE = "metadata/ui/uisettings.console.xml"
 
 SARASA_REG_TYPEFACE = "Sarasa UI SC"
 SARASA_SB_TYPEFACE = "Sarasa UI SC SemiBold"
-
-GITHUB_SARASA_LATEST_API = "https://api.github.com/repos/be5invis/Sarasa-Gothic/releases/latest"
-
 
 # =============================================================================
 # 1. 纯 Python TrueType 文件头与 name 表校验
@@ -260,7 +257,7 @@ def install_system_sarasa_silent(
 
 
 # =============================================================================
-# 3. assets\fonts\*.ttf 缺失时从 GitHub 官方 Release 兜底下载
+# 3. 内置混合字体资产缺失保护（不再自动下载纯 Sarasa，避免时钟溢出回归）
 # =============================================================================
 def download_sarasa_from_github(
     assets_fonts_dir: Path = config.ASSETS_FONTS_DIR,
@@ -268,104 +265,15 @@ def download_sarasa_from_github(
     timeout: int = 30,
 ) -> dict[str, Any]:
     """
-    当内置 assets\\fonts\\*.ttf 意外缺失时，从 GitHub 官方 be5invis/Sarasa-Gothic Release 下载并提取。
-    使用 Windows 内置 tar.exe（libarchive 原生支持 .7z/.zip）或 Python zipfile，不假设系统有 7z.exe。
+    v3.2.1 起内置字体为「Fontin Smallcaps ASCII + Sarasa UI SC CJK」混合版：
+    纯 Sarasa UI SC 自带 ASCII 数字过宽（+32.6%）且字面过高（+24.1%），会重新触发 HUD 时钟溢出；
+    运行时 Python 无 fontTools，无法在线下载后即时合并，因此这里显式拒绝自动下载，改为提示修复安装。
     """
-    assets_fonts_dir = Path(assets_fonts_dir)
-    assets_fonts_dir.mkdir(parents=True, exist_ok=True)
-
-    req = urllib.request.Request(
-        GITHUB_SARASA_LATEST_API,
-        headers={"User-Agent": "POE2-Portable-Toolbox/1.0", "Accept": "application/vnd.github+json"},
+    raise RuntimeError(
+        "内置混合字体缺失：v3.2.1 起不再从 GitHub 自动下载纯 Sarasa（会回归 HUD 时钟溢出问题）。\n"
+        f"请重新安装/修复工具箱以恢复 {Path(assets_fonts_dir) / FONT_REG_FILENAME} 与 {FONT_SB_FILENAME}，"
+        "或使用 scripts/build_hybrid_font.py 由纯 Sarasa 1.0.44 重新生成混合字体。"
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        release = json.loads(resp.read().decode("utf-8"))
-
-    assets = release.get("assets", [])
-    chosen = None
-    # 优先选择 Hinted 版 SarasaUiSC-TTF-*.zip / .7z（明确排除 Unhinted 模糊版）
-    for ext in (".zip", ".7z"):
-        for a in assets:
-            name = str(a.get("name", ""))
-            low = name.lower()
-            if "sarasauisc-ttf" in low and "unhinted" not in low and low.endswith(ext):
-                chosen = a
-                break
-        if chosen:
-            break
-    if not chosen:
-        raise RuntimeError(
-            "未在 GitHub be5invis/Sarasa-Gothic 最新 Release 中找到 Hinted 版 SarasaUiSC-TTF 资源包。"
-        )
-
-    dl_url = str(chosen["browser_download_url"])
-    asset_name = str(chosen["name"])
-
-    with tempfile.TemporaryDirectory(prefix="poe2_sarasa_dl_") as tmp:
-        tmp_dir = Path(tmp)
-        archive_path = tmp_dir / asset_name
-        extract_dir = tmp_dir / "extracted"
-        extract_dir.mkdir(parents=True, exist_ok=True)
-
-        dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "POE2-Portable-Toolbox/1.0"})
-        with urllib.request.urlopen(dl_req, timeout=max(timeout, 60)) as resp, archive_path.open("wb") as out_f:
-            shutil.copyfileobj(resp, out_f)
-
-        if asset_name.lower().endswith(".zip"):
-            extract_root = extract_dir.resolve()
-            with zipfile.ZipFile(archive_path, "r") as zf:
-                for info in zf.infolist():
-                    if info.is_dir():
-                        continue
-                    rel_norm = info.filename.replace("\\", "/")
-                    if rel_norm.startswith("/") or ":" in rel_norm or ".." in rel_norm.split("/"):
-                        raise RuntimeError(f"字体压缩包包含非法路径，已安全拦截：{info.filename}")
-                    dest = (extract_root / rel_norm).resolve()
-                    if not dest.is_relative_to(extract_root):
-                        raise RuntimeError(f"字体压缩包存在路径穿越，已安全拦截：{info.filename}")
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    with zf.open(info, "r") as src_f, dest.open("wb") as dst_f:
-                        shutil.copyfileobj(src_f, dst_f)
-        else:
-            tar_exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
-            if not tar_exe.is_file():
-                raise RuntimeError(
-                    f"下载了 {asset_name}，但当前系统缺少 System32\\tar.exe 无法解压 .7z。"
-                    f"请手动下载并放置到：{assets_fonts_dir}"
-                )
-            proc = subprocess.run(
-                [str(tar_exe), "-xf", str(archive_path), "-C", str(extract_dir)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=120,
-            )
-            if proc.returncode != 0:
-                raise RuntimeError(
-                    f"使用 Windows tar.exe 解压 {asset_name} 失败：{proc.stderr.strip()}\n"
-                    f"请手动放置 {FONT_REG_FILENAME} 与 {FONT_SB_FILENAME} 到：{assets_fonts_dir}"
-                )
-
-        found_reg = next(extract_dir.rglob(FONT_REG_FILENAME), None)
-        found_sb = next(extract_dir.rglob(FONT_SB_FILENAME), None)
-        if not found_reg or not found_sb:
-            raise RuntimeError(f"解压后的压缩包中未找到 {FONT_REG_FILENAME} 或 {FONT_SB_FILENAME}")
-
-        # 严格校验 TrueType 文件头与 name 表后再原子落盘
-        validate_sarasa_ttf(found_reg, expect_semibold=False)
-        validate_sarasa_ttf(found_sb, expect_semibold=True)
-
-        config.atomic_copy_file(found_reg, assets_fonts_dir / FONT_REG_FILENAME)
-        config.atomic_copy_file(found_sb, assets_fonts_dir / FONT_SB_FILENAME)
-
-    return {
-        "status": "downloaded",
-        "release_tag": release.get("tag_name"),
-        "asset_name": asset_name,
-        "regular": validate_sarasa_ttf(assets_fonts_dir / FONT_REG_FILENAME, expect_semibold=False),
-        "semibold": validate_sarasa_ttf(assets_fonts_dir / FONT_SB_FILENAME, expect_semibold=True),
-    }
 
 
 def ensure_assets_fonts(
@@ -373,7 +281,7 @@ def ensure_assets_fonts(
     assets_fonts_dir: Path = config.ASSETS_FONTS_DIR,
     allow_download: bool = False,
 ) -> tuple[Path, Path]:
-    """确保 assets\\fonts 下的双字重更纱黑体存在并通过 TrueType 校验。"""
+    """确保 assets\\fonts 下的双字重混合字体（Fontin Smallcaps ASCII + Sarasa UI SC CJK）存在并通过 TrueType 校验。"""
     reg_path = Path(assets_fonts_dir) / FONT_REG_FILENAME
     sb_path = Path(assets_fonts_dir) / FONT_SB_FILENAME
     if reg_path.is_file() and sb_path.is_file():

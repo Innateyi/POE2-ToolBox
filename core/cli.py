@@ -590,15 +590,9 @@ def _sub_env_and_paths(game_dir: Path | None) -> Path | None:
     _print_self_check(res)
 
     if not res["fonts"].get("assets_valid"):
-        dl = input("检测到内置更纱黑体缺失，是否尝试从 GitHub 官方 be5invis/Sarasa-Gothic Release 联网下载？[y/N]：").strip().lower()
-        if dl in ("y", "yes"):
-            try:
-                dl_res = fonts.download_sarasa_from_github()
-                print(f"[成功] 已下载并校验更纱黑体：{dl_res['release_tag']} ({dl_res['asset_name']})")
-                fonts.install_system_sarasa_silent()
-            except Exception as exc:
-                print(f"[失败] 联网下载失败：{exc}")
-                print(f"请手动下载 {fonts.FONT_REG_FILENAME} 与 {fonts.FONT_SB_FILENAME} 放入：{config.ASSETS_FONTS_DIR}")
+        print("[提示] 内置混合字体（Fontin Smallcaps ASCII + Sarasa UI SC CJK）缺失或校验失败。")
+        print("       v3.2.1 起不再自动下载纯 Sarasa（会回归 HUD 时钟溢出），请重新安装/修复工具箱，")
+        print(f"       或使用 scripts/build_hybrid_font.py 重新生成 {fonts.FONT_REG_FILENAME} / {fonts.FONT_SB_FILENAME}。")
 
     chg_g = input("是否切换/重新配置游戏目录？[y/N]：").strip().lower()
     if chg_g in ("y", "yes"):

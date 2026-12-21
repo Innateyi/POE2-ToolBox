@@ -1,4 +1,4 @@
-# 决策记录（POE2 全能助手 v3.1.0 界面与查价器重构 → v3.2.0 落地口径）
+# 决策记录（POE2 全能助手 v3.1.0 界面与查价器重构 → v3.2.1 落地口径）
 
 > 记录方式：每轮「需求盘问」后追加。格式：日期 / 编号 / 决策 / 理由 / 被否决备选。
 > 适用工程：`client/`（WinForms + WebView2，.NET Framework 4.8，C# 5.0 `csc.exe` 离线编译，无 csproj / 无 NuGet）。
@@ -96,3 +96,32 @@
 
 ### D18 · 查价器 EE2 剩余 6 项增强
 - 决策：在 v3.2.0 基线后继续实现并补单测：`searchStatRange`、`corrupted.exact`、未鉴定暗金 implicit-only、T1/T2 启用规则、Desaturated/Crafted 默认禁用、旧 `SearchAndFetchAsync` 的 HTTP 400 放宽同步。
+
+### D19 · v3.2.1 更纱混合字体（修复 HUD 血球旁时钟溢出）
+- 现象与根因（只读排查结论）：
+  1. `patches/1.0.0c` 的两个字体槽实际为 Sarasa UI SC Regular/SemiBold（v1.0.44，UPM 1000）；`patches/1.0.0c_original` 不注入字体槽，使用游戏原版 FZFWZhuZiAOldMinchoD/E_POE2（UPM 1000，仅 CJK，0x20–0x7E 只有空格），原版 ASCII 数字/字母由 `FallbackFont id="Any"` 首位 **Fontin Smallcaps**（UPM 2048，等宽旧式数字）渲染。
+  2. 两版 `uisettings.traditional chinese.xml` / `.console.xml` 的 `<Font size>` 完全一致（Normal 36 / Small 34 / Large 48 / NormalSC 38 / SmallSC 31 等），仅 typeface 名不同；`metadata/ui/uisettings.xml`（128,804 B）与游戏基础版一致，无 HUD 时钟专属字号或全局字号倍率；`tencent_official_terms.json` 与三语词典无 clock / AM / PM / 上午 / 下午 / 冒号格式词条，排除译文与全角字符问题。
+  3. 纯 Sarasa 的 ASCII 数字 advance 0.648em（Fontin Smallcaps 0.489em，+32.6%）、数字字面高 0.747em（原版 0.602/0.681em，+24.1%）、冒号高 +31%；"22:13"@36px 由 79.66px 变为 103.00px（+29.3%），固定槽位必然溢出/裁切。
+- 决策（方案 A 混合字体，仅升级 `patches/1.0.0c`，`1.0.0c_original` 保持零改动）：
+  1. 新增 `scripts/build_hybrid_font.py`（fontTools 开发期脚本）：从游戏 `Bundles2/Folders/art/2dart/npchovers.bundle.bin` 只读提取 `Fontin-SmallCaps.ttf`（offset 475952 / size 33460 / sha256 `0e1ae325886aab548da2c623087cb2e8be7946fe080d5b50f10287ea9e1764d4`），按 2048→1000 缩放后写入 Sarasa UI SC 两个字重；ASCII 0x20–0x7E 的 cmap 全部改指 `fontin.*` 新字形，CJK 字形/字宽不变；E（SemiBold）槽位 ASCII 同样使用 Fontin Smallcaps，与 `1.0.0c_original` 行为一致。
+  2. 垂直度量对齐 Fontin Smallcaps 缩放值：`hhea` 889 / -254 / 90（1.233em），`OS/2` typo 800 / -200 / 90（1.090em），`OS/2` win 889 / 254；`name` 表保持 `Sarasa UI SC` / `Sarasa UI SC SemiBold` 不变，XML、系统字体注册与 `validate_sarasa_ttf` 无需改结构。产物：Regular 24,048,660 B / sha256 `7f363039…447e91`，SemiBold 23,977,248 B / sha256 `7a57b2f9…47985b`。
+  3. 表卫生：导入字形 `glyph.program` 置空（不混入 Fontin 的 fpgm/cvt 指令）；同步补齐 `vmtx`（拉丁 advHeight=1000、tsb=880-yMax）与 `maxp.recalc`；保留 Sarasa 的 GPOS/GSUB，无旧 `kern` 表；`TTFont(checkChecksums=2)` 全表解编译校验通过；混合字体度量报告见 `reports/hybrid_font_metrics_2026_12_21.json`。
+  4. 防裁切扫描：CJK Unified 4E00–9FFF（20,992 字）yMax≤863/866、yMin≥-99/-117；CJK ExtA 6,592 字 yMax≤858/864、yMin≥-101/-117，均在 win 889/-254 内；仅 11 个罕见竖排/符号字形越界（U+302A–302D、U+3031、U+FF3E、U+FF40、U+FFE8、U+2035、U+2038，最高 U+3031 1327/-550）。不抬高 win 度量（否则 Win 行高由 1.143em 涨到 1.877em 破坏 UI）；游戏按 hhea/typo 行高排版，纯 Sarasa 原版本身已有字形超过其 win 968/241（head 1323/-549）仍正常渲染，可证明不按 Win 度量裁切。
+  5. 系统字体安装：`core/installer.py` 默认 `install_system_font=True`，会把同一份混合字体复制到 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` 并注册 HKCU「Sarasa UI SC」；其他软件仅当显式选择该家族时会把拉丁小写显示为 Fontin Smallcaps 小型大写，Windows 默认界面字体（Segoe UI / 微软雅黑）不受影响。README 与 `core/fonts.py` 已注明。
+  6. 防回归：`core/fonts.py::download_sarasa_from_github` 改为显式抛错并提示修复安装（不再下载纯 Sarasa），`core/cli.py` 提示同步更新；新增单测第 29 项校验混合字体度量、patch_meta 字体槽哈希与 `1.0.0c_original` 零改动。
+  7. 底板重建：`scripts/rebuild_sarasa_font_slots.py` 以 `patches/1.0.0c_original` 为干净基底（两底板仅差 2 字体槽 + 2 XML，XML 重生成哈希与历史一致）注入 4 条目并纯 Python Oodle 重压缩写回 `patches/1.0.0c`，`1.0.0c_original` 字节零改动；新底板 `_.index.bin` 142,933,240 B / sha256 `4c5996bc…748f02`，`Tiny.V0.1.bundle.bin` 66,699,487 B / sha256 `174bbecc…21bded`，32 项冷读回一致。
+  8. 版本：`version.json` 升至 `3.2.1`（`release_date: 2026-12-21`）；安装包 `dist_release/POE2全能助手_Setup_v3.2.1.exe`。
+- 理由：混合字体同时保住原版暗黑奇幻旧式数字比例与更纱中文观感，彻底消除时钟宽度/高度溢出；内嵌 ASCII 不依赖引擎回退（控制台/系统字体路径同样生效）。
+- 被否决：仅调垂直度量（宽度 +32.6% 仍溢出）；cmap 去 ASCII 依赖引擎回退（console XML 继承的 Any fallback 无 Fontin，且系统字体缺 ASCII）；为时钟全局缩小中文字号（违背用户口径且影响全 UI）。
+
+### D20 · 查价器 EE2 剩余 6 项增强（D18 落地）
+- 决策（全部在 v3.2.1 本地版本内落地，`version.json` 维持 `3.2.1`，重打安装包与 `SHA256SUMS.txt`）：
+  1. **`searchStatRange`（范围搜索 / 同档比价）**：`TradeSearchOptions.SearchStatRange`（JSON `search_stat_range`，默认 false，浮窗新增「范围搜索」pill）。开启后，带 `(min-max)` Roll 范围的词缀提交 `{min:RollMin, max:RollMax}`（负向词缀取反为 `{min:-RollMax, max:-RollMin}`），手动重查路径按 `override.index` 回指 `item.Mods` 同样生效；关闭时保持 `min = 现值 × ValueFactor`。新增 `ItemParser.AppendModStatFilter` 统一构造，主查询 / `BuildInitialOverrides` 共用。
+  2. **`corrupted.exact`**：`CorruptedFilter=auto` 改为双向精确匹配 —— 未腐化物品发 `misc_filters.corrupted.option=false`（此前不发），已腐化发 `true` 并沿用 `twice_corrupted`/`sanctified` 精确化；`any` 仍绝不发送任何腐化类过滤；通货不发送 auto 腐化过滤。
+  3. **未鉴定暗金 implicit-only**：`Rarity=Unique && Unidentified` 时不发 `query.name`，保留 `type` + `rarity:unique` + `identified:false`，词缀条件只取 `Category=implicit` 的基底词缀（显性词缀不可见不可搜）。
+  4. **T1/T2 启用规则**：`ItemParser.IsHighTierMod` —— 阶位 1~2 的词缀默认启用，不受低价值提示与类别限制；主查询与放宽 L2 的 `BuildInitialOverrides` 对 T1/T2 恒纳入（即使 `Selected=false`）。
+  5. **Desaturated/Crafted 默认禁用**：新增 `crafted` 类别识别（`{ Crafted Prefix/Suffix Modifier ... }` 头与 `(crafted)/(工艺)` 行内标注；`desaturated` 视为 `desecrated` 别名），`IsDefaultDisabledCategory` 覆盖 crafted/desecrated/desaturated/sanctified；非 T1/T2 默认禁用（`Selected=false` 且自动查询跳过），悬浮窗手动勾选走 `modOverrides` 仍可强制搜索。
+  6. **旧 `SearchAndFetchAsync` 400 放宽同步**：旧入口（3 参/5 参重载）在 HTTP 400 时不再直接降级，改为与 `SearchAndFetchAdvancedAsync` 同样的 4 次尝试循环（`BuildRelaxedTrade2Query(item, modOverrides, null, null, attempt, out reason)`），写回 `query_json / relax_level / query_error / relax_reason`，全部失败才 `BuildDegradedResult`；非 400 错误保持原降级行为。
+- 测试：客户端单测新增第 39 项（范围搜索 on/off/override/负向取反、corrupted.exact 双向、未鉴定暗金 implicit-only、T1/T2 与 crafted/desecrated 规则、旧入口 400 同步静态门禁、`search_stat_range` 选项透传与浮窗开关）；第 34 项默认查询断言同步为 `corrupted:false`。39/39 PASS。
+- 理由：与 EE2 行为对齐，减少「未腐化物品被腐化低价挂单污染」「暗金显性词缀锁死」「工艺词缀过约束」「旧入口 400 直接降级」四类查价失真。
+- 被否决：把范围搜索做成逐词缀开关（UI 过重，且浮窗已有 Min/Max 手填）；对通货/宝石也强制 `corrupted:false`（通货不可腐化，徒增过滤器）。

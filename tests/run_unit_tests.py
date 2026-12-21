@@ -2251,10 +2251,78 @@ def test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope(tmp: Path) -> s
     )
 
 
+# =============================================================================
+# 29. v3.2.1 混合字体（Fontin Smallcaps ASCII + Sarasa UI SC CJK）度量与资产门禁
+# =============================================================================
+def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
+    def _tables(data: bytes) -> dict[str, tuple[int, int]]:
+        assert data[:4] == b"\x00\x01\x00\x00", "非 TrueType 文件头"
+        num = struct.unpack_from(">H", data, 4)[0]
+        out: dict[str, tuple[int, int]] = {}
+        for i in range(num):
+            tag, _chk, off, ln = struct.unpack_from(">4sIII", data, 12 + i * 16)
+            out[tag.decode("latin1")] = (off, ln)
+        return out
+
+    expected = {
+        "SarasaUiSC-Regular.ttf": (
+            False,
+            24048660,
+            "7f3630394c9c612cd357dd1d51c6597bd49077b194bf77dd18c884a5ef447e91",
+        ),
+        "SarasaUiSC-SemiBold.ttf": (
+            True,
+            23977248,
+            "7a57b2f997f823eb75b06cb58adef66d61911653462f36e5841355891947985b",
+        ),
+    }
+    meta = json.loads((config.PATCH_1_0_0C_META_PATH).read_text(encoding="utf-8"))
+    ver_entries = meta["verify_entries"]
+    for fname, (expect_sb, exp_size, exp_sha) in expected.items():
+        fp = config.ASSETS_FONTS_DIR / fname
+        assert fp.is_file(), f"缺少混合字体资产：{fp}"
+        data = fp.read_bytes()
+        assert len(data) == exp_size, f"{fname} 大小异常：{len(data)} != {exp_size}"
+        assert hashlib.sha256(data).hexdigest() == exp_sha, f"{fname} SHA256 与混合字体基线不一致"
+        fonts.validate_sarasa_ttf(fp, expect_semibold=expect_sb)
+
+        tbl = _tables(data)
+        assert "glyf" in tbl and "GPOS" in tbl and "GSUB" in tbl and "vmtx" in tbl, tbl.keys()
+        assert "kern" not in tbl, "混合字体不应带旧 kern 表"
+        upm = struct.unpack_from(">H", data, tbl["head"][0] + 18)[0]
+        assert upm == 1000, f"UPM={upm}"
+        hhea_off = tbl["hhea"][0]
+        asc, desc, gap = struct.unpack_from(">hhh", data, hhea_off + 4)
+        assert (asc, desc, gap) == (889, -254, 90), (asc, desc, gap)
+        os2_off = tbl["OS/2"][0]
+        typo_asc, typo_desc, typo_gap, win_asc, win_desc = struct.unpack_from(">hhhHH", data, os2_off + 68)
+        assert (typo_asc, typo_desc, typo_gap) == (800, -200, 90), (typo_asc, typo_desc, typo_gap)
+        assert (win_asc, win_desc) == (889, 254), (win_asc, win_desc)
+
+        slot = "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf" if not expect_sb else "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"
+        ent = ver_entries.get(slot)
+        assert ent and ent["sha256"] == exp_sha and ent["size"] == exp_size, f"{slot} patch_meta 未同步混合字体哈希：{ent}"
+
+    # 1.0.0c_original 保持纯原版：不携带字体槽，保持零改动
+    orig_meta = json.loads((config.PATCH_1_0_0C_ORIGINAL_META_PATH).read_text(encoding="utf-8"))
+    for slot in ("art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf", "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"):
+        assert slot not in orig_meta["verify_entries"], "1.0.0c_original 不应包含字体槽"
+    assert orig_meta.get("font_variant") == "original"
+
+    # 缺失资产时不再自动下载纯 Sarasa（避免时钟溢出回归）
+    try:
+        fonts.download_sarasa_from_github(tmp)
+        raise AssertionError("download_sarasa_from_github 应显式拒绝纯 Sarasa 下载")
+    except RuntimeError as exc:
+        assert "混合字体" in str(exc)
+
+    return "混合字体双字重度量(889/-254/90, 800/-200/90, win 889/254)、patch_meta 哈希与防回归护栏全通过"
+
+
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (28 项)")
+    print("POE2 全能助手 —— 单元测试套件 (29 项)")
     print("=" * 78)
 
     tests = [
@@ -2286,6 +2354,7 @@ def main() -> int:
         ("26. [Round 7] 危险词缀规则 · 词缀权重 · Sparkline 7d/30d 落盘", test_26_waystone_mod_rules_and_sparkline_history),
         ("27. [Review v2] 简中价格解析 12神圣/3.57混沌/5崇高/<1神圣/~1.5神圣 · audit 重点表含 affinities.datc64", test_27_cn_price_parse_and_audit_focus_tables),
         ("28. [Review v3/v4] Sparkline 平稳/极小序列 0.01 缩放 · affinities 行宽不符拒绝+未译英文原地补译 · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope", test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope),
+        ("29. [v3.2.1] 混合字体度量(889/-254/90 · 800/-200/90 · win 889/254) · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
     ]
 
     passed = 0

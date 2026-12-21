@@ -23,23 +23,15 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142933202,
-      "sha256": "af67afedd949da71844a291271354cf6cf4b23890158fa3d8a35d0509098ca50"
+      "size": 142933240,
+      "sha256": "4c5996bc276b4c49691dce145eef543bd96a2802c61c6460d8b4eafb0e748f02"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 66843244,
-      "sha256": "254675eb9bc77afd91cebb9743be35fd65786971bb4c10adeb139f2ed82a188b"
+      "size": 66699487,
+      "sha256": "174bbeccb36c64fa41c9aaa4234b91943f3fb535f1c6eb71bef897363021bded"
     }
   },
   "verify_entries": {
-    "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf": {
-      "size": 24049996,
-      "sha256": "d353d39e948f6f826a9db6cf86ee93a68c435fc7133c33fbf29ff9d0e2edd2c0"
-    },
-    "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf": {
-      "size": 23978372,
-      "sha256": "7b880eb9a55b4446f3991d5cc82423c1df164cb8cc0a3fb584398400cfdf7bac"
-    },
     "metadata/ui/uisettings.traditional chinese.xml": {
       "size": 14060,
       "sha256": "d86e5b6ba734704a1ad5ece2f5eba6867d31e19b3f84dc72a6f78a5d786b3e93"
@@ -159,6 +151,14 @@
     "data/balance/traditional chinese/mods.datc64": {
       "size": 15508942,
       "sha256": "e3be5f4736453b05d83d3780b1d659657d243426f8960644639444cabd46608c"
+    },
+    "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf": {
+      "size": 24048660,
+      "sha256": "7f3630394c9c612cd357dd1d51c6597bd49077b194bf77dd18c884a5ef447e91"
+    },
+    "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf": {
+      "size": 23977248,
+      "sha256": "7a57b2f997f823eb75b06cb58adef66d61911653462f36e5841355891947985b"
     }
   },
   "font_variant": "sarasa",
