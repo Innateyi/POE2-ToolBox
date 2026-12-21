@@ -809,14 +809,14 @@
     var ab = currencyAbbr(currency);
     var amt = (typeof amount === "number") ? (Math.round(amount * 100) / 100) : amount;
     return '<img width="15" height="15" src="' + icon(rel) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
-      '<span>' + esc(amt) + ' ' + esc(cn) + '</span><span class="muted" style="font-weight:600;">(' + esc(amt) + esc(ab) + ')</span>';
+      '<span>' + esc(amt) + ' ' + esc(cn) + '</span><span class="muted" style="font-weight:600;">(' + esc(amt) + ' ' + esc(ab) + ')</span>';
   }
   // P0-14：保留 "<1" 与 "~" 前缀；"普10崇高 魔20崇高" 双价碑牌逐段渲染，不再丢弃第二段
   function fmtOneLocalToken(tk) {
     var m = String(tk || "").match(/([0-9]+(?:\.[0-9]+)?)/);
     if (!m) return '<span>' + esc(tk) + '</span>';
     var lead = String(tk).slice(0, m.index).trim();
-    var pre = (lead === "<" || lead === "＜") ? "<" : ((lead === "~" || lead === "～") ? "~" : lead);
+    var pre = (lead === "<" || lead === "＜") ? "<" : ((lead === "~" || lead === "～") ? "≈" : lead);
     var amt = num(m[1], 0);
     var cur = extractPriceCurrency(tk);
     return (pre ? '<span class="mp-pre" style="font-weight:700;">' + esc(pre) + '</span> ' : '') + fmtPriceHtml(amt, cur);

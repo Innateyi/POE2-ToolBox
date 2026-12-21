@@ -24,7 +24,7 @@
       <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo-64.png" width="20" height="20" alt="POE2 全能助手" onerror="this.style.visibility='hidden'" />
       <div class="brand-text">
         <h1>POE2 全能助手</h1>
-        <button type="button" class="ver-link" id="verLabel" title="查看版本与更新">v3.2.3</button>
+        <button type="button" class="ver-link" id="verLabel" title="查看版本与更新">v3.2.4</button>
       </div>
     </div>
     <div class="titlebar-chips">
@@ -103,7 +103,7 @@
         <div class="card">
           <div class="muted">游戏版本</div>
           <div id="cardGameVer" style="font-size:17px;font-weight:700;margin:4px 0;">检测中…</div>
-          <div id="cardGamePath" class="muted mono" style="word-break:break-all;"></div>
+          <div id="cardGamePath" class="muted mono" style="word-break:normal;overflow-wrap:break-word;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
         </div>
         <div class="card">
           <div class="muted">汉化补丁</div>
@@ -144,7 +144,10 @@
       <div class="grid-2">
         <div class="card">
           <div class="between" style="margin-bottom:8px;">
-            <h3 style="margin-bottom:0;">行情速览</h3>
+            <div>
+              <h3 style="margin-bottom:0;">行情速览</h3>
+              <div class="muted" style="font-size:11px;margin-top:2px;">展示前 8 条 · 列表可滚动查看全部</div>
+            </div>
             <div class="pill-bar" id="homeHotTabs">
               <button type="button" class="pill active" data-hottab="hot" aria-pressed="true">热门高价</button>
               <button type="button" class="pill" data-hottab="currency" aria-pressed="false">精华 / 预兆</button>
@@ -263,7 +266,7 @@
       <div class="card">
         <h3>安全融合补丁</h3>
         <div class="row" style="margin-bottom:12px;">
-          <label><input type="radio" name="fontVariant" value="sarasa" checked /> <b>更纱黑体（推荐）</b></label>
+          <label><input type="radio" name="fontVariant" value="sarasa" checked /> <b>未来荧黑（GlowSansSC-Normal）</b></label>
           <label><input type="radio" name="fontVariant" value="original" /> <b>游戏原版字体</b></label>
         </div>
         <div class="row">
@@ -375,6 +378,7 @@
           <div class="row" style="margin-top:12px;">
             <button class="btn btn-primary" id="btnSyncDictExt">同步词典到扩展</button>
             <button class="btn" id="btnCopyExtPath">复制扩展目录</button>
+            <button class="btn" id="btnOpenExtDir">打开扩展目录</button>
           </div>
         </div>
         <div class="card">
@@ -386,6 +390,9 @@
             3. 点 <b>加载已解压的扩展程序</b>，粘贴路径确认即可
           </div>
         </div>
+      </div>
+      <div class="banner banner-info" id="extUpgradeNote" style="margin-bottom:12px;">
+        <b>原位升级说明：</b>工具箱升级安装包会原地覆写 <span class="mono">extension\dist</span> 目录，<b>不会删除个人设置</b>。升级后无需在浏览器中移除扩展：请保持原目录加载，打开扩展的「扩展选项 → 检查更新」点击「立即重载升级」（或到浏览器扩展页点一次刷新），即可看到新图标与新功能，个人设置完整保留。
       </div>
       <div class="card">
         <h3>网站翻译开关</h3>
@@ -436,7 +443,7 @@
         <div class="between" style="margin-bottom:8px;">
           <div>
             <h3 style="margin-bottom:2px;">软件与功能更新</h3>
-            <div class="muted" id="updateCurrentVer">当前版本：v3.2.3 · 支持在线更新查价器、汉化补丁、物价引擎、过滤器与扩展</div>
+            <div class="muted" id="updateCurrentVer">当前版本：v3.2.4 · 支持在线更新查价器、汉化补丁、物价引擎、过滤器与扩展</div>
           </div>
           <div class="row">
             <button class="btn" id="btnCheckUpdate"><img src="https://icons.poe2helper.local/ui/refresh.svg" width="14" height="14" alt="" aria-hidden="true" onerror="this.remove()" />检查更新</button>

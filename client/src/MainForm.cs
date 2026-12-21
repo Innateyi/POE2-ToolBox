@@ -302,6 +302,38 @@ namespace Poe2AllInOne
             else this.WindowState = FormWindowState.Maximized;
         }
 
+        private static string ReadExtensionVersionInfo(string extDir)
+        {
+            try
+            {
+                string manifestPath = Path.Combine(extDir, "manifest.json");
+                if (File.Exists(manifestPath))
+                {
+                    JavaScriptSerializer ser = new JavaScriptSerializer();
+                    Dictionary<string, object> m = ser.DeserializeObject(File.ReadAllText(manifestPath, Encoding.UTF8)) as Dictionary<string, object>;
+                    if (m != null && m.ContainsKey("version") && m["version"] != null)
+                    {
+                        string ver = Convert.ToString(m["version"]).Trim();
+                        if (ver.Length > 0) return ver;
+                    }
+                }
+                string versionPath = Path.Combine(extDir, "version.json");
+                if (File.Exists(versionPath))
+                {
+                    JavaScriptSerializer ser2 = new JavaScriptSerializer();
+                    Dictionary<string, object> v = ser2.DeserializeObject(File.ReadAllText(versionPath, Encoding.UTF8)) as Dictionary<string, object>;
+                    if (v != null && v.ContainsKey("version") && v["version"] != null)
+                    {
+                        return Convert.ToString(v["version"]).Trim();
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return "";
+        }
+
         private Dictionary<string, object> BuildWindowStateDto()
         {
             Dictionary<string, object> d = new Dictionary<string, object>();
@@ -952,8 +984,10 @@ namespace Poe2AllInOne
                 data["settings"] = BuildSettingsDto();
                 data["ocr"] = OcrHelper.ProbeStatusDto();
                 data["browsers"] = AppSettings.DetectInstalledBrowsers();
-                data["extension_dir"] = Path.Combine(_settings.RepoRoot, "extension", "dist");
-                data["extension_exists"] = File.Exists(Path.Combine(_settings.RepoRoot, "extension", "dist", "manifest.json"));
+                string extDistDir = Path.Combine(_settings.RepoRoot, "extension", "dist");
+                data["extension_dir"] = extDistDir;
+                data["extension_exists"] = File.Exists(Path.Combine(extDistDir, "manifest.json"));
+                data["extension_version"] = ReadExtensionVersionInfo(extDistDir);
                 data["hotkey_conflicts"] = _hotkeys.CurrentConflicts;
                 data["window_mode"] = NativeMethods.DetectPoe2WindowMode();
                 data["window_maximized"] = this.WindowState == FormWindowState.Maximized;
@@ -1309,6 +1343,24 @@ namespace Poe2AllInOne
                 catch (Exception ex)
                 {
                     SendReply(reqId, false, MakeError("无法打开数据目录：" + ex.Message));
+                }
+                return;
+            }
+
+            if (cmd == "open_extension_dir")
+            {
+                try
+                {
+                    string extDir = Path.Combine(_settings.RepoRoot, "extension", "dist");
+                    if (!Directory.Exists(extDir)) Directory.CreateDirectory(extDir);
+                    Process.Start("explorer.exe", "\"" + extDir + "\"");
+                    Dictionary<string, object> extDirData = new Dictionary<string, object>();
+                    extDirData["path"] = extDir;
+                    SendReply(reqId, true, extDirData);
+                }
+                catch (Exception ex)
+                {
+                    SendReply(reqId, false, MakeError("无法打开扩展目录：" + ex.Message));
                 }
                 return;
             }

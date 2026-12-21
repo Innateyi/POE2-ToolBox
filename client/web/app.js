@@ -9,6 +9,7 @@
     sfxItems: [],
     sfxSourceFilter: "ALL",
     extensionDir: "",
+    extensionVersion: "",
     browsers: [],
     ocr: null,
     windowMode: "not_running",
@@ -504,10 +505,34 @@
   }
   // v3.2.3：价格/汇率展示文本统一为「数字 + 半角空格 + 单位简称（D/E/C）」，
   // 仅做展示归一化（如 "1248D" → "1248 D"、"1D = 264E" → "1 D = 264 E"），不改变内部币种键名与请求逻辑。
+  // v3.2.4：同时归一化中文单位（神圣/崇高/混沌 → D/E/C）与低置信度前缀 ~/～ → ≈ ，且对已有格式幂等。
   function fmtPriceUnit(raw) {
     var s = String(raw == null ? "" : raw).trim();
     if (!s) return "—";
-    return s.replace(/(\d)\s*([DEC])(?![A-Za-z])/g, "$1 $2");
+    // 1) 中文单位（可带「石」后缀）→ 简称；前缀 ~/～ → ≈
+    s = s.replace(/([~～]\s*)?([<＜]?\s*\d+(?:\.\d+)?)\s*(神圣石?|崇高石?|混沌石?)/g, function (_, tilde, num, unit) {
+      var head = unit.charAt(0);
+      var code = head === "神" ? "D" : (head === "崇" ? "E" : "C");
+      return (tilde ? "≈ " : "") + String(num).replace(/\s+/g, "") + " " + code;
+    });
+    // 2) 行首低置信度前缀 ~/～ → ≈ （如 "~1440D" → "≈ 1440 D"）
+    s = s.replace(/^[~～]\s*/, "≈ ");
+    // 3) 数字与 D/E/C 之间补一个半角空格；跳过 [12D] 这类方括号标记与 1Divine 这类英文词
+    s = s.replace(/(\d)\s*([DEC])(?![A-Za-z\]])/g, "$1 $2");
+    return s;
+  }
+  // 从展示文本提取币种代码（D/E/C），用于主副价格同币种去重；无法识别返回空串。
+  function priceCurrencyCode(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    var m = s.match(/(神圣石?|崇高石?|混沌石?)\s*$/);
+    if (m) {
+      var h = m[1].charAt(0);
+      return h === "神" ? "D" : (h === "崇" ? "E" : "C");
+    }
+    m = s.match(/([DEC])(?![A-Za-z])\s*$/);
+    if (m) return m[1];
+    return "";
   }
   function fmtPriceCn(amount, currency) {
     var m = currencyZhMeta(currency);
@@ -517,7 +542,17 @@
   function localPriceCn(lp) {
     var s = String(lp || "").trim();
     if (!s) return "";
-    // "15 exalted" / "2 divines" / "30 chaos orbs" → "15 崇高石(E)"；已是中文（"15崇高"）原样返回
+    // 已是中文单位（如 "~1440神圣" / "15崇高石"）：统一为「[≈]数值 中文名(简写)」，避免裸中文单位混排
+    var cn = s.match(/^([~～＜<]?\s*\d+(?:\.\d+)?)\s*(神圣石?|崇高石?|混沌石?)$/);
+    if (cn) {
+      var h = cn[2].charAt(0);
+      var ccode = h === "神" ? "D" : (h === "崇" ? "E" : "C");
+      var cmeta = CURRENCY_ZH_MAP[ccode.toLowerCase()];
+      var cpre = /^[~～]/.test(cn[1]) ? "≈ " : (/^[＜<]/.test(cn[1]) ? "<" : "");
+      var cnum = cn[1].replace(/^[~～＜<]\s*/, "").replace(/\s+/g, "");
+      return cpre + cnum + " " + cmeta[0] + "(" + cmeta[1] + ")";
+    }
+    // "15 exalted" / "2 divines" / "30 chaos orbs" → "15 崇高石(E)"
     var m = s.match(/^([<~＜～]?\s*\d+(?:\.\d+)?)\s*([A-Za-z][A-Za-z'\.\-\s]*)$/);
     if (!m) return s;
     var raw = m[2].trim().toLowerCase().replace(/\s+/g, " ");
@@ -540,7 +575,9 @@
     }
     // 用布尔命中标记判定：未命中直接原样返回 s，不再比对 meta[0] === 原词
     if (!meta) return s;
-    return m[1].replace(/\s+/g, "") + " " + meta[0] + "(" + meta[1] + ")";
+    var leadTxt = m[1].replace(/\s+/g, "");
+    if (/^[~～]/.test(leadTxt)) leadTxt = "≈ " + leadTxt.replace(/^[~～]/, "");
+    return leadTxt + " " + meta[0] + "(" + meta[1] + ")";
   }
 
   // ---------- topbar runtime chips (V2 顶栏运行状态) ----------
@@ -805,7 +842,8 @@
     var r = await callHost("search_market", { query: q, limit: 2000, reload: !!forceReload });
     if (!r.ok) { toast("行情查询失败：" + ((r.data && r.data.error) || "请重试")); return; }
     var meta = r.data || {};
-    var dRate = meta.divine_exalted || 250;
+    var dRateNum = Number(meta.divine_exalted);
+    var dRate = (isFinite(dRateNum) && dRateNum > 0) ? dRateNum : 250;
     var list = (meta.items || []).slice();
     if (isFinite(budget) && budget > 0) {
       var maxD = unit === "divine" ? budget : budget / dRate;
@@ -895,7 +933,11 @@
       var cat = marketCategory(it);
       var label = cleanMarketLabel(it.cn || it.en || "—");
       var divVal = Number(it.divine || 0);
-      var divTxt = divVal >= 0.05 ? (divVal.toFixed(divVal >= 10 ? 1 : 2) + " D") : (Number(it.exalted || 0).toFixed(1) + " E");
+      var exVal = Number(it.exalted || 0);
+      var divTxt = divVal >= 0.05 ? (divVal.toFixed(divVal >= 10 ? 1 : 2) + " D") : (exVal > 0 ? (exVal.toFixed(1) + " E") : "");
+      // v3.2.4：主副价格同币种时隐藏副列，避免重复显示（如 1248 D 与 1248 D）
+      if (divTxt && priceCurrencyCode(divTxt) === priceCurrencyCode(it.price)) divTxt = "";
+      var subHtml = divTxt ? (' <span class="muted mono">' + escapeHtml(divTxt) + '</span>') : '';
       var queryKey = it.en || label;
       return '<button type="button" class="home-hot-row" data-jump-q="' + escapeHtml(queryKey) + '">' +
         '<span class="home-hot-left">' +
@@ -903,8 +945,7 @@
           '<span class="home-hot-name">' + escapeHtml(label) + '</span>' +
         '</span>' +
         '<span class="home-hot-right">' +
-          '<span class="mkt-price">' + escapeHtml(fmtPriceUnit(it.price || "—")) + '</span> ' +
-          '<span class="muted mono">' + escapeHtml(divTxt) + '</span>' +
+          '<span class="mkt-price">' + escapeHtml(fmtPriceUnit(it.price || "—")) + '</span>' + subHtml +
         '</span></button>';
     }).join("");
     var rows = box.querySelectorAll(".home-hot-row");
@@ -921,8 +962,10 @@
     var m = state.homeMarket;
     if (!grid || !m) return;
     var items = m.items || [];
-    var dRate = Number(m.divine_exalted || 250);
-    var cRate = Number(m.chaos_exalted || 14);
+    var dRateRaw = Number(m.divine_exalted);
+    var cRateRaw = Number(m.chaos_exalted);
+    var dRate = (isFinite(dRateRaw) && dRateRaw > 0) ? dRateRaw : 0;
+    var cRate = (isFinite(cRateRaw) && cRateRaw > 0) ? cRateRaw : 0;
     var byEn = {};
     for (var i = 0; i < items.length; i++) {
       var enKey = String(items[i].en || "").trim().toLowerCase();
@@ -942,20 +985,27 @@
       if (!hit) continue;
       var subText = "";
       if (spec.en === "Divine Orb") {
-        subText = "≈ " + (dRate % 1 === 0 ? dRate : dRate.toFixed(1)) + " E";
+        if (dRate > 0) subText = "≈ " + (dRate % 1 === 0 ? dRate : dRate.toFixed(1)) + " E";
       } else if (spec.en === "Chaos Orb") {
-        subText = "≈ " + cRate.toFixed(1) + " E";
+        if (cRate > 0) subText = "≈ " + cRate.toFixed(1) + " E";
       } else {
         var dVal = Number(hit.divine || 0);
-        subText = dVal >= 0.05 ? ("≈ " + dVal.toFixed(dVal >= 10 ? 1 : 2) + " D") : ("≈ " + Number(hit.exalted || 0).toFixed(1) + " E");
+        var exVal = Number(hit.exalted || 0);
+        if (dVal >= 0.05) subText = "≈ " + dVal.toFixed(dVal >= 10 ? 1 : 2) + " D";
+        else if (exVal > 0) subText = "≈ " + exVal.toFixed(1) + " E";
       }
+      // v3.2.4：主副价格同币种时隐藏副列（如主价 1 D、副价 ≈ 1 D），异币种才保留换算值
+      if (subText && priceCurrencyCode(subText) === priceCurrencyCode(hit.price)) subText = "";
+      var subHtml = subText
+        ? ('</span> <span class="home-curr-sub">' + escapeHtml(subText) + '</span>')
+        : '</span>';
       cards.push(
         '<button type="button" class="home-curr-card" data-jump-q="' + escapeHtml(spec.en) + '" title="点击在找货工作台定位 ' + escapeHtml(spec.cn) + '">' +
           '<img class="home-curr-ico" src="' + iconUrl(spec.icon) + '" width="32" height="32" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
           '<div class="home-curr-info">' +
             '<div class="home-curr-name">' + escapeHtml(cleanMarketLabel(hit.cn || spec.cn)) + '</div>' +
             '<div class="home-curr-en mono">' + escapeHtml(spec.en) + '</div>' +
-            '<div class="home-curr-price"><span class="home-curr-val">' + escapeHtml(fmtPriceUnit(hit.price || "—")) + '</span> <span class="home-curr-sub">' + escapeHtml(subText) + '</span></div>' +
+            '<div class="home-curr-price"><span class="home-curr-val">' + escapeHtml(fmtPriceUnit(hit.price || "—")) + subHtml + '</div>' +
           '</div>' +
         '</button>'
       );
@@ -1130,7 +1180,9 @@
     document.getElementById("cardGameVer").innerHTML =
       escapeHtml(ver.version_tag || "未检测到游戏") + " " +
       (g.buildid_compatible ? '<span class="badge badge-ok">已适配</span>' : '<span class="badge badge-warn">跨版本</span>');
-    document.getElementById("cardGamePath").textContent = g.path || g.error || "请确认游戏已安装后刷新";
+    var gpEl = document.getElementById("cardGamePath");
+    gpEl.textContent = g.path || g.error || "请确认游戏已安装后刷新";
+    gpEl.title = g.path || g.error || "";
 
     var patchEl = document.getElementById("cardPatchState");
     var alertBanner = document.getElementById("patchAlertBanner");
@@ -1146,7 +1198,7 @@
       alertBanner.textContent = g.patch_status_reason || "游戏未安装汉化补丁，或已被游戏更新覆盖，可前往「汉化与物价」一键安装。";
       alertBanner.style.display = "block";
     }
-    document.getElementById("cardFontState").textContent = "字体：" + (g.active_font_variant === "original" ? "游戏原版" : (g.active_font_variant === "sarasa" ? "更纱黑体" : "未知"));
+    document.getElementById("cardFontState").textContent = "字体：" + (g.active_font_variant === "original" ? "游戏原版" : (g.active_font_variant === "sarasa" ? "未来荧黑（GlowSansSC-Normal）" : "未知"));
     // v3.2.3：系统字体版本与内置字体不一致时警示并提供「修复系统字体」入口（兼容深/浅双色板 banner）
     var sf = d.system_font || {};
     var sfBanner = document.getElementById("systemFontBanner");
@@ -1154,7 +1206,7 @@
     if (sfBanner && sfWarnText) {
       if (sf.bundle_match === false) {
         var misFiles = (sf.mismatched_files || []).map(function (f) { return escapeHtml(f); }).join("、");
-        sfWarnText.textContent = "检测到系统字体与内置字体版本不一致" + (misFiles ? "（" + misFiles + "）" : "") + "，可能导致时钟/字形显示异常，请点击右侧修复。";
+        sfWarnText.textContent = "检测到系统字体与内置字体版本不一致" + (misFiles ? "（" + misFiles + "）" : "") + "（当前底板使用兼容槽位文件名 SarasaUiSC-*.ttf），可能导致时钟/字形显示异常，请点击右侧修复；若一键修复失败，请从系统托盘彻底退出工具箱后重试。";
         sfBanner.style.display = "block";
       } else {
         sfWarnText.textContent = "";
@@ -1195,9 +1247,11 @@
     var extD = dictInfo.extension || {};
     var extRt = dictInfo.extension_runtime || {};
     var dictReady = extD.exists && extRt.exists;
+    var extVerTxt = state.extensionVersion ? ("v" + escapeHtml(state.extensionVersion)) : "未检测到";
     document.getElementById("extStatusBox").innerHTML =
       "<div><b>词典状态：</b>" + (dictReady ? ('<span class="badge badge-ok">已同步</span> ' + escapeHtml((extD.generated_at || "").slice(0, 16).replace("T", " "))) : '<span class="badge badge-warn">待同步</span>') + "</div>" +
-      "<div style='margin-top:6px;' class='mono muted'>" + escapeHtml(state.extensionDir) + "</div>";
+      "<div style='margin-top:6px;'><b>内置扩展版本：</b>" + extVerTxt + "</div>" +
+      "<div style='margin-top:4px;' class='mono muted'>" + escapeHtml(state.extensionDir) + "</div>";
 
     // Sync update center state
     if (d.update_state) {
@@ -1662,7 +1716,7 @@
     var chipU = document.getElementById("chipUpdateAvail");
     if (!box || !chk) return;
     state.lastUpdateCheck = chk;
-    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.2.3";
+    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.2.4";
     var rv = (chk.remote_version && chk.remote_version.toolbox_version) || lv;
     var hasCode = !!chk.code_update_available;
     var hasBins = !!chk.patch_bins_update_available;
@@ -1772,8 +1826,12 @@
     document.getElementById("btnShowCheatSheet").addEventListener("click", function () { callHost("show_cheat_sheet"); });
     var btnRepairFont = document.getElementById("btnRepairSystemFont");
     if (btnRepairFont) btnRepairFont.addEventListener("click", async function () {
-      var r = await runCliGuarded(this, ["--repair-system-font"], "系统字体已修复", "修复系统字体失败");
-      if (r && r.ok) { await refreshStatus(); }
+      try {
+        await runCliGuarded(this, ["--repair-system-font"], "系统字体已修复", "修复系统字体失败");
+      } finally {
+        // v3.2.4：无论成功或失败都重新拉取 --status，及时刷新黄色警示条
+        await refreshStatus();
+      }
     });
     var btnToggleLog = document.getElementById("btnToggleLog");
     if (btnToggleLog) {
@@ -1879,6 +1937,12 @@
     document.getElementById("btnCopyExtPath").addEventListener("click", function () {
       callHost("copy_text", { text: state.extensionDir });
       toast("已复制扩展目录路径：" + state.extensionDir);
+    });
+    var btnOpenExtDir = document.getElementById("btnOpenExtDir");
+    if (btnOpenExtDir) btnOpenExtDir.addEventListener("click", function () {
+      callHost("open_extension_dir").then(function (r) {
+        if (!r || !r.ok) toast("打开扩展目录失败：" + ((r && r.error) || "未知错误"));
+      });
     });
 
     document.getElementById("btnReloadBackups").addEventListener("click", loadBackups);
@@ -2348,6 +2412,7 @@
       var init = await callHostWithRetry("init", {}, 3500, 3);
       if (init && init.ok && init.data) {
         state.extensionDir = init.data.extension_dir || "";
+        state.extensionVersion = init.data.extension_version || "";
         state.windowMode = init.data.window_mode || "not_running";
         setWindowMaximized(!!init.data.window_maximized);
         state.gameRunning = !!init.data.game_running;

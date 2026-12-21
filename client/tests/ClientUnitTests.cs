@@ -3280,7 +3280,7 @@ console.log('NODE_OK hotkey');
                     string verJson41 = File.ReadAllText(Path.Combine(repoRoot, "version.json"), Encoding.UTF8);
                     Assert(index41.IndexOf("v3.1.0", StringComparison.Ordinal) < 0, "index.html still has stale v3.1.0 literal");
                     Assert(appJs41.IndexOf("|| \"3.1.0\"", StringComparison.Ordinal) < 0, "app.js still has stale 3.1.0 fallback");
-                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.3\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.3");
+                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.4\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.4");
 
                     Console.WriteLine("       -> overlay_trade_opts round-trip (12 keys) + dirty fallback, Program wiring, tray anchor DPI, browser exe/url whitelist, v3.2.2 literals verified");
                 }
@@ -3408,6 +3408,80 @@ console.log('FMT_PRICE_UNIT_OK');
                 Assert(rc43 == 0 && out43.IndexOf("FMT_PRICE_UNIT_OK", StringComparison.Ordinal) >= 0,
                     "fmtPriceUnit node assertions failed rc=" + rc43 + " out=" + out43 + " err=" + err43);
                 Console.WriteLine("       -> fmtPriceUnit: 1248D→1248 D / 1.5D→1.5 D / 1D→1 D / 4E→4 E / 1.2C→1.2 C / 1D = 264E→1 D = 264 E; card/rate/hot-row render gates verified");
+            });
+
+            RunTest("44. [v3.2.4] 字体解耦/价格中文单位归一化与同币种去重/概览排版/扩展原位升级入口门禁", delegate()
+            {
+                string stylesCss44 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "styles.css"), Encoding.UTF8);
+                string indexHtml44 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                string appJs44 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                string overlay44 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+
+                // A. UI 字体与游戏补丁字体解耦：首选字体不得再出现 Sarasa
+                Assert(stylesCss44.IndexOf("\"Sarasa UI SC\"", StringComparison.Ordinal) < 0, "styles.css must not prefer Sarasa UI SC as client UI font");
+                Assert(stylesCss44.IndexOf("Sarasa Mono SC", StringComparison.Ordinal) < 0, "styles.css .mono must not reference Sarasa Mono SC");
+                Assert(stylesCss44.IndexOf("\"Segoe UI\", \"Microsoft YaHei UI\", \"PingFang SC\", sans-serif", StringComparison.Ordinal) >= 0,
+                    "styles.css body must use Windows system UI font stack");
+                Assert(overlay44.IndexOf("Sarasa UI SC", StringComparison.Ordinal) < 0, "overlay.html must not reference Sarasa UI SC");
+                Assert(indexHtml44.IndexOf("更纱黑体", StringComparison.Ordinal) < 0, "index.html must not show outdated 更纱黑体 copy");
+                Assert(indexHtml44.IndexOf("未来荧黑（GlowSansSC-Normal）", StringComparison.Ordinal) >= 0, "index.html font variant must display 未来荧黑（GlowSansSC-Normal）");
+                Assert(appJs44.IndexOf("更纱黑体", StringComparison.Ordinal) < 0, "app.js must not show outdated 更纱黑体 copy");
+                Assert(appJs44.IndexOf("SarasaUiSC-*.ttf", StringComparison.Ordinal) >= 0, "system font warning must mention compatibility slot filenames SarasaUiSC-*.ttf");
+
+                // B. 概览排版：游戏路径防断词 + title；热门通货防遮挡；行情速览可滚动
+                string cardGamePathLine44 = "";
+                foreach (string line44 in indexHtml44.Split('\n'))
+                {
+                    if (line44.IndexOf("id=\"cardGamePath\"", StringComparison.Ordinal) >= 0) { cardGamePathLine44 = line44; break; }
+                }
+                Assert(cardGamePathLine44.Length > 0, "index.html missing #cardGamePath element");
+                Assert(cardGamePathLine44.IndexOf("word-break:break-all", StringComparison.Ordinal) < 0, "cardGamePath must not use word-break:break-all");
+                Assert(cardGamePathLine44.IndexOf("word-break:normal", StringComparison.Ordinal) >= 0 && cardGamePathLine44.IndexOf("overflow-wrap:break-word", StringComparison.Ordinal) >= 0,
+                    "cardGamePath must use word-break:normal + overflow-wrap:break-word");
+                Assert(appJs44.IndexOf("gpEl.title", StringComparison.Ordinal) >= 0, "cardGamePath must expose full path via title tooltip");
+                Assert(stylesCss44.IndexOf(".home-curr-card {", StringComparison.Ordinal) >= 0 && stylesCss44.IndexOf("min-height: 60px", StringComparison.Ordinal) >= 0,
+                    "home-curr-card must guard against overlap with min-height/overflow");
+                Assert(stylesCss44.IndexOf("max-height: 236px; overflow-y: auto", StringComparison.Ordinal) >= 0, "home-hot-list must be scrollable with explicit max-height");
+                Assert(indexHtml44.IndexOf("列表可滚动查看全部", StringComparison.Ordinal) >= 0, "home hot list must show scroll hint");
+
+                // C. 价格展示：overlay 括号简称补空格与 ≈ 前缀；app.js 同币种去重分支与汇率保护
+                Assert(overlay44.IndexOf("esc(amt) + ' ' + esc(ab)", StringComparison.Ordinal) >= 0, "overlay fmtPriceHtml must keep space before D/E/C abbr");
+                Assert(appJs44.IndexOf("function priceCurrencyCode(raw)", StringComparison.Ordinal) >= 0, "app.js missing priceCurrencyCode helper");
+                Assert(appJs44.IndexOf("priceCurrencyCode(divTxt) === priceCurrencyCode(it.price)", StringComparison.Ordinal) >= 0, "home hot row must hide same-currency sub price");
+                Assert(appJs44.IndexOf("priceCurrencyCode(subText) === priceCurrencyCode(hit.price)", StringComparison.Ordinal) >= 0, "home currency card must hide same-currency sub price");
+                Assert(appJs44.IndexOf("isFinite(dRateRaw) && dRateRaw > 0", StringComparison.Ordinal) >= 0, "home market rates must guard zero/invalid exchange rates");
+
+                // D. 浏览器扩展页联动：版本 + 打开目录 + 原位升级说明
+                Assert(indexHtml44.IndexOf("id=\"btnOpenExtDir\"", StringComparison.Ordinal) >= 0, "extension page must provide open extension dir button");
+                Assert(indexHtml44.IndexOf("原位升级说明", StringComparison.Ordinal) >= 0, "extension page must show in-place upgrade guidance");
+                Assert(appJs44.IndexOf("state.extensionVersion", StringComparison.Ordinal) >= 0, "app.js must track extension_version from init");
+                Assert(appJs44.IndexOf("open_extension_dir", StringComparison.Ordinal) >= 0, "app.js must call open_extension_dir host command");
+
+                string nodeScript44 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const app = fs.readFileSync(path.join(root, 'client', 'web', 'app.js'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const code = grab(app, 'function fmtPriceUnit(raw) {', 'function fmtPriceCn(amount, currency) {');
+const api = new Function(code + '\nreturn { fmtPriceUnit: fmtPriceUnit, priceCurrencyCode: priceCurrencyCode };')();
+const cases = [
+  ['1375神圣', '1375 D'], ['245.82神圣', '245.82 D'], ['10崇高', '10 E'], ['5混沌', '5 C'],
+  ['~1440神圣', '≈ 1440 D'], ['～245.82神圣石', '≈ 245.82 D'], ['~1440D', '≈ 1440 D'],
+  ['≈ 1440 D', '≈ 1440 D'], ['1248 D', '1248 D'], ['1D = 264E', '1 D = 264 E'],
+  ['Divine Orb', 'Divine Orb'], ['1Divine', '1Divine'], ['[12D]', '[12D]'], ['', '—']
+];
+for (let i = 0; i < cases.length; i++) { const got = api.fmtPriceUnit(cases[i][0]); must(got === cases[i][1], 'fmtPriceUnit(' + JSON.stringify(cases[i][0]) + ') = ' + JSON.stringify(got) + ', want ' + JSON.stringify(cases[i][1])); }
+const cur = [['1248D', 'D'], ['~1440神圣', 'D'], ['10崇高石', 'E'], ['1.2C', 'C'], ['≈ 264 E', 'E'], ['Divine Orb', ''], ['', '']];
+for (let i = 0; i < cur.length; i++) { const got = api.priceCurrencyCode(cur[i][0]); must(got === cur[i][1], 'priceCurrencyCode(' + JSON.stringify(cur[i][0]) + ') = ' + JSON.stringify(got) + ', want ' + JSON.stringify(cur[i][1])); }
+console.log('V324_PRICE_OK');
+";
+                string out44 = "", err44 = "";
+                int rc44 = RunNodeScript(repoRoot, nodeScript44, out out44, out err44);
+                Assert(rc44 == 0 && out44.IndexOf("V324_PRICE_OK", StringComparison.Ordinal) >= 0,
+                    "v3.2.4 price node assertions failed rc=" + rc44 + " out=" + out44 + " err=" + err44);
+                Console.WriteLine("       -> font decoupled, Chinese units/~ normalized, same-currency dedup gates, overview layout, extension page linkage verified");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");
