@@ -3280,13 +3280,102 @@ console.log('NODE_OK hotkey');
                     string verJson41 = File.ReadAllText(Path.Combine(repoRoot, "version.json"), Encoding.UTF8);
                     Assert(index41.IndexOf("v3.1.0", StringComparison.Ordinal) < 0, "index.html still has stale v3.1.0 literal");
                     Assert(appJs41.IndexOf("|| \"3.1.0\"", StringComparison.Ordinal) < 0, "app.js still has stale 3.1.0 fallback");
-                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.2\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.2");
+                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.3\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.3");
 
                     Console.WriteLine("       -> overlay_trade_opts round-trip (12 keys) + dirty fallback, Program wiring, tray anchor DPI, browser exe/url whitelist, v3.2.2 literals verified");
                 }
                 finally
                 {
                     try { Directory.Delete(tmpDir41, true); } catch { }
+                }
+            });
+
+            RunTest("42. [v3.2.3] CliBridge explicit sandbox gates (--no-system-font/--sandbox-output), non-sandbox default path omission, TrilingualDict mtime priority & system_font repair UI gates", delegate()
+            {
+                string tmp42 = Path.Combine(Path.GetTempPath(), "poe2_v323_cli_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    // A. 沙箱分支显式追加 --no-system-font / --sandbox-output
+                    string sbData42 = Path.Combine(tmp42, "sb_data");
+                    AppSettings sSb42 = new AppSettings(repoRoot, null, null, sbData42);
+                    Assert(sSb42.IsSandbox, "dataDirOverride should be sandbox");
+                    using (CliBridge bSb42 = new CliBridge(sSb42))
+                    {
+                        List<string> aSb42 = bSb42.BuildCliArgs(new List<string> { "--status" }, true);
+                        string jSb42 = string.Join(" ", aSb42.ToArray());
+                        Assert(jSb42.IndexOf("--no-system-font", StringComparison.Ordinal) >= 0, "sandbox CliBridge args must include --no-system-font");
+                        Assert(jSb42.IndexOf("--sandbox-output", StringComparison.Ordinal) >= 0, "sandbox CliBridge args must include --sandbox-output");
+                        Assert(jSb42.IndexOf("--data-dir", StringComparison.Ordinal) >= 0 && jSb42.IndexOf("--cache-root", StringComparison.Ordinal) >= 0,
+                            "sandbox CliBridge args must keep --data-dir/--cache-root");
+                    }
+
+                    // B. 非沙箱默认安装布局：DataDir/ConfigPath 与默认值相同 → 不追加 --data-dir / --config-path
+                    AppSettings sDef42 = new AppSettings(repoRoot, null, null);
+                    Assert(!sDef42.IsSandbox, "default settings should be non-sandbox");
+                    using (CliBridge bDef42 = new CliBridge(sDef42))
+                    {
+                        List<string> aDef42 = bDef42.BuildCliArgs(new List<string> { "--status" }, true);
+                        string jDef42 = string.Join(" ", aDef42.ToArray());
+                        Assert(jDef42.IndexOf("--data-dir", StringComparison.Ordinal) < 0, "non-sandbox default args must NOT include --data-dir");
+                        Assert(jDef42.IndexOf("--config-path", StringComparison.Ordinal) < 0, "non-sandbox default args must NOT include --config-path");
+                        Assert(jDef42.IndexOf("--no-system-font", StringComparison.Ordinal) < 0, "non-sandbox args must NOT include --no-system-font");
+                        Assert(jDef42.IndexOf("--sandbox-output", StringComparison.Ordinal) < 0, "non-sandbox args must NOT include --sandbox-output");
+                    }
+
+                    // C. 非沙箱自定义路径：与默认值不同才追加
+                    AppSettings sCus42 = new AppSettings(repoRoot, null, null);
+                    sCus42.DataDir = Path.Combine(tmp42, "custom_data");
+                    sCus42.ConfigPath = Path.Combine(tmp42, "custom_data", "config.json");
+                    using (CliBridge bCus42 = new CliBridge(sCus42))
+                    {
+                        List<string> aCus42 = bCus42.BuildCliArgs(new List<string> { "--status" }, true);
+                        string jCus42 = string.Join(" ", aCus42.ToArray());
+                        Assert(jCus42.IndexOf("--data-dir", StringComparison.Ordinal) >= 0, "non-sandbox custom DataDir must append --data-dir");
+                        Assert(jCus42.IndexOf("--config-path", StringComparison.Ordinal) >= 0, "non-sandbox custom ConfigPath must append --config-path");
+                    }
+
+                    // D. TrilingualDict.ResolveDictPath：assets 更新（mtime 较新）时绝不被 cache 遮蔽；cache 较新时优先 cache
+                    string repo42 = Path.Combine(tmp42, "repo");
+                    string cache42 = Path.Combine(tmp42, "cache");
+                    string repoDict42 = Path.Combine(repo42, "assets", "i18n", "poe2_trilingual_dict.json");
+                    string cacheDict42 = Path.Combine(cache42, "i18n", "poe2_trilingual_dict.json");
+                    Directory.CreateDirectory(Path.GetDirectoryName(repoDict42));
+                    Directory.CreateDirectory(Path.GetDirectoryName(cacheDict42));
+                    File.WriteAllText(repoDict42, "{\"v\":\"repo\"}", new UTF8Encoding(false));
+                    File.WriteAllText(cacheDict42, "{\"v\":\"cache\"}", new UTF8Encoding(false));
+                    DateTime baseTime = new DateTime(2026, 12, 22, 0, 0, 0, DateTimeKind.Utc);
+                    File.SetLastWriteTimeUtc(repoDict42, baseTime.AddHours(2));
+                    File.SetLastWriteTimeUtc(cacheDict42, baseTime);
+                    string pickRepo42 = TrilingualDict.ResolveDictPath(repo42, cache42);
+                    Assert(string.Equals(Path.GetFullPath(pickRepo42), Path.GetFullPath(repoDict42), StringComparison.OrdinalIgnoreCase),
+                        "newer assets dict must win over older cache dict, got " + pickRepo42);
+                    File.SetLastWriteTimeUtc(repoDict42, baseTime);
+                    File.SetLastWriteTimeUtc(cacheDict42, baseTime.AddHours(2));
+                    string pickCache42 = TrilingualDict.ResolveDictPath(repo42, cache42);
+                    Assert(string.Equals(Path.GetFullPath(pickCache42), Path.GetFullPath(cacheDict42), StringComparison.OrdinalIgnoreCase),
+                        "newer cache dict must win over older assets dict, got " + pickCache42);
+
+                    // E. 前端 system_font 警示与「修复系统字体」入口静态门禁（DOM 转义 / 双色板 banner / CLI 参数）
+                    string index42 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                    string appJs42 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                    string cli42 = File.ReadAllText(Path.Combine(repoRoot, "core", "cli.py"), Encoding.UTF8);
+                    Assert(index42.IndexOf("id=\"systemFontBanner\"", StringComparison.Ordinal) >= 0, "index.html missing #systemFontBanner");
+                    Assert(index42.IndexOf("id=\"btnRepairSystemFont\"", StringComparison.Ordinal) >= 0, "index.html missing #btnRepairSystemFont");
+                    Assert(index42.IndexOf("class=\"banner banner-warn\"", StringComparison.Ordinal) >= 0, "systemFontBanner must reuse theme-aware banner classes");
+                    Assert(appJs42.IndexOf("d.system_font", StringComparison.Ordinal) >= 0, "app.js must read status.system_font");
+                    Assert(appJs42.IndexOf("sf.bundle_match === false", StringComparison.Ordinal) >= 0, "app.js must warn when system_font.bundle_match === false");
+                    Assert(appJs42.IndexOf("--repair-system-font", StringComparison.Ordinal) >= 0, "app.js repair button must call --repair-system-font");
+                    Assert(appJs42.IndexOf("sfWarnText.textContent", StringComparison.Ordinal) >= 0, "system font warning must use textContent (DOM escaping)");
+                    Assert(appJs42.IndexOf("escapeHtml(f)", StringComparison.Ordinal) >= 0, "mismatched_files must be HTML-escaped");
+                    Assert(cli42.IndexOf("args.no_system_font", StringComparison.Ordinal) >= 0 && cli42.IndexOf("args.sandbox_output", StringComparison.Ordinal) >= 0,
+                        "cli.py must gate system font and sandbox output via explicit flags");
+                    Assert(cli42.IndexOf("fallback_reason = \"install_dir_readonly\"", StringComparison.Ordinal) >= 0, "cli.py export-dict must expose install_dir_readonly fallback");
+
+                    Console.WriteLine("       -> sandbox explicit gates, non-sandbox default omission, TrilingualDict mtime priority, system_font repair UI gates verified");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmp42, true); } catch { }
                 }
             });
 

@@ -90,15 +90,28 @@ namespace Poe2AllInOne
                         args.Add("--filter-dir");
                         args.Add(Path.Combine(_settings.CacheRoot, "filters"));
                     }
+                    // v3.2.3 沙箱门禁：显式关闭系统字体写入与词典真实输出（不再依赖路径参数隐式推断）
+                    if (!HasArg(args, "--no-system-font"))
+                    {
+                        args.Add("--no-system-font");
+                    }
+                    if (!HasArg(args, "--sandbox-output"))
+                    {
+                        args.Add("--sandbox-output");
+                    }
                 }
                 else
                 {
-                    if (!string.IsNullOrEmpty(_settings.DataDir) && !HasArg(args, "--data-dir"))
+                    // 非沙箱分支：仅在数据目录/配置路径与默认安装布局不同时才追加，避免误导 CLI 沙箱判定
+                    string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    string defaultDataDir = Path.GetFullPath(Path.Combine(localApp, "POE2-ToolBox"));
+                    string defaultConfigPath = Path.Combine(defaultDataDir, "config.json");
+                    if (!string.IsNullOrEmpty(_settings.DataDir) && !IsSamePath(_settings.DataDir, defaultDataDir) && !HasArg(args, "--data-dir"))
                     {
                         args.Add("--data-dir");
                         args.Add(_settings.DataDir);
                     }
-                    if (!string.IsNullOrEmpty(_settings.ConfigPath) && !HasArg(args, "--config-path"))
+                    if (!string.IsNullOrEmpty(_settings.ConfigPath) && !IsSamePath(_settings.ConfigPath, defaultConfigPath) && !HasArg(args, "--config-path"))
                     {
                         args.Add("--config-path");
                         args.Add(_settings.ConfigPath);
@@ -194,6 +207,21 @@ namespace Poe2AllInOne
                 result.StderrText = stderrSb.ToString();
             }
             return result;
+        }
+
+        private static bool IsSamePath(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+            try
+            {
+                string fa = Path.GetFullPath(a).TrimEnd('\\', '/');
+                string fb = Path.GetFullPath(b).TrimEnd('\\', '/');
+                return string.Equals(fa, fb, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+            }
         }
 
         private static bool HasArg(List<string> args, string flag)

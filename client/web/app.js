@@ -153,6 +153,7 @@
     if (joined.indexOf("--sync-filters") >= 0) return "同步 5 档过滤与 151 项音效";
     if (joined.indexOf("--uninstall-filters") >= 0) return "安全卸载托管过滤器";
     if (joined.indexOf("--export-dict") >= 0) return "导出并同步三语词典";
+    if (joined.indexOf("--repair-system-font") >= 0) return "修复系统字体";
     if (joined.indexOf("--audit") >= 0) return "检测补丁状态";
     if (joined.indexOf("--net-diag") >= 0) return "网络测速";
     if (joined.indexOf("--check-update") >= 0) return "检查更新";
@@ -1139,6 +1140,20 @@
       alertBanner.style.display = "block";
     }
     document.getElementById("cardFontState").textContent = "字体：" + (g.active_font_variant === "original" ? "游戏原版" : (g.active_font_variant === "sarasa" ? "更纱黑体" : "未知"));
+    // v3.2.3：系统字体版本与内置字体不一致时警示并提供「修复系统字体」入口（兼容深/浅双色板 banner）
+    var sf = d.system_font || {};
+    var sfBanner = document.getElementById("systemFontBanner");
+    var sfWarnText = document.getElementById("systemFontWarnText");
+    if (sfBanner && sfWarnText) {
+      if (sf.bundle_match === false) {
+        var misFiles = (sf.mismatched_files || []).map(function (f) { return escapeHtml(f); }).join("、");
+        sfWarnText.textContent = "检测到系统字体与内置字体版本不一致" + (misFiles ? "（" + misFiles + "）" : "") + "，可能导致时钟/字形显示异常，请点击右侧修复。";
+        sfBanner.style.display = "block";
+      } else {
+        sfWarnText.textContent = "";
+        sfBanner.style.display = "none";
+      }
+    }
 
     var pl = d.price_layer || {};
     var staleBanner = document.getElementById("stalePriceBanner");
@@ -1640,7 +1655,7 @@
     var chipU = document.getElementById("chipUpdateAvail");
     if (!box || !chk) return;
     state.lastUpdateCheck = chk;
-    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.2.2";
+    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.2.3";
     var rv = (chk.remote_version && chk.remote_version.toolbox_version) || lv;
     var hasCode = !!chk.code_update_available;
     var hasBins = !!chk.patch_bins_update_available;
@@ -1748,6 +1763,11 @@
       loadHomeMarket(true);
     });
     document.getElementById("btnShowCheatSheet").addEventListener("click", function () { callHost("show_cheat_sheet"); });
+    var btnRepairFont = document.getElementById("btnRepairSystemFont");
+    if (btnRepairFont) btnRepairFont.addEventListener("click", async function () {
+      var r = await runCliGuarded(this, ["--repair-system-font"], "系统字体已修复", "修复系统字体失败");
+      if (r && r.ok) { await refreshStatus(); }
+    });
     var btnToggleLog = document.getElementById("btnToggleLog");
     if (btnToggleLog) {
       btnToggleLog.addEventListener("click", function () {

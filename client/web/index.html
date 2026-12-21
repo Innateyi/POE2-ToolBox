@@ -24,7 +24,7 @@
       <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo-64.png" width="20" height="20" alt="POE2 全能助手" onerror="this.style.visibility='hidden'" />
       <div class="brand-text">
         <h1>POE2 全能助手</h1>
-        <button type="button" class="ver-link" id="verLabel" title="查看版本与更新">v3.2.2</button>
+        <button type="button" class="ver-link" id="verLabel" title="查看版本与更新">v3.2.3</button>
       </div>
     </div>
     <div class="titlebar-chips">
@@ -89,6 +89,10 @@
 
       <div id="legacyConfigBanner" class="banner banner-warn" style="display:none;"></div>
       <div id="patchAlertBanner" class="banner banner-warn" style="display:none;"></div>
+      <div id="systemFontBanner" class="banner banner-warn" style="display:none;">
+        <span id="systemFontWarnText"></span>
+        <button class="btn btn-sm" id="btnRepairSystemFont" type="button" style="margin-left:10px;">修复系统字体</button>
+      </div>
       <div id="stalePriceBanner" class="banner banner-warn" style="display:none;"></div>
       <div id="pendingRestartBanner" class="banner banner-ok" style="display:none;">
         <span>新版本已下载完成，重启客户端即可生效。</span>
@@ -432,7 +436,7 @@
         <div class="between" style="margin-bottom:8px;">
           <div>
             <h3 style="margin-bottom:2px;">软件与功能更新</h3>
-            <div class="muted" id="updateCurrentVer">当前版本：v3.2.2 · 支持在线更新查价器、汉化补丁、物价引擎、过滤器与扩展</div>
+            <div class="muted" id="updateCurrentVer">当前版本：v3.2.3 · 支持在线更新查价器、汉化补丁、物价引擎、过滤器与扩展</div>
           </div>
           <div class="row">
             <button class="btn" id="btnCheckUpdate"><img src="https://icons.poe2helper.local/ui/refresh.svg" width="14" height="14" alt="" aria-hidden="true" onerror="this.remove()" />检查更新</button>
