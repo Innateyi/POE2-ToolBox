@@ -150,6 +150,45 @@ namespace Poe2AllInOne
             return false;
         }
 
+        // 展示层清洗：末尾双语/英文原文括号（允许括号内含数字，如 `(Adds 13 - 16 Fire Damage)`），
+        // 但排除 (Tier 15)/(rune)/(augmented) 等注释型括号。
+        private static readonly Regex ReTrailingEnglishParen = new Regex(@"\s*\(([^()]*[A-Za-z][^()]*)\)\s*$", RegexOptions.Compiled);
+
+        /// <summary>
+        /// 剥离末尾英文原文括号后缀：`遗孀之雹 (Widowhail)` → `遗孀之雹`；`附加 13 - 16 火焰伤害 (Adds 13 - 16 Fire Damage)` → `附加 13 - 16 火焰伤害`。
+        /// 括号内含中文或属于 (Tier 15)/(rune)/(implicit) 等词缀注释时保留。
+        /// </summary>
+        public static string StripTrailingEnglishParen(string raw)
+        {
+            string s = (raw ?? "").Trim();
+            for (int i = 0; i < 4 && s.Length > 0; i++)
+            {
+                Match m = ReTrailingEnglishParen.Match(s);
+                if (!m.Success) break;
+                string inner = m.Groups[1].Value.Trim();
+                if (inner.Length == 0) break;
+                if (Regex.IsMatch(inner, @"[\u4e00-\u9fff]")) break;
+                if (ReAnnotationParen.IsMatch(inner)) break;
+                if (!Regex.IsMatch(inner, @"[A-Za-z]")) break;
+                string before = s.Substring(0, m.Index).Trim();
+                if (before.Length == 0) break;
+                s = before;
+            }
+            return s;
+        }
+
+        /// <summary>
+        /// 官方简中展示文本清洗：剥离英文原文括号 + (rune)/(implicit) 等词缀限定后缀，并压缩多余空白。
+        /// 仅用于 UI 展示，不影响发给 Trade2 API 的查询字段。
+        /// </summary>
+        public static string CleanDisplayText(string raw)
+        {
+            string s = StripTrailingEnglishParen(raw);
+            s = ReStatQualifierSuffix.Replace(s, "").Trim();
+            s = Regex.Replace(s, @"\s{2,}", " ").Trim();
+            return s;
+        }
+
         /// <summary>剥离品质前缀 Superior / Exceptional / 精良的 / 卓越的 / 非凡的。</summary>
         public static string StripQualityPrefix(string name)
         {

@@ -36,15 +36,16 @@
     --blue: #1a56a8;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 13px; color: var(--text); }
+  /* 2K 屏可读性：正文 13.5~14px，辅助信息 ≥12px，价格数字 15~16px 加粗等宽 */
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; font-size: 14px; color: var(--text); }
   .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--ov-bg); border: 1px solid rgba(234, 179, 8, 0.42); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
   .titlebar { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 10px; background: linear-gradient(180deg, rgba(26, 28, 33, 0.96), rgba(18, 19, 22, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
   html[data-theme="light"] .titlebar { background: linear-gradient(180deg, #F3ECDD, #EDE4D2); }
   .brand-logo { width: 18px; height: 18px; flex: 0 0 auto; }
-  .brand-title { font-weight: 800; color: var(--gold-bright); font-size: 13px; letter-spacing: .5px; white-space: nowrap; }
+  .brand-title { font-weight: 800; color: var(--gold-bright); font-size: 14px; letter-spacing: .5px; white-space: nowrap; }
   .spacer { flex: 1 1 auto; min-width: 4px; }
-  .league-chip { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(234, 179, 8, 0.45); color: var(--gold-bright); background: rgba(234, 179, 8, 0.10); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tb-btn { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 11px; cursor: pointer; white-space: nowrap; }
+  .league-chip { font-size: 12px; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(234, 179, 8, 0.45); color: var(--gold-bright); background: rgba(234, 179, 8, 0.10); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tb-btn { display: inline-flex; align-items: center; gap: 3px; height: 25px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap; }
   html[data-theme="light"] .tb-btn { background: rgba(0, 0, 0, 0.04); }
   .tb-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
   .tb-btn.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.16); }
@@ -78,24 +79,24 @@
   .rarity-banner.rar-gem { border-color: #4fd1c5; background: rgba(79, 209, 197, 0.10); }
   .rarity-icon { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
   .rarity-text { flex: 1 1 auto; min-width: 0; }
-  .rarity-name { font-size: 16px; font-weight: 800; color: var(--gold-bright); line-height: 1.25; word-break: break-word; }
+  .rarity-name { font-size: 18px; font-weight: 800; color: var(--gold-bright); line-height: 1.25; word-break: break-word; }
   .rarity-banner.rar-rare .rarity-name { color: #ffe07a; }
   .rarity-banner.rar-unique .rarity-name { color: #ffad5c; }
   .rarity-banner.rar-magic .rarity-name { color: #9fb6ff; }
-  .rarity-sub { font-size: 11px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rarity-tag { flex: 0 0 auto; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .rarity-sub { font-size: 13px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rarity-tag { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 
   .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
-  .stat-cell { padding: 5px 7px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); min-width: 0; }
-  .stat-cell .k { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .stat-cell .v { font-size: 13px; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-cell { padding: 5px 8px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); min-width: 0; }
+  .stat-cell .k { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-cell .v { font-size: 14px; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .banner-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; }
+  .banner-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; }
   .banner-chip.core { color: #FACC15; border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.10); }
   .banner-chip.t1 { color: #ff9e5c; border-color: rgba(255, 158, 92, 0.55); background: rgba(255, 158, 92, 0.10); }
   .banner-chip.normal { color: var(--muted); }
   .banner-chip.low { color: #7f8aa3; border-color: rgba(127, 138, 163, 0.35); opacity: .85; }
-  .grade-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.10); color: var(--gold-bright); font-size: 11px; font-weight: 700; margin-bottom: 8px; }
+  .grade-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.10); color: var(--gold-bright); font-size: 12px; font-weight: 700; margin-bottom: 8px; }
 
   /* waystone danger */
   .danger-banner { padding: 7px 10px; border-radius: 10px; margin-bottom: 8px; border: 1px solid; }
@@ -103,7 +104,7 @@
   .danger-banner.warn { border-color: rgba(255, 190, 77, 0.6); background: rgba(255, 190, 77, 0.12); color: #ffe0a8; }
   .danger-banner.safe { border-color: rgba(95, 224, 139, 0.55); background: rgba(95, 224, 139, 0.10); color: #b9f5cf; }
   .danger-banner .db-title { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; }
-  .danger-banner .db-advice { font-size: 11px; opacity: .92; margin-top: 2px; line-height: 1.45; }
+  .danger-banner .db-advice { font-size: 12px; opacity: .92; margin-top: 2px; line-height: 1.45; }
   .danger-banner .db-mods { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
   .wtag { font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid transparent; }
   .wtag.red { color: #ff9c9c; background: rgba(255, 107, 107, 0.16); border-color: rgba(255, 107, 107, 0.45); }
@@ -114,54 +115,50 @@
   html[data-theme="light"] .ws-summary .cell { background: rgba(0, 0, 0, 0.05); }
   .ws-summary .cell b { color: var(--gold-bright); }
 
-  .relax-bar { padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.42); line-height: 1.45; }
-  .warn-box { padding: 6px 10px; border-radius: 8px; font-size: 12px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.35); margin-bottom: 8px; line-height: 1.45; }
-  .skel { padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: var(--bg-soft); margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+  .relax-bar { padding: 7px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.42); line-height: 1.45; }
+  .warn-box { padding: 7px 10px; border-radius: 8px; font-size: 13px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.35); margin-bottom: 8px; line-height: 1.45; }
+  .skel { padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: var(--bg-soft); margin-bottom: 8px; color: var(--muted); font-size: 13px; }
   .skel .bar-s { height: 9px; border-radius: 5px; margin-top: 6px; background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.18), rgba(255,255,255,.06)); background-size: 200% 100%; animation: shim 1.2s infinite linear; }
   @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
   /* top switch row */
   .switch-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 8px; }
-  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 11px; cursor: pointer; user-select: none; color: var(--muted); }
-  .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.12); }
-  .pill input { width: 12px; height: 12px; margin: 0; accent-color: #EAB308; }
-  .opt-in { width: 44px; padding: 1px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 11px; text-align: center; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 13px; cursor: pointer; user-select: none; color: var(--muted); }
+  .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.12); font-weight: 700; }
+  .pill input { width: 13px; height: 13px; margin: 0; accent-color: #EAB308; }
+  .opt-in { width: 52px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 13px; text-align: center; }
   html[data-theme="light"] .opt-in { background: rgba(0, 0, 0, 0.05); }
 
   .price-hero { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 10px; background: linear-gradient(90deg, rgba(95, 224, 139, 0.16), rgba(95, 224, 139, 0.02)); border: 1px solid rgba(95, 224, 139, 0.35); margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; font: inherit; color: inherit; }
   .price-hero:hover { border-color: var(--ok); }
-  .price-hero .big { font-size: 19px; font-weight: 800; color: var(--ok); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .price-hero .src { font-size: 11px; color: var(--muted); margin-top: 1px; }
-  .price-hero .hint { font-size: 10px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .price-hero .big { font-size: 20px; font-weight: 800; color: var(--ok); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .price-hero .src { font-size: 13px; color: var(--muted); margin-top: 1px; }
+  .price-hero .hint { font-size: 12px; color: var(--muted); margin-left: auto; white-space: nowrap; }
   .price-sub { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-  .price-sub .slot { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line-soft); color: var(--muted); }
+  .price-sub .slot { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line-soft); color: var(--muted); }
   .price-sub .slot b { color: var(--gold-bright); }
 
-  .section-title { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: .8px; margin: 10px 0 6px; display: flex; align-items: center; gap: 6px; }
-  .section-title .bar { width: 3px; height: 12px; border-radius: 2px; background: var(--gold); display: inline-block; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--gold); letter-spacing: .6px; margin: 10px 0 6px; display: flex; align-items: center; gap: 6px; }
+  .section-title .bar { width: 3px; height: 14px; border-radius: 2px; background: var(--gold); display: inline-block; }
   .section-title .spacer { flex: 1; }
-  .section-title .mini-btn { font-size: 10px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
+  .section-title .mini-btn { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
   .section-title .mini-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
 
-  /* histogram */
-  .hist { display: flex; align-items: flex-end; gap: 5px; height: 82px; padding: 6px 8px 0; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
-  .hist .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; min-width: 0; }
-  .hist .n { font-size: 10px; color: var(--muted); }
-  .hist .bar { width: 100%; max-width: 34px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); min-height: 2px; opacity: .9; }
-  .hist .col.hot .bar { background: linear-gradient(180deg, #8ff0a0, var(--ok)); }
-  .hist-labels { display: flex; gap: 5px; padding: 3px 8px 0; }
-  .hist-labels span { flex: 1; text-align: center; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hist-summary { font-size: 11px; color: var(--muted); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
-  .hist-summary b { color: var(--gold-bright); }
-  .hist-summary .copy-val { cursor: pointer; border-bottom: 1px dashed rgba(234,179,8,.5); }
+  /* 价格汇总（取代旧 6 桶柱状图）：单行大字「价格区间 | 均价 | 总数」 */
+  .price-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 11px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.35; }
+  .price-summary .ps-num { font-size: 16px; font-weight: 800; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+  .price-summary .ps-avg { font-size: 15px; font-weight: 800; color: var(--ok); font-variant-numeric: tabular-nums; }
+  .price-summary .ps-sep { color: var(--muted); }
+  .price-summary .ps-total { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .price-summary .ps-label { font-size: 12px; color: var(--muted); font-weight: 500; }
 
   /* sparkline */
-  .spark-box { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-top: 6px; }
+  .spark-box { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-top: 6px; }
   .spark-box svg { flex: 0 0 auto; }
-  .spark-box .chg { font-size: 12px; font-weight: 800; }
+  .spark-box .chg { font-size: 13px; font-weight: 800; }
   .spark-box .chg.up { color: var(--ok); }
   .spark-box .chg.down { color: var(--danger); }
-  .spark-box .meta { font-size: 11px; color: var(--muted); }
+  .spark-box .meta { font-size: 12px; color: var(--muted); }
 
   /* mods */
   .mod-chip { border: 1px solid var(--line-soft); border-radius: 9px; padding: 6px 8px; margin-bottom: 5px; background: var(--bg-soft); transition: border-color .12s; }
@@ -169,19 +166,19 @@
   .mod-chip.disabled { opacity: .55; }
   .mod-chip.pseudo { border-left: 3px solid var(--blue); }
   .mod-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .mod-top .txt { flex: 1 1 120px; min-width: 0; font-size: 12px; line-height: 1.4; word-break: break-word; }
-  .mod-top .txt .en-sub { display: block; font-size: 10px; color: var(--muted); }
+  .mod-top .txt { flex: 1 1 120px; min-width: 0; font-size: 13.5px; line-height: 1.45; word-break: break-word; }
+  .mod-top .txt .en-sub { display: block; font-size: 12px; color: var(--muted); }
   .mod-inputs { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-  .mod-inputs label { font-size: 10px; color: var(--muted); }
+  .mod-inputs label { font-size: 12px; color: var(--muted); }
   /* P2-6：词缀复选框 + 文案包 <label> 热区，点击整段文字即可勾选/取消 */
   .mod-top label.mod-head { display: flex; align-items: center; gap: 5px; flex: 1 1 120px; min-width: 0; cursor: pointer; }
-  .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 800; margin-right: 4px; vertical-align: 1px; }
+  .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 800; margin-right: 4px; vertical-align: 1px; }
   .tier-1 { background: #ffd24a; color: #3a2600; }
   .tier-2 { background: #e0702a; color: #2a1000; }
   .tier-3 { background: #7aa7ff; color: #071a3a; }
   .tier-n { background: rgba(255,255,255,0.14); color: var(--muted); }
   html[data-theme="light"] .tier-n { background: rgba(0,0,0,0.12); }
-  .num-in { width: 48px; padding: 2px 3px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+  .num-in { width: 56px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
   html[data-theme="light"] .num-in { background: rgba(0,0,0,0.05); }
   .num-in:focus { border-color: var(--gold); }
   .num-in:focus-visible, .cs-in:focus-visible, .opt-in:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
@@ -189,44 +186,69 @@
   select, option { background-color: #1A1C21; color: #E8EAED; }
   html[data-theme="light"] select, html[data-theme="light"] option { background-color: #FBF8F2; color: #1F2328; }
   /* P1-16：价格 / DPS / 三防 / Roll% / 倒计时 / 表格列统一等宽数字 */
-  .price-hero .big, .stat-cell .v, .listing .price, .rollbar .pct, .spark-box .chg, .hist-labels span, .hist .n, .ws-summary .cell, .cs-row, .num-in, .opt-in, .big, .countdown { font-variant-numeric: tabular-nums; }
-  .rx-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; min-height: 16px; }
+  .price-hero .big, .stat-cell .v, .listing .price, .ltable .c-price, .price-summary, .rollbar .pct, .spark-box .chg, .ws-summary .cell, .cs-row, .num-in, .opt-in, .big, .countdown { font-variant-numeric: tabular-nums; }
+  .rx-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; min-height: 16px; }
   .rx-count { font-variant-numeric: tabular-nums; color: var(--muted); }
   .rx-count.over { color: var(--warn); font-weight: 700; }
-  .rx-omitted { color: var(--warn); font-size: 10px; }
+  .rx-omitted { color: var(--warn); font-size: 12px; }
   .rollbar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
   .rollbar .track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); position: relative; overflow: visible; }
   html[data-theme="light"] .rollbar .track { background: rgba(0,0,0,0.12); }
   .rollbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7aa7ff, #ffd24a 70%, #ff7a45); }
   .rollbar .knob { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.6); transform: translateX(-1.5px); }
-  .rollbar .pct { font-size: 10px; font-weight: 700; min-width: 62px; text-align: right; color: var(--gold-bright); white-space: nowrap; }
-  .rollbar .range { font-size: 10px; color: var(--muted); width: 74px; text-align: right; }
+  .rollbar .pct { font-size: 12px; font-weight: 700; min-width: 96px; text-align: right; color: var(--gold-bright); white-space: nowrap; }
+  .rollbar .range { font-size: 12px; color: var(--muted); width: 84px; text-align: right; }
 
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .btn { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer; background: var(--bg-soft); color: var(--text); font-size: 12px; line-height: 1.2; }
+  .btn { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer; background: var(--bg-soft); color: var(--text); font-size: 13px; line-height: 1.2; }
   .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
   .btn-accent { background: linear-gradient(180deg, #F5C518, #EAB308); color: #1a1408; border-color: #F5C518; font-weight: 800; }
   .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
-  .btn-sm { padding: 3px 7px; font-size: 11px; }
+  .btn-sm { padding: 3px 8px; font-size: 12px; }
 
-  .listing { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px solid var(--line-soft); }
+  /* 挂单单行表格：价格 | 物等/品质 | 卖家 | 上架时间 | 属性/密语 */
+  .ltable { display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 9px; overflow: hidden; background: var(--bg-soft); }
+  .ltable .lhead, .ltable .lrow { display: grid; grid-template-columns: 80px 70px minmax(0, 1fr) 62px 118px; align-items: center; gap: 4px 5px; padding: 5px 7px; }
+  .ltable .lhead { font-size: 12px; font-weight: 700; color: var(--gold); letter-spacing: .4px; background: rgba(0, 0, 0, 0.18); border-bottom: 1px solid var(--line-soft); }
+  html[data-theme="light"] .ltable .lhead { background: rgba(0, 0, 0, 0.04); }
+  .ltable .lrow { border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+  .ltable .lrow:last-of-type { border-bottom: 0; }
+  .ltable .lrow.extra { background: rgba(111, 176, 255, 0.05); }
+  .ltable .c-price { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 800; color: var(--gold-bright); white-space: nowrap; }
+  .ltable .c-price img { width: 17px; height: 17px; flex: 0 0 auto; }
+  .ltable .c-price .ab { font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 1px; }
+  .ltable .c-ilvl { font-size: 13px; color: var(--text); white-space: nowrap; }
+  .ltable .c-ilvl .q { color: var(--muted); }
+  .ltable .c-seller { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; }
+  .ltable .c-seller .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ltable .c-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .ltable .c-act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+  .ltable .listing-preview { margin: 0 8px 6px 8px; border-radius: 7px; }
+  .sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: #6b7280; }
+  .sdot.on { background: var(--ok); box-shadow: 0 0 0 2px rgba(95, 224, 139, 0.18); }
+  .sdot.afk { background: var(--warn); }
+  .sdot.off { background: #6b7280; }
+  .st { font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+  .st.off { color: #8a93a3; }
+  .st.afk { color: var(--warn); }
+
+  .listing { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
   .listing:last-child { border-bottom: 0; }
-  .listing .who { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .listing .price { font-weight: 800; color: var(--gold-bright); font-size: 13px; display: flex; align-items: center; gap: 4px; }
-  .listing .price img { width: 15px; height: 15px; }
-  .listing .sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
-  .fold-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 999px; background: rgba(111, 176, 255, 0.16); border: 1px solid rgba(111, 176, 255, 0.45); color: var(--blue); margin-left: 4px; cursor: pointer; font-family: inherit; line-height: 1.5; }
+  .listing .who { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .listing .price { font-weight: 800; color: var(--gold-bright); font-size: 15px; display: flex; align-items: center; gap: 4px; }
+  .listing .price img { width: 16px; height: 16px; }
+  .listing .sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .fold-badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 999px; background: rgba(111, 176, 255, 0.16); border: 1px solid rgba(111, 176, 255, 0.45); color: var(--blue); margin-left: 4px; cursor: pointer; font-family: inherit; line-height: 1.5; }
   button.pill, button.cs-tab, button.fold-badge { font-family: inherit; }
   button.pill { line-height: 1.5; }
   button.copy-val { background: transparent; border: 0; border-bottom: 1px dashed rgba(234,179,8,.5); color: var(--gold-bright); font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
-  button.hist-link { background: transparent; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
   .fold-extra { padding: 2px 0 4px 10px; border-left: 2px solid var(--line-soft); margin: 2px 0 4px 4px; }
   .fold-extra .listing { border-bottom: 0; padding: 2px 0; }
   /* 挂单属性预览（参考 PoE Overlay 2）：展开后原位查看该挂单装备的属性 / 词缀 */
   .listing-actions { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
   .lp-btn { white-space: nowrap; }
   .lp-btn.open { border-color: var(--gold); color: var(--gold-bright); }
-  .listing-preview { margin: 0 0 6px 2px; padding: 5px 8px; border-left: 2px solid rgba(111,176,255,.5); background: rgba(111,176,255,.07); border-radius: 0 7px 7px 0; font-size: 11px; line-height: 1.55; word-break: break-word; }
+  .listing-preview { margin: 0 0 6px 2px; padding: 6px 9px; border-left: 2px solid rgba(111,176,255,.5); background: rgba(111,176,255,.07); border-radius: 0 7px 7px 0; font-size: 13px; line-height: 1.6; word-break: break-word; }
   .listing-preview .lp-line { color: var(--text); }
   .listing-preview .lp-head { color: var(--gold-bright); font-weight: 700; }
   .listing-preview .lp-prop b { color: var(--text); font-weight: 700; }
@@ -240,7 +262,7 @@
   html[data-theme="light"] .listing-preview .lp-mod.enchant { color: #0b6e5a; }
   .listing-preview .lp-corrupt { color: var(--danger); font-weight: 700; }
   .listing-preview .lp-muted { color: var(--muted); }
-  .muted { color: var(--muted); font-size: 11px; }
+  .muted { color: var(--muted); font-size: 12px; }
   .notice-box { padding: 12px; border-radius: 10px; background: rgba(255, 190, 77, 0.1); border: 1px solid rgba(255, 190, 77, 0.4); line-height: 1.5; }
   /* 真机反馈「页面查找时会闪烁」：删除铺满整块内容的 .flash 金色背景闪烁动画，重绘改为保帧（滚动/焦点保持） */
 
@@ -912,81 +934,58 @@
     }
     return { groups: folded, vals: allVals };
   }
-  function medianOf(sorted) {
-    var n = sorted.length;
-    if (!n) return 0;
-    if (n % 2 === 1) return sorted[(n - 1) / 2];
-    return (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  // ---------- 价格汇总（取代旧 6 桶柱状图）----------
+  // 紧凑价格单位换算：2 ~ 22 D / 9.5 D（区间与均价共用同一单位，取上限价格所在档位）
+  function compactUnitFor(ex) {
+    var p = priceUnitFor(ex);
+    if (p.unit === "divine") return { unit: "divine", abbr: "D", rate: lastRates.divine_exalted };
+    if (p.unit === "chaos") return { unit: "chaos", abbr: "C", rate: lastRates.chaos_exalted };
+    if (p.unit === "alch") {
+      var ar = num(lastRates.ratios.alch, 0);
+      return { unit: "alch", abbr: "点金", rate: ar > 0 ? ar : Math.max(0.01, lastRates.chaos_exalted * 0.25) };
+    }
+    return { unit: "exalted", abbr: "E", rate: 1 };
   }
-
-  // ---------- dynamic 6-bucket histogram ----------
-  function renderHistogram(listings, localPrice) {
-    var folded = foldListings(listings || []);
-    var statsVals = [];
-    if (foldAccounts) {
-      for (var g = 0; g < folded.groups.length; g++) {
-        if (folded.groups[g].min > 0) statsVals.push(folded.groups[g].min);
-      }
-    } else {
-      statsVals = folded.vals.slice();
+  function fmtCompactEx(ex, u) {
+    if (!(ex > 0)) return "0";
+    var rate = u && u.rate > 0 ? u.rate : 1;
+    var amt = ex / rate;
+    if (u && u.unit === "alch") return String(Math.max(1, Math.round(amt)));
+    return fmtShortNum(amt);
+  }
+  // 单行大字汇总：`2 ~ 22 D · avg 9.5 D · 共 12 条`（无柱状图、无样本噪声）
+  function renderPriceSummary(listings, total, localPrice, loading) {
+    var arr = Array.isArray(listings) ? listings : [];
+    var vals = [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = toExalted(arr[i] && arr[i].amount, arr[i] && arr[i].currency);
+      if (v > 0) vals.push(v);
     }
-    statsVals.sort(function (a, b) { return a - b; });
-    var rawCount = statsVals.length;
-    var outlierNote = "";
-    // 离群高价样本截断：上限 = max(P90, 3×中位数)，避免 1 个天价挂单压扁直方图
-    if (statsVals.length >= 6) {
-      var medAll = medianOf(statsVals);
-      var p90 = statsVals[Math.min(statsVals.length - 1, Math.floor((statsVals.length - 1) * 0.9))];
-      var capVal = Math.max(p90, medAll * 3);
-      if (capVal > 0 && statsVals[statsVals.length - 1] > capVal * 1.5) {
-        var kept = statsVals.filter(function (x) { return x <= capVal; });
-        if (kept.length >= 2) {
-          outlierNote = " · 已剔除 " + (rawCount - kept.length) + " 个离群高价样本";
-          statsVals = kept;
-        }
+    vals.sort(function (a, b) { return a - b; });
+    var totalN = num(total, 0);
+    if (!(totalN > 0)) totalN = vals.length;
+    if (vals.length === 0) {
+      if (loading) return '<div class="price-summary" id="priceSummary"><span class="ps-label">正在拉取官网实时挂单…</span></div>';
+      if (localPrice) {
+        var lex = parseLocalToExalted(localPrice);
+        return '<div class="price-summary" id="priceSummary"><span class="ps-label">本地估价</span><span class="ps-num">' + esc(fmtExaltedValue(lex)) + '</span><span class="ps-sep">·</span><span class="ps-total">暂无实时挂单</span></div>';
       }
+      return '<div class="price-summary" id="priceSummary"><span class="ps-label">暂无实时挂单</span></div>';
     }
-    var html = "";
-    if (statsVals.length > 0) {
-      var mn = statsVals[0], mx = statsVals[statsVals.length - 1];
-      var padded = padFlatRange(mn, mx); mn = padded[0]; mx = padded[1];
-      var span = mx - mn;
-      var buckets = [];
-      for (var b = 0; b < 6; b++) {
-        var lo = mn + span * b / 6;
-        var hi = b === 5 ? mx : mn + span * (b + 1) / 6;
-        buckets.push({ lo: lo, hi: hi, n: 0, label: fmtExaltedValue((lo + hi) / 2) });
-      }
-      for (var v = 0; v < statsVals.length; v++) {
-        var idx = Math.floor((statsVals[v] - mn) / span * 6);
-        if (idx < 0) idx = 0;
-        if (idx > 5) idx = 5;
-        buckets[idx].n++;
-      }
-      var maxN = 1;
-      for (var k = 0; k < buckets.length; k++) if (buckets[k].n > maxN) maxN = buckets[k].n;
-      html += '<div class="hist">';
-      for (var k2 = 0; k2 < buckets.length; k2++) {
-        var bh = buckets[k2].n === 0 ? 0 : Math.max(3, Math.round((buckets[k2].n / maxN) * 46));
-        html += '<div class="col' + (buckets[k2].n === maxN && buckets[k2].n > 0 ? " hot" : "") + '"><span class="n">' + buckets[k2].n + '</span>' +
-          '<div class="bar" style="height:' + bh + 'px;"></div></div>';
-      }
-      html += '</div><div class="hist-labels">' + buckets.map(function (bk) { return '<span>' + esc(bk.label) + '</span>'; }).join("") + '</div>';
-      var med = medianOf(statsVals);
-      var sum = 0;
-      for (var s = 0; s < statsVals.length; s++) sum += statsVals[s];
-      var avg = sum / statsVals.length;
-      html += '<div class="hist-summary">' +
-        '<span>样本 ' + statsVals.length + ' 条' + (foldAccounts ? '（已按同账号折叠）' : '') + outlierNote + '</span>' +
-        '<span>中位 <button type="button" class="copy-val" data-copy-ex="' + med + '" title="点击复制标价">' + esc(fmtExaltedValue(med)) + '</button></span>' +
-        '<span>均价 <button type="button" class="copy-val" data-copy-ex="' + avg + '" title="点击复制标价">' + esc(fmtExaltedValue(avg)) + '</button></span></div>';
-    } else if (localPrice) {
-      var lex = parseLocalToExalted(localPrice);
-      html += '<div class="hist-summary"><span>暂无实时挂单样本，本地估价：<b>' + esc(fmtExaltedValue(lex)) + '</b></span></div>';
-    } else {
-      html += '<div class="hist-summary"><span>暂无挂单样本</span></div>';
-    }
-    return html;
+    var mn = vals[0], mx = vals[vals.length - 1];
+    var sum = 0;
+    for (var s = 0; s < vals.length; s++) sum += vals[s];
+    var avg = sum / vals.length;
+    var u = compactUnitFor(mx);
+    var rangeTxt = (Math.abs(mx - mn) < 1e-9)
+      ? (fmtCompactEx(mx, u) + " " + u.abbr)
+      : (fmtCompactEx(mn, u) + " ~ " + fmtCompactEx(mx, u) + " " + u.abbr);
+    return '<div class="price-summary" id="priceSummary">' +
+      '<span class="ps-num" title="最低 ~ 最高挂单价格">' + esc(rangeTxt) + '</span>' +
+      '<span class="ps-avg" title="已拉取挂单均价">(avg ' + esc(fmtCompactEx(avg, u) + " " + u.abbr) + ')</span>' +
+      '<span class="ps-sep">·</span>' +
+      '<span class="ps-total">共 ' + esc(totalN) + ' 条</span>' +
+      '</div>';
   }
 
   // ---------- SVG sparkline ----------
@@ -1358,6 +1357,8 @@
         min: minEl ? minEl.value : "",
         max: maxEl ? maxEl.value : "",
         invert: cbs[i].getAttribute("data-invert") === "1",
+        // 超上限/核心高 Roll 词缀：标记 locked，后端保证手填 Min（如 266）不被「范围搜索」或 ×0.85 覆盖
+        locked: cbs[i].getAttribute("data-locked") === "1",
         index: parseInt(idx, 10)
       });
     }
@@ -1412,6 +1413,24 @@
     "armour": "护甲", "evasion rating": "闪避值", "energy shield": "能量护盾", "quality": "品质", "spirit": "精魂",
     "stack size": "堆叠数量", "reload time": "装填时间", "weapon range": "武器范围", "charm slots": "咒符栏"
   };
+  // 展示层清洗：剥离双语剪贴板带来的英文原文括号（`遗孀之雹 (Widowhail)` → `遗孀之雹`、
+  // `附加 13 - 16 火焰伤害 (Adds 13 - 16 Fire Damage)` → `附加 13 - 16 火焰伤害`），
+  // 保留 (Tier 15)/(rune)/(implicit) 等注释型括号。
+  function cnClean(s) {
+    var t = String(s == null ? "" : s).trim();
+    for (var i = 0; i < 4; i++) {
+      var m = t.match(/\s*\(([^()]*)\)\s*$/);
+      if (!m) break;
+      var inner = String(m[1] || "").trim();
+      if (!inner || !/[A-Za-z]/.test(inner)) break;
+      if (/[\u4e00-\u9fff]/.test(inner)) break;
+      if (/^(?:tier|augmented|implicit|enchant|rune|fractured|desecrated|sanctified|split|mirrored|corrupted|localized|local|global|charm|flask|jewel)\b/i.test(inner)) break;
+      var before = t.slice(0, m.index).trim();
+      if (!before) break;
+      t = before;
+    }
+    return t;
+  }
   function listingItem(l) {
     return (l && l.item && typeof l.item === "object") ? l.item : null;
   }
@@ -1444,8 +1463,10 @@
     var open = !!expandedPreviews[key];
     var h = '<div class="listing-preview" data-lpbody="' + esc(key) + '"' + (open ? "" : ' style="display:none;"') + '>';
     var head = [];
-    if (it.name) head.push('<span class="lp-head">' + esc(it.name) + '</span>');
-    if (it.type && it.type !== it.name) head.push('<span>' + esc(it.type) + '</span>');
+    var pName = cnClean(it.name || "");
+    var pType = cnClean(it.type || "");
+    if (pName) head.push('<span class="lp-head">' + esc(pName) + '</span>');
+    if (pType && pType !== pName) head.push('<span>' + esc(pType) + '</span>');
     if (num(it.ilvl) > 0) head.push('<span class="lp-muted">物等 ' + esc(it.ilvl) + '</span>');
     if (it.corrupted) head.push('<span class="lp-corrupt">已腐化</span>');
     if (it.mirrored) head.push('<span class="lp-muted">已复制</span>');
@@ -1464,7 +1485,7 @@
     }
     for (var m = 0; m < mods.length; m++) {
       var mod = mods[m] || {};
-      var txt = mod.cn || mod.en || "";
+      var txt = cnClean(mod.cn || mod.en || "");
       if (!txt) continue;
       var kind = String(mod.kind || "");
       var bullet = kind === "implicit" ? "◆ " : kind === "rune" ? "◈ " : kind === "enchant" ? "✦ " : "· ";
@@ -1472,6 +1493,51 @@
     }
     h += '</div>';
     return h;
+  }
+  // 挂单单行表格单元：价格（图标 + 数字 + 单位简写，去掉重复 ≈ 副行）
+  function fmtPriceCell(amount, currency) {
+    var rel = inlineCurrencyIcon(currency);
+    var amt = (typeof amount === "number") ? (Math.round(amount * 100) / 100) : amount;
+    var ab = currencyAbbr(currency);
+    return '<img width="17" height="17" src="' + icon(rel) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+      '<span>' + esc(amt) + '</span><span class="ab">' + esc(ab) + '</span>';
+  }
+  function listingQualityText(it) {
+    var props = Array.isArray(it && it.props) ? it.props : [];
+    for (var i = 0; i < props.length; i++) {
+      var n = String(props[i] && props[i].n || "").toLowerCase();
+      if (n === "quality") return String(props[i].v || "");
+    }
+    if (it && it.quality !== undefined && it.quality !== null && num(it.quality) > 0) return num(it.quality) + "%";
+    return "";
+  }
+  function listingIlvlQualityHtml(l) {
+    var it = listingItem(l);
+    if (!it) return '<span class="c-ilvl"><span class="q">— / —</span></span>';
+    var ilvl = num(it.ilvl) > 0 ? String(num(it.ilvl)) : "—";
+    var q = listingQualityText(it);
+    return '<span class="c-ilvl" title="物品等级 / 品质">' + esc(ilvl) + ' <span class="q">/ ' + esc(q || "—") + '</span></span>';
+  }
+  function listingSellerHtml(l) {
+    var st = String(l && l.account_status || "").toLowerCase();
+    var off = st === "offline" || st === "离线" || (!(l && l.online) && st === "");
+    var afk = !off && (st === "afk" || st === "暂离" || !!(l && l.afk));
+    var cls = off ? "off" : (afk ? "afk" : "on");
+    var label = off ? "离线" : (afk ? "暂离" : "");
+    var acct = String(l && l.account || "");
+    return '<span class="c-seller" title="' + esc(acct + (label ? " · " + label : " · 在线")) + '"><i class="sdot ' + cls + '"></i><span class="nm">' + esc(acct) + '</span>' + (label ? '<span class="st ' + cls + '">' + label + '</span>' : '') + '</span>';
+  }
+  function listingRowHtml(l, foldCount, expanded, extra) {
+    var amount = l && l.amount !== undefined ? l.amount : "";
+    var currency = l && l.currency || "";
+    var foldBtn = foldCount > 1 ? '<button type="button" class="fold-badge" data-interactive data-fold="' + esc(l && l.account || "") + '" aria-label="展开或折叠同账号挂单">×' + foldCount + (expanded ? " ▲" : " ▼") + '</button>' : '';
+    return '<div class="lrow' + (extra ? " extra" : "") + '">' +
+      '<span class="c-price" title="' + esc(amount + ' ' + currencyDisplayName(currency)) + '">' + fmtPriceCell(amount, currency) + foldBtn + '</span>' +
+      listingIlvlQualityHtml(l) +
+      listingSellerHtml(l) +
+      '<span class="c-time" title="' + esc(l && l.indexed || "") + '">' + esc(relTimeZh(l && l.indexed)) + '</span>' +
+      '<span class="c-act">' + listingActionsHtml(l) + '</span>' +
+      '</div>' + listingPreviewHtml(l);
   }
 
   // ---------- price check render ----------
@@ -1500,20 +1566,19 @@
     if (league) { leagueChip.textContent = leagueZh(league); leagueChip.title = league; leagueChip.style.display = ""; } else leagueChip.style.display = "none";
 
     var html = "";
-    // 1) rarity banner
+    // 1) rarity banner —— 官方简体中文译名：标题只显示简中物品名、副标题只显示简中基底名，
+    //    剥离游戏双语剪贴板自带的 `(Widowhail)` / `(Crude Bow)` 英文括号，不混入繁中/英文。
     var bannerSrc = resolveOverlayArtUrl(it);
     var curIcon = currencyIconFor(it);
     var bannerFallback = icon(curIcon || rarityIcon(it.rarity));
-    var mainName = it.name_cn || it.name_en || it.name_raw || it.base_type_cn || it.base_type_en || "未知物品";
-    var enSub = [];
-    if (it.name_en && it.name_en !== mainName) enSub.push(it.name_en);
-    if (it.base_type_cn && it.base_type_cn !== mainName) enSub.push(it.base_type_cn);
-    else if (it.base_type_en && it.base_type_en !== mainName) enSub.push(it.base_type_en);
-    if (it.item_class) enSub.push(itemClassZh(it.item_class) + (itemClassZh(it.item_class) !== it.item_class ? "（" + it.item_class + "）" : ""));
+    var mainName = cnClean(it.name_cn || it.base_type_cn || it.name_raw || it.name_en || it.base_type_en || "未知物品");
+    var subName = cnClean(it.base_type_cn || it.base_type_raw || "");
+    if (subName === mainName) subName = "";
+    if (!subName && it.base_type_en && cnClean(it.base_type_en) !== mainName) subName = cnClean(it.base_type_en);
     html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
       '<img class="rarity-icon" width="40" height="40" src="' + esc(bannerSrc) + '" onerror="this.onerror=null;this.src=\'' + esc(bannerFallback) + '\'" alt="" />' +
       '<div class="rarity-text"><div class="rarity-name">' + esc(mainName) + '</div>' +
-      '<div class="rarity-sub" title="' + esc(enSub.join(" · ")) + '">' + esc(enSub.join(" · ")) + '</div></div>' +
+      '<div class="rarity-sub">' + esc(subName) + '</div></div>' +
       '<span class="rarity-tag">' + esc(rarityLabel(it.rarity)) + '</span></div>';
 
     // 2) grade & advice
@@ -1570,9 +1635,10 @@
       html += '</div>';
     }
 
-    // 6) trade status pills + top switches
+    // 6) trade status pills + top switches —— 对齐竞品：默认「即刻交易」(securable)，另有「在线」(online) 与「全部」(any)
+    if (tradeStatus !== "securable" && tradeStatus !== "online" && tradeStatus !== "any") tradeStatus = "securable";
     html += '<div class="switch-row">';
-    var statusDefs = [["securable", "仅秒买"], ["available", "秒买+在线"], ["online", "仅在线"], ["any", "全部"]];
+    var statusDefs = [["securable", "即刻交易"], ["online", "在线"], ["any", "全部"]];
     statusDefs.forEach(function (sd) {
       html += '<button type="button" class="pill' + (tradeStatus === sd[0] ? " on" : "") + '" data-interactive data-status="' + sd[0] + '" aria-pressed="' + (tradeStatus === sd[0] ? "true" : "false") + '">' + sd[1] + '</button>';
     });
@@ -1594,8 +1660,10 @@
         if (cf === "corrupted" || cf === "true") cf = "yes";
         else if (cf === "false" || cf === "uncorrupted") cf = "no";
         if (cf !== "auto" && cf !== "any" && cf !== "yes" && cf !== "no") cf = "auto";
+        // 明确展示「自动」解析结果：已腐化物品的 auto 会真实发送 misc_filters.corrupted.option = "true"
+        var autoTxt = "腐化:自动(" + (it.corrupted ? "已腐化" : "未腐化") + ")";
         return '<select class="opt-in" data-interactive data-opt="corrupted_filter" style="width:auto;" aria-label="腐化筛选">' +
-          '<option value="auto"' + (cf === "auto" ? " selected" : "") + '>腐化:自动</option>' +
+          '<option value="auto"' + (cf === "auto" ? " selected" : "") + '>' + esc(autoTxt) + '</option>' +
           '<option value="any"' + (cf === "any" ? " selected" : "") + '>腐化:不限</option>' +
           '<option value="yes"' + (cf === "yes" ? " selected" : "") + '>已腐化</option>' +
           '<option value="no"' + (cf === "no" ? " selected" : "") + '>未腐化</option></select>';
@@ -1632,10 +1700,10 @@
     if (tr.warning) html += '<div class="warn-box">' + svgIcon("warn", 14) + ' ' + esc(tr.warning) + '</div>';
     if (tr.proxy_warning) html += '<div class="warn-box">' + esc(tr.proxy_warning) + '</div>';
 
-    // 8) histogram
-    html += '<div class="section-title"><span class="bar"></span>价格分布（动态 6 桶）' +
+    // 8) 价格汇总（单行大字：价格区间 | 均价 | 总数；已彻底移除 6 桶柱状图）
+    html += '<div class="section-title"><span class="bar"></span>实时价格汇总' +
       '<span class="spacer"></span><button class="mini-btn" data-interactive data-act="foldtoggle">' + (foldAccounts ? "同账号折叠：开" : "同账号折叠：关") + '</button></div>';
-    html += renderHistogram(listings, tr.local_price);
+    html += renderPriceSummary(listings, tr.total, tr.local_price, isLoadingLive);
 
     // 9) sparkline
     var histData = tr.price_history || (it.price_history || null);
@@ -1675,8 +1743,13 @@
       mods.forEach(function (m, idx) {
         var ov = modOvMap[idx] || null;
         var isChecked = ov && typeof ov.enabled === "boolean" ? ov.enabled : (m.selected !== false);
+        var locked = !!m.min_locked;
+        // 官方简中展示文本（C# 已用词典 zh_cn 模板填值并剥离 (rune)/英文括号；此处再兜底清洗一次）
+        var dispText = cnClean(m.display_text || m.clean_text || "");
         var defMin = "";
-        if (num(m.primary_value) > 0) {
+        if (m.default_min !== undefined && m.default_min !== null && String(m.default_min) !== "") {
+          defMin = String(m.default_min);
+        } else if (num(m.primary_value) > 0) {
           var pv = num(m.primary_value);
           defMin = (pv >= 1 && pv <= 4) ? String(Math.floor(pv)) : String(Math.max(1, Math.floor(pv * 0.85)));
         }
@@ -1685,19 +1758,21 @@
         var maxVal = ov && ov.max !== undefined && ov.max !== null ? String(ov.max) : "";
         var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
         var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
+        var runeBadge = String(m.category || "").toLowerCase() === "rune" ? '<span class="tier tier-n">符文</span>' : '';
         var vl = String(m.value_label || "");
         var vCls = "normal";
         if (vl.indexOf("核心") >= 0) vCls = "core";
         else if (vl.indexOf("T1") >= 0 || vl.indexOf("高阶") >= 0) vCls = "t1";
         else if (vl.indexOf("低") >= 0) vCls = "low";
         var vBadge = vl ? '<span class="banner-chip ' + vCls + '">' + esc(vl) + '</span>' : '';
-        var invNote = m.invert_value ? '<span class="muted" style="font-size:10px;">（负向词缀，按 ≤-Min 搜索）</span>' : "";
+        var invNote = m.invert_value ? '<span class="muted" style="font-size:12px;">（负向词缀，按 ≤-Min 搜索）</span>' : "";
+        var minTitle = locked ? "超上限/核心高 Roll 词缀：默认锁定为实际数值，不再 ×0.85 放宽" : "最低数值（滚轮 ±1，Shift ±5）";
         html += '<div class="mod-chip' + (!isChecked ? " disabled" : "") + '" data-chip="' + idx + '">' +
           '<div class="mod-top">' +
-            '<label class="mod-head"><input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" data-invert="' + (m.invert_value ? "1" : "0") + '" aria-label="启用词缀 ' + esc(m.clean_text || m.trade_stat_id || "") + '" ' + (isChecked ? "checked" : "") + ' />' +
-            '<span class="txt">' + tierBadge + vBadge + ' ' + esc(m.clean_text) + invNote + '</span></label>' +
-            '<span class="mod-inputs"><label>Min</label><input class="num-in" data-interactive data-min="' + idx + '" aria-label="词缀最低值 ' + esc(m.clean_text || m.trade_stat_id || "") + '" value="' + esc(minVal) + '" title="最低数值（滚轮 ±1，Shift ±5）" />' +
-            '<label>Max</label><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(m.clean_text || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" title="最高数值（滚轮 ±1，Shift ±5）" /></span>' +
+            '<label class="mod-head"><input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" data-invert="' + (m.invert_value ? "1" : "0") + '" data-locked="' + (locked ? "1" : "0") + '" aria-label="启用词缀 ' + esc(dispText || m.trade_stat_id || "") + '" ' + (isChecked ? "checked" : "") + ' />' +
+            '<span class="txt">' + tierBadge + runeBadge + vBadge + ' ' + esc(dispText) + invNote + '</span></label>' +
+            '<span class="mod-inputs"><label>Min</label><input class="num-in" data-interactive data-min="' + idx + '" aria-label="词缀最低值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(minVal) + '" title="' + esc(minTitle) + '" />' +
+            '<label>Max</label><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" title="最高数值（滚轮 ±1，Shift ±5）" /></span>' +
           '</div>' + renderRollBar(m) + '</div>';
       });
       html += '<div class="row" style="margin-top:8px;">' +
@@ -1712,30 +1787,19 @@
         '<button class="btn btn-sm" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button></div>';
     }
 
-    // 11) live listings with account folding
+    // 11) live listings: 紧凑单行表格（价格 | 物等/品质 | 卖家 | 上架时间 | 属性/密语），删除重复 ≈ 副行
     if (listings.length > 0) {
       html += '<div class="section-title"><span class="bar"></span>实时挂单（' + listings.length + ' 条 / ' + folded.groups.length + ' 个账号）</div>';
+      html += '<div class="ltable"><div class="lhead"><span>价格</span><span>物等 / 品质</span><span>卖家</span><span>上架</span><span style="text-align:right;">属性 / 密语</span></div>';
       folded.groups.forEach(function (grp) {
         var head = grp.rows[0];
         var expanded = !!expandedAccounts[grp.account];
-        html += '<div class="listing"><div style="min-width:0;">' +
-          '<div class="price">' + fmtPriceHtml(head.amount, head.currency) +
-          (grp.rows.length > 1 ? '<button type="button" class="fold-badge" data-interactive data-fold="' + esc(grp.account) + '" aria-label="展开或折叠同账号挂单">×' + grp.rows.length + (expanded ? " ▲" : " ▼") + '</button>' : '') + '</div>' +
-          '<div class="who">' + esc(grp.account || "") + ' · ' + esc(statusZh(head)) + (head.indexed ? ' · ' + esc(relTimeZh(head.indexed)) : '') + '</div>' +
-          '<div class="sub">≈ ' + esc(fmtExaltedValue(toExalted(head.amount, head.currency))) + '</div></div>' +
-          listingActionsHtml(head) + '</div>' + listingPreviewHtml(head);
+        html += listingRowHtml(head, grp.rows.length, expanded, false);
         if (expanded && grp.rows.length > 1) {
-          html += '<div class="fold-extra">';
-          for (var r = 1; r < grp.rows.length; r++) {
-            var l = grp.rows[r];
-            html += '<div class="listing"><div>' +
-              '<div class="price">' + fmtPriceHtml(l.amount, l.currency) + '</div>' +
-              '<div class="who">' + esc(statusZh(l)) + (l.indexed ? ' · ' + esc(relTimeZh(l.indexed)) : '') + ' · ≈ ' + esc(fmtExaltedValue(toExalted(l.amount, l.currency))) + '</div></div>' +
-              listingActionsHtml(l) + '</div>' + listingPreviewHtml(l);
-          }
-          html += '</div>';
+          for (var r = 1; r < grp.rows.length; r++) html += listingRowHtml(grp.rows[r], 0, false, true);
         }
       });
+      html += '</div>';
     } else if (!isLoadingLive) {
       html += '<div class="muted" style="margin-top:8px;">暂无官网实时挂单（可尝试切换顶部交易状态或放宽词缀）。</div>';
     }

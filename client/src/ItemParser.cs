@@ -28,12 +28,17 @@ namespace Poe2AllInOne
         public List<string> VariantTemplates = new List<string>();
         public string ValueLabel;          // 价值标签: 核心加价 / 高阶T1 / 一般 / 低价值
         public double ValueScore;          // 0..100 词缀价值分
+        public string DisplayTextCn;       // 官方简中展示文本（词典 zh_cn 模板填值，剥离双语英文括号）
+        public bool MinLocked;             // 传奇超上限/核心高 Roll 词缀：默认 Min 锁死为实际 value（禁止 ×0.85）
+        public bool SuperRoll;             // value 超出 (roll_min~roll_max) 区间（腐化/变异可超上限）
+        public string DefaultMinText;      // 前端 Min 输入框默认值
 
         public Dictionary<string, object> ToDto()
         {
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["raw_text"] = RawText ?? "";
             d["clean_text"] = CleanText ?? "";
+            d["display_text"] = string.IsNullOrEmpty(DisplayTextCn) ? (CleanText ?? "") : DisplayTextCn;
             d["category"] = Category ?? "explicit";
             d["trade_stat_id"] = TradeStatId ?? "";
             d["en_template"] = EnTemplate ?? "";
@@ -51,6 +56,9 @@ namespace Poe2AllInOne
             d["variant_templates"] = VariantTemplates;
             d["value_label"] = ValueLabel ?? "";
             d["value_score"] = Math.Round(ValueScore, 1);
+            d["min_locked"] = MinLocked;
+            d["super_roll"] = SuperRoll;
+            d["default_min"] = DefaultMinText ?? "";
             return d;
         }
     }
@@ -483,6 +491,14 @@ namespace Poe2AllInOne
                         isPropSec = true;
                         continue;
                     }
+                    // 双语/汉化补丁剪贴板可能带部位前缀：`弓: 物品等级 81` / `Bow: Item Level 81`
+                    int prefixedIlvl;
+                    if (TryExtractPrefixedItemLevel(ln, out prefixedIlvl))
+                    {
+                        item.ItemLevel = prefixedIlvl;
+                        isPropSec = true;
+                        continue;
+                    }
                     if (TryExtractKv(ln, new string[] { "Area Level", "区域等级", "區域等級" }, out val))
                     {
                         item.AreaLevel = ParseFirstInt(val);
@@ -758,6 +774,15 @@ namespace Poe2AllInOne
             {
             }
 
+            // 传奇词缀自动勾选 + 超上限/核心高 Roll 锁死 Min（价值评估之后复算，符文词缀恒不勾选）
+            try
+            {
+                ApplyUniqueAutoSelection(item);
+            }
+            catch (Exception)
+            {
+            }
+
             return item;
         }
 
@@ -1027,14 +1052,138 @@ namespace Poe2AllInOne
             }
             mod.Values = nums;
             mod.PrimaryValue = ComputePrimaryValue(nums, text);
-            // P1-1：暗金装备所有词缀默认不勾选，杜绝切换秒买/在线状态重查时附带暗金显性词缀
+            mod.SuperRoll = IsSuperRoll(mod);
+            // 官方简中展示文本：优先用词典 zh_cn 模板填入实际数值（剥离 (rune)/(implicit) 与双语英文括号），
+            // 词典未命中的冷门新词缀安全回退到清洗后的原文。
+            mod.DisplayTextCn = BuildCnDisplayText(mod, matched, nums);
+            // P1-1 / 新需求：暗金装备默认不再「全部不勾选」—— 超上限（266 > 250）或核心高 Roll 词缀自动勾选并锁死 Min=value；
+            // 符文词缀 (rune) 仍默认不勾选。核心高 Roll 判定依赖 ModWeightEvaluator 的 ValueLabel/Score，在 Parse 末尾统一复算。
             bool isUniqueItem = item != null && item.Rarity == "Unique";
-            // D18-4/5（EE2 对齐）：T1/T2 一律默认启用（含工艺/亵渎/圣化等特殊类别）；
-            // 工艺（crafted）/亵渎（desecrated）等特殊类别非 T1/T2 默认禁用（悬浮窗可手动勾选）。
+            bool isRune = string.Equals(cat, "rune", StringComparison.OrdinalIgnoreCase);
             bool highTier = IsHighTierMod(mod);
             bool normalCat = cat == "explicit" || cat == "fractured";
-            mod.Selected = !isUniqueItem && (highTier || (normalCat && ShouldPreselectMod(mod))) && !string.IsNullOrEmpty(mod.TradeStatId);
+            if (isUniqueItem)
+            {
+                mod.Selected = false;
+                mod.MinLocked = false;
+            }
+            else
+            {
+                mod.Selected = !isRune && (highTier || (normalCat && ShouldPreselectMod(mod))) && !string.IsNullOrEmpty(mod.TradeStatId);
+                mod.MinLocked = false;
+            }
+            mod.DefaultMinText = ComputeDefaultMinText(mod);
             return mod;
+        }
+
+        /// <summary>超上限（腐化/变异）判定：正向词缀 value &gt; roll_max，负向词缀 value &lt; roll_min。</summary>
+        public static bool IsSuperRoll(ParsedMod m)
+        {
+            if (m == null) return false;
+            if (!m.RollMin.HasValue || !m.RollMax.HasValue) return false;
+            if (!(m.RollMax.Value > m.RollMin.Value)) return false;
+            if (m.InvertValue) return m.PrimaryValue < m.RollMin.Value - 1e-9;
+            return m.PrimaryValue > m.RollMax.Value + 1e-9;
+        }
+
+        /// <summary>核心高 Roll 词缀判定（仅传奇）：核心加价标签 / T1~T2 / 价值分 ≥ 70，且 Roll 位于区间顶部 15% 或超上限。</summary>
+        public static bool IsCoreHighRollMod(ParsedMod m)
+        {
+            if (m == null || string.IsNullOrEmpty(m.TradeStatId)) return false;
+            bool core = (m.ValueLabel ?? "").IndexOf("核心", StringComparison.Ordinal) >= 0
+                || (m.Tier.HasValue && m.Tier.Value >= 1 && m.Tier.Value <= 2)
+                || m.ValueScore >= 70.0;
+            if (!core) return false;
+            if (IsSuperRoll(m)) return true;
+            if (!m.RollMin.HasValue || !m.RollMax.HasValue || !(m.RollMax.Value > m.RollMin.Value)) return false;
+            double span = m.RollMax.Value - m.RollMin.Value;
+            double ratio = (Math.Abs(m.PrimaryValue) - m.RollMin.Value) / span;
+            return ratio >= 0.85;
+        }
+
+        /// <summary>Parse 末尾（价值评估之后）：传奇词缀自动勾选 + 锁死 Min。符文词缀恒不勾选。</summary>
+        private static void ApplyUniqueAutoSelection(ParsedItem item)
+        {
+            if (item == null || item.Mods == null) return;
+            bool isUnique = item.Rarity == "Unique";
+            for (int i = 0; i < item.Mods.Count; i++)
+            {
+                ParsedMod m = item.Mods[i];
+                if (m == null) continue;
+                m.SuperRoll = IsSuperRoll(m);
+                bool isRune = string.Equals(m.Category, "rune", StringComparison.OrdinalIgnoreCase);
+                if (isUnique)
+                {
+                    bool autoPick = !isRune && !string.IsNullOrEmpty(m.TradeStatId) && (m.SuperRoll || IsCoreHighRollMod(m));
+                    m.Selected = autoPick;
+                    m.MinLocked = autoPick && m.PrimaryValue != 0;
+                }
+                else if (isRune)
+                {
+                    m.Selected = false;
+                    m.MinLocked = false;
+                }
+                m.DefaultMinText = ComputeDefaultMinText(m);
+            }
+        }
+
+        /// <summary>前端 Min 默认值：锁死词缀直接取实际 value（如 266，绝不 ×0.85 → 226）；其余沿用旧口径。</summary>
+        public static string ComputeDefaultMinText(ParsedMod m)
+        {
+            if (m == null) return "";
+            double pv = m.PrimaryValue;
+            if (m.MinLocked && pv != 0) return FormatStatNumber(Math.Abs(pv));
+            if (!(pv > 0)) return "";
+            if (pv >= 1 && pv <= 4) return FormatStatNumber(Math.Floor(pv));
+            return FormatStatNumber(Math.Max(1, Math.Floor(pv * 0.85)));
+        }
+
+        public static string FormatStatNumber(double v)
+        {
+            if (Math.Abs(v - Math.Round(v)) < 1e-9) return ((long)Math.Round(v)).ToString(CultureInfo.InvariantCulture);
+            return v.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>官方简中词缀文本：词典 zh_cn（或同极性 variants_cn）模板按 # 顺序填入解析出的数值。</summary>
+        private static string BuildCnDisplayText(ParsedMod mod, TradeStatEntry matched, List<double> nums)
+        {
+            string raw = mod != null ? (mod.CleanText ?? mod.RawText ?? "") : "";
+            string fallback = TrilingualDict.CleanDisplayText(raw);
+            if (matched == null) return fallback;
+            string tpl = "";
+            if (matched.VariantsCn != null && matched.VariantsCn.Count > 0)
+            {
+                for (int i = 0; i < matched.VariantsCn.Count; i++)
+                {
+                    bool inv = i < matched.VariantsInvert.Count && matched.VariantsInvert[i];
+                    if (inv == matched.InvertValue && !string.IsNullOrEmpty(matched.VariantsCn[i]))
+                    {
+                        tpl = matched.VariantsCn[i];
+                        break;
+                    }
+                }
+            }
+            if (string.IsNullOrEmpty(tpl)) tpl = matched.ZhCn ?? "";
+            if (string.IsNullOrEmpty(tpl)) return fallback;
+            tpl = TrilingualDict.CleanDisplayText(tpl);
+            if (tpl.IndexOf('#') < 0) return tpl;
+            if (nums == null || nums.Count == 0) return fallback;
+            StringBuilder sb = new StringBuilder();
+            int ni = 0;
+            for (int i = 0; i < tpl.Length; i++)
+            {
+                char c = tpl[i];
+                if (c == '#' && ni < nums.Count)
+                {
+                    sb.Append(FormatStatNumber(nums[ni]));
+                    ni++;
+                }
+                else sb.Append(c);
+            }
+            string filled = sb.ToString();
+            // 模板占位符数量多于解析数值（罕见多段模板）→ 安全回退原文，绝不展示残缺的 # 模板
+            if (filled.IndexOf('#') >= 0) return fallback;
+            return filled;
         }
 
         /// <summary>D18-4：T1/T2 启用规则 —— 阶位 1~2 的词缀默认启用（不受低价值提示、特殊类别影响）。</summary>
@@ -1696,12 +1845,20 @@ namespace Poe2AllInOne
                     f["disabled"] = false;
                     Dictionary<string, object> valObj = new Dictionary<string, object>();
                     // D18-1：范围搜索（同档比价）在手动重查路径同样生效 —— 按 override.index 回指 item.Mods 取 (RollMin, RollMax)
+                    // 新需求：锁死 Min 的超上限/核心高 Roll 词缀（前端携带 locked:true 或后端 MinLocked）绝不被档位范围覆盖，
+                    // 玩家手填 266 必须原样写入 value.min=266（不能退回 150~250）。
+                    bool ovLocked = false;
+                    if (ov.ContainsKey("locked") && ov["locked"] != null)
+                    {
+                        try { ovLocked = Convert.ToBoolean(ov["locked"]); } catch { ovLocked = false; }
+                    }
                     ParsedMod rangeMod = null;
-                    if (opts.SearchStatRange && string.IsNullOrEmpty(optVal) && ov.ContainsKey("index") && ov["index"] != null)
+                    if (!ovLocked && opts.SearchStatRange && string.IsNullOrEmpty(optVal) && ov.ContainsKey("index") && ov["index"] != null)
                     {
                         int oi;
                         if (int.TryParse(ov["index"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out oi)
                             && oi >= 0 && oi < item.Mods.Count) rangeMod = item.Mods[oi];
+                        if (rangeMod != null && rangeMod.MinLocked) rangeMod = null;
                     }
                     if (!string.IsNullOrEmpty(optVal))
                     {
@@ -1804,6 +1961,20 @@ namespace Poe2AllInOne
                     AppendModStatFilter(statFilters, m, opts);
                 }
             }
+            else if (isUnique)
+            {
+                // 新需求（根因修复）：已鉴定传奇默认不再发送空 stats —— 否则只按 name+type+rarity 查询，
+                // 会返回全服所有同名暗金（如遗孀之雹 514 条 7C）。这里按自动勾选结果（超上限/核心高 Roll，
+                // 符文词缀恒不勾选）生成 stat filters，超上限词缀 min 直接锁死为实际 value（266，不 ×0.85）。
+                for (int i = 0; i < item.Mods.Count; i++)
+                {
+                    ParsedMod m = item.Mods[i];
+                    if (!m.Selected) continue;
+                    if (string.Equals(m.Category, "rune", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.IsNullOrEmpty(m.TradeStatId)) continue;
+                    AppendModStatFilter(statFilters, m, opts);
+                }
+            }
 
             Dictionary<string, object> statGroup = new Dictionary<string, object>();
             statGroup["type"] = "and";
@@ -1838,9 +2009,19 @@ namespace Poe2AllInOne
             }
             f["id"] = baseId;
             f["disabled"] = false;
+            // 锁死词缀（传奇超上限 / 核心高 Roll）：默认 min 直接取实际 value（如 266），禁止 ×0.85 放宽到 226，
+            // 也不走档位范围（266 已超出 150~250）。仅当调用方显式放宽（ValueFactor < 0.8，如 0 命中 L2 放宽 70%）才缩放。
+            bool lockToValue = m.MinLocked && m.PrimaryValue != 0 && (opts == null || opts.ValueFactor >= 0.8);
             if (!string.IsNullOrEmpty(optVal))
             {
                 f["value"] = MakeOptionValue(optVal);
+            }
+            else if (lockToValue)
+            {
+                Dictionary<string, object> lv = new Dictionary<string, object>();
+                if (m.InvertValue) lv["max"] = -Math.Abs(m.PrimaryValue);
+                else lv["min"] = m.PrimaryValue;
+                f["value"] = lv;
             }
             else if (opts != null && opts.SearchStatRange && m.RollMin.HasValue && m.RollMax.HasValue && m.RollMax.Value > m.RollMin.Value)
             {
@@ -2282,6 +2463,17 @@ namespace Poe2AllInOne
                 if (t.Length > 0) res.Add(t);
             }
             return res;
+        }
+
+        private static readonly Regex RePrefixedItemLevel = new Regex(@"^[^:：]{1,16}[:：]\s*(?:Item Level|物品等级|物品等級)\s*[:：]?\s*(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static bool TryExtractPrefixedItemLevel(string line, out int level)
+        {
+            level = 0;
+            if (string.IsNullOrEmpty(line)) return false;
+            Match m = RePrefixedItemLevel.Match(line.Trim());
+            if (!m.Success) return false;
+            return int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out level);
         }
 
         private static bool TryExtractKv(string line, string[] keys, out string value)
