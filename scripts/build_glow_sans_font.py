@@ -1,15 +1,17 @@
 """
-构建 POE2 未来荧黑（Glow Sans SC Normal）字体底板（v3.2.3 / 决策 D22）：
+构建 POE2 未来荧黑（Glow Sans SC Normal）字体底板（v3.2.5 / 决策 D24）：
 - D 槽（正文）：GlowSansSC-Normal-Regular.otf
 - E 槽（粗体标题）：源版本不含 SemiBold，按笔画克制程度选用 GlowSansSC-Normal-Medium.otf（OS/2 usWeightClass=600）
 - OTF(CFF) -> TrueType(glyf) 转换（fontTools cu2qu 二次贝塞尔近似，UPM=1000）
-- 垂直度量收敛到 POE2 已验证安全行高窗口（防上下削边）：
-    hhea: ascent=889, descent=-254, lineGap=90
-    OS/2: sTypoAscender=800, sTypoDescender=-200, sTypoLineGap=90,
-          usWinAscent=889, usWinDescent=254, fsSelection |= USE_TYPO_METRICS(0x80)
-- 越界轮廓（yMax>889 或 yMin<-254）做轻微纵向归一化并记录缩放比例
-- 方案 B（B2）：ASCII 数字 0-9 与冒号 ':' 横向收窄到 86%（轮廓 X 坐标与 sidebearing 同步缩放，清空 hinting），
-  其余 CJK/拉丁/标点保持未来荧黑原始比例；assets/fonts 与 bundle 注入版字节完全一致，防止同名遮蔽
+- 垂直度量按未来荧黑/思源黑体原生视觉中心（CJK 视觉中心 ≈ 390 em）上移，修正文字整体偏上 2–3 px：
+    hhea: ascent=943, descent=-200, lineGap=90（跨度 1143 不变，中心 371.5，较旧版上移 54 em）
+          （g/j/p/q/y 最低 yMin=-221/-230，折中收敛到 -200，避免过度裁切下伸部；
+           完整下伸部仍由 usWinDescent=254 兜底）
+    OS/2: sTypoAscender=880, sTypoDescender=-120, sTypoLineGap=90（跨度 1000，中心 380，上移 80 em），
+          usWinAscent=943, usWinDescent=254, fsSelection |= USE_TYPO_METRICS(0x80)
+- 数字 0-9 与冒号 ':' 恢复 100% 原版轮廓与 advanceWidth（不再做 86% 横向收窄）
+- 越界轮廓（yMax>943 或 yMin<-254）做最小纵向归一化并记录缩放比例；常用汉字/数字/标点零缩放
+- 方案 B2：assets/fonts 与 bundle 注入版字节完全一致，防止同名遮蔽
 - name 表家族名保持 Sarasa UI SC / Sarasa UI SC SemiBold（与现有 XML/系统字体自检兼容）
 
 用法（开发期构建脚本，依赖系统 Python + fontTools；运行时 Python 无需 fontTools）：
@@ -24,6 +26,7 @@ import sys
 import time
 from pathlib import Path
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
@@ -36,24 +39,31 @@ if str(ROOT) not in sys.path:
 
 from core import bundles, fonts  # noqa: E402
 
-# 垂直度量目标（与 v3.2.1 Fontin Smallcaps 缩放后验证值一致）
-TARGET_HHEA_ASC = 889
-TARGET_HHEA_DESC = -254
+# 垂直度量目标（v3.2.5 / D24：上移度量中心，修正汉字整体偏上 2–3 px）
+PREV_HHEA_ASC = 889
+PREV_HHEA_DESC = -254
+TARGET_HHEA_ASC = 943
+TARGET_HHEA_DESC = -200
 TARGET_HHEA_GAP = 90
-TARGET_TYPO_ASC = 800
-TARGET_TYPO_DESC = -200
+PREV_TYPO_ASC = 800
+PREV_TYPO_DESC = -200
+TARGET_TYPO_ASC = 880
+TARGET_TYPO_DESC = -120
 TARGET_TYPO_GAP = 90
-TARGET_WIN_ASC = 889
+TARGET_WIN_ASC = 943
 TARGET_WIN_DESC = 254
 USE_TYPO_METRICS_BIT = 0x80
 
-# 方案 B：数字 0-9 与冒号横向收窄比例（要求 85%-88%）
-NARROW_FACTOR = 0.86
-NARROW_CHARS = "0123456789:"
+# 数字 0-9 与冒号恢复 100% 原版宽度（不再横向收窄）
+ORIGINAL_WIDTH_CHARS = "0123456789:"
+PREV_NARROW_FACTOR = 0.86
+PURE_SARASA_4DIGITS_UNITS = 2592  # 旧版纯更纱 4 位数字总宽（648 em × 4）
 
-HIGH_SAMPLE = "警鹰馨藏赢囊攀"
-PUNCT_SAMPLE = "（）：；【】"
-DIGIT_SAMPLE = "0123456789"
+CJK_SAMPLE = "通货宝石符文增幅碎片碑牌药剂遗物精华引路大仓警鹰藏赢"
+LATIN_SAMPLE = "AHxgjpqy"
+PUNCT_SAMPLE = "（）：；【】—/"
+DIGIT_SAMPLE = "0123456789:"
+CLOCK_SAMPLES = ("00:00", "20:58", "23:58")
 COMMON_SAMPLE = (
     "中文游戏时间血球时钟测试设置过滤器音效物价赛季地图天赋技能装备背包仓库"
     "繁體字體龍鷹體驗選擇確認關閉開啟設定過濾器音效物價賽季地圖天賦技能裝備"
@@ -131,13 +141,14 @@ def convert_otf_to_ttf(src_path: Path, out_path: Path, *, expect_semibold: bool,
     glyph_set = font.getGlyphSet()
     old_cmap = font.getBestCmap()
     hmtx = font["hmtx"]
+    src_advances = {g: int(hmtx.metrics[g][0]) for g in glyph_order}
 
     print(f"[{label}] CFF -> glyf 转换开始：{src_path.name}，glyphs={len(glyph_order)}", flush=True)
     glyf = newTable("glyf")
     glyf.glyphs = {}
     glyf.glyphOrder = glyph_order
 
-    # 1) cu2qu 轮廓转换
+    # 1) cu2qu 轮廓转换（保留源 advanceWidth 与轮廓比例，数字/冒号不再横向收窄）
     for idx, gname in enumerate(glyph_order):
         pen = TTGlyphPen(glyph_set)
         cu2qu_pen = Cu2QuPen(pen, max_err=CU2QU_MAX_ERR, reverse_direction=True)
@@ -174,31 +185,18 @@ def convert_otf_to_ttf(src_path: Path, out_path: Path, *, expect_semibold: bool,
     post = font["post"]
     post.formatType = 3.0
 
-    # 3) 方案 B：数字 0-9 与冒号横向收窄 86%，并清空 hinting
-    narrow_glyphs: list[str] = []
-    for ch in NARROW_CHARS:
+    # 3) 数字 0-9 与冒号：100% 原版宽度校验（advance 与源 OTF 完全一致，轮廓 X 不缩放）
+    for ch in ORIGINAL_WIDTH_CHARS:
         gname = old_cmap.get(ord(ch))
         if not gname:
             raise ValueError(f"{src_path.name} 缺少字符 {ch!r} (U+{ord(ch):04X})")
-        if gname in narrow_glyphs:
-            continue
-        narrow_glyphs.append(gname)
-        glyph = glyf.glyphs[gname]
-        if glyph.numberOfContours <= 0:
-            raise ValueError(f"数字/冒号字形不是简单轮廓：{ch} -> {gname}")
-        coords = glyph.coordinates
-        for i in range(len(coords)):
-            x, y = coords[i]
-            coords[i] = (int(round(x * NARROW_FACTOR)), int(y))
-        adv, _lsb = hmtx.metrics[gname]
-        new_adv = int(round(adv * NARROW_FACTOR))
-        glyph.recalcBounds(glyf)
-        hmtx.metrics[gname] = (new_adv, int(glyph.xMin))
-        glyph.program = ttProgram.Program()
-        glyph.program.fromBytecode(b"")
-    # 确保所有数字/冒号字形共享的映射（如 tabular 变体）不遗漏：只收窄 ASCII 映射字形
+        got_adv, _lsb = hmtx.metrics[gname]
+        if int(got_adv) != src_advances[gname]:
+            raise ValueError(
+                f"字符 {ch!r} advance 未保持原版：{got_adv} != {src_advances[gname]}"
+            )
 
-    # 4) 垂直度量收敛
+    # 4) 垂直度量上移（居中修正）
     hhea = font["hhea"]
     hhea.ascent = TARGET_HHEA_ASC
     hhea.descent = TARGET_HHEA_DESC
@@ -248,7 +246,7 @@ def convert_otf_to_ttf(src_path: Path, out_path: Path, *, expect_semibold: bool,
             typo_subfamily="Regular", version_str=version_str,
         )
 
-    # 6) 越界轮廓检测 + 轻微纵向归一化
+    # 6) 越界轮廓检测 + 轻微纵向归一化（安全窗口 = usWin 943/-254；常用汉字/数字/标点零缩放）
     maxp.recalc(font)
     over = []
     for gname in glyph_order:
@@ -275,7 +273,10 @@ def convert_otf_to_ttf(src_path: Path, out_path: Path, *, expect_semibold: bool,
         adv, _lsb = hmtx.metrics[gname]
         hmtx.metrics[gname] = (adv, int(g.xMin))
         min_scale = min(min_scale, s)
-        norm_applied.append({"glyph": gname, "yMin": ymin, "yMax": ymax, "scale_y": round(s, 6)})
+        norm_applied.append({
+            "glyph": gname, "yMin": ymin, "yMax": ymax,
+            "scale_y": round(s, 6), "new_yMin": int(g.yMin), "new_yMax": int(g.yMax),
+        })
 
     # 7) 最终重算 maxp/head bbox 并保存
     maxp.recalc(font)
@@ -287,7 +288,7 @@ def convert_otf_to_ttf(src_path: Path, out_path: Path, *, expect_semibold: bool,
 
     info = verify_output(out_path, src_path, expect_semibold=expect_semibold,
                          norm_applied=norm_applied, min_norm_scale=min_scale,
-                         narrow_glyphs=narrow_glyphs, src_bytes=src_bytes)
+                         src_bytes=src_bytes)
     info["elapsed_s"] = round(time.time() - t0, 1)
     info["conversion"] = {
         "tool": "fontTools cu2qu (Cu2QuPen -> TTGlyphPen)",
@@ -297,9 +298,18 @@ def convert_otf_to_ttf(src_path: Path, out_path: Path, *, expect_semibold: bool,
     return info
 
 
+def _bounds_from_glyphset(glyph_set, gname: str) -> tuple[int, int, int, int] | None:
+    pen = BoundsPen(glyph_set)
+    glyph_set[gname].draw(pen)
+    if pen.bounds is None:
+        return None
+    xmin, ymin, xmax, ymax = pen.bounds
+    return int(round(xmin)), int(round(ymin)), int(round(xmax)), int(round(ymax))
+
+
 def verify_output(out_path: Path, src_path: Path, *, expect_semibold: bool,
                   norm_applied: list[dict], min_norm_scale: float,
-                  narrow_glyphs: list[str], src_bytes: bytes) -> dict:
+                  src_bytes: bytes) -> dict:
     font = TTFont(str(out_path), checkChecksums=2)
     table_tags = sorted(font.keys())
     for tag in table_tags:
@@ -317,51 +327,77 @@ def verify_output(out_path: Path, src_path: Path, *, expect_semibold: bool,
     if not (os2.fsSelection & USE_TYPO_METRICS_BIT):
         raise ValueError("fsSelection 未启用 USE_TYPO_METRICS(bit 7)")
 
-    # 常用简繁字与标点无缺字
-    missing = [ch for ch in (COMMON_SAMPLE + HIGH_SAMPLE + PUNCT_SAMPLE + DIGIT_SAMPLE + ":") if ord(ch) not in cmap]
+    # 常用简繁字与标点、拉丁、数字无缺字
+    sample_chars = CJK_SAMPLE + LATIN_SAMPLE + PUNCT_SAMPLE + DIGIT_SAMPLE
+    missing = [ch for ch in (COMMON_SAMPLE + sample_chars) if ord(ch) not in cmap]
     if missing:
         raise ValueError(f"缺字：{''.join(missing)}")
 
-    # 数字/冒号 hinting 必须为空（post 3.0 重载后按 cmap 取新字形名）
-    reloaded_narrow = [cmap[ord(ch)] for ch in NARROW_CHARS]
+    # 数字/冒号 hinting 必须为空，且 100% 原版宽度（advance 与源 OTF 一致、X 轮廓未缩放）
+    reloaded_width_glyphs = [cmap[ord(ch)] for ch in ORIGINAL_WIDTH_CHARS]
     instr_nonempty = []
-    for gname in reloaded_narrow:
+    for gname in reloaded_width_glyphs:
         gl = glyf[gname]
         bc = gl.program.getBytecode() if getattr(gl, "program", None) is not None else b""
         if bc:
             instr_nonempty.append((gname, len(bc)))
     if instr_nonempty:
-        raise ValueError(f"收窄字形仍带 TT 指令：{instr_nonempty[:5]}")
+        raise ValueError(f"数字/冒号字形仍带 TT 指令：{instr_nonempty[:5]}")
 
-    # 数字/冒号收窄比例校验（与源 OTF advance 对比）
     src_font = TTFont(str(src_path), lazy=True)
     src_cmap = src_font.getBestCmap()
     src_hmtx = src_font["hmtx"]
-    for ch in NARROW_CHARS:
-        src_adv = int(src_hmtx[src_cmap[ord(ch)]][0])
+    src_glyphset = src_font.getGlyphSet()
+    width_restored_checks: dict[str, dict] = {}
+    for ch in ORIGINAL_WIDTH_CHARS:
+        src_gname = src_cmap[ord(ch)]
+        src_adv = int(src_hmtx[src_gname][0])
         got_adv = int(hmtx[cmap[ord(ch)]][0])
-        expect_adv = int(round(src_adv * NARROW_FACTOR))
-        if got_adv != expect_adv:
-            raise ValueError(f"字符 {ch!r} 收窄后 advance 异常：{got_adv} != {expect_adv}")
+        if got_adv != src_adv:
+            raise ValueError(f"字符 {ch!r} 未保持 100% 原版 advance：{got_adv} != {src_adv}")
+        gl = glyf[cmap[ord(ch)]]
+        sb = _bounds_from_glyphset(src_glyphset, src_gname)
+        src_w = (sb[2] - sb[0]) if sb else 0
+        got_w = int(gl.xMax) - int(gl.xMin)
+        if abs(got_w - src_w) > 4:
+            raise ValueError(
+                f"字符 {ch!r} 轮廓宽度疑似被缩放：{got_w} vs 源 {src_w}"
+            )
+        width_restored_checks[ch] = {
+            "source_advance": src_adv, "advance": got_adv,
+            "source_width": src_w, "width": got_w,
+        }
     src_font.close()
 
     # 抽样轮廓边界
     def bounds_of(ch: str) -> dict:
         gname = cmap[ord(ch)]
         gl = glyf[gname]
+        ymin, ymax = int(gl.yMin), int(gl.yMax)
         return {
             "char": ch, "glyph": gname, "advance": int(hmtx[gname][0]),
-            "yMin": int(gl.yMin), "yMax": int(gl.yMax),
+            "yMin": ymin, "yMax": ymax,
+            "center": round((ymin + ymax) / 2.0, 2),
             "xMin": int(gl.xMin), "xMax": int(gl.xMax),
         }
 
-    samples = {ch: bounds_of(ch) for ch in (HIGH_SAMPLE + PUNCT_SAMPLE + DIGIT_SAMPLE + ":")}
+    samples = {ch: bounds_of(ch) for ch in sample_chars}
     out_of_window = [
         s for s in samples.values()
         if s["yMax"] > TARGET_WIN_ASC or s["yMin"] < -TARGET_WIN_DESC
     ]
     if out_of_window:
         raise ValueError(f"抽样轮廓仍越界：{out_of_window}")
+
+    cjk_centers = [samples[ch]["center"] for ch in CJK_SAMPLE]
+    cjk_center_avg = round(sum(cjk_centers) / len(cjk_centers), 3)
+
+    # 常用抽样字形不得被纵向归一化
+    norm_glyph_names = {item["glyph"] for item in norm_applied}
+    sample_src_glyphs = {ch: src_cmap[ord(ch)] for ch in sample_chars}
+    scaled_samples = [ch for ch, g in sample_src_glyphs.items() if g in norm_glyph_names]
+    if scaled_samples:
+        raise ValueError(f"常用抽样字形被纵向缩放：{''.join(scaled_samples)}")
 
     # 全字库越界复查
     over_count = 0
@@ -380,11 +416,56 @@ def verify_output(out_path: Path, src_path: Path, *, expect_semibold: bool,
     if over_count:
         raise ValueError(f"转换后仍有 {over_count} 个字形越界")
 
-    # 数字/冒号收窄校验：与源 OTF advance 比例一致
+    # 时钟/数字宽度：100% 原版、旧版 86% 收窄、旧版纯更纱 4 数字对比
+    def clock_units(text: str) -> int:
+        return int(sum(int(hmtx[cmap[ord(ch)]][0]) for ch in text))
+
+    def clock_entry(text: str) -> dict:
+        w = clock_units(text)
+        return {
+            "text": text, "units": w,
+            "em": round(w / upm, 4),
+            "px_at36": round(w / upm * 36, 2),
+            "px_at40": round(w / upm * 40, 2),
+        }
+
+    clocks = {text: clock_entry(text) for text in CLOCK_SAMPLES}
+    widest_clock = max(clocks.values(), key=lambda x: x["units"])["text"]
+
+    # 旧版 86% 收窄口径（逐字 round(src_adv * 0.86)）
+    def prev_narrow_units(text: str) -> int:
+        src_font2 = TTFont(str(src_path), lazy=True)
+        sc = src_font2.getBestCmap()
+        sh = src_font2["hmtx"]
+        w = sum(int(round(int(sh[sc[ord(ch)]][0]) * PREV_NARROW_FACTOR)) for ch in text)
+        src_font2.close()
+        return w
+
+    prev_narrow = {}
+    for text in CLOCK_SAMPLES:
+        w = prev_narrow_units(text)
+        prev_narrow[text] = {
+            "text": text, "units": w, "em": round(w / upm, 4),
+            "px_at36": round(w / upm * 36, 2), "px_at40": round(w / upm * 40, 2),
+        }
+
+    pure_sarasa_4digits = {
+        "units": PURE_SARASA_4DIGITS_UNITS,
+        "em": round(PURE_SARASA_4DIGITS_UNITS / upm, 4),
+        "px_at36": round(PURE_SARASA_4DIGITS_UNITS / upm * 36, 2),
+        "px_at40": round(PURE_SARASA_4DIGITS_UNITS / upm * 40, 2),
+        "note": "旧版纯更纱 4 位数字总宽（不含冒号）",
+    }
+
     d0 = cmap[ord("0")]
     colon = cmap[ord(":")]
-    clock_22_13 = 2 * hmtx[cmap[ord("2")]][0] + hmtx[cmap[ord("1")]][0] + hmtx[cmap[ord("3")]][0] + hmtx[colon][0]
-    w_4digits = 4 * hmtx[d0][0] + hmtx[colon][0]
+    digit_advances = {ch: int(hmtx[cmap[ord(ch)]][0]) for ch in "0123456789:"}
+    clock_22_13 = clock_units("22:13")
+
+    hhea_center = (int(hhea.ascent) + int(hhea.descent)) / 2.0
+    typo_center = (int(os2.sTypoAscender) + int(os2.sTypoDescender)) / 2.0
+    prev_hhea_center = (PREV_HHEA_ASC + PREV_HHEA_DESC) / 2.0
+    prev_typo_center = (PREV_TYPO_ASC + PREV_TYPO_DESC) / 2.0
 
     result = {
         "file": out_path.name,
@@ -417,25 +498,48 @@ def verify_output(out_path: Path, src_path: Path, *, expect_semibold: bool,
                      "line_em": round((os2.sTypoAscender - os2.sTypoDescender + os2.sTypoLineGap) / upm, 4)},
         "os2_win": {"ascent": int(os2.usWinAscent), "descent": int(os2.usWinDescent),
                     "line_em": round((os2.usWinAscent + os2.usWinDescent) / upm, 4)},
+        "vertical_centering": {
+            "cjk_center_avg": cjk_center_avg,
+            "cjk_center_min": min(cjk_centers),
+            "cjk_center_max": max(cjk_centers),
+            "hhea_center": round(hhea_center, 2),
+            "typo_center": round(typo_center, 2),
+            "hhea_shift_from_prev_em": round(hhea_center - prev_hhea_center, 2),
+            "typo_shift_from_prev_em": round(typo_center - prev_typo_center, 2),
+            "hhea_cjk_offset_em": round(cjk_center_avg - hhea_center, 2),
+            "typo_cjk_offset_em": round(cjk_center_avg - typo_center, 2),
+            "hhea_cjk_offset_px_at36": round((cjk_center_avg - hhea_center) / upm * 36, 2),
+            "typo_cjk_offset_px_at36": round((cjk_center_avg - typo_center) / upm * 36, 2),
+        },
+        "digit_width_mode": "original_100pct",
+        "digit_width_restored_chars": ORIGINAL_WIDTH_CHARS,
+        "digit_width_restored_check": width_restored_checks,
         "digit0_advance": int(hmtx[d0][0]),
         "colon_advance": int(hmtx[colon][0]),
         "digit0_advance_em": round(hmtx[d0][0] / upm, 4),
         "colon_advance_em": round(hmtx[colon][0] / upm, 4),
+        "digit_advances": digit_advances,
+        "clocks": clocks,
+        "widest_clock": widest_clock,
+        "prev_narrow_86_clocks": prev_narrow,
+        "pure_sarasa_4digits": pure_sarasa_4digits,
         "clock_22_13_units": int(clock_22_13),
         "clock_22_13_em": round(clock_22_13 / upm, 4),
         "clock_22_13_px_at36": round(clock_22_13 / upm * 36, 2),
         "clock_22_13_px_at40": round(clock_22_13 / upm * 40, 2),
-        "clock_4digits_units": int(w_4digits),
-        "narrow_factor": NARROW_FACTOR,
-        "narrow_chars": NARROW_CHARS,
-        "narrow_glyphs": narrow_glyphs,
-        "narrow_glyphs_reloaded": reloaded_narrow,
+        "clock_4digits_units": clock_units("00:00"),
+        "narrow_factor": 1.0,
+        "narrow_chars": "",
+        "narrow_glyphs": [],
+        "narrow_glyphs_reloaded": reloaded_width_glyphs,
         "narrow_glyphs_with_instructions": len(instr_nonempty),
         "global_y_min": global_y_min,
         "global_y_max": global_y_max,
         "vertical_norm_applied_count": len(norm_applied),
         "vertical_norm_min_scale": round(min_norm_scale, 6),
         "vertical_norm_samples": norm_applied[:12],
+        "vertical_norm_glyphs": norm_applied,
+        "scaled_common_samples": scaled_samples,
         "samples": samples,
         "samples_out_of_window": 0,
         "cmap_missing_samples": 0,
@@ -494,10 +598,10 @@ def main() -> int:
         results[key] = info
         print(
             f"[OK] {dst.name}: {info['size']} B sha256={info['sha256'][:16]} glyphs={info['num_glyphs']} "
-            f"clock@36={info['clock_22_13_px_at36']}px hhea={info['hhea']['ascent']}/{info['hhea']['descent']}/{info['hhea']['lineGap']} "
+            f"clock00:00@36={info['clocks']['00:00']['px_at36']}px hhea={info['hhea']['ascent']}/{info['hhea']['descent']}/{info['hhea']['lineGap']} "
             f"typo={info['os2_typo']['ascender']}/{info['os2_typo']['descender']}/{info['os2_typo']['lineGap']} "
             f"win={info['os2_win']['ascent']}/{info['os2_win']['descent']} norm={info['vertical_norm_applied_count']} "
-            f"elapsed={info['elapsed_s']}s",
+            f"C_cjk={info['vertical_centering']['cjk_center_avg']} elapsed={info['elapsed_s']}s",
             flush=True,
         )
 
@@ -513,7 +617,7 @@ def main() -> int:
     report_path.write_text(
         json.dumps({
             "generated_by": "scripts/build_glow_sans_font.py",
-            "decision": "D22",
+            "decision": "D24",
             "font_builder": "fontTools " + __import__("fontTools").version + " (cu2qu)",
             "source_dir": str(src_dir),
             "source_files": [str(p.relative_to(src_dir)).replace("\\", "/") for p in all_fonts],
@@ -522,7 +626,8 @@ def main() -> int:
                 "semibold_slot_E": sb_src.name,
                 "note": "源版本无 SemiBold，E 槽在 Medium(600)/Bold(700) 中选用更克制的 Medium",
             },
-            "narrow_plan": "B2: bundle 注入版与 assets/fonts 字节一致，共用同一份收窄数字字体",
+            "narrow_plan": "B2: assets/fonts 与 bundle 注入版字节一致；0-9 与冒号恢复 100% 原版宽度（不再 86% 收窄）",
+            "vertical_plan": "D24: hhea 943/-200/90 + OS/2 typo 880/-120/90 + win 943/254（USE_TYPO_METRICS），修正文字整体偏上 2–3 px",
             "targets": prev,
         }, ensure_ascii=False, indent=2),
         encoding="utf-8",

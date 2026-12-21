@@ -2276,22 +2276,28 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     expected = {
         "SarasaUiSC-Regular.ttf": (
             False,
-            11592364,
-            "a11812ce6a72a8f8ad3f47936f67d8624f353eade2124989fce711f7c2c55d25",
-            511,
-            193,
+            11592388,
+            "fdec916f4fa6147173580b35df023af840dadec55535d145b1881c0df0d42c8c",
+            594,
+            224,
+            (2600, 2442, 2373),
+            89,
         ),
         "SarasaUiSC-SemiBold.ttf": (
             True,
-            11625888,
-            "19744bbd280c2888468101bc037f68ed2fad8bc5f3b23f80a1b147e8155e2870",
-            519,
-            223,
+            11625904,
+            "c155d0d9d1fa733c7f6a3a8089fb75adde22832507878045a40c39d9c44940ba",
+            603,
+            259,
+            (2671, 2533, 2469),
+            114,
         ),
     }
     meta = json.loads((config.PATCH_1_0_0C_META_PATH).read_text(encoding="utf-8"))
     ver_entries = meta["verify_entries"]
-    for fname, (expect_sb, exp_size, exp_sha, exp_digit0, exp_colon) in expected.items():
+    metrics_report = json.loads((TOOLBOX_ROOT / "reports" / "glow_sans_metrics_2026_12_22.json").read_text(encoding="utf-8"))
+    assert metrics_report.get("decision") == "D24", metrics_report.get("decision")
+    for fname, (expect_sb, exp_size, exp_sha, exp_digit0, exp_colon, exp_clocks, exp_norm) in expected.items():
         fp = config.ASSETS_FONTS_DIR / fname
         assert fp.is_file(), f"缺少未来荧黑字体资产：{fp}"
         data = fp.read_bytes()
@@ -2308,18 +2314,18 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
         assert upm == 1000, f"UPM={upm}"
         hhea_off = tbl["hhea"][0]
         asc, desc, gap = struct.unpack_from(">hhh", data, hhea_off + 4)
-        assert (asc, desc, gap) == (889, -254, 90), (asc, desc, gap)
+        assert (asc, desc, gap) == (943, -200, 90), (asc, desc, gap)
         os2_off = tbl["OS/2"][0]
         typo_asc, typo_desc, typo_gap, win_asc, win_desc = struct.unpack_from(">hhhHH", data, os2_off + 68)
-        assert (typo_asc, typo_desc, typo_gap) == (800, -200, 90), (typo_asc, typo_desc, typo_gap)
-        assert (win_asc, win_desc) == (889, 254), (win_asc, win_desc)
+        assert (typo_asc, typo_desc, typo_gap) == (880, -120, 90), (typo_asc, typo_desc, typo_gap)
+        assert (win_asc, win_desc) == (943, 254), (win_asc, win_desc)
         os2_ver, = struct.unpack_from(">H", data, os2_off)
         fs_sel, = struct.unpack_from(">H", data, os2_off + 62)
         assert os2_ver >= 4 and (fs_sel & 0x80), f"OS/2 必须 v4+ 且启用 USE_TYPO_METRICS(bit7): ver={os2_ver} fsSelection={hex(fs_sel)}"
         maxp_off = tbl["maxp"][0]
         num_glyphs, = struct.unpack_from(">H", data, maxp_off + 4)
         assert num_glyphs == 32094, f"字形数异常：{num_glyphs}"
-        # 数字 0 与冒号收窄 86% 后的 advance（Regular: 594/224 -> 511/193；Medium: 603/259 -> 519/223）
+        # 数字 0 与冒号恢复 100% 原版 advance（Regular: 594/224；Medium: 603/259）
         cmap = fontTools_cmap = None
         from fontTools.ttLib import TTFont as _TTFont
         tt = _TTFont(str(fp), lazy=True)
@@ -2327,7 +2333,31 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
         cm = tt.getBestCmap()
         assert int(hmtx[cm[ord("0")]][0]) == exp_digit0, f"{fname} digit0 advance 异常"
         assert int(hmtx[cm[ord(":")]][0]) == exp_colon, f"{fname} colon advance 异常"
+        # 时钟组合 00:00 / 20:58 / 23:58 宽度（100% 原版，不再 86% 收窄）
+        clock_units = tuple(
+            sum(int(hmtx[cm[ord(ch)]][0]) for ch in text) for text in ("00:00", "20:58", "23:58")
+        )
+        assert clock_units == exp_clocks, f"{fname} 时钟宽度异常：{clock_units} != {exp_clocks}"
         tt.close()
+
+        # D24 度量报告：居中上移参数、CJK 视觉中心、常用字零缩放与全量缩放字形列表
+        rt = metrics_report["targets"]["semibold" if expect_sb else "regular"]
+        assert rt["hhea"] == {"ascent": 943, "descent": -200, "lineGap": 90, "line_em": 1.233}, rt["hhea"]
+        assert rt["os2_typo"] == {"ascender": 880, "descender": -120, "lineGap": 90, "line_em": 1.09}, rt["os2_typo"]
+        assert rt["os2_win"] == {"ascent": 943, "descent": 254, "line_em": 1.197}, rt["os2_win"]
+        assert rt["digit_width_mode"] == "original_100pct" and rt["narrow_factor"] == 1.0
+        assert rt["vertical_norm_applied_count"] == exp_norm, rt["vertical_norm_applied_count"]
+        assert len(rt["vertical_norm_glyphs"]) == exp_norm
+        assert rt["scaled_common_samples"] == [], rt["scaled_common_samples"]
+        vc = rt["vertical_centering"]
+        assert vc["cjk_center_avg"] == (390.788 if not expect_sb else 387.846), vc
+        assert vc["hhea_center"] == 371.5 and vc["typo_center"] == 380.0, vc
+        assert vc["hhea_shift_from_prev_em"] == 54.0 and vc["typo_shift_from_prev_em"] == 80.0, vc
+        assert rt["clocks"]["00:00"]["units"] == exp_clocks[0]
+        assert rt["clocks"]["20:58"]["units"] == exp_clocks[1]
+        assert rt["clocks"]["23:58"]["units"] == exp_clocks[2]
+        assert rt["prev_narrow_86_clocks"]["00:00"]["units"] == (2237 if not expect_sb else 2299)
+        assert rt["pure_sarasa_4digits"]["units"] == 2592
 
         slot = "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf" if not expect_sb else "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"
         ent = ver_entries.get(slot)
@@ -2370,7 +2400,7 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     st_legacy = fonts.check_system_sarasa_status(user_fonts_dir=fake_user, check_registry=False)
     assert st_legacy["installed"] is True and st_legacy["bundle_match"] is True, st_legacy
 
-    return "未来荧黑双字重度量(889/-254/90, 800/-200/90, win 889/254, USE_TYPO_METRICS)、数字/冒号 86% 收窄、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
+    return "未来荧黑双字重度量(943/-200/90, 880/-120/90, win 943/254, USE_TYPO_METRICS)、数字/冒号 100% 原版宽度、D24 垂直居中与常用字零缩放、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
 
 
 # =============================================================================
@@ -2826,17 +2856,17 @@ def test_31_v324_fontcache_fallback_and_asset_lock(tmp: Path) -> str:
     finally:
         fonts.install_system_sarasa_silent = orig_install_sys
 
-    # ---- 31E. 字体与锁定底板哈希未变（v3.2.4 不改动字体/补丁底板） ----
+    # ---- 31E. 字体与底板哈希（v3.2.5 重建为 D24 字体与新底板） ----
     fonts.get_user_fonts_dir = orig_get_dir
     fonts._is_admin_process = orig_is_admin
     fonts._is_real_user_fonts_dir = orig_is_real
     fonts._stop_font_cache_service = orig_stop
     fonts._start_font_cache_service = orig_start
     expected_files = {
-        "assets/fonts/SarasaUiSC-Regular.ttf": "a11812ce6a72a8f8ad3f47936f67d8624f353eade2124989fce711f7c2c55d25",
-        "assets/fonts/SarasaUiSC-SemiBold.ttf": "19744bbd280c2888468101bc037f68ed2fad8bc5f3b23f80a1b147e8155e2870",
-        "patches/1.0.0c/Tiny.V0.1.bundle.bin": "7a154cd42afe0ca50a2dc01b3ff9d5fa0fc394b9a8ed7ae16a950b3734ebe51e",
-        "patches/1.0.0c/_.index.bin": "9a8de8ffe1decec610faa18ee2ab01ef9b936572527ca35835860bbcd6eba7e1",
+        "assets/fonts/SarasaUiSC-Regular.ttf": "fdec916f4fa6147173580b35df023af840dadec55535d145b1881c0df0d42c8c",
+        "assets/fonts/SarasaUiSC-SemiBold.ttf": "c155d0d9d1fa733c7f6a3a8089fb75adde22832507878045a40c39d9c44940ba",
+        "patches/1.0.0c/Tiny.V0.1.bundle.bin": "c0444d75cd3a718f73dde4dd740604a22e39977faf5c1ed9b32e2ec0d44251b9",
+        "patches/1.0.0c/_.index.bin": "f30c73a38530ada6fcd72941a4ed17b664ac85ed400c4f7690f83d7820845eab",
     }
     for rel, exp in expected_files.items():
         fp = config.TOOLBOX_ROOT / rel
@@ -2882,7 +2912,7 @@ def main() -> int:
         ("26. [Round 7] 危险词缀规则 · 词缀权重 · Sparkline 7d/30d 落盘", test_26_waystone_mod_rules_and_sparkline_history),
         ("27. [Review v2] 简中价格解析 12神圣/3.57混沌/5崇高/<1神圣/~1.5神圣 · audit 重点表含 affinities.datc64", test_27_cn_price_parse_and_audit_focus_tables),
         ("28. [Review v3/v4] Sparkline 平稳/极小序列 0.01 缩放 · affinities 行宽不符拒绝+未译英文原地补译 · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope", test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope),
-        ("29. [v3.2.1→v3.2.3] 未来荧黑字体度量(889/-254/90 · 800/-200/90 · win 889/254 · USE_TYPO_METRICS) · 数字/冒号收窄 86% · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
+        ("29. [v3.2.5/D24] 未来荧黑字体度量(943/-200/90 · 880/-120/90 · win 943/254 · USE_TYPO_METRICS) · 数字/冒号 100% 原版宽度 · 垂直居中与常用字零缩放 · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
         ("30. [v3.2.3] WinError 5 改名回退/失败回滚/残留清理 · --no-system-font/--sandbox-output 门禁 · 只读回退 · --repair-system-font · system_font 状态", test_30_v323_font_rename_fallback_and_cli_gates),
         ("31. [v3.2.4] FontCache 停/启回退 mock · 非真实目录/非管理员/未允许跳过 · CLI 透传 · 字体与底板哈希未变", test_31_v324_fontcache_fallback_and_asset_lock),
     ]

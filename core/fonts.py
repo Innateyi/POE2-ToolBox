@@ -1,13 +1,12 @@
 """
-POE2 字体底板管理模块（v3.2.3 起换装未来荧黑 GlowSansSC-Normal，决策 D22）：
+POE2 字体底板管理模块（v3.2.3 起换装未来荧黑 GlowSansSC-Normal，决策 D22；v3.2.5 / D24 修正垂直居中并恢复数字原版宽度）：
 1. 字体资产（assets/fonts/SarasaUiSC-*.ttf，由 scripts/build_glow_sans_font.py 生成）：
    - D 槽（正文）取自 GlowSansSC-Normal-Regular.otf，E 槽（粗体标题）取自 GlowSansSC-Normal-Medium.otf
      （源版本无 SemiBold，Medium weight=600 比 Bold 更克制、2K 暗底小字号不糊边）；
    - OTF(CFF) 转为标准 TrueType（UPM=1000，cu2qu 二次贝塞尔近似，无 TT 指令）；
-   - 方案 B（B2）：仅 ASCII 数字 0-9 与冒号 ':' 横向收窄至 86%（轮廓 X 与 sidebearing 同步缩放并清空 hinting），
-     避免 HUD 血球右侧时钟被雕花遮挡；其余 CJK/拉丁/标点保持未来荧黑原始比例；
-   - assets/fonts 系统兜底与 bundle 注入版字节完全一致（同一份收窄后字体），即使系统字体同名遮蔽也仍是窄数字；
-   - hhea/OS/2 垂直度量收敛到 POE2 安全行高窗口（hhea 889/-254/90，typo 800/-200/90，win 889/254，USE_TYPO_METRICS）；
+   - 方案 B（B2）：数字 0-9 与冒号 ':' 保持 100% 原版宽度（v3.2.5 取消 86% 横向收窄），CJK/拉丁/标点保持未来荧黑原始比例；
+   - assets/fonts 系统兜底与 bundle 注入版字节完全一致，即使系统字体同名遮蔽也保持一致；
+   - 垂直度量上移修正文字偏上（v3.2.5：hhea 943/-200/90，typo 880/-120/90，win 943/254，USE_TYPO_METRICS）；
    - name 表家族名仍为 Sarasa UI SC / Sarasa UI SC SemiBold，XML/系统字体注册无需改结构。
 2. 纯 Python TrueType 校验（验证 \\x00\\x01\\x00\\x00 文件头与 name 表家族名）
 3. 自动自检并用户级静默安装到 %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts + HKCU 注册表（零 UAC 弹窗）；

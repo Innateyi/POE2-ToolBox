@@ -24,11 +24,11 @@
   "files": {
     "_.index.bin": {
       "size": 142933336,
-      "sha256": "9a8de8ffe1decec610faa18ee2ab01ef9b936572527ca35835860bbcd6eba7e1"
+      "sha256": "f30c73a38530ada6fcd72941a4ed17b664ac85ed400c4f7690f83d7820845eab"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 56858847,
-      "sha256": "7a154cd42afe0ca50a2dc01b3ff9d5fa0fc394b9a8ed7ae16a950b3734ebe51e"
+      "size": 56869453,
+      "sha256": "c0444d75cd3a718f73dde4dd740604a22e39977faf5c1ed9b32e2ec0d44251b9"
     }
   },
   "verify_entries": {
@@ -153,12 +153,12 @@
       "sha256": "e3be5f4736453b05d83d3780b1d659657d243426f8960644639444cabd46608c"
     },
     "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf": {
-      "size": 11592364,
-      "sha256": "a11812ce6a72a8f8ad3f47936f67d8624f353eade2124989fce711f7c2c55d25"
+      "size": 11592388,
+      "sha256": "fdec916f4fa6147173580b35df023af840dadec55535d145b1881c0df0d42c8c"
     },
     "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf": {
-      "size": 11625888,
-      "sha256": "19744bbd280c2888468101bc037f68ed2fad8bc5f3b23f80a1b147e8155e2870"
+      "size": 11625904,
+      "sha256": "c155d0d9d1fa733c7f6a3a8089fb75adde22832507878045a40c39d9c44940ba"
     }
   },
   "font_variant": "sarasa",
