@@ -65,6 +65,9 @@ namespace Poe2AllInOne
         private readonly WhisperOverlayForm _whisperOverlay;
         private readonly StashHighlightForm _stashHighlight;
         private readonly MainForm _mainForm;
+        private readonly ForegroundWindowMonitor _fgMonitor;
+        private readonly TrayMenuForm _trayMenu;
+        private DateTime _trayMenuHideUtc = DateTime.MinValue;
         private readonly NotifyIcon _trayIcon;
         private Icon _trayOwnedIcon;
         private readonly System.Windows.Forms.Timer _stateTimer;
@@ -128,6 +131,21 @@ namespace Poe2AllInOne
             if (ovHandle == IntPtr.Zero || whHandle == IntPtr.Zero) { }
             _hotkeys.SetOverlayHandles(new IntPtr[] { ovHandle, whHandle });
 
+            // 「仅游戏中显示」前台监控：复用 HotkeyManager 既有的 EVENT_SYSTEM_FOREGROUND 单一钩子（见 docs/decisions.md D7 / D8）
+            _fgMonitor = new ForegroundWindowMonitor();
+            _fgMonitor.SetGameProcessPrefixes(ForegroundWindowMonitor.ParsePrefixes(_settings.GameProcessNames));
+            _fgMonitor.RegisterWhitelistHandle(ovHandle);
+            _fgMonitor.RegisterWhitelistHandle(whHandle);
+            try { _fgMonitor.RegisterWhitelistHandle(_stashHighlight.Handle); } catch { }
+            _fgMonitor.ActiveChanged += OnGameContextChanged;
+            _hotkeys.ForegroundMayHaveChanged += _fgMonitor.NotifyForegroundMayHaveChanged;
+            _hotkeys.SetPriceCheckHotkeysEnabled(_settings.OverlayEnabled);
+
+            // 自绘现代圆角托盘菜单（单例常驻、隐藏复用；彻底替代原生系统右键菜单）
+            _trayMenu = new TrayMenuForm();
+            _trayMenu.ItemClicked += OnTrayMenuAction;
+            _trayMenu.Hidden += delegate() { _trayMenuHideUtc = DateTime.UtcNow; };
+
             _trayIcon = new NotifyIcon();
             try
             {
@@ -137,9 +155,9 @@ namespace Poe2AllInOne
                 _trayIcon.Icon = _trayOwnedIcon ?? SystemIcons.Application;
             }
             catch { _trayIcon.Icon = SystemIcons.Application; }
-            _trayIcon.Text = "POE2 全能助手 v3.1.0";
+            _trayIcon.Text = "POE2 全能助手";
             _trayIcon.Visible = true;
-            _trayIcon.ContextMenuStrip = BuildTrayMenu();
+            _trayIcon.MouseUp += OnTrayIconMouseUp;
             _trayIcon.DoubleClick += delegate(object s, EventArgs e) { ShowMainWindow(); };
 
             _hotkeys.ActionTriggered += OnHotkeyAction;
@@ -149,6 +167,7 @@ namespace Poe2AllInOne
             // P0-11：ESC 吞键门控——仅 OverlayForm.Visible && !IsPinned && 无模态校准窗 && 前台为 POE2/OverlayForm
             _hotkeys.EscGate = ComputeEscGate;
             _hotkeys.Start();
+            _fgMonitor.Start();
 
             _overlay.OverlayActionRequested += OnOverlayAction;
             _overlay.OverlayVisibilityChanged += OnOverlayVisibilityChanged;
@@ -261,17 +280,94 @@ namespace Poe2AllInOne
             return TrilingualDict.LoadFromFile(path);
         }
 
-        private ContextMenuStrip BuildTrayMenu()
+        // ================= 自绘托盘菜单（见 docs/decisions.md D5 / D6） =================
+        private void OnTrayIconMouseUp(object sender, MouseEventArgs e)
         {
-            ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("显示主控台 (F7)", null, delegate(object s, EventArgs e) { ShowMainWindow(); });
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("每日一键同步（物价 + 过滤 + 音效）", null, delegate(object s, EventArgs e) { RunQuickTrayCli("--daily-sync", "每日一键同步"); });
-            menu.Items.Add("同步 5 档过滤器与 151 项音效", null, delegate(object s, EventArgs e) { RunQuickTrayCli("--sync-filters", "同步过滤器与音效"); });
-            menu.Items.Add("网络测速诊断", null, delegate(object s, EventArgs e) { RunQuickTrayCli("--net-diag", "网络诊断"); });
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("退出 POE2 全能助手", null, delegate(object s, EventArgs e) { ExitAll(); });
-            return menu;
+            if (e.Button != MouseButtons.Right) return;
+            try
+            {
+                if (_trayMenu.Visible)
+                {
+                    _trayMenu.HideMenu();
+                    return;
+                }
+                // 右键唤出托盘菜单时，点击任务栏会让菜单先 Deactivate 隐藏，再触发 MouseUp —— 250ms 内不立即重开
+                if ((DateTime.UtcNow - _trayMenuHideUtc).TotalMilliseconds < 250) return;
+                _trayMenu.ShowMenu(BuildTrayMenuModel(), Cursor.Position);
+            }
+            catch { }
+        }
+
+        private TrayMenuModel BuildTrayMenuModel()
+        {
+            TrayMenuModel m = new TrayMenuModel();
+            m.GameRunning = _lastGameRunning;
+            m.LoggedIn = _tradeClient.HasSessionCookie;
+            m.OverlayEnabled = _settings.OverlayEnabled;
+            m.OverlayHotkey = ResolvePriceCheckHotkeyLabel();
+            m.Theme = _settings.ResolveEffectiveTheme();
+            return m;
+        }
+
+        /// <summary>读取当前绑定的查价热键用于托盘文案（不写死 Alt+E；未绑定返回空串）。</summary>
+        private string ResolvePriceCheckHotkeyLabel()
+        {
+            try
+            {
+                if (_settings.Hotkeys != null)
+                {
+                    string spec = "";
+                    if (_settings.Hotkeys.TryGetValue("price_check", out spec) && spec != null)
+                    {
+                        return spec.Trim();
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private void OnTrayMenuAction(string id)
+        {
+            try
+            {
+                if (id == "open") { ShowMainWindow(); return; }
+                if (id == "sync") { RunQuickTrayCli("--daily-sync", "每日一键同步"); return; }
+                if (id == "overlay_toggle") { ToggleOverlayFeature(); return; }
+                if (id == "exit") { ExitAll(); return; }
+            }
+            catch { }
+        }
+
+        /// <summary>托盘「悬浮查价」总开关：持久化 overlay_enabled，只影响查价类热键与查价悬浮窗（密语提醒不受影响）。</summary>
+        private void ToggleOverlayFeature()
+        {
+            _settings.OverlayEnabled = !_settings.OverlayEnabled;
+            _settings.Save();
+            ApplyOverlayEnabled();
+        }
+
+        private void ApplyOverlayEnabled()
+        {
+            bool enabled = _settings.OverlayEnabled;
+            try { _hotkeys.SetPriceCheckHotkeysEnabled(enabled); } catch { }
+            if (!enabled)
+            {
+                try { if (_overlay.Visible) _overlay.HideAndScheduleDispose(); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// 前台离开游戏上下文（切到其它软件 / Alt+Tab 过渡空句柄 / 游戏最小化 / 点链接跳浏览器）：
+        /// 立即隐藏查价悬浮窗、密语队列窗与仓库高亮；图钉 _pinned 不阻止此隐藏（见 docs/decisions.md D7）。
+        /// 切回游戏不自动恢复，需再次按热键。
+        /// </summary>
+        private void OnGameContextChanged(bool active)
+        {
+            if (active) return;
+            try { if (_overlay.Visible) _overlay.HideAndScheduleDispose(); } catch { }
+            try { if (_whisperOverlay.Visible) _whisperOverlay.HideAndScheduleDispose(); } catch { }
+            try { _stashHighlight.HideNow(); } catch { }
         }
 
         private async void RunQuickTrayCli(string flag, string label)
@@ -934,6 +1030,8 @@ namespace Poe2AllInOne
                 dtos = BuildWhisperQueueDtosLocked();
                 st = BuildWhisperStateLocked();
             }
+            // 「仅游戏上下文显示」：不在游戏前台时只更新队列数据，不把置顶密语窗弹到浏览器/微信上（见 docs/decisions.md D7）
+            if (show && _fgMonitor != null && !_fgMonitor.IsActive) show = false;
             if (show) { Task qt = _whisperOverlay.ShowQueueAsync(dtos, st); if (qt == null) { } }
             else _whisperOverlay.PushQueue(dtos, st);
         }
@@ -1429,7 +1527,16 @@ namespace Poe2AllInOne
             }
             _logMonitor.Dispose();
             try { _hotkeys.SetEscSwallowEnabled(false); } catch { }
+            try { _hotkeys.ForegroundMayHaveChanged -= _fgMonitor.NotifyForegroundMayHaveChanged; } catch { }
             _hotkeys.Dispose();
+            try { _fgMonitor.Dispose(); } catch { }
+            try
+            {
+                _trayMenu.ItemClicked -= OnTrayMenuAction;
+                _trayMenu.HideMenu();
+                _trayMenu.Dispose();
+            }
+            catch { }
             try { SfxPlayer.Shutdown(); } catch { }
             try { _stashHighlight.HideNow(); _stashHighlight.Dispose(); } catch { }
             _overlay.HideAndDisposeNow();
@@ -1605,23 +1712,6 @@ namespace Poe2AllInOne
             }
             if (file == null) return;
             PlayMp3(file, volumePercent);
-        }
-
-        public static void PlayFilterPreview(string repoRoot, double filterSoundVolumeScale)
-        {
-            // P1-10：试听使用真实过滤音效文件（assets\filter\AA音效\神圣石.mp3），音量按 50%–200% 倍率缩放
-            // P2-1：50%–200% 线性映射到 25..100（旧 70*scale 在 143%–200% 区间饱和无区别）
-            double scale = double.IsNaN(filterSoundVolumeScale) || filterSoundVolumeScale <= 0 ? 1.0 : Math.Max(0.5, Math.Min(2.0, filterSoundVolumeScale));
-            int vol = (int)Math.Round(50.0 * scale);
-            if (vol > 100) vol = 100;
-            if (vol < 25) vol = 25;
-            string divine = Path.Combine(repoRoot ?? "", "assets", "filter", "AA音效", "神圣石.mp3");
-            if (File.Exists(divine))
-            {
-                PlayMp3(divine, vol);
-                return;
-            }
-            PlayWhisper(repoRoot, vol);
         }
 
         /// <summary>P1-10：退出时释放 _closeTimer 并关闭 MCI 别名。</summary>

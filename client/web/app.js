@@ -45,18 +45,17 @@
   };
   var PALETTES = {
     neversink: {
-      title: "NeverSink 经典（默认）",
-      desc: "NeverSink 1.0.1a 优化版配色：通货红底白字，精华/符文青、远征/底材翠绿、预兆紫，长时间刷图不刺眼。",
-      // P2-6：色块与 filter_config.json 默认调色板（assets/filter/filter_config.json → palette）对齐：红/暗红 + 青(精华/符文) + 翠绿(远征/高价值底材) + 紫(预兆)
-      swatches: ["rgb(196,14,34)", "rgb(180,12,38)", "rgb(140,24,12)", "rgb(132,60,8)", "rgb(8,100,132)", "rgb(16,104,66)", "rgb(104,24,140)", "rgb(110,245,148)"],
+      title: "NeverSink 官方原版（默认）",
+      desc: "100% 对齐 NeverSink PoE2 1.0 标签规范：!apex 白底纯红字框、!currency 珊瑚/蜜桃/暖金圆点、!xeno 征服者钴蓝系、!fragments 紫罗兰六边形/裂片风筝、!uniques 暗金褐/青绿框紫星与四阶引路石。",
+      swatches: ["rgb(255,255,255)", "rgb(245,105,90)", "rgb(245,139,87)", "rgb(240,180,100)", "rgb(28,55,135)", "rgb(220,0,255)", "rgb(188,96,37)", "rgb(235,235,235)"],
       lines: [
-        ["T0 卡兰德的魔镜 [12D]", "rgb(196,14,34)", "rgb(255,255,255)", "rgb(255,255,255)"],
-        ["T0 神圣石 [1D]", "rgb(180,12,38)", "rgb(255,255,255)", "rgb(255,224,224)"],
-        ["T1 传奇 · 猎首 [85D]", "rgb(168,18,22)", "rgb(255,242,200)", "rgb(255,236,120)"],
-        ["T2 精华 · 裂隙 [3C]", "rgb(8,100,132)", "rgb(255,255,255)", "rgb(255,240,200)"],
-        ["T2 远征 · 碑牌 [4C]", "rgb(16,104,66)", "rgb(255,252,235)", "rgb(230,196,120)"],
-        ["T1 预兆 · 命运 [1D]", "rgb(104,24,140)", "rgb(255,255,255)", "rgb(255,214,150)"],
-        ["T2 顶级白底 [82+]", "rgb(110,245,148)", "rgb(18,24,34)", "rgb(255,255,255)"]
+        ["T0 卡兰德的魔镜 / 神圣石 [1D]", "rgb(255,255,255)", "rgb(255,0,0)", "rgb(255,0,0)"],
+        ["T1 剥离石 / 稀有材料 [12C]", "rgb(245,105,90)", "rgb(255,255,255)", "rgb(255,255,255)"],
+        ["T2 混沌石 / 高级崇高 [2C]", "rgb(245,105,90)", "rgb(0,0,0)", "rgb(0,0,0)"],
+        ["T3 崇高石 / 实用通货 [1E]", "rgb(245,139,87)", "rgb(0,0,0)", "rgb(0,0,0)"],
+        ["征服者赛季通货 / 维金", "rgb(28,55,135)", "rgb(255,255,255)", "rgb(255,255,255)"],
+        ["碎片 · 碑牌 · 裂片 [15C]", "rgb(220,0,255)", "rgb(255,255,255)", "rgb(255,255,255)"],
+        ["双瓦/多孔传奇 · T15 引路石", "rgb(188,96,37)", "rgb(0,0,0)", "rgb(0,240,190)"]
       ]
     },
     vivid: {
@@ -410,13 +409,60 @@
         updateGameChip();
         return;
       }
+      if (msg.type === "window_state_changed") {
+        setWindowMaximized(!!msg.maximized);
+        return;
+      }
     });
   }
 
   function applyTheme(resolvedTheme) {
     var t = resolvedTheme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
-    document.documentElement.style.backgroundColor = t === "light" ? "#f3f1ec" : "#090c12";
+    document.documentElement.style.backgroundColor = t === "light" ? "#F4EFE6" : "#121316";
+  }
+
+  // ---------- 无边框一体化标题栏（HTML 标题栏 → 宿主 Win32，见 docs/decisions.md D9） ----------
+  function setWindowMaximized(maximized) {
+    var btn = document.getElementById("btnWinMax");
+    if (!btn) return;
+    if (maximized) btn.classList.add("is-max"); else btn.classList.remove("is-max");
+    btn.title = maximized ? "还原" : "最大化";
+    btn.setAttribute("aria-label", maximized ? "还原" : "最大化");
+  }
+
+  function wireTitlebar() {
+    var bar = document.getElementById("titlebar");
+    var btnMin = document.getElementById("btnWinMin");
+    var btnMax = document.getElementById("btnWinMax");
+    var btnClose = document.getElementById("btnWinClose");
+    if (btnMin) btnMin.addEventListener("click", function () { callHost("window_minimize"); });
+    if (btnMax) btnMax.addEventListener("click", function () { callHost("window_toggle_maximize"); });
+    if (btnClose) btnClose.addEventListener("click", function () { callHost("window_close"); });
+    var ver = document.getElementById("verLabel");
+    if (ver) ver.addEventListener("click", function () { switchToPage("settings"); });
+    if (!bar) return;
+    var drag = null;
+    function isInteractive(target) {
+      if (!target || !target.closest) return false;
+      return !!target.closest("button, a, input, select, textarea, .status-chip, [data-no-drag]");
+    }
+    bar.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || isInteractive(e.target)) return;
+      drag = { x: e.screenX, y: e.screenY, dragging: false };
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (!drag || drag.dragging) return;
+      if (Math.abs(e.screenX - drag.x) > 4 || Math.abs(e.screenY - drag.y) > 4) {
+        drag.dragging = true;
+        callHost("window_drag");
+      }
+    });
+    window.addEventListener("mouseup", function () { drag = null; });
+    bar.addEventListener("dblclick", function (e) {
+      if (isInteractive(e.target)) return;
+      callHost("window_toggle_maximize");
+    });
   }
 
   // ---------- P1-12：简体中文展示辅助（稀有度 / 通货名+简写） ----------
@@ -1166,8 +1212,6 @@
     var pushSel = function (id, val) { var el = document.getElementById(id); if (el) el.value = val; };
     pushSel("selOverlayTheme", s.overlay_theme === "light" ? "light" : "dark");
     pushSel("selOverlayPosMode", s.overlay_position_mode === "cursor" ? "cursor" : "remember");
-    pushSel("selPriceUnitStyle", s.price_unit_style === "abbr" ? "abbr" : "cn");
-    pushSel("selPriceUnitStyle2", s.price_unit_style === "abbr" ? "abbr" : "cn");
     var wv = (typeof s.whisper_sound_volume === "number") ? s.whisper_sound_volume : 80;
     var rngW = document.getElementById("rngWhisperVol");
     if (rngW) { rngW.value = wv; rngW.disabled = !!s.whisper_sound_muted; }
@@ -1175,11 +1219,6 @@
     if (lblW) lblW.textContent = (s.whisper_sound_muted ? "静音" : (wv + "%"));
     var chkM = document.getElementById("chkWhisperMute");
     if (chkM) chkM.checked = !!s.whisper_sound_muted;
-    var fsc = (typeof s.filter_sound_volume_scale === "number") ? s.filter_sound_volume_scale : 1.0;
-    var rngF = document.getElementById("rngFilterSfxScale");
-    if (rngF) rngF.value = Math.round(fsc * 100);
-    var lblF = document.getElementById("lblFilterSfxScale");
-    if (lblF) lblF.textContent = Math.round(fsc * 100) + "%";
 
     state.palette = (s.filter_palette === "vivid" || s.filter_palette === "velvet") ? s.filter_palette : "neversink";
     renderPalettes();
@@ -1241,6 +1280,95 @@
     return iconUrl(rel);
   }
 
+  // ---------- 快捷键录制器：点击输入框后直接按下组合键即可，无需手写 "Alt+E" ----------
+  var HK_MODIFIER_KEYS = { Control: 1, Shift: 1, Alt: 1, Meta: 1, OS: 1, AltGraph: 1, CapsLock: 1 };
+  var HK_CODE_FIXED = {
+    Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\",
+    Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
+    Space: "Space", Escape: "Esc", Enter: "Enter", NumpadEnter: "Enter", Tab: "Tab",
+    Backspace: "Backspace", Delete: "Delete", Insert: "Insert", Home: "Home", End: "End",
+    PageUp: "PgUp", PageDown: "PgDn", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right",
+    CapsLock: "CapsLock", NumpadAdd: "Num+", NumpadSubtract: "Num-", NumpadMultiply: "Num*",
+    NumpadDivide: "Num/", NumpadDecimal: "Num."
+  };
+  var HK_KEY_FIXED = {
+    " ": "Space", Escape: "Esc", Enter: "Enter", Tab: "Tab", Backspace: "Backspace", Delete: "Delete",
+    Insert: "Insert", Home: "Home", End: "End", PageUp: "PgUp", PageDown: "PgDn",
+    ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", CapsLock: "CapsLock"
+  };
+  var HK_KEY_PUNCT = {
+    "`": "`", "~": "`", "-": "-", "_": "-", "=": "=", "+": "=", "[": "[", "{": "[", "]": "]", "}": "]",
+    "\\": "\\", "|": "\\", ";": ";", ":": ";", "'": "'", "\"": "'", ",": ",", "<": ",", ".": ".", ">": ".", "/": "/", "?": "/"
+  };
+  function hkCodeToKey(code, key) {
+    var m;
+    if (code) {
+      if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
+      if ((m = /^Digit([0-9])$/.exec(code))) return m[1];
+      if ((m = /^F([1-9]|1[0-9]|2[0-4])$/.exec(code))) return code;
+      if ((m = /^Numpad([0-9])$/.exec(code))) return "Num" + m[1];
+      if (HK_CODE_FIXED[code]) return HK_CODE_FIXED[code];
+    }
+    if (!key) return "";
+    if (key.length === 1) {
+      if (/[a-z]/i.test(key)) return key.toUpperCase();
+      if (/[0-9]/.test(key)) return key;
+      if (HK_KEY_PUNCT[key]) return HK_KEY_PUNCT[key];
+      return "";
+    }
+    if (HK_KEY_FIXED[key]) return HK_KEY_FIXED[key];
+    if (/^F([1-9]|1[0-9]|2[0-4])$/.test(key)) return key;
+    return "";
+  }
+  // 纯函数：把 keydown 事件转成规范化热键字符串（无法识别/只按了修饰键时返回空串）
+  function hotkeyFromEvent(e) {
+    if (!e) return "";
+    var keyName = hkCodeToKey(e.code || "", e.key || "");
+    if (!keyName) return "";
+    if (e.key && HK_MODIFIER_KEYS[e.key] && !/^F[0-9]+$/.test(keyName)) return "";
+    var parts = [];
+    if (e.ctrlKey) parts.push("Ctrl");
+    if (e.altKey) parts.push("Alt");
+    if (e.shiftKey) parts.push("Shift");
+    if (e.metaKey) parts.push("Win");
+    parts.push(keyName);
+    return parts.join("+");
+  }
+  function attachHotkeyRecorder(input) {
+    if (!input || input.getAttribute("data-hk-bound") === "1") return;
+    input.setAttribute("data-hk-bound", "1");
+    input.setAttribute("readonly", "readonly");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("spellcheck", "false");
+    input.addEventListener("focus", function () { input.classList.add("hk-recording"); input.select && input.select(); });
+    input.addEventListener("blur", function () { input.classList.remove("hk-recording"); });
+    input.addEventListener("keydown", function (e) {
+      // 阻止 WebView 默认行为（Ctrl+R 刷新 / 空格滚动 / Tab 跳走等），把按键用于录制
+      e.preventDefault();
+      e.stopPropagation();
+      var k = e.key || "";
+      if (k === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+        if (input.value) { input.value = ""; input.setAttribute("data-hk-dirty", "1"); toast("已清除该快捷键（保存后生效）"); }
+        else input.blur();
+        return;
+      }
+      if (k === "Tab" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+        input.blur();
+        return;
+      }
+      var combo = hotkeyFromEvent(e);
+      if (!combo) return; // 仅按修饰键：继续等待主键
+      input.value = combo;
+      input.setAttribute("data-hk-dirty", "1");
+      input.classList.remove("hk-bad");
+      input.blur();
+    });
+  }
+  function wireHotkeyRecorders() {
+    var ins = document.querySelectorAll("input[data-hk]");
+    for (var i = 0; i < ins.length; i++) attachHotkeyRecorder(ins[i]);
+  }
+
   function renderHotkeys(hk, conflicts) {
     var labels = {
       price_check: "悬浮查价",
@@ -1259,10 +1387,13 @@
     };
     var html = "";
     Object.keys(labels).forEach(function (k) {
+      var bad = conflicts && conflicts[k] ? " hk-bad" : "";
       html += '<div class="toggle-row"><span>' + labels[k] + '</span>' +
-        '<input type="text" data-hk="' + k + '" aria-label="热键：' + escapeHtml(labels[k]) + '" value="' + escapeHtml(hk[k] || "") + '" style="width:130px;text-align:center;" /></div>';
+        '<input type="text" readonly data-hk="' + k + '" class="hk-input' + bad + '" aria-label="热键：' + escapeHtml(labels[k]) + '" placeholder="点击后按键" title="点击后直接按下组合键即可录制；Esc 清除绑定；留空表示不绑定" value="' + escapeHtml(hk[k] || "") + '" style="width:130px;text-align:center;" /></div>';
     });
+    html += '<div class="toggle-desc" style="margin-top:6px;">点击输入框后直接按下组合键录制（如 Alt+E、Ctrl+1、F5、鼠标不可用）；按 Esc 清除绑定；留空表示不绑定该动作。点击下方预设可一键恢复。</div>';
     document.getElementById("hotkeyEditorBox").innerHTML = html;
+    wireHotkeyRecorders();
     // P1-16：重绘热键编辑器后重跑可访问性增强（为全部 13 个热键输入框补齐 aria-label/说明）
     if (typeof enhanceA11y === "function") enhanceA11y();
 
@@ -1667,13 +1798,10 @@
         price_patch_island_rumours: document.getElementById("chkPriceRumours").checked,
         unique_min_listing_count: parseInt(document.getElementById("numMinListings").value, 10) || 3,
         unique_low_confidence_mode: document.getElementById("selLowConfMode").value,
-        price_unit_style: document.getElementById("selPriceUnitStyle").value
+        price_unit_style: "abbr"
       };
       var r = await callHost("save_settings", { patch: patch });
       if (r.ok) {
-        var s1 = document.getElementById("selPriceUnitStyle"), s2 = document.getElementById("selPriceUnitStyle2");
-        if (s1) s1.value = patch.price_unit_style;
-        if (s2) s2.value = patch.price_unit_style;
         if (r.data && r.data.settings) state.settings = r.data.settings;
         toast("物价配置已保存！");
       } else {
@@ -1682,19 +1810,12 @@
     });
     document.getElementById("btnSyncFilters").addEventListener("click", async function () {
       var pal = state.palette || "neversink";
-      var rngScale = document.getElementById("rngFilterSfxScale");
-      var scalePct = rngScale ? Math.round(toNum(rngScale.value, 100)) : 100;
-      if (scalePct < 50) scalePct = 50;
-      if (scalePct > 200) scalePct = 200;
-      var scaleVal = Math.round(scalePct) / 100;
-      var patch = { filter_palette: pal, filter_sound_volume_scale: scaleVal };
-      var savedScale = state.settings ? toNum(state.settings.filter_sound_volume_scale, 1) : 1;
-      if (state.settings && (pal !== state.settings.filter_palette || Math.abs(scaleVal - savedScale) > 1e-6)) {
-        var sr = await callHost("save_settings", { patch: patch });
-        if (!sr || !sr.ok) { toast("保存配色/响度设置失败：" + extractCliError(sr, "请重试")); return; }
+      if (state.settings && pal !== state.settings.filter_palette) {
+        var sr = await callHost("save_settings", { patch: { filter_palette: pal } });
+        if (!sr || !sr.ok) { toast("保存配色设置失败：" + extractCliError(sr, "请重试")); return; }
         if (sr.data && sr.data.settings) state.settings = sr.data.settings;
       }
-      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", pal, "--filter-sound-volume-scale", String(scaleVal)], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
+      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", pal], "5 档过滤器与 151 项四源音效同步完成！", "过滤同步失败");
       // P1-10：忙碌/失败的 toast 统一交由 runCliGuarded 处理（旧实现又手写第二次文案不同的 toast，绕过 600ms 去重导致双弹窗）
       if (r && r.ok) {
         loadSfxList();
@@ -1722,13 +1843,6 @@
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); }
       });
     }
-    var syncPriceStyleSel = function (src, dst) {
-      var a = document.getElementById(src), b = document.getElementById(dst);
-      if (!a || !b) return;
-      a.addEventListener("change", function () { b.value = a.value; });
-    };
-    syncPriceStyleSel("selPriceUnitStyle", "selPriceUnitStyle2");
-    syncPriceStyleSel("selPriceUnitStyle2", "selPriceUnitStyle");
     document.getElementById("txtSfxSearch").addEventListener("input", renderSfxTable);
 
     document.getElementById("btnSyncDictExt").addEventListener("click", async function () {
@@ -1781,7 +1895,6 @@
           overlay_position_mode: document.getElementById("selOverlayPosMode").value,
           whisper_sound_volume: parseInt(document.getElementById("rngWhisperVol").value, 10) || 0,
           whisper_sound_muted: document.getElementById("chkWhisperMute").checked,
-          price_unit_style: document.getElementById("selPriceUnitStyle2").value,
           clipboard_sample_capture: document.getElementById("chkSampleCapture").checked,
           auto_start: document.getElementById("chkAutoStart").checked,
           stash_wheel_enabled: document.getElementById("chkStashWheel").checked
@@ -1834,30 +1947,6 @@
         });
         await callHost("preview_whisper_sound");
         toast("已播放密语提示音试听");
-      });
-    }
-    var rngFilterSfxScale = document.getElementById("rngFilterSfxScale");
-    if (rngFilterSfxScale) {
-      rngFilterSfxScale.addEventListener("input", function () {
-        var lbl = document.getElementById("lblFilterSfxScale");
-        if (lbl) lbl.textContent = this.value + "%";
-      });
-    }
-    var btnSaveFilterSfxScale = document.getElementById("btnSaveFilterSfxScale");
-    if (btnSaveFilterSfxScale) {
-      btnSaveFilterSfxScale.addEventListener("click", async function () {
-        var val = (parseInt(document.getElementById("rngFilterSfxScale").value, 10) || 100) / 100;
-        var r = await callHost("save_settings", { patch: { filter_sound_volume_scale: val } });
-        if (r.ok) toast("掉落音效倍率已保存为 " + Math.round(val * 100) + "%，重新同步过滤后生效");
-      });
-    }
-    var btnPreviewFilterSfx = document.getElementById("btnPreviewFilterSfx");
-    if (btnPreviewFilterSfx) {
-      btnPreviewFilterSfx.addEventListener("click", async function () {
-        var val = (parseInt(document.getElementById("rngFilterSfxScale").value, 10) || 100) / 100;
-        await callHost("save_settings", { patch: { filter_sound_volume_scale: val } });
-        await callHost("preview_filter_sound");
-        toast("已按 " + Math.round(val * 100) + "% 倍率播放掉落音效试听");
       });
     }
     var btnLoadWaystoneRules = document.getElementById("btnLoadWaystoneRules");
@@ -1925,10 +2014,22 @@
       };
       var r = await callHost("save_settings", { patch: patch });
       if (r.ok) {
+        var hkErr = (r.data && r.data.hotkey_errors) || {};
+        var errKeys = Object.keys(hkErr);
         renderHotkeys(r.data.settings.hotkeys, r.data.hotkey_conflicts);
         renderHomeHotkeys(r.data.settings.hotkeys);
         populateSettingsUi(r.data.settings, r.data.hotkey_conflicts);
-        toast("快捷键与自定义单指令已保存并完成冲突检测！");
+        if (errKeys.length > 0) {
+          var eb = document.getElementById("hotkeyConflictBox");
+          if (eb) {
+            var prev = eb.innerHTML || "";
+            eb.innerHTML = '<div class="banner banner-err">以下快捷键格式无法识别，已保留原值：<br/>' +
+              errKeys.map(function (k) { return escapeHtml(k + "：" + hkErr[k]); }).join("<br/>") + '</div>' + prev;
+          }
+          toast("部分快捷键格式无法识别，已保留原值：" + hkErr[errKeys[0]]);
+        } else {
+          toast("快捷键与自定义单指令已保存并完成冲突检测！");
+        }
       } else {
         toast("快捷键保存失败：" + extractCliError(r, "请检查按键格式"));
       }
@@ -2099,17 +2200,11 @@
     if (btnApplyPalette) btnApplyPalette.addEventListener("click", async function () {
       var pal = state.palette || "neversink";
       var palTitle = (PALETTES[pal] && PALETTES[pal].title) || pal;
-      // P2-6：同步保存未保存的响度倍率（50%–200% → 0.5–2.0，与 P0-1「同步过滤与音效」同一套 clamp 口径）
-      var rngScaleAp = document.getElementById("rngFilterSfxScale");
-      var scalePctAp = rngScaleAp ? Math.round(toNum(rngScaleAp.value, 100)) : 100;
-      if (scalePctAp < 50) scalePctAp = 50;
-      if (scalePctAp > 200) scalePctAp = 200;
-      var scaleValAp = Math.round(scalePctAp) / 100;
-      var sr = await callHost("save_settings", { patch: { filter_palette: pal, filter_sound_volume_scale: scaleValAp } });
+      var sr = await callHost("save_settings", { patch: { filter_palette: pal } });
       if (!sr || !sr.ok) { toast("保存配色失败：" + extractCliError(sr, "请重试")); return; }
       if (sr.data && sr.data.settings) state.settings = sr.data.settings;
       toast("已保存配色「" + palTitle + "」，正在重新生成 5 档过滤器…");
-      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", pal, "--filter-sound-volume-scale", String(scaleValAp)], "5 档过滤器已按「" + palTitle + "」配色重新生成并部署！", "过滤器重新生成失败");
+      var r = await runCliGuarded(this, ["--sync-filters", "--filter-palette", pal], "5 档过滤器已按「" + palTitle + "」配色重新生成并部署！", "过滤器重新生成失败");
       if (r && r.ok) refreshStatus();
     });
 
@@ -2216,6 +2311,7 @@
 
   async function boot() {
     bindNav();
+    wireTitlebar();
     bindEvents();
     enhanceA11y();
     renderPalettes();
@@ -2226,6 +2322,7 @@
       if (init && init.ok && init.data) {
         state.extensionDir = init.data.extension_dir || "";
         state.windowMode = init.data.window_mode || "not_running";
+        setWindowMaximized(!!init.data.window_maximized);
         state.gameRunning = !!init.data.game_running;
         state.officialLoggedIn = !!init.data.official_logged_in;
         if (init.data.pending_host_manifest) setPendingHostManifest(init.data.pending_host_manifest);

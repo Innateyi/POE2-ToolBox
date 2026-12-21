@@ -1099,7 +1099,7 @@ namespace Poe2AllInOne
             }
         }
 
-        public static Dictionary<string, object> ParseListingRow(Dictionary<string, object> entry)
+        public static Dictionary<string, object> ParseListingRow(Dictionary<string, object> entry, TrilingualDict dict = null)
         {
             if (entry == null) return null;
             Dictionary<string, object> lst = entry.ContainsKey("listing") ? entry["listing"] as Dictionary<string, object> : null;
@@ -1132,7 +1132,217 @@ namespace Poe2AllInOne
             row["online"] = isOnline;
             row["afk"] = isAfk;
             row["account_status"] = accountStatus; // 秒买/在线/暂离/勿扰/离线 五态区分（P1-8）
+            // 挂单属性预览（参考 PoE Overlay 2）：把 /fetch 返回的 item 精简为 props + mods 供悬浮窗展开查看
+            Dictionary<string, object> itemSrc = entry.ContainsKey("item") ? entry["item"] as Dictionary<string, object> : null;
+            Dictionary<string, object> itemDto = ParseListingItem(itemSrc, dict);
+            if (itemDto != null) row["item"] = itemDto;
             return row;
+        }
+
+        internal static string StripTradeMarkup(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            if (s.IndexOf('[') < 0) return s.Trim();
+            StringBuilder sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c == '[')
+                {
+                    int end = s.IndexOf(']', i + 1);
+                    if (end > i)
+                    {
+                        string inner = s.Substring(i + 1, end - i - 1);
+                        int bar = inner.LastIndexOf('|');
+                        sb.Append(bar >= 0 ? inner.Substring(bar + 1) : inner);
+                        i = end;
+                        continue;
+                    }
+                }
+                sb.Append(c);
+            }
+            return sb.ToString().Trim();
+        }
+
+        /// <summary>从 Trade2 错误响应体 {"error":{"code":2,"message":"Invalid filter: waystone_tier"}} 中提取可读原因。</summary>
+        internal static string ExtractTradeApiError(string body)
+        {
+            if (string.IsNullOrEmpty(body)) return "";
+            try
+            {
+                int mi = body.IndexOf("\"message\"", StringComparison.OrdinalIgnoreCase);
+                if (mi >= 0)
+                {
+                    int colon = body.IndexOf(':', mi);
+                    int q1 = colon >= 0 ? body.IndexOf('"', colon + 1) : -1;
+                    if (q1 >= 0)
+                    {
+                        int q2 = body.IndexOf('"', q1 + 1);
+                        if (q2 > q1)
+                        {
+                            string msg = body.Substring(q1 + 1, q2 - q1 - 1);
+                            if (msg.Length > 160) msg = msg.Substring(0, 160);
+                            return msg;
+                        }
+                    }
+                }
+            }
+            catch { }
+            string trimmed = body.Trim();
+            if (trimmed.Length > 160) trimmed = trimmed.Substring(0, 160);
+            return trimmed;
+        }
+
+        private static string TradeItemStr(Dictionary<string, object> m, string k)
+        {
+            if (m == null || !m.ContainsKey(k) || m[k] == null) return "";
+            return m[k].ToString();
+        }
+
+        private static bool TradeItemBool(Dictionary<string, object> m, string k)
+        {
+            if (m == null || !m.ContainsKey(k) || m[k] == null) return false;
+            object o = m[k];
+            if (o is bool) return (bool)o;
+            bool b;
+            return bool.TryParse(o.ToString(), out b) && b;
+        }
+
+        private static List<object> TradeItemArray(object o)
+        {
+            List<object> list = new List<object>();
+            if (o == null || o is string) return list;
+            System.Collections.IEnumerable en = o as System.Collections.IEnumerable;
+            if (en == null) return list;
+            foreach (object x in en) list.Add(x);
+            return list;
+        }
+
+        /// <summary>把 Trade2 /fetch 的 item 对象精简为挂单预览 DTO（name/type/rarity/ilvl/corrupted/props/mods）。</summary>
+        public static Dictionary<string, object> ParseListingItem(Dictionary<string, object> it, TrilingualDict dict)
+        {
+            if (it == null) return null;
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            string name = StripTradeMarkup(TradeItemStr(it, "name"));
+            string type = StripTradeMarkup(TradeItemStr(it, "typeLine"));
+            if (type.Length == 0) type = StripTradeMarkup(TradeItemStr(it, "baseType"));
+            d["name"] = name;
+            d["type"] = type;
+            d["rarity"] = TradeItemStr(it, "rarity");
+            int ilvl = 0;
+            if (it.ContainsKey("ilvl") && it["ilvl"] != null) { try { ilvl = Convert.ToInt32(it["ilvl"], CultureInfo.InvariantCulture); } catch { ilvl = 0; } }
+            d["ilvl"] = ilvl;
+            d["corrupted"] = TradeItemBool(it, "corrupted");
+            d["mirrored"] = TradeItemBool(it, "mirrored");
+            bool identified = true;
+            if (it.ContainsKey("identified") && it["identified"] != null) { try { identified = Convert.ToBoolean(it["identified"]); } catch { identified = true; } }
+            d["unidentified"] = !identified;
+
+            List<Dictionary<string, object>> props = new List<Dictionary<string, object>>();
+            List<object> propArr = TradeItemArray(it.ContainsKey("properties") ? it["properties"] : null);
+            for (int i = 0; i < propArr.Count && props.Count < 8; i++)
+            {
+                Dictionary<string, object> pm = propArr[i] as Dictionary<string, object>;
+                if (pm == null) continue;
+                string pn = StripTradeMarkup(TradeItemStr(pm, "name"));
+                if (pn.Length == 0) continue;
+                string pv = "";
+                List<object> vals = TradeItemArray(pm.ContainsKey("values") ? pm["values"] : null);
+                if (vals.Count > 0)
+                {
+                    List<string> parts = new List<string>();
+                    for (int vi = 0; vi < vals.Count; vi++)
+                    {
+                        string piece = "";
+                        if (vals[vi] is string) piece = StripTradeMarkup((string)vals[vi]);
+                        else
+                        {
+                            List<object> pair = TradeItemArray(vals[vi]);
+                            if (pair.Count > 0 && pair[0] != null) piece = StripTradeMarkup(pair[0].ToString());
+                        }
+                        if (piece.Length > 0) parts.Add(piece);
+                    }
+                    pv = string.Join(" / ", parts.ToArray());
+                }
+                if (pv.Length == 0) continue; // 纯类别行（如 "Belt"）不展示
+                Dictionary<string, object> pd = new Dictionary<string, object>();
+                pd["n"] = pn;
+                pd["v"] = pv;
+                props.Add(pd);
+            }
+            d["props"] = props;
+
+            List<Dictionary<string, object>> mods = new List<Dictionary<string, object>>();
+            string[] modKeys = new string[] { "implicitMods", "runeMods", "enchantMods", "explicitMods", "desecratedMods", "fracturedMods" };
+            for (int k = 0; k < modKeys.Length && mods.Count < 12; k++)
+            {
+                List<object> arr = TradeItemArray(it.ContainsKey(modKeys[k]) ? it[modKeys[k]] : null);
+                for (int i = 0; i < arr.Count && mods.Count < 12; i++)
+                {
+                    string en = "";
+                    string hash = "";
+                    string kind = modKeys[k];
+                    if (kind == "implicitMods") kind = "implicit";
+                    else if (kind == "enchantMods") kind = "enchant";
+                    else if (kind == "explicitMods") kind = "explicit";
+                    else if (kind == "desecratedMods") kind = "desecrated";
+                    else if (kind == "fracturedMods") kind = "fractured";
+                    else if (kind == "runeMods") kind = "rune";
+                    Dictionary<string, object> mm = arr[i] as Dictionary<string, object>;
+                    if (mm != null)
+                    {
+                        en = StripTradeMarkup(TradeItemStr(mm, "description"));
+                        hash = TradeItemStr(mm, "hash");
+                    }
+                    else if (arr[i] != null)
+                    {
+                        en = StripTradeMarkup(arr[i].ToString());
+                    }
+                    if (en.Length == 0) continue;
+                    Dictionary<string, object> md = new Dictionary<string, object>();
+                    md["en"] = en;
+                    md["kind"] = kind;
+                    string cn = TranslateTradeMod(dict, hash, en);
+                    if (cn.Length > 0) md["cn"] = cn;
+                    mods.Add(md);
+                }
+            }
+            d["mods"] = mods;
+            return d;
+        }
+
+        private static readonly Regex ReTradeModNum = new Regex(@"[+\-]?\d+(?:\.\d+)?", RegexOptions.Compiled);
+
+        private static string NormTradeTemplate(string s)
+        {
+            string n = ReTradeModNum.Replace(s ?? "", "#");
+            n = n.Replace("+#", "#").Replace("# -", "#-").Replace(" -#", " #");
+            return Regex.Replace(n, @"\s+", " ").Trim().ToLowerInvariant();
+        }
+
+        /// <summary>用三语词典把 Trade2 英文词缀描述翻成简中模板（仅在模板结构一致时替换数值，命中失败返回空串走英文回退）。</summary>
+        internal static string TranslateTradeMod(TrilingualDict dict, string hash, string enDesc)
+        {
+            if (dict == null || string.IsNullOrEmpty(hash) || string.IsNullOrEmpty(enDesc)) return "";
+            string id = hash.StartsWith("stat.", StringComparison.OrdinalIgnoreCase) ? hash.Substring(5) : hash;
+            TradeStatEntry st;
+            if (!dict.StatById.TryGetValue(id, out st) || st == null) return "";
+            string tpl = st.ZhCn;
+            if (string.IsNullOrEmpty(tpl)) return "";
+            if (NormTradeTemplate(st.En) != NormTradeTemplate(enDesc)) return "";
+            MatchCollection nums = ReTradeModNum.Matches(enDesc);
+            int ph = 0;
+            for (int i = 0; i < tpl.Length; i++) if (tpl[i] == '#') ph++;
+            if (ph == 0) return tpl;
+            if (nums.Count != ph) return "";
+            StringBuilder sb = new StringBuilder(tpl.Length + 16);
+            int ni = 0;
+            for (int i = 0; i < tpl.Length; i++)
+            {
+                if (tpl[i] == '#') sb.Append(nums[ni++].Value);
+                else sb.Append(tpl[i]);
+            }
+            return sb.ToString();
         }
 
         public bool HasSessionCookie
@@ -1606,6 +1816,8 @@ namespace Poe2AllInOne
                 int total = 0;
                 List<string> ids = new List<string>();
                 bool anyHttpError = false;
+                bool anySearchOk = false;
+                string apiErrorMsg = "";
                 // P1-4：最多 1 次原始 + 3 次阶梯放宽（确保 relaxLevel == 3 可达）
                 for (int attempt = 0; attempt < 4; attempt++)
                 {
@@ -1637,17 +1849,30 @@ namespace Poe2AllInOne
                         if (!resp.IsSuccessStatusCode)
                         {
                             anyHttpError = true;
+                            int httpCode = (int)resp.StatusCode;
+                            string errBody = "";
+                            try { errBody = await resp.Content.ReadAsStringAsync(); } catch { }
+                            string shortErr = ExtractTradeApiError(errBody);
+                            if (httpCode == 400)
+                            {
+                                // 400 = 查询条件不被接口接受（例如过滤器改名/词缀 id 已下线）。
+                                // 绝不直接放弃：继续走 L1~L3 阶梯放宽（L2 移除装备筛选并丢 1 条词缀，L3 移除全部词缀条件），往往仍能拿到挂单。
+                                apiErrorMsg = shortErr.Length > 0 ? shortErr : "HTTP 400";
+                                if (attempt == 0) result["query_error"] = apiErrorMsg;
+                                continue;
+                            }
                             if (attempt == 0 && !localHit)
                             {
-                                return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                                return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + httpCode + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
                             }
-                            result["warning"] = "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，仅显示本地估价。";
+                            result["warning"] = "官网接口返回 HTTP " + httpCode + "，仅显示本地估价。";
                             break;
                         }
                         string body = await resp.Content.ReadAsStringAsync();
                         JavaScriptSerializer serS = new JavaScriptSerializer();
                         serS.MaxJsonLength = 16 * 1024 * 1024;
                         Dictionary<string, object> sObj = serS.Deserialize<Dictionary<string, object>>(body);
+                        anySearchOk = true;
                         searchId = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
                         total = sObj != null && sObj.ContainsKey("total") ? Convert.ToInt32(sObj["total"]) : 0;
                         if (!string.IsNullOrEmpty(searchId)) result["trade_url"] = BuildSearchUrl(league, searchId);
@@ -1662,6 +1887,18 @@ namespace Poe2AllInOne
                         }
                     }
                     if (total > 0) break;
+                }
+                if (!anySearchOk)
+                {
+                    string errText = string.IsNullOrEmpty(apiErrorMsg) ? "HTTP 错误" : apiErrorMsg;
+                    if (!localHit) return BuildDegradedResult(result, item, localIndex, "官网接口拒绝了查询（" + errText + "），已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                    result["warning"] = "官网接口拒绝了查询（" + errText + "），仅显示本地估价。";
+                    result["source"] = "local_fast_path";
+                    result["source_label"] = localSrc;
+                    result["listings"] = new object[0];
+                    result["ok"] = true;
+                    if (localIndex != null) result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
+                    return result;
                 }
                 if (!string.IsNullOrEmpty(relaxReason)) result["relax_reason"] = relaxReason;
 
@@ -1688,7 +1925,7 @@ namespace Poe2AllInOne
                             {
                                 for (int i = 0; i < resArr.Count; i++)
                                 {
-                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>);
+                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>, dict);
                                     if (row != null) listings.Add(row);
                                 }
                             }

@@ -3,29 +3,52 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>POE2 全能助手 v3.1.0</title>
+  <title>POE2 全能助手</title>
   <script>
     (function () {
       try {
         var m = /[?&]theme=(light|dark)/i.exec(window.location.search || "");
         var t = m ? m[1].toLowerCase() : "dark";
         document.documentElement.setAttribute("data-theme", t);
-        document.documentElement.style.backgroundColor = t === "light" ? "#f3f1ec" : "#090c12";
+        document.documentElement.style.backgroundColor = t === "light" ? "#F4EFE6" : "#121316";
       } catch (e) {}
     })();
   </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<div class="layout">
-  <aside class="sidebar">
-    <div class="brand">
-      <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo.svg" width="42" height="42" alt="POE2 全能助手" onerror="this.style.visibility='hidden'" />
-      <div>
+<div class="app-shell">
+  <header class="titlebar" id="titlebar">
+    <div class="titlebar-brand">
+      <img class="brand-logo" src="https://icons.poe2helper.local/brand/logo.svg" width="20" height="20" alt="POE2 全能助手" onerror="this.style.visibility='hidden'" />
+      <div class="brand-text">
         <h1>POE2 全能助手</h1>
-        <div class="sub" id="verLabel">v3.1.0</div>
+        <button type="button" class="ver-link" id="verLabel" title="查看版本与更新">v3.1.0</button>
       </div>
     </div>
+    <div class="titlebar-chips">
+      <span class="status-chip off" id="chipGame"><span class="dot"></span>游戏：<b id="chipGameText">检测中…</b></span>
+      <span class="status-chip off" id="chipLogin"><span class="dot"></span>官网：<b id="chipLoginText">未登录</b>
+        <button id="btnTopLogin" title="登录官方市集账号">登录</button>
+        <button id="btnTopLogout" style="display:none;" title="退出官网登录并清除会话">退出</button>
+      </span>
+      <span class="status-chip" id="chipDataDir" title="打开配置与缓存目录">数据目录 <button id="btnTopOpenDataDir">打开</button></span>
+      <span class="status-chip warn" id="chipProxyWarn" style="display:none;"></span>
+      <span style="flex:1;"></span>
+      <button type="button" class="status-chip warn" id="chipUpdateAvail" style="display:none;cursor:pointer;" title="点击前往更新">有可用更新</button>
+    </div>
+    <div class="titlebar-controls">
+      <button type="button" class="win-btn" id="btnWinMin" title="最小化" aria-label="最小化"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+      <button type="button" class="win-btn" id="btnWinMax" title="最大化" aria-label="最大化">
+        <svg class="ico-max" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.2" y="1.2" width="7.6" height="7.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+        <svg class="ico-restore" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="2.8" width="6.2" height="6.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.8 2.8V2.2A1.2 1.2 0 0 1 4 1h3.8A1.2 1.2 0 0 1 9 2.2V6a1.2 1.2 0 0 1-1.2 1.2h-.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+      <button type="button" class="win-btn close" id="btnWinClose" title="关闭到托盘" aria-label="关闭"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+
+  <div class="layout">
+  <aside class="sidebar">
     <button class="nav-item active" data-page="overview"><img class="nav-ico" src="https://icons.poe2helper.local/nav/overview.svg" width="17" height="17" alt="" aria-hidden="true" onerror="this.remove()" />概览</button>
     <button class="nav-item" data-page="pricecheck"><img class="nav-ico" src="https://icons.poe2helper.local/nav/prices.svg" width="17" height="17" alt="" aria-hidden="true" onerror="this.remove()" />查价工具</button>
     <button class="nav-item" data-page="farm"><img class="nav-ico" src="https://icons.poe2helper.local/nav/farm.svg" width="17" height="17" alt="" aria-hidden="true" onerror="this.remove()" />行情与找货</button>
@@ -34,25 +57,9 @@
     <button class="nav-item" data-page="extension"><img class="nav-ico" src="https://icons.poe2helper.local/nav/extension.svg" width="17" height="17" alt="" aria-hidden="true" onerror="this.remove()" />浏览器扩展</button>
     <button class="nav-item" data-page="backups"><img class="nav-ico" src="https://icons.poe2helper.local/nav/backup.svg" width="17" height="17" alt="" aria-hidden="true" onerror="this.remove()" />备份与恢复</button>
     <button class="nav-item" data-page="settings"><img class="nav-ico" src="https://icons.poe2helper.local/nav/settings.svg" width="17" height="17" alt="" aria-hidden="true" onerror="this.remove()" />设置与更新</button>
-    <div class="sidebar-footer">
-      <div id="trayHint">关闭窗口自动最小化到托盘</div>
-    </div>
   </aside>
 
   <main class="main">
-    <header class="topbar">
-      <span class="status-chip off" id="chipGame"><span class="dot"></span>游戏：<b id="chipGameText">检测中…</b></span>
-      <span class="status-chip off" id="chipLogin"><span class="dot"></span>官网：<b id="chipLoginText">未登录</b>
-        <button id="btnTopLogin" title="登录官方市集账号">登录</button>
-        <button id="btnTopLogout" style="display:none;" title="退出官网登录并清除会话">退出</button>
-      </span>
-      <span class="status-chip" id="chipDataDir" title="打开配置与缓存目录">数据目录<span class="mono" id="chipDataDirText" style="display:none;">…</span> <button id="btnTopOpenDataDir">打开</button></span>
-      <span class="status-chip warn" id="chipProxyWarn" style="display:none;"></span>
-      <span style="flex:1;"></span>
-      <button type="button" class="status-chip warn" id="chipUpdateAvail" style="display:none;cursor:pointer;" title="点击前往更新">有可用更新</button>
-      <button type="button" class="status-chip" id="chipVersion" style="cursor:pointer;" title="点击检查更新">v3.1.0</button>
-    </header>
-
     <div class="global-task-bar" id="globalTaskBar" data-state="idle">
       <div class="gtb-head">
         <span class="gtb-dot" id="gtbDot"></span>
@@ -285,11 +292,8 @@
           <input type="checkbox" id="chkPriceRumours" checked />
         </div>
         <div class="toggle-row">
-          <div><b>物价后缀样式</b><div class="toggle-desc">简体中文通货后缀显示方式（如 13.57神圣 / 13.57D）</div></div>
-          <select id="selPriceUnitStyle">
-            <option value="cn">中文后缀（13.57神圣）</option>
-            <option value="abbr">简写后缀（13.57D）</option>
-          </select>
+          <div><b>物价显示格式</b><div class="toggle-desc">统一使用 D / C / E 简写（如 [12D]、[3.5C]、[8E]），文字颜色自动适配各档标签底色</div></div>
+          <span class="badge badge-ok">D / C / E 自适应</span>
         </div>
         <div class="toggle-row">
           <div><b>低挂单处理</b><div class="toggle-desc">市场样本较少时的显示方式</div></div>
@@ -335,28 +339,14 @@
         <div class="muted" id="paletteHint" style="margin-top:8px;"></div>
       </div>
 
-      <div class="card">
-        <div class="between" style="margin-bottom:6px;">
-          <h3 style="margin-bottom:0;">掉落音效物理响度增强</h3>
-          <span class="badge badge-ok" id="lblFilterSfxScale">100%</span>
-        </div>
-        <div class="row" style="gap:10px;">
-            <label class="muted" for="rngFilterSfxScale">掉落音效音量倍率 (50%~200%)</label>
-            <input type="range" id="rngFilterSfxScale" min="50" max="200" step="5" value="100" aria-label="掉落音效音量倍率" style="flex:1;min-width:180px;" />
-          <button class="btn btn-sm" id="btnPreviewFilterSfx" type="button">试听</button>
-          <button class="btn btn-sm btn-primary" id="btnSaveFilterSfxScale" type="button">保存倍率</button>
-        </div>
-        <div class="muted" style="margin-top:6px;">官方 151 条音效已按 -12 LUFS 标准化（上限 300）；倍率将在下次同步过滤时写入 5 档过滤器。</div>
-      </div>
-
       <div class="card card-fill">
         <div class="between" style="margin-bottom:10px;">
           <div class="pill-bar" id="sfxSourcePills" role="tablist" aria-label="音源筛选">
             <button type="button" class="pill active" role="tab" aria-selected="true" data-src="ALL">全部 (151)</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-src="文子">文子 (14)</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-src="文子">文子 (12)</button>
             <button type="button" class="pill" role="tab" aria-selected="false" data-src="剑心高清重制">剑心高清重制 (2)</button>
             <button type="button" class="pill" role="tab" aria-selected="false" data-src="曼波唱歌">曼波唱歌 (54)</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-src="剑心音效">剑心音效 (81)</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-src="剑心音效">剑心音效 (83)</button>
           </div>
           <input type="text" id="txtSfxSearch" placeholder="搜索音效（如 神圣石 / 崇高）…" aria-label="搜索音效" style="width:220px;" />
         </div>
@@ -529,13 +519,6 @@
             </div>
           </div>
           <div class="toggle-row">
-            <span>物价中文后缀开关</span>
-            <select id="selPriceUnitStyle2">
-              <option value="cn">中文（13.57神圣）</option>
-              <option value="abbr">简写（13.57D）</option>
-            </select>
-          </div>
-          <div class="toggle-row">
             <span>开机静默自启</span>
             <input type="checkbox" id="chkAutoStart" />
           </div>
@@ -608,6 +591,7 @@
     </section>
     </div>
   </main>
+  </div>
 </div>
 
 <!-- 首次运行向导弹窗 -->

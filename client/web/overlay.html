@@ -7,14 +7,14 @@
 <style>
   :root {
     color-scheme: dark;
-    --ov-bg: rgba(11, 14, 21, 0.94);
+    --ov-bg: rgba(18, 19, 22, 0.94);
     --bg-soft: rgba(255, 255, 255, 0.045);
     --line-soft: rgba(255, 255, 255, 0.10);
     --line: rgba(255, 255, 255, 0.20);
-    --text: #f3f1ec;
-    --muted: #a8b2c7;
-    --gold: #e8b04a;
-    --gold-bright: #ffd782;
+    --text: #E8EAED;
+    --muted: #9AA3AF;
+    --gold: #EAB308;
+    --gold-bright: #FACC15;
     --ok: #5fe08b;
     --warn: #ffbe4d;
     --danger: #ff6b6b;
@@ -22,14 +22,14 @@
   }
   html[data-theme="light"] {
     color-scheme: light;
-    --ov-bg: rgba(246, 242, 233, 0.96);
+    --ov-bg: rgba(251, 248, 242, 0.96);
     --bg-soft: rgba(20, 24, 34, 0.05);
     --line-soft: rgba(20, 24, 34, 0.14);
     --line: rgba(20, 24, 34, 0.26);
-    --text: #171b24;
-    --muted: #55607a;
-    --gold: #9a6b12;
-    --gold-bright: #7c520a;
+    --text: #1F2328;
+    --muted: #5F6672;
+    --gold: #A16207;
+    --gold-bright: #854D0E;
     --ok: #0f7a3a;
     --warn: #8a5a00;
     --danger: #b32020;
@@ -37,21 +37,21 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 13px; color: var(--text); }
-  .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--ov-bg); border: 1px solid rgba(232, 176, 74, 0.42); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
-  .titlebar { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 10px; background: linear-gradient(180deg, rgba(34, 44, 70, 0.96), rgba(17, 22, 36, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
-  html[data-theme="light"] .titlebar { background: linear-gradient(180deg, #efe7d6, #e6dcc6); }
+  .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--ov-bg); border: 1px solid rgba(234, 179, 8, 0.42); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
+  .titlebar { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 10px; background: linear-gradient(180deg, rgba(26, 28, 33, 0.96), rgba(18, 19, 22, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
+  html[data-theme="light"] .titlebar { background: linear-gradient(180deg, #F3ECDD, #EDE4D2); }
   .brand-logo { width: 18px; height: 18px; flex: 0 0 auto; }
   .brand-title { font-weight: 800; color: var(--gold-bright); font-size: 13px; letter-spacing: .5px; white-space: nowrap; }
   .spacer { flex: 1 1 auto; min-width: 4px; }
-  .league-chip { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(232, 176, 74, 0.45); color: var(--gold-bright); background: rgba(232, 176, 74, 0.10); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .league-chip { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(234, 179, 8, 0.45); color: var(--gold-bright); background: rgba(234, 179, 8, 0.10); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tb-btn { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 11px; cursor: pointer; white-space: nowrap; }
   html[data-theme="light"] .tb-btn { background: rgba(0, 0, 0, 0.04); }
   .tb-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-  .tb-btn.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(232, 176, 74, 0.16); }
+  .tb-btn.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.16); }
   .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); cursor: pointer; font-size: 13px; line-height: 1; }
   .icon-btn img { width: 14px; height: 14px; display: block; }
   .icon-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-  .icon-btn.active { border-color: var(--gold); background: rgba(232, 176, 74, 0.2); }
+  .icon-btn.active { border-color: var(--gold); background: rgba(234, 179, 8, 0.2); }
   .scroll { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 9px 10px 14px; }
   .icon-btn, .tb-btn { display: inline-flex; align-items: center; justify-content: center; }
   button:focus-visible, select:focus-visible, input:focus-visible, .pill:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
@@ -67,7 +67,7 @@
   #rzRight { top: 34px; right: 0; bottom: 14px; width: 6px; cursor: ew-resize; }
   #rzBottom { left: 14px; right: 14px; bottom: 0; height: 6px; cursor: ns-resize; }
   #rzCorner { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
-  #rzCorner::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid rgba(232, 176, 74, 0.75); border-bottom: 2px solid rgba(232, 176, 74, 0.75); border-radius: 0 0 2px 0; }
+  #rzCorner::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid rgba(234, 179, 8, 0.75); border-bottom: 2px solid rgba(234, 179, 8, 0.75); border-radius: 0 0 2px 0; }
 
   .rarity-banner { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-soft); margin-bottom: 8px; background: var(--bg-soft); }
   .rarity-banner.rar-normal { border-color: #9aa1ad; }
@@ -91,11 +91,11 @@
   .stat-cell .v { font-size: 13px; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .banner-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; }
-  .banner-chip.core { color: #ffd782; border-color: rgba(255, 215, 130, 0.55); background: rgba(255, 215, 130, 0.10); }
+  .banner-chip.core { color: #FACC15; border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.10); }
   .banner-chip.t1 { color: #ff9e5c; border-color: rgba(255, 158, 92, 0.55); background: rgba(255, 158, 92, 0.10); }
   .banner-chip.normal { color: var(--muted); }
   .banner-chip.low { color: #7f8aa3; border-color: rgba(127, 138, 163, 0.35); opacity: .85; }
-  .grade-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(232, 176, 74, 0.45); background: rgba(232, 176, 74, 0.10); color: var(--gold-bright); font-size: 11px; font-weight: 700; margin-bottom: 8px; }
+  .grade-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.10); color: var(--gold-bright); font-size: 11px; font-weight: 700; margin-bottom: 8px; }
 
   /* waystone danger */
   .danger-banner { padding: 7px 10px; border-radius: 10px; margin-bottom: 8px; border: 1px solid; }
@@ -123,8 +123,8 @@
   /* top switch row */
   .switch-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 8px; }
   .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 11px; cursor: pointer; user-select: none; color: var(--muted); }
-  .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(232, 176, 74, 0.12); }
-  .pill input { width: 12px; height: 12px; margin: 0; accent-color: #e8b04a; }
+  .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.12); }
+  .pill input { width: 12px; height: 12px; margin: 0; accent-color: #EAB308; }
   .opt-in { width: 44px; padding: 1px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 11px; text-align: center; }
   html[data-theme="light"] .opt-in { background: rgba(0, 0, 0, 0.05); }
 
@@ -153,7 +153,7 @@
   .hist-labels span { flex: 1; text-align: center; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hist-summary { font-size: 11px; color: var(--muted); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
   .hist-summary b { color: var(--gold-bright); }
-  .hist-summary .copy-val { cursor: pointer; border-bottom: 1px dashed rgba(232,176,74,.5); }
+  .hist-summary .copy-val { cursor: pointer; border-bottom: 1px dashed rgba(234,179,8,.5); }
 
   /* sparkline */
   .spark-box { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-top: 6px; }
@@ -186,8 +186,8 @@
   .num-in:focus { border-color: var(--gold); }
   .num-in:focus-visible, .cs-in:focus-visible, .opt-in:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
   /* P1-16：原生 select/option 显式深色背景与文字色（避免 Windows 白底下拉在暗色悬浮窗刺眼） */
-  select, option { background-color: #141a28; color: #f3f1ec; }
-  html[data-theme="light"] select, html[data-theme="light"] option { background-color: #f6f2e9; color: #171b24; }
+  select, option { background-color: #1A1C21; color: #E8EAED; }
+  html[data-theme="light"] select, html[data-theme="light"] option { background-color: #FBF8F2; color: #1F2328; }
   /* P1-16：价格 / DPS / 三防 / Roll% / 倒计时 / 表格列统一等宽数字 */
   .price-hero .big, .stat-cell .v, .listing .price, .rollbar .pct, .spark-box .chg, .hist-labels span, .hist .n, .ws-summary .cell, .cs-row, .num-in, .opt-in, .big, .countdown { font-variant-numeric: tabular-nums; }
   .rx-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; min-height: 16px; }
@@ -199,13 +199,13 @@
   html[data-theme="light"] .rollbar .track { background: rgba(0,0,0,0.12); }
   .rollbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7aa7ff, #ffd24a 70%, #ff7a45); }
   .rollbar .knob { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.6); transform: translateX(-1.5px); }
-  .rollbar .pct { font-size: 10px; font-weight: 700; width: 62px; text-align: right; color: var(--gold-bright); }
+  .rollbar .pct { font-size: 10px; font-weight: 700; min-width: 62px; text-align: right; color: var(--gold-bright); white-space: nowrap; }
   .rollbar .range { font-size: 10px; color: var(--muted); width: 74px; text-align: right; }
 
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .btn { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer; background: var(--bg-soft); color: var(--text); font-size: 12px; line-height: 1.2; }
   .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-  .btn-accent { background: linear-gradient(180deg, #f3c66c, #d99f3f); color: #1a1408; border-color: #f3c66c; font-weight: 800; }
+  .btn-accent { background: linear-gradient(180deg, #F5C518, #EAB308); color: #1a1408; border-color: #F5C518; font-weight: 800; }
   .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
   .btn-sm { padding: 3px 7px; font-size: 11px; }
 
@@ -218,19 +218,36 @@
   .fold-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 999px; background: rgba(111, 176, 255, 0.16); border: 1px solid rgba(111, 176, 255, 0.45); color: var(--blue); margin-left: 4px; cursor: pointer; font-family: inherit; line-height: 1.5; }
   button.pill, button.cs-tab, button.fold-badge { font-family: inherit; }
   button.pill { line-height: 1.5; }
-  button.copy-val { background: transparent; border: 0; border-bottom: 1px dashed rgba(232,176,74,.5); color: var(--gold-bright); font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
+  button.copy-val { background: transparent; border: 0; border-bottom: 1px dashed rgba(234,179,8,.5); color: var(--gold-bright); font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
   button.hist-link { background: transparent; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
   .fold-extra { padding: 2px 0 4px 10px; border-left: 2px solid var(--line-soft); margin: 2px 0 4px 4px; }
   .fold-extra .listing { border-bottom: 0; padding: 2px 0; }
+  /* 挂单属性预览（参考 PoE Overlay 2）：展开后原位查看该挂单装备的属性 / 词缀 */
+  .listing-actions { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .lp-btn { white-space: nowrap; }
+  .lp-btn.open { border-color: var(--gold); color: var(--gold-bright); }
+  .listing-preview { margin: 0 0 6px 2px; padding: 5px 8px; border-left: 2px solid rgba(111,176,255,.5); background: rgba(111,176,255,.07); border-radius: 0 7px 7px 0; font-size: 11px; line-height: 1.55; word-break: break-word; }
+  .listing-preview .lp-line { color: var(--text); }
+  .listing-preview .lp-head { color: var(--gold-bright); font-weight: 700; }
+  .listing-preview .lp-prop b { color: var(--text); font-weight: 700; }
+  .listing-preview .lp-mod { color: #9fc0ff; }
+  .listing-preview .lp-mod.implicit { color: #c3b0ff; }
+  .listing-preview .lp-mod.rune { color: #ffd98a; }
+  .listing-preview .lp-mod.enchant { color: #7fe0c8; }
+  html[data-theme="light"] .listing-preview .lp-mod { color: #2f55b8; }
+  html[data-theme="light"] .listing-preview .lp-mod.implicit { color: #5a3fb8; }
+  html[data-theme="light"] .listing-preview .lp-mod.rune { color: #8a5a00; }
+  html[data-theme="light"] .listing-preview .lp-mod.enchant { color: #0b6e5a; }
+  .listing-preview .lp-corrupt { color: var(--danger); font-weight: 700; }
+  .listing-preview .lp-muted { color: var(--muted); }
   .muted { color: var(--muted); font-size: 11px; }
   .notice-box { padding: 12px; border-radius: 10px; background: rgba(255, 190, 77, 0.1); border: 1px solid rgba(255, 190, 77, 0.4); line-height: 1.5; }
-  .flash { animation: flash .45s ease; }
-  @keyframes flash { from { background: rgba(232,180,90,.28); } to { background: transparent; } }
+  /* 真机反馈「页面查找时会闪烁」：删除铺满整块内容的 .flash 金色背景闪烁动画，重绘改为保帧（滚动/焦点保持） */
 
   /* cheat sheet tabs */
   .cs-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
   .cs-tab { font-size: 11px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
-  .cs-tab.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(232, 176, 74, 0.14); font-weight: 700; }
+  .cs-tab.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.14); font-weight: 700; }
   .cs-panel { display: none; }
   .cs-panel.on { display: block; }
   .cs-row { display: flex; align-items: center; gap: 6px; padding: 4px 2px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
@@ -243,7 +260,7 @@
   .cs-lab { font-size: 11px; color: var(--muted); margin: 4px 0 2px; }
   .regex-out { width: 100%; min-height: 52px; padding: 6px; border-radius: 8px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.3); color: var(--gold-bright); font-family: Consolas, monospace; font-size: 11px; word-break: break-all; }
   .chip-check { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-soft); margin: 0 3px 3px 0; cursor: pointer; }
-  .chip-check input { margin: 0; accent-color: #e8b04a; }
+  .chip-check input { margin: 0; accent-color: #EAB308; }
 
   #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #1d2840; border: 1px solid var(--gold); color: var(--gold-bright); padding: 5px 14px; border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity .18s; pointer-events: none; z-index: 50; max-width: 90%; text-align: center; }
   #toast.show { opacity: 1; }
@@ -288,6 +305,7 @@
   var awaitingStreamTrade = false;
   var requeryTimer = null;
   var expandedAccounts = {};
+  var expandedPreviews = {};   // 挂单属性预览展开状态：key = account|indexed|amount|currency
   var foldAccounts = true;
   var cheatTab = "rewards";
 
@@ -403,6 +421,46 @@
       syncInteractive(false);
     }, 0);
   });
+
+  // ---------- 重绘保帧（真机反馈「页面查找时会闪烁」）----------
+  // 同一物品的流式刷新 / 重新查价不再整页失焦回顶：记录当前正在编辑的输入框与光标位置，重绘后原样恢复。
+  function editableFocusSelector(el) {
+    if (!el || !el.getAttribute) return "";
+    var attrs = ["data-min", "data-max", "data-pmin", "data-pseudo", "data-opt", "data-midx"];
+    for (var i = 0; i < attrs.length; i++) {
+      var v = el.getAttribute(attrs[i]);
+      if (v !== null) return el.tagName.toLowerCase() + "[" + attrs[i] + '="' + String(v).replace(/"/g, '\\"') + '"]';
+    }
+    if (el.id) return "#" + el.id;
+    return "";
+  }
+  function captureEditableFocus(box) {
+    var ae = document.activeElement;
+    if (!ae || !box || !box.contains(ae) || !isEditableInteractive(ae)) return null;
+    var sel = editableFocusSelector(ae);
+    if (!sel) return null;
+    var snap = { sel: sel, start: -1, end: -1 };
+    try {
+      if (typeof ae.selectionStart === "number" && ae.selectionStart >= 0) { snap.start = ae.selectionStart; snap.end = ae.selectionEnd; }
+    } catch (e) {}
+    return snap;
+  }
+  function restoreEditableFocus(box, snap) {
+    if (!snap || !box) return;
+    // 延后到下一宏任务：等 overlay_render 处理器执行完 resetInteractive(true) 后再恢复焦点，
+    // 并把 focusInteractive 重新同步为 true（否则窗口会退回 WS_EX_NOACTIVATE，键盘输入被吞）。
+    setTimeout(function () {
+      var el = null;
+      try { el = box.querySelector(snap.sel); } catch (e) { el = null; }
+      if (!el) return;
+      try { el.focus({ preventScroll: true }); } catch (e2) { try { el.focus(); } catch (e3) {} }
+      try {
+        if (snap.start >= 0 && typeof el.setSelectionRange === "function") el.setSelectionRange(snap.start, snap.end);
+      } catch (e4) {}
+      focusInteractive = isEditableInteractive(document.activeElement);
+      syncInteractive(false);
+    }, 0);
+  }
 
   // ---------- dragging (host moves window using Cursor.Position; pointer capture prevents stuck drag) ----------
   var dragging = false;
@@ -995,9 +1053,19 @@
     // P0-17：支持负区间（如 -10 ~ 10）与跨零区间，去掉对负数无意义的 Math.abs 分支
     var pct = ((v - min) / (max - min)) * 100;
     pct = Math.max(0, Math.min(100, pct));
+    // 真机反馈「或因腐化原因」：腐化/变异数值会超出原词缀区间（如 266 超过上限 250），
+    // 不能只钳成 Roll 100% 让人以为算错；超范围时明确标注超上限/低于下限的差值。
+    var overNote = "", pctTitle = "";
+    if (v > max) {
+      overNote = " 超上限+" + fmtShortNum(v - max);
+      pctTitle = "实际 " + v + " 高于常规上限 " + max + "（腐化/变异词缀可超出区间）";
+    } else if (v < min) {
+      overNote = " 低于下限-" + fmtShortNum(min - v);
+      pctTitle = "实际 " + v + " 低于常规下限 " + min + "（腐化/变异词缀可低于区间）";
+    }
     return '<div class="rollbar"><span class="range">' + min + ' ~ ' + max + '</span>' +
       '<div class="track"><div class="fill" style="width:' + pct.toFixed(1) + '%"></div><div class="knob" style="left:' + pct.toFixed(1) + '%"></div></div>' +
-      '<span class="pct">Roll ' + pct.toFixed(0) + '%</span></div>';
+      '<span class="pct"' + (pctTitle ? ' title="' + esc(pctTitle) + '"' : '') + '>Roll ' + pct.toFixed(0) + '%' + (overNote ? '<span style="color:var(--warn);">' + esc(overNote) + '</span>' : '') + '</span></div>';
   }
 
   // ---------- waystone danger banner ----------
@@ -1336,6 +1404,75 @@
     if (manual) toast("正在按当前条件重新查价…");
   }
 
+  // ---------- 挂单属性预览（参考 PoE Overlay 2：展开挂单即可查看该件装备的属性/词缀）----------
+  var LISTING_PROP_ZH = {
+    "physical damage": "物理伤害", "elemental damage": "元素伤害", "fire damage": "火焰伤害", "cold damage": "冰霜伤害",
+    "lightning damage": "闪电伤害", "chaos damage": "混沌伤害", "critical hit chance": "暴击率", "attacks per second": "每秒攻击次数",
+    "armour": "护甲", "evasion rating": "闪避值", "energy shield": "能量护盾", "quality": "品质", "spirit": "精魂",
+    "stack size": "堆叠数量", "reload time": "装填时间", "weapon range": "武器范围", "charm slots": "咒符栏"
+  };
+  function listingItem(l) {
+    return (l && l.item && typeof l.item === "object") ? l.item : null;
+  }
+  function listingPreviewKey(l) {
+    return [l && l.account || "", l && l.indexed || "", l && l.amount !== undefined && l.amount !== null ? l.amount : "", l && l.currency || ""].join("|");
+  }
+  function listingHasPreview(l) {
+    var it = listingItem(l);
+    if (!it) return false;
+    var props = Array.isArray(it.props) ? it.props : [];
+    var mods = Array.isArray(it.mods) ? it.mods : [];
+    return props.length > 0 || mods.length > 0 || !!it.corrupted;
+  }
+  function listingActionsHtml(l) {
+    var h = '<span class="listing-actions">';
+    if (listingHasPreview(l)) {
+      var key = listingPreviewKey(l);
+      var open = !!expandedPreviews[key];
+      h += '<button type="button" class="btn btn-sm lp-btn' + (open ? " open" : "") + '" data-interactive data-lp="' + esc(key) + '" aria-expanded="' + (open ? "true" : "false") + '" title="展开/收起该挂单的物品属性">属性' + (open ? " ▲" : " ▼") + '</button>';
+    }
+    h += '<button type="button" class="btn btn-sm" data-interactive data-wh="' + esc(l && l.whisper || "") + '">复制密语</button></span>';
+    return h;
+  }
+  function listingPreviewHtml(l) {
+    if (!listingHasPreview(l)) return "";
+    var it = listingItem(l);
+    var props = Array.isArray(it.props) ? it.props : [];
+    var mods = Array.isArray(it.mods) ? it.mods : [];
+    var key = listingPreviewKey(l);
+    var open = !!expandedPreviews[key];
+    var h = '<div class="listing-preview" data-lpbody="' + esc(key) + '"' + (open ? "" : ' style="display:none;"') + '>';
+    var head = [];
+    if (it.name) head.push('<span class="lp-head">' + esc(it.name) + '</span>');
+    if (it.type && it.type !== it.name) head.push('<span>' + esc(it.type) + '</span>');
+    if (num(it.ilvl) > 0) head.push('<span class="lp-muted">物等 ' + esc(it.ilvl) + '</span>');
+    if (it.corrupted) head.push('<span class="lp-corrupt">已腐化</span>');
+    if (it.mirrored) head.push('<span class="lp-muted">已复制</span>');
+    if (it.unidentified) head.push('<span class="lp-muted">未鉴定</span>');
+    if (head.length) h += '<div class="lp-line">' + head.join(' · ') + '</div>';
+    if (props.length) {
+      var segs = [];
+      for (var i = 0; i < props.length; i++) {
+        var pn = String(props[i] && props[i].n || "");
+        var pv = String(props[i] && props[i].v || "");
+        if (!pn) continue;
+        var zh = LISTING_PROP_ZH[pn.toLowerCase()] || pn;
+        segs.push('<span class="lp-prop">' + esc(zh) + ' <b>' + esc(pv) + '</b></span>');
+      }
+      if (segs.length) h += '<div class="lp-line">' + segs.join(' · ') + '</div>';
+    }
+    for (var m = 0; m < mods.length; m++) {
+      var mod = mods[m] || {};
+      var txt = mod.cn || mod.en || "";
+      if (!txt) continue;
+      var kind = String(mod.kind || "");
+      var bullet = kind === "implicit" ? "◆ " : kind === "rune" ? "◈ " : kind === "enchant" ? "✦ " : "· ";
+      h += '<div class="lp-mod ' + esc(kind) + '">' + bullet + esc(txt) + '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
   // ---------- price check render ----------
   function renderPriceCheck(p, preserveEdits) {
     if (p) lastPayload = p;
@@ -1344,6 +1481,12 @@
     var tr = p.trade || {};
     setRates(p.rates, tr.currency_rates || tr.currency_rates_dto);
     var box = $("content");
+    // 真机反馈「页面查找时会闪烁」：同一物品的流式刷新 / 重新查价结果不再整页金色闪烁 + 滚动回顶 + 输入框失焦。
+    // skeleton 帧代表新物品首次查价（回到顶部、清空挂单预览展开态）；其余重绘保留滚动位置与输入焦点/光标。
+    var sameView = p.skeleton !== true;
+    var prevScroll = sameView ? box.scrollTop : 0;
+    var focusSnap = sameView ? captureEditableFocus(box) : null;
+    if (!sameView) expandedPreviews = {};
     // P2-6：preserveEdits 时以当前 DOM 为准覆盖未提交的词缀勾选/选项（含 450ms 防抖期内的改动），
     // 避免流式帧/折叠重绘携带的旧 mod_overrides 把用户刚改的勾选冲掉
     var prevMods = preserveEdits ? collectModOverrides(box) : null;
@@ -1578,7 +1721,7 @@
           (grp.rows.length > 1 ? '<button type="button" class="fold-badge" data-interactive data-fold="' + esc(grp.account) + '" aria-label="展开或折叠同账号挂单">×' + grp.rows.length + (expanded ? " ▲" : " ▼") + '</button>' : '') + '</div>' +
           '<div class="who">' + esc(grp.account || "") + ' · ' + esc(statusZh(head)) + (head.indexed ? ' · ' + esc(relTimeZh(head.indexed)) : '') + '</div>' +
           '<div class="sub">≈ ' + esc(fmtExaltedValue(toExalted(head.amount, head.currency))) + '</div></div>' +
-          '<button class="btn btn-sm" data-interactive data-wh="' + esc(head.whisper || "") + '">复制密语</button></div>';
+          listingActionsHtml(head) + '</div>' + listingPreviewHtml(head);
         if (expanded && grp.rows.length > 1) {
           html += '<div class="fold-extra">';
           for (var r = 1; r < grp.rows.length; r++) {
@@ -1586,7 +1729,7 @@
             html += '<div class="listing"><div>' +
               '<div class="price">' + fmtPriceHtml(l.amount, l.currency) + '</div>' +
               '<div class="who">' + esc(statusZh(l)) + (l.indexed ? ' · ' + esc(relTimeZh(l.indexed)) : '') + ' · ≈ ' + esc(fmtExaltedValue(toExalted(l.amount, l.currency))) + '</div></div>' +
-              '<button class="btn btn-sm" data-interactive data-wh="' + esc(l.whisper || "") + '">复制密语</button></div>';
+              listingActionsHtml(l) + '</div>' + listingPreviewHtml(l);
           }
           html += '</div>';
         }
@@ -1596,10 +1739,9 @@
     }
 
     box.innerHTML = html;
-    box.classList.remove("flash");
-    // P2-6：删除同步强制回流 `void box.offsetWidth`，改到下一帧再加 flash（不阻塞渲染管线）
-    requestAnimationFrame(function () { box.classList.add("flash"); });
+    if (sameView) box.scrollTop = prevScroll; // 重绘保帧：原位恢复滚动位置（innerHTML 替换默认会把滚动条打回顶部）
     wirePriceCheckEvents(p, firstPriceEx);
+    if (sameView) restoreEditableFocus(box, focusSnap);
   }
 
   function wirePriceCheckEvents(p, firstPriceEx) {
@@ -1630,6 +1772,23 @@
         if (!wtxt) { toast("该挂单暂无密语文本（卖家可能已关闭密语或离线）"); return; }
         send({ action: "copy_whisper", text: wtxt });
         toast("已复制交易密语");
+      });
+    }
+    // 挂单属性预览：直接切换对应预览块显隐（不整页重绘，零闪烁）
+    var lpBtns = box.querySelectorAll("button[data-lp]");
+    for (var lpi = 0; lpi < lpBtns.length; lpi++) {
+      lpBtns[lpi].addEventListener("click", function (e) {
+        e.stopPropagation();
+        var key = this.getAttribute("data-lp") || "";
+        expandedPreviews[key] = !expandedPreviews[key];
+        var open = !!expandedPreviews[key];
+        if (open) this.classList.add("open"); else this.classList.remove("open");
+        this.setAttribute("aria-expanded", open ? "true" : "false");
+        this.textContent = "属性" + (open ? " ▲" : " ▼");
+        var bodies = box.querySelectorAll("[data-lpbody]");
+        for (var b = 0; b < bodies.length; b++) {
+          if ((bodies[b].getAttribute("data-lpbody") || "") === key) bodies[b].style.display = open ? "" : "none";
+        }
       });
     }
     var statusPills = box.querySelectorAll("[data-status]");

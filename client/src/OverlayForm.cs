@@ -216,7 +216,7 @@ namespace Poe2AllInOne
             env["opacity"] = _settings != null ? _settings.OverlayOpacity : 0.94;
             env["pinned"] = _pinned;
             env["position_mode"] = _settings != null ? _settings.OverlayPositionMode : "remember";
-            env["price_unit_style"] = _settings != null ? _settings.PriceUnitStyle : "cn";
+            env["price_unit_style"] = _settings != null ? _settings.PriceUnitStyle : "abbr";
             env["payload"] = payload;
             return env;
         }

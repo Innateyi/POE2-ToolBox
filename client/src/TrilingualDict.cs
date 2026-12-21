@@ -824,6 +824,15 @@ namespace Poe2AllInOne
                     string sc = (pool[i].Scope ?? "global").ToLowerInvariant();
                     if (string.Equals(sc, want, StringComparison.OrdinalIgnoreCase)) return pool[i];
                 }
+                if (want == "flask" || want == "charm" || want == "jewel")
+                {
+                    // 药剂/咒符/珠宝部位缺少对应专属词缀时仅允许回退到 global，避免误选其他部位的专属词缀
+                    for (int i = 0; i < pool.Count; i++)
+                    {
+                        string sc = (pool[i].Scope ?? "global").ToLowerInvariant();
+                        if (sc == "global" || sc.Length == 0) return pool[i];
+                    }
+                }
                 if (want == "global" || want == "local")
                 {
                     // P1-7：want == "local" 时绝不回退到 charm/flask/jewel（仅允许 global 兜底）

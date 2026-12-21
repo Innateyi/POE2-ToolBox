@@ -37,6 +37,10 @@ namespace Poe2AllInOne
         public double OverlayOpacity;
         public double OverlayScale;
         public int OverlayIdleDisposeSec;
+        // 托盘「悬浮查价」总开关：关闭后注销查价类热键并隐藏查价悬浮窗（密语等其它功能不受影响）
+        public bool OverlayEnabled;
+        // 「仅游戏中显示」的进程名前缀白名单（逗号分隔，默认 PathOfExile）
+        public string GameProcessNames;
         // 模块 3：悬浮窗独立深色主题 + 位置/尺寸记忆
         public string OverlayTheme;          // "dark" (default) | "light"
         public string OverlayPositionMode;   // "remember" (default) | "cursor"
@@ -55,12 +59,11 @@ namespace Poe2AllInOne
         public double StashGridTop;
         public double StashGridRight;
         public double StashGridBottom;
-        // 模块 4.2 / 模块 5：提示音与音量
+        // 模块 4.2：交易密语提示音
         public int WhisperSoundVolume;       // 0..100
         public bool WhisperSoundMuted;
-        public double FilterSoundVolumeScale; // 0.5..2.0
-        // 模块 3 / 4.4：物价后缀风格、剧情奖励勾选进度、单指令聊天命令
-        public string PriceUnitStyle;        // "cn" (default) | "abbr"
+        // 模块 3 / 4.4：物价后缀风格（默认 abbr: D/C/E）、剧情奖励勾选进度、单指令聊天命令
+        public string PriceUnitStyle;        // "abbr" (default D/C/E) | "cn"
         public string ActRewardProgress;     // csv of completed reward ids
         public string DndCommand;
         public string RemainingCommand;
@@ -144,6 +147,8 @@ namespace Poe2AllInOne
             OverlayOpacity = 0.94;
             OverlayScale = 1.0;
             OverlayIdleDisposeSec = 30;
+            OverlayEnabled = true;
+            GameProcessNames = "PathOfExile";
             OverlayTheme = "dark";
             OverlayPositionMode = "remember";
             // P2-3：坐标未设置哨兵统一为 int.MinValue（允许精确 -1 负坐标合法）
@@ -164,8 +169,7 @@ namespace Poe2AllInOne
             StashGridBottom = 0.785;
             WhisperSoundVolume = 80;
             WhisperSoundMuted = false;
-            FilterSoundVolumeScale = 1.0;
-            PriceUnitStyle = "cn";
+            PriceUnitStyle = "abbr";
             ActRewardProgress = "";
             DndCommand = "/dnd";
             RemainingCommand = "/remaining";
@@ -250,6 +254,9 @@ namespace Poe2AllInOne
                 OverlayOpacity = GetDouble(map, "overlay_opacity", OverlayOpacity);
                 OverlayScale = GetDouble(map, "overlay_scale", OverlayScale);
                 OverlayIdleDisposeSec = GetInt(map, "overlay_idle_dispose_sec", OverlayIdleDisposeSec);
+                OverlayEnabled = GetBool(map, "overlay_enabled", OverlayEnabled);
+                GameProcessNames = GetStr(map, "game_process_names", GameProcessNames);
+                if (string.IsNullOrEmpty(GameProcessNames) || GameProcessNames.Trim().Length == 0) GameProcessNames = "PathOfExile";
                 OverlayTheme = GetStr(map, "overlay_theme", OverlayTheme);
                 if (string.IsNullOrEmpty(OverlayTheme)) OverlayTheme = "dark";
                 OverlayPositionMode = GetStr(map, "overlay_position_mode", OverlayPositionMode);
@@ -282,9 +289,8 @@ namespace Poe2AllInOne
                 StashGridBottom = GetDouble(map, "stash_grid_bottom", StashGridBottom);
                 WhisperSoundVolume = ClampInt(GetInt(map, "whisper_sound_volume", WhisperSoundVolume), 0, 100);
                 WhisperSoundMuted = GetBool(map, "whisper_sound_muted", WhisperSoundMuted);
-                FilterSoundVolumeScale = ClampDouble(GetDouble(map, "filter_sound_volume_scale", FilterSoundVolumeScale), 0.5, 2.0);
                 PriceUnitStyle = GetStr(map, "price_unit_style", PriceUnitStyle);
-                if (PriceUnitStyle != "cn" && PriceUnitStyle != "abbr") PriceUnitStyle = "cn";
+                if (PriceUnitStyle != "abbr" && PriceUnitStyle != "cn") PriceUnitStyle = "abbr";
                 ActRewardProgress = GetStr(map, "act_reward_progress", ActRewardProgress);
                 DndCommand = GetStr(map, "dnd_command", DndCommand);
                 RemainingCommand = GetStr(map, "remaining_command", RemainingCommand);
@@ -342,6 +348,8 @@ namespace Poe2AllInOne
                 outMap["overlay_opacity"] = OverlayOpacity;
                 outMap["overlay_scale"] = OverlayScale;
                 outMap["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
+                outMap["overlay_enabled"] = OverlayEnabled;
+                outMap["game_process_names"] = GameProcessNames;
                 outMap["overlay_theme"] = OverlayTheme;
                 outMap["overlay_position_mode"] = OverlayPositionMode;
                 outMap["overlay_x"] = OverlayX;
@@ -360,7 +368,7 @@ namespace Poe2AllInOne
                 outMap["stash_grid_bottom"] = StashGridBottom;
                 outMap["whisper_sound_volume"] = WhisperSoundVolume;
                 outMap["whisper_sound_muted"] = WhisperSoundMuted;
-                outMap["filter_sound_volume_scale"] = FilterSoundVolumeScale;
+                outMap.Remove("filter_sound_volume_scale");
                 outMap["price_unit_style"] = PriceUnitStyle;
                 outMap["act_reward_progress"] = ActRewardProgress;
                 outMap["dnd_command"] = DndCommand;
@@ -417,6 +425,8 @@ namespace Poe2AllInOne
             d["overlay_opacity"] = OverlayOpacity;
             d["overlay_scale"] = OverlayScale;
             d["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
+            d["overlay_enabled"] = OverlayEnabled;
+            d["game_process_names"] = GameProcessNames;
             d["overlay_theme"] = OverlayTheme;
             d["overlay_position_mode"] = OverlayPositionMode;
             d["overlay_x"] = OverlayX;
@@ -435,7 +445,6 @@ namespace Poe2AllInOne
             d["stash_grid_bottom"] = StashGridBottom;
             d["whisper_sound_volume"] = WhisperSoundVolume;
             d["whisper_sound_muted"] = WhisperSoundMuted;
-            d["filter_sound_volume_scale"] = FilterSoundVolumeScale;
             d["price_unit_style"] = PriceUnitStyle;
             d["act_reward_progress"] = ActRewardProgress;
             d["dnd_command"] = DndCommand;

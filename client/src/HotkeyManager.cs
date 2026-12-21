@@ -107,6 +107,7 @@ namespace Poe2AllInOne
         private bool _externalClickWatchEnabled;
         private bool _registered;
         private bool _poeForeground;
+        private bool _priceCheckHotkeysEnabled = true;
         private const int GlobalHotkeyId = 1;
         private bool _globalRegistered;
         private string _globalConflict = "";
@@ -114,6 +115,11 @@ namespace Poe2AllInOne
         public event Action<string> ActionTriggered;
         public event Action ShowMainWindowRequested;
         public event Action<Dictionary<string, string>> ConflictsChanged;
+        /// <summary>
+        /// 既有 EVENT_SYSTEM_FOREGROUND 钩子每次完成前台评估后触发（单一钩子原则）。
+        /// ForegroundWindowMonitor 订阅本事件驱动「仅游戏中显示」判定，不再注册第二枚 WinEvent 钩子。
+        /// </summary>
+        public event Action ForegroundMayHaveChanged;
         public event Action EscapeSwallowed;                 // 悬浮窗可见时按下 ESC：已吞键，调用方负责关闭悬浮窗
         public event Action<int, int> GlobalMouseDown;       // 低级鼠标钩子捕获的全局左/右/中键按下（屏幕坐标，<60ms 外部点击检测）
         /// <summary>P0-11：ESC 吞键门控（Program 注入）：仅 OverlayForm.Visible && !IsPinned && 未打开模态校准窗 && 前台为 POE2 或 OverlayForm 时返回 true。</summary>
@@ -318,25 +324,28 @@ namespace Poe2AllInOne
                 _globalRegistered = false;
             }
 
-            // Check duplicate bindings first
+            // Check duplicate bindings first（按规范化后的键名比较，避免 "alt+e" 与 "Alt+E" 重复漏检）
             Dictionary<string, string> seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, string> kv in candidateHotkeys)
             {
                 string spec = (kv.Value ?? "").Trim();
                 if (spec.Length == 0) continue;
-                string other;
-                if (seen.TryGetValue(spec, out other))
-                {
-                    res[kv.Key] = "与 [" + other + "] 重复绑定了 " + spec;
-                    continue;
-                }
-                seen[spec] = kv.Key;
+                string parseErr;
                 uint mods, vk;
-                if (!TryParseHotkey(spec, out mods, out vk))
+                if (!TryParseHotkey(spec, out mods, out vk, out parseErr))
                 {
-                    res[kv.Key] = "无法识别快捷键格式：" + spec;
+                    res[kv.Key] = parseErr + "（" + spec + "）";
                     continue;
                 }
+                string canonical = NormalizeHotkey(spec);
+                if (canonical.Length == 0) canonical = spec;
+                string other;
+                if (seen.TryGetValue(canonical, out other))
+                {
+                    res[kv.Key] = "与 [" + other + "] 重复绑定了 " + canonical;
+                    continue;
+                }
+                seen[canonical] = kv.Key;
                 int testId = 9000 + seen.Count;
                 if (NativeMethods.RegisterHotKey(_sink.Handle, testId, mods | NativeMethods.MOD_NOREPEAT, vk))
                 {
@@ -344,7 +353,7 @@ namespace Poe2AllInOne
                 }
                 else
                 {
-                    res[kv.Key] = "已被系统或其他软件占用：" + spec + "，请更换快捷键";
+                    res[kv.Key] = "已被系统或其他软件占用：" + canonical + "，请更换快捷键";
                 }
             }
 
@@ -393,6 +402,38 @@ namespace Poe2AllInOne
             {
                 if (_registered) UnregisterGameHotkeys();
             }
+            Action fgChanged = ForegroundMayHaveChanged;
+            if (fgChanged != null)
+            {
+                try { fgChanged(); } catch { }
+            }
+        }
+
+        /// <summary>查价类热键（悬浮查价 / 市集精确搜索 / Wiki 查询）：受托盘「悬浮查价」总开关控制，密语等其它热键不受影响。</summary>
+        public static bool IsPriceCheckHotkey(string action)
+        {
+            if (string.IsNullOrEmpty(action)) return false;
+            return string.Equals(action, "price_check", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(action, "trade_search", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(action, "wiki_lookup", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 开关查价类热键（持久化在 config.overlay_enabled，由 Program 启动时与托盘 Toggle 调用）。
+        /// 关闭后游戏在前台时不再注册 price_check / trade_search / wiki_lookup；其它游戏热键保持原样。
+        /// </summary>
+        public void SetPriceCheckHotkeysEnabled(bool enabled)
+        {
+            if (_priceCheckHotkeysEnabled == enabled) return;
+            _priceCheckHotkeysEnabled = enabled;
+            if (!_poeForeground) return;
+            UnregisterGameHotkeys();
+            RegisterAllForGame();
+        }
+
+        public bool PriceCheckHotkeysEnabled
+        {
+            get { return _priceCheckHotkeysEnabled; }
         }
 
         private void RegisterAllForGame()
@@ -405,6 +446,8 @@ namespace Poe2AllInOne
             {
                 // toggle_main is a GLOBAL hotkey (works on desktop/browser too), never tied to PoE2 foreground.
                 if (string.Equals(kv.Key, "toggle_main", StringComparison.OrdinalIgnoreCase)) continue;
+                // 托盘「悬浮查价」总开关关闭时，只跳过查价类热键（密语提醒等其它热键照常注册）
+                if (!_priceCheckHotkeysEnabled && IsPriceCheckHotkey(kv.Key)) continue;
                 string spec = (kv.Value ?? "").Trim();
                 if (spec.Length == 0) continue;
                 uint mods, vk;
@@ -537,34 +580,234 @@ namespace Poe2AllInOne
             return NativeMethods.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
         }
 
+        // ===================== 快捷键解析 / 规范化（键位录制器与手动输入共用） =====================
+        private static readonly Dictionary<string, Keys> KeyAliases = BuildKeyAliases();
+        private static readonly Dictionary<Keys, string> CanonicalKeyNames = BuildCanonicalKeyNames();
+
+        private static void AddAlias(Dictionary<string, Keys> m, Keys key, string canonical, params string[] aliases)
+        {
+            m[canonical] = key;
+            if (aliases != null)
+            {
+                for (int i = 0; i < aliases.Length; i++)
+                {
+                    if (!string.IsNullOrEmpty(aliases[i])) m[aliases[i]] = key;
+                }
+            }
+        }
+
+        private static Dictionary<string, Keys> BuildKeyAliases()
+        {
+            Dictionary<string, Keys> m = new Dictionary<string, Keys>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < 26; i++)
+            {
+                Keys k = (Keys)((int)Keys.A + i);
+                string n = ((char)('A' + i)).ToString();
+                AddAlias(m, k, n, "Key" + n);
+            }
+            for (int i = 0; i <= 9; i++)
+            {
+                Keys k = (Keys)((int)Keys.D0 + i);
+                string n = i.ToString();
+                AddAlias(m, k, n, "D" + n, "Digit" + n);
+            }
+            for (int i = 1; i <= 24; i++)
+            {
+                AddAlias(m, (Keys)((int)Keys.F1 + (i - 1)), "F" + i);
+            }
+            AddAlias(m, Keys.Space, "Space", "Spacebar");
+            AddAlias(m, Keys.Tab, "Tab");
+            AddAlias(m, Keys.Return, "Enter", "Return");
+            AddAlias(m, Keys.Escape, "Esc", "Escape");
+            AddAlias(m, Keys.Back, "Backspace", "Back", "Bksp");
+            AddAlias(m, Keys.Delete, "Delete", "Del");
+            AddAlias(m, Keys.Insert, "Insert", "Ins");
+            AddAlias(m, Keys.Home, "Home");
+            AddAlias(m, Keys.End, "End");
+            AddAlias(m, Keys.PageUp, "PgUp", "PageUp", "Prior");
+            AddAlias(m, Keys.PageDown, "PgDn", "PageDown", "Next");
+            AddAlias(m, Keys.Up, "Up", "UpArrow");
+            AddAlias(m, Keys.Down, "Down", "DownArrow");
+            AddAlias(m, Keys.Left, "Left", "LeftArrow");
+            AddAlias(m, Keys.Right, "Right", "RightArrow");
+            AddAlias(m, Keys.Capital, "CapsLock", "Caps");
+            AddAlias(m, Keys.NumLock, "NumLock");
+            AddAlias(m, Keys.Scroll, "ScrollLock", "Scroll");
+            AddAlias(m, Keys.Pause, "Pause");
+            AddAlias(m, Keys.PrintScreen, "PrintScreen", "PrtSc");
+            AddAlias(m, Keys.Apps, "Apps", "Menu");
+            AddAlias(m, Keys.Oemtilde, "`", "~", "OemTilde", "Oemtilde", "Backquote", "Tilde");
+            AddAlias(m, Keys.OemMinus, "-", "_", "Minus", "OemMinus");
+            AddAlias(m, Keys.Oemplus, "=", "Equals", "OemPlus", "Oemplus");
+            AddAlias(m, Keys.OemOpenBrackets, "[", "{", "BracketLeft", "OemOpenBrackets");
+            AddAlias(m, Keys.OemCloseBrackets, "]", "}", "BracketRight", "OemCloseBrackets");
+            AddAlias(m, Keys.OemPipe, "\\", "|", "Backslash", "Pipe", "OemPipe");
+            AddAlias(m, Keys.OemSemicolon, ";", ":", "Semicolon", "OemSemicolon");
+            AddAlias(m, Keys.OemQuotes, "'", "\"", "Quote", "OemQuotes");
+            AddAlias(m, Keys.Oemcomma, ",", "<", "Comma", "OemComma", "Oemcomma");
+            AddAlias(m, Keys.OemPeriod, ".", ">", "Period", "OemPeriod", "Oemperiod");
+            AddAlias(m, Keys.OemQuestion, "/", "?", "Slash", "OemQuestion");
+            AddAlias(m, Keys.OemBackslash, "OemBackslash");
+            for (int i = 0; i <= 9; i++)
+            {
+                AddAlias(m, (Keys)((int)Keys.NumPad0 + i), "Num" + i, "Numpad" + i, "NumPad" + i, "NumPad" + i);
+            }
+            AddAlias(m, Keys.Multiply, "Num*", "Multiply");
+            AddAlias(m, Keys.Add, "Num+", "Add");
+            AddAlias(m, Keys.Subtract, "Num-", "Subtract");
+            AddAlias(m, Keys.Divide, "Num/", "Divide");
+            AddAlias(m, Keys.Decimal, "Num.", "Decimal");
+            AddAlias(m, Keys.MediaPlayPause, "MediaPlayPause");
+            AddAlias(m, Keys.MediaStop, "MediaStop");
+            AddAlias(m, Keys.MediaNextTrack, "MediaNext", "MediaNextTrack");
+            AddAlias(m, Keys.MediaPreviousTrack, "MediaPrev", "MediaPreviousTrack");
+            AddAlias(m, Keys.VolumeMute, "VolumeMute");
+            AddAlias(m, Keys.VolumeDown, "VolumeDown");
+            AddAlias(m, Keys.VolumeUp, "VolumeUp");
+            return m;
+        }
+
+        private static Dictionary<Keys, string> BuildCanonicalKeyNames()
+        {
+            Dictionary<Keys, string> rev = new Dictionary<Keys, string>();
+            string[] preferred = new string[] {
+                "A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+                "0","1","2","3","4","5","6","7","8","9",
+                "F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12","F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24",
+                "Space","Tab","Enter","Esc","Backspace","Delete","Insert","Home","End","PgUp","PgDn","Up","Down","Left","Right",
+                "CapsLock","NumLock","ScrollLock","Pause","PrintScreen","Apps",
+                "`","-","=","[","]","\\",";","'",",",".","/","OemBackslash",
+                "Num0","Num1","Num2","Num3","Num4","Num5","Num6","Num7","Num8","Num9","Num*","Num+","Num-","Num/","Num.",
+                "MediaPlayPause","MediaStop","MediaNext","MediaPrev","VolumeMute","VolumeDown","VolumeUp"
+            };
+            for (int i = 0; i < preferred.Length; i++)
+            {
+                Keys k;
+                if (KeyAliases.TryGetValue(preferred[i], out k) && !rev.ContainsKey(k)) rev[k] = preferred[i];
+            }
+            return rev;
+        }
+
+        private static bool IsModifierOnlyKey(Keys k)
+        {
+            return k == Keys.ControlKey || k == Keys.LControlKey || k == Keys.RControlKey
+                || k == Keys.ShiftKey || k == Keys.LShiftKey || k == Keys.RShiftKey
+                || k == Keys.Menu || k == Keys.LMenu || k == Keys.RMenu
+                || k == Keys.LWin || k == Keys.RWin || k == Keys.None
+                || k == (Keys.Control | Keys.Alt | Keys.Shift);
+        }
+
+        private static bool TryResolveMainKey(string token, out Keys key)
+        {
+            key = Keys.None;
+            if (string.IsNullOrEmpty(token)) return false;
+            string t = token.Trim();
+            if (t.Length == 0) return false;
+            if (KeyAliases.TryGetValue(t, out key))
+            {
+                return !IsModifierOnlyKey(key);
+            }
+            // 兼容 Keys 枚举全名（例如 LButton 不适用、特殊键名仍可解析）
+            try
+            {
+                Keys parsed = (Keys)Enum.Parse(typeof(Keys), t, true);
+                int code = (int)(parsed & Keys.KeyCode);
+                if (code != 0 && !IsModifierOnlyKey(parsed))
+                {
+                    key = parsed;
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>规范化快捷键字符串（如 "ctrl + alt + d" → "Ctrl+Alt+D"）；无法识别时返回空串。</summary>
+        public static string NormalizeHotkey(string spec)
+        {
+            string error;
+            return NormalizeHotkey(spec, out error);
+        }
+
+        public static string NormalizeHotkey(string spec, out string error)
+        {
+            error = "";
+            uint mods, vk;
+            if (!TryParseHotkey(spec, out mods, out vk, out error)) return "";
+            if (mods == 0 && vk == 0) return "";
+            List<string> parts = new List<string>();
+            if ((mods & NativeMethods.MOD_CONTROL) != 0) parts.Add("Ctrl");
+            if ((mods & NativeMethods.MOD_ALT) != 0) parts.Add("Alt");
+            if ((mods & NativeMethods.MOD_SHIFT) != 0) parts.Add("Shift");
+            if ((mods & NativeMethods.MOD_WIN) != 0) parts.Add("Win");
+            Keys k = (Keys)vk;
+            string name;
+            if (!CanonicalKeyNames.TryGetValue(k, out name))
+            {
+                name = k.ToString();
+            }
+            parts.Add(name);
+            return string.Join("+", parts.ToArray());
+        }
+
         public static bool TryParseHotkey(string spec, out uint modifiers, out uint vk)
+        {
+            string error;
+            return TryParseHotkey(spec, out modifiers, out vk, out error);
+        }
+
+        public static bool TryParseHotkey(string spec, out uint modifiers, out uint vk, out string error)
         {
             modifiers = 0;
             vk = 0;
-            if (string.IsNullOrWhiteSpace(spec)) return false;
-            string[] parts = spec.Split('+');
+            error = "";
+            if (string.IsNullOrWhiteSpace(spec))
+            {
+                error = "快捷键为空";
+                return false;
+            }
+            // 允许 "Alt + E" 这种带空格的写法；主键为 OEM 标点时按最后一个 '+' 拆分（避免 "Ctrl++" 之类歧义）
+            string s = spec.Trim();
+            string[] parts = s.Split('+');
             string mainKey = "";
+            int mainCount = 0;
             for (int i = 0; i < parts.Length; i++)
             {
                 string p = parts[i].Trim();
                 if (p.Length == 0) continue;
                 if (string.Equals(p, "Alt", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_ALT;
-                else if (string.Equals(p, "Ctrl", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Control", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_CONTROL;
+                else if (string.Equals(p, "Ctrl", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Control", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Ctl", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_CONTROL;
                 else if (string.Equals(p, "Shift", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_SHIFT;
-                else if (string.Equals(p, "Win", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_WIN;
-                else mainKey = p;
+                else if (string.Equals(p, "Win", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Windows", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Super", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Meta", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_WIN;
+                else
+                {
+                    mainKey = p;
+                    mainCount++;
+                }
             }
-            if (string.IsNullOrEmpty(mainKey)) return false;
-            try
+            if (mainCount == 0 || string.IsNullOrEmpty(mainKey))
             {
-                Keys k = (Keys)Enum.Parse(typeof(Keys), mainKey, true);
-                vk = (uint)k;
-                return vk != 0;
-            }
-            catch
-            {
+                error = "缺少主按键（不能只用修饰键，例如请写成 Alt+E）";
                 return false;
             }
+            if (mainCount > 1)
+            {
+                error = "只能包含一个主按键：" + spec.Trim();
+                return false;
+            }
+            Keys key;
+            if (!TryResolveMainKey(mainKey, out key))
+            {
+                error = "无法识别的按键：" + mainKey;
+                return false;
+            }
+            vk = (uint)((int)key & 0xFFFF);
+            if (vk == 0)
+            {
+                error = "无法识别的按键：" + mainKey;
+                return false;
+            }
+            return true;
         }
 
         /// <summary>

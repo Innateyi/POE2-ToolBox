@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -38,6 +39,8 @@ namespace Poe2AllInOne
         private Label _loadingLabel;
         private bool _systemEventsHooked;
         private Icon _formIcon;
+        private bool _lastMaximized;
+        private const int SidebarDipWidth = 188;
         private readonly List<Dictionary<string, object>> _priceHistory = new List<Dictionary<string, object>>();
 
         public event Action ProxySettingsChanged;
@@ -78,11 +81,14 @@ namespace Poe2AllInOne
             // P1-10：碑牌危险词缀规则表统一从 AppSettings.RepoRoot / DataDir 解析（沙箱运行也一致）
             try { WaystoneRuleEvaluator.ConfigureDefault(_settings.RepoRoot, _settings.DataDir); } catch { }
 
-            this.Text = "POE2 全能助手 v3.1.0";
+            this.Text = "POE2 全能助手";
             this.Size = new Size(1220, 790);
             this.MinimumSize = new Size(980, 660);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = ThemeSurface.ResolveBgColor(_settings.ResolveEffectiveTheme());
+            this.DoubleBuffered = true;
+            // 外围 4px（按 DPI 缩放）宿主缩放热区：WebView2 内缩，避免子窗口吃掉边缘缩放光标
+            this.Padding = new Padding(GutterPx);
             try
             {
                 string icoPath = Path.Combine(_settings.RepoRoot, "client", "app_icon.ico");
@@ -98,6 +104,216 @@ namespace Poe2AllInOne
                 }
             }
             catch { }
+        }
+
+        /// <summary>外围缩放热区宽度（设备像素）：96-DPI 下 4px，随 DPI 等比缩放，最小 3px。</summary>
+        private int GutterPx
+        {
+            get
+            {
+                int dpi = 96;
+                try { dpi = this.DeviceDpi; } catch { dpi = 96; }
+                if (dpi < 96) dpi = 96;
+                int px = (int)Math.Round(4.0 * dpi / 96.0);
+                return px < 3 ? 3 : px;
+            }
+        }
+
+        private void UpdateGutter()
+        {
+            if (this.IsDisposed) return;
+            int g = this.WindowState == FormWindowState.Maximized ? 0 : GutterPx;
+            Padding want = new Padding(g);
+            if (this.Padding != want) this.Padding = want;
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            UpdateGutter();
+            this.Invalidate();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            UpdateGutter();
+            bool maximized = this.WindowState == FormWindowState.Maximized;
+            if (maximized != _lastMaximized)
+            {
+                _lastMaximized = maximized;
+                PushWindowState();
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            // 无边框一体化（见 docs/decisions.md D1 / D9）：去掉原生标题栏/边框，但保留 WS_THICKFRAME，
+            // 以继续获得 Aero Snap、窗口阴影与最大化/还原动画；缩放热区由宿主自绘的 4px 边条 + WM_NCHITTEST 提供。
+            if (m.Msg == NativeMethods.WM_NCCALCSIZE && m.WParam != IntPtr.Zero)
+            {
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            if (m.Msg == NativeMethods.WM_GETMINMAXINFO)
+            {
+                if (TryApplyWorkingAreaMinMaxInfo(m.HWnd, m.LParam))
+                {
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
+            }
+            if (m.Msg == NativeMethods.WM_NCHITTEST && this.WindowState == FormWindowState.Normal)
+            {
+                base.WndProc(ref m);
+                int hit = HitTestResizeBorder(m.LParam);
+                if (hit != 0) m.Result = new IntPtr(hit);
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        /// <summary>无边框最大化对齐显示器工作区（不遮挡任务栏）。</summary>
+        private bool TryApplyWorkingAreaMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+        {
+            try
+            {
+                if (hwnd == IntPtr.Zero) return false;
+                NativeMethods.MINMAXINFO mmi = (NativeMethods.MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(NativeMethods.MINMAXINFO));
+                IntPtr hMon = NativeMethods.MonitorFromWindow(hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+                NativeMethods.MONITORINFO mi = new NativeMethods.MONITORINFO();
+                mi.cbSize = Marshal.SizeOf(typeof(NativeMethods.MONITORINFO));
+                if (hMon == IntPtr.Zero || !NativeMethods.GetMonitorInfo(hMon, ref mi)) return false;
+                mmi.ptMaxPosition.X = Math.Abs(mi.rcWork.Left - mi.rcMonitor.Left);
+                mmi.ptMaxPosition.Y = Math.Abs(mi.rcWork.Top - mi.rcMonitor.Top);
+                mmi.ptMaxSize.X = mi.rcWork.Right - mi.rcWork.Left;
+                mmi.ptMaxSize.Y = mi.rcWork.Bottom - mi.rcWork.Top;
+                if (this.MinimumSize.Width > 0) mmi.ptMinTrackSize.X = this.MinimumSize.Width;
+                if (this.MinimumSize.Height > 0) mmi.ptMinTrackSize.Y = this.MinimumSize.Height;
+                Marshal.StructureToPtr(mmi, lParam, false);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>命中测试：仅在宿主自绘的外围热区内返回 HTLEFT/HTTOP/...，其余交给 WebView2 内的 HTML。</summary>
+        private int HitTestResizeBorder(IntPtr lParam)
+        {
+            try
+            {
+                long lp = lParam.ToInt64();
+                int screenX = unchecked((short)(lp & 0xFFFF));
+                int screenY = unchecked((short)((lp >> 16) & 0xFFFF));
+                Rectangle wr = this.Bounds;
+                int g = GutterPx + 1;
+                bool left = screenX >= wr.Left && screenX < wr.Left + g;
+                bool right = screenX >= wr.Right - g && screenX < wr.Right;
+                bool top = screenY >= wr.Top && screenY < wr.Top + g;
+                bool bottom = screenY >= wr.Bottom - g && screenY < wr.Bottom;
+                if (top && left) return NativeMethods.HTTOPLEFT;
+                if (top && right) return NativeMethods.HTTOPRIGHT;
+                if (bottom && left) return NativeMethods.HTBOTTOMLEFT;
+                if (bottom && right) return NativeMethods.HTBOTTOMRIGHT;
+                if (left) return NativeMethods.HTLEFT;
+                if (right) return NativeMethods.HTRIGHT;
+                if (top) return NativeMethods.HTTOP;
+                if (bottom) return NativeMethods.HTBOTTOM;
+            }
+            catch
+            {
+            }
+            return 0;
+        }
+
+        /// <summary>宿主绘制外围热区：顶部左侧延续侧边栏色，其余延续主背景色，保证与 HTML 标题栏无缝。</summary>
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            base.OnPaintBackground(e);
+            try
+            {
+                if (this.WindowState == FormWindowState.Maximized) return;
+                int g = GutterPx;
+                string theme = _settings != null ? _settings.ResolveEffectiveTheme() : "dark";
+                Color main = ThemeSurface.ResolveBgColor(theme);
+                Color side = ThemeSurface.ResolveSidebarColor(theme);
+                Color border = ThemeSurface.ResolveBorderColor(theme);
+                int sideRight = g + LogicalToDeviceUnits(SidebarDipWidth);
+                if (sideRight > this.Width) sideRight = this.Width;
+                using (SolidBrush bSide = new SolidBrush(side))
+                {
+                    e.Graphics.FillRectangle(bSide, 0, 0, sideRight, g);
+                    e.Graphics.FillRectangle(bSide, 0, 0, g, this.Height);
+                }
+                using (SolidBrush bMain = new SolidBrush(main))
+                {
+                    if (this.Width > sideRight) e.Graphics.FillRectangle(bMain, sideRight, 0, this.Width - sideRight, g);
+                    if (this.Width > g) e.Graphics.FillRectangle(bMain, this.Width - g, 0, g, this.Height);
+                    e.Graphics.FillRectangle(bMain, 0, this.Height - g, this.Width, g);
+                }
+                using (Pen p = new Pen(border))
+                {
+                    if (this.Width > sideRight && sideRight > 0 && g > 0) e.Graphics.DrawLine(p, sideRight - 1, 0, sideRight - 1, g - 1);
+                    e.Graphics.DrawRectangle(p, 0, 0, this.Width - 1, this.Height - 1);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>HTML 标题栏拖拽：Win32 原生拖动（含 Aero Snap）；最大化状态下先按光标比例还原再拖。</summary>
+        private void BeginWindowDrag()
+        {
+            if (this.WindowState == FormWindowState.Maximized)
+            {
+                Point cursor = Cursor.Position;
+                Rectangle wa = Screen.FromPoint(cursor).WorkingArea;
+                Rectangle restore = this.RestoreBounds;
+                if (restore.Width < 200 || restore.Height < 150)
+                {
+                    restore = new Rectangle(wa.Left + 40, wa.Top + 30, 1220, 790);
+                }
+                double ratio = wa.Width > 0 ? (double)(cursor.X - wa.Left) / wa.Width : 0.5;
+                if (ratio < 0.05) ratio = 0.05;
+                if (ratio > 0.95) ratio = 0.95;
+                this.WindowState = FormWindowState.Normal;
+                int nx = cursor.X - (int)(restore.Width * ratio);
+                int ny = cursor.Y - 19;
+                this.Location = new Point(nx, ny);
+            }
+            try
+            {
+                NativeMethods.ReleaseCapture();
+                NativeMethods.SendMessage(this.Handle, NativeMethods.WM_NCLBUTTONDOWN, new IntPtr(NativeMethods.HTCAPTION), IntPtr.Zero);
+            }
+            catch
+            {
+            }
+        }
+
+        private void ToggleMaximize()
+        {
+            if (this.WindowState == FormWindowState.Maximized) this.WindowState = FormWindowState.Normal;
+            else this.WindowState = FormWindowState.Maximized;
+        }
+
+        private Dictionary<string, object> BuildWindowStateDto()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["maximized"] = this.WindowState == FormWindowState.Maximized;
+            return d;
+        }
+
+        private void PushWindowState()
+        {
+            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
+            Dictionary<string, object> msg = new Dictionary<string, object>();
+            msg["type"] = "window_state_changed";
+            msg["maximized"] = this.WindowState == FormWindowState.Maximized;
+            PostToUi(msg);
         }
 
         public void AllowExit()
@@ -261,8 +477,11 @@ namespace Poe2AllInOne
             {
                 int dark = _settings.ResolveEffectiveTheme() == "dark" ? 1 : 0;
                 NativeMethods.DwmSetWindowAttribute(this.Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+                // Win11 8px 圆角；Win10 返回失败被忽略，降级为直角（见 docs/decisions.md D9）
+                NativeMethods.TryEnableRoundedCorners(this.Handle);
             }
             catch { }
+            try { this.Invalidate(); } catch { }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -689,6 +908,38 @@ namespace Poe2AllInOne
                 TaskCompletionSource<bool> t = _uiReadyTcs;
                 if (t != null) t.TrySetResult(true);
                 SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                PushWindowState();
+                return;
+            }
+
+            // ---- 无边框一体化标题栏：窗口控制（HTML 标题栏 → 宿主 Win32） ----
+            if (cmd == "window_drag")
+            {
+                SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                BeginWindowDrag();
+                return;
+            }
+            if (cmd == "window_toggle_maximize")
+            {
+                ToggleMaximize();
+                SendReply(reqId, true, BuildWindowStateDto(), replyTarget);
+                return;
+            }
+            if (cmd == "window_minimize")
+            {
+                SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                this.WindowState = FormWindowState.Minimized;
+                return;
+            }
+            if (cmd == "window_close")
+            {
+                SendReply(reqId, true, new Dictionary<string, object>(), replyTarget);
+                HideToTrayAndDisposeWebView();
+                return;
+            }
+            if (cmd == "window_get_state")
+            {
+                SendReply(reqId, true, BuildWindowStateDto(), replyTarget);
                 return;
             }
 
@@ -702,6 +953,7 @@ namespace Poe2AllInOne
                 data["extension_exists"] = File.Exists(Path.Combine(_settings.RepoRoot, "extension", "dist", "manifest.json"));
                 data["hotkey_conflicts"] = _hotkeys.CurrentConflicts;
                 data["window_mode"] = NativeMethods.DetectPoe2WindowMode();
+                data["window_maximized"] = this.WindowState == FormWindowState.Maximized;
                 data["game_running"] = NativeMethods.IsPoe2Running();
                 data["official_logged_in"] = _tradeClient.HasSessionCookie;
                 data["data_dir"] = _settings.DataDir;
@@ -808,12 +1060,13 @@ namespace Poe2AllInOne
                 bool proxyChanged = false;
                 bool hotkeysChanged = false;
                 bool themeChanged = false;
+                Dictionary<string, string> hotkeyErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 if (patch != null)
                 {
                     string oldMode = _settings.ProxyMode;
                     string oldCustom = _settings.CustomProxy;
                     string oldTheme = _settings.Theme;
-                    ApplySettingsPatch(patch, out hotkeysChanged);
+                    ApplySettingsPatch(patch, out hotkeysChanged, out hotkeyErrors);
                     _settings.Save();
                     if (oldMode != _settings.ProxyMode || oldCustom != _settings.CustomProxy) proxyChanged = true;
                     if (!string.Equals(oldTheme, _settings.Theme, StringComparison.OrdinalIgnoreCase)) themeChanged = true;
@@ -837,6 +1090,7 @@ namespace Poe2AllInOne
                 Dictionary<string, object> outData = new Dictionary<string, object>();
                 outData["settings"] = BuildSettingsDto();
                 outData["hotkey_conflicts"] = conflicts;
+                outData["hotkey_errors"] = hotkeyErrors;
                 outData["proxy_rebuilt"] = proxyChanged;
                 outData["official_logged_in"] = _tradeClient.HasSessionCookie;
                 SendReply(reqId, true, outData);
@@ -1100,12 +1354,6 @@ namespace Poe2AllInOne
                 SendReply(reqId, true, new Dictionary<string, object>());
                 return;
             }
-            if (cmd == "preview_filter_sound")
-            {
-                try { SfxPlayer.PlayFilterPreview(_settings.RepoRoot, _settings.FilterSoundVolumeScale); } catch { }
-                SendReply(reqId, true, new Dictionary<string, object>());
-                return;
-            }
             if (cmd == "reset_overlay_position")
             {
                 // P0-15：坐标哨兵 int.MinValue，位置复位同时复位尺寸 520×680 DIP
@@ -1256,7 +1504,14 @@ namespace Poe2AllInOne
 
         private void ApplySettingsPatch(Dictionary<string, object> p, out bool hotkeysChanged)
         {
+            Dictionary<string, string> ignored;
+            ApplySettingsPatch(p, out hotkeysChanged, out ignored);
+        }
+
+        private void ApplySettingsPatch(Dictionary<string, object> p, out bool hotkeysChanged, out Dictionary<string, string> hotkeyErrors)
+        {
             hotkeysChanged = false;
+            hotkeyErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (p.ContainsKey("font_variant") && p["font_variant"] != null) _settings.FontVariant = p["font_variant"].ToString();
             if (p.ContainsKey("price_patch_currency")) _settings.PricePatchCurrency = Convert.ToBoolean(p["price_patch_currency"]);
             if (p.ContainsKey("price_patch_uniques")) _settings.PricePatchUniques = Convert.ToBoolean(p["price_patch_uniques"]);
@@ -1290,11 +1545,10 @@ namespace Poe2AllInOne
             }
             if (p.ContainsKey("whisper_sound_volume")) _settings.WhisperSoundVolume = Math.Max(0, Math.Min(100, Convert.ToInt32(p["whisper_sound_volume"], CultureInfo.InvariantCulture)));
             if (p.ContainsKey("whisper_sound_muted")) _settings.WhisperSoundMuted = Convert.ToBoolean(p["whisper_sound_muted"]);
-            if (p.ContainsKey("filter_sound_volume_scale")) _settings.FilterSoundVolumeScale = Math.Max(0.5, Math.Min(2.0, Convert.ToDouble(p["filter_sound_volume_scale"], CultureInfo.InvariantCulture)));
             if (p.ContainsKey("price_unit_style") && p["price_unit_style"] != null)
             {
                 string pus = p["price_unit_style"].ToString().ToLowerInvariant();
-                _settings.PriceUnitStyle = pus == "abbr" ? "abbr" : "cn";
+                _settings.PriceUnitStyle = pus == "cn" ? "cn" : "abbr";
             }
             if (p.ContainsKey("stash_grid_left")) _settings.StashGridLeft = Convert.ToDouble(p["stash_grid_left"], CultureInfo.InvariantCulture);
             if (p.ContainsKey("stash_grid_top")) _settings.StashGridTop = Convert.ToDouble(p["stash_grid_top"], CultureInfo.InvariantCulture);
@@ -1317,9 +1571,26 @@ namespace Poe2AllInOne
                 Dictionary<string, object> hm = (Dictionary<string, object>)p["hotkeys"];
                 foreach (KeyValuePair<string, object> kv in hm)
                 {
-                    _settings.Hotkeys[kv.Key] = kv.Value != null ? kv.Value.ToString().Trim() : "";
+                    string raw = kv.Value != null ? kv.Value.ToString().Trim() : "";
+                    if (raw.Length == 0)
+                    {
+                        // 留空 = 主动解绑该动作（不再静默回填默认键）
+                        if (_settings.Hotkeys.ContainsKey(kv.Key) && _settings.Hotkeys[kv.Key] != "") hotkeysChanged = true;
+                        _settings.Hotkeys[kv.Key] = "";
+                        continue;
+                    }
+                    string err;
+                    string norm = HotkeyManager.NormalizeHotkey(raw, out err);
+                    if (norm.Length == 0)
+                    {
+                        // 非法键位不覆盖旧值，避免用户输入失败后旧快捷键被清空
+                        hotkeyErrors[kv.Key] = (string.IsNullOrEmpty(err) ? "无法识别的快捷键格式" : err) + "：" + raw;
+                        continue;
+                    }
+                    string oldVal = _settings.Hotkeys.ContainsKey(kv.Key) ? _settings.Hotkeys[kv.Key] : "";
+                    if (!string.Equals(oldVal, norm, StringComparison.OrdinalIgnoreCase)) hotkeysChanged = true;
+                    _settings.Hotkeys[kv.Key] = norm;
                 }
-                hotkeysChanged = true;
             }
         }
 

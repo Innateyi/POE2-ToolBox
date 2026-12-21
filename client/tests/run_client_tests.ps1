@@ -23,6 +23,8 @@ $Sources = @(
     (Join-Path $SrcDir 'RateLimiter.cs'),
     (Join-Path $SrcDir 'ClientLogMonitor.cs'),
     (Join-Path $SrcDir 'StashHighlightForm.cs'),
+    (Join-Path $SrcDir 'ForegroundWindowMonitor.cs'),
+    (Join-Path $SrcDir 'TrayMenuForm.cs'),
     (Join-Path $TestDir 'ClientUnitTests.cs')
 )
 

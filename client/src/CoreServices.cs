@@ -562,11 +562,19 @@ namespace Poe2AllInOne
     /// </summary>
     internal static class ThemeSurface
     {
-        // P2-6：与 web 端（index.html 同步引导 / styles.css --bg0 / app.js）统一为防闪屏暗色 #090c12
-        public static readonly System.Drawing.Color DarkBgColor = System.Drawing.Color.FromArgb(9, 12, 18);       // #090c12
-        public static readonly System.Drawing.Color LightBgColor = System.Drawing.Color.FromArgb(243, 241, 236);  // #f3f1ec
-        public static readonly System.Drawing.Color DarkFgColor = System.Drawing.Color.FromArgb(238, 241, 247);   // #eef1f7
-        public static readonly System.Drawing.Color LightFgColor = System.Drawing.Color.FromArgb(27, 35, 48);     // #1b2330
+        // 暗黑奇幻色板（见 docs/decisions.md D2）：与 web 端（index.html 同步引导 / styles.css --bg0 / app.js）统一
+        public static readonly System.Drawing.Color DarkBgColor = System.Drawing.Color.FromArgb(18, 19, 22);        // #121316 深炭灰底
+        public static readonly System.Drawing.Color LightBgColor = System.Drawing.Color.FromArgb(244, 239, 230);   // #F4EFE6 暖米浅色底
+        public static readonly System.Drawing.Color DarkFgColor = System.Drawing.Color.FromArgb(232, 234, 237);     // #E8EAED
+        public static readonly System.Drawing.Color LightFgColor = System.Drawing.Color.FromArgb(31, 35, 40);       // #1F2328
+        public static readonly System.Drawing.Color DarkSidebarColor = System.Drawing.Color.FromArgb(26, 28, 33);   // #1A1C21 卡片/侧边栏
+        public static readonly System.Drawing.Color LightSidebarColor = System.Drawing.Color.FromArgb(251, 248, 242);// #FBF8F2
+        public static readonly System.Drawing.Color DarkBorderColor = System.Drawing.Color.FromArgb(46, 50, 58);    // #2E323A 低对比描边
+        public static readonly System.Drawing.Color LightBorderColor = System.Drawing.Color.FromArgb(226, 216, 198);// #E2D8C6
+        public static readonly System.Drawing.Color DarkAccentColor = System.Drawing.Color.FromArgb(234, 179, 8);   // #EAB308 琥珀金
+        public static readonly System.Drawing.Color LightAccentColor = System.Drawing.Color.FromArgb(161, 98, 7);   // #A16207
+        public static readonly System.Drawing.Color DarkMutedColor = System.Drawing.Color.FromArgb(154, 163, 175);  // #9AA3AF
+        public static readonly System.Drawing.Color LightMutedColor = System.Drawing.Color.FromArgb(95, 102, 114);  // #5F6672
 
         public static string NormalizeTheme(string resolvedTheme)
         {
@@ -581,6 +589,26 @@ namespace Poe2AllInOne
         public static System.Drawing.Color ResolveFgColor(string resolvedTheme)
         {
             return NormalizeTheme(resolvedTheme) == "light" ? LightFgColor : DarkFgColor;
+        }
+
+        public static System.Drawing.Color ResolveSidebarColor(string resolvedTheme)
+        {
+            return NormalizeTheme(resolvedTheme) == "light" ? LightSidebarColor : DarkSidebarColor;
+        }
+
+        public static System.Drawing.Color ResolveBorderColor(string resolvedTheme)
+        {
+            return NormalizeTheme(resolvedTheme) == "light" ? LightBorderColor : DarkBorderColor;
+        }
+
+        public static System.Drawing.Color ResolveAccentColor(string resolvedTheme)
+        {
+            return NormalizeTheme(resolvedTheme) == "light" ? LightAccentColor : DarkAccentColor;
+        }
+
+        public static System.Drawing.Color ResolveMutedColor(string resolvedTheme)
+        {
+            return NormalizeTheme(resolvedTheme) == "light" ? LightMutedColor : DarkMutedColor;
         }
 
         public static string BuildThemedAppUrl(string baseUrl, string resolvedTheme)

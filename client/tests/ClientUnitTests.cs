@@ -889,8 +889,8 @@ namespace ClientTests
                 Assert(sw.ElapsedMilliseconds >= 60 && sw.ElapsedMilliseconds < 800, "Pre-warm timeout out of range: " + sw.ElapsedMilliseconds + "ms");
 
                 // 22C. ThemeSurface matches styles.css --bg0 exactly and builds ?theme= URLs
-                Assert(ThemeSurface.DarkBgColor.R == 9 && ThemeSurface.DarkBgColor.G == 12 && ThemeSurface.DarkBgColor.B == 18, "DarkBgColor must match #090c12 (P2-6 unified anti-flash dark)");
-                Assert(ThemeSurface.LightBgColor.R == 243 && ThemeSurface.LightBgColor.G == 241 && ThemeSurface.LightBgColor.B == 236, "LightBgColor must match #f3f1ec");
+                Assert(ThemeSurface.DarkBgColor.R == 18 && ThemeSurface.DarkBgColor.G == 19 && ThemeSurface.DarkBgColor.B == 22, "DarkBgColor must match #121316 (dark-fantasy palette)");
+                Assert(ThemeSurface.LightBgColor.R == 244 && ThemeSurface.LightBgColor.G == 239 && ThemeSurface.LightBgColor.B == 230, "LightBgColor must match #F4EFE6");
                 Assert(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", "light") == "https://app.poe2helper.local/index.html?theme=light", "Light themed URL mismatch");
                 Assert(ThemeSurface.BuildThemedAppUrl("https://app.poe2helper.local/index.html", "dark") == "https://app.poe2helper.local/index.html?theme=dark", "Dark themed URL mismatch");
 
@@ -949,7 +949,7 @@ namespace ClientTests
                 {
                     try { if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true); } catch { }
                 }
-                Console.WriteLine("       -> WebViewInitCoordinator, SessionCookieSync (auto-renew/logout-purge/0-leak), ThemeSurface (#090c12/#f3f1ec) & HasLiveCache verified");
+                Console.WriteLine("       -> WebViewInitCoordinator, SessionCookieSync (auto-renew/logout-purge/0-leak), ThemeSurface (#121316/#F4EFE6) & HasLiveCache verified");
             });
 
             RunTest("23. [RealTest] Desktop UI & Host Regression Gates (Wizard Diag, Auto-Renew, Responsive Layout, Home Market, Init Race, Zero-White-Flash, No-1219 UI, Global Task Bar)", delegate()
@@ -1008,8 +1008,8 @@ namespace ClientTests
 
                 // Item 6: Zero-white-flash wake (inline theme script, DefaultBackgroundColor, hidden pre-warm)
                 Assert(indexHtml.IndexOf("[?&]theme=(light|dark)", StringComparison.Ordinal) >= 0 &&
-                       indexHtml.IndexOf("#f3f1ec", StringComparison.Ordinal) >= 0 &&
-                       indexHtml.IndexOf("#090c12", StringComparison.Ordinal) >= 0,
+                       indexHtml.IndexOf("#F4EFE6", StringComparison.Ordinal) >= 0 &&
+                       indexHtml.IndexOf("#121316", StringComparison.Ordinal) >= 0,
                     "index.html must synchronously bootstrap data-theme and backgroundColor before first paint");
                 Assert(mainCs.IndexOf("wv.DefaultBackgroundColor = bgColor;", StringComparison.Ordinal) >= 0 &&
                        mainCs.IndexOf("BuildThemedAppUrl", StringComparison.Ordinal) >= 0 &&
@@ -1357,10 +1357,12 @@ namespace ClientTests
                 // dynamic histogram: buckets built from listings rather than fixed static thresholds
                 Assert(ovHtml.IndexOf("bucket", StringComparison.OrdinalIgnoreCase) >= 0, "overlay.html histogram should be dynamic buckets");
                 Assert(whHtml.IndexOf("whisper_queue", StringComparison.Ordinal) >= 0 && whHtml.IndexOf("whisper_locate", StringComparison.Ordinal) >= 0 && whHtml.IndexOf("whisper_trade_done", StringComparison.Ordinal) >= 0, "whisper.html missing queue protocol handlers");
-                foreach (string token in new string[] { "selPriceUnitStyle", "selOverlayTheme", "selOverlayPosMode", "btnResetOverlayPos", "rngWhisperVol", "chkWhisperMute", "btnPreviewWhisperSfx", "rngFilterSfxScale", "btnPreviewFilterSfx", "txtWaystoneRules", "btnSaveWaystoneRules" })
+                foreach (string token in new string[] { "selOverlayTheme", "selOverlayPosMode", "btnResetOverlayPos", "rngWhisperVol", "chkWhisperMute", "btnPreviewWhisperSfx", "txtWaystoneRules", "btnSaveWaystoneRules" })
                 {
                     Assert(indexHtml.IndexOf("id=\"" + token + "\"", StringComparison.Ordinal) >= 0, "index.html missing new settings control: " + token);
                 }
+                Assert(indexHtml.IndexOf("id=\"rngFilterSfxScale\"", StringComparison.Ordinal) < 0, "index.html should not have manual filter volume slider");
+                Assert(indexHtml.IndexOf("id=\"selPriceUnitStyle\"", StringComparison.Ordinal) < 0, "index.html should not have Chinese price suffix dropdown");
                 Assert(appJs.IndexOf("preview_whisper_sound", StringComparison.Ordinal) >= 0 && appJs.IndexOf("get_waystone_rules", StringComparison.Ordinal) >= 0 && appJs.IndexOf("whisper_sound_volume", StringComparison.Ordinal) >= 0, "app.js missing new settings wiring");
             });
 
@@ -1421,15 +1423,14 @@ namespace ClientTests
                     Directory.CreateDirectory(tmp);
                     AppSettings st = new AppSettings(repoRoot, null, null, tmp);
                     Assert(st.StashWheelEnabled, "StashWheelEnabled should default true");
-                    Assert(st.OverlayTheme == "dark" && st.OverlayPositionMode == "remember" && st.PriceUnitStyle == "cn", "new defaults wrong");
-                    Assert(st.WhisperSoundVolume == 80 && !st.WhisperSoundMuted && Math.Abs(st.FilterSoundVolumeScale - 1.0) < 0.0001, "sound defaults wrong");
+                    Assert(st.OverlayTheme == "dark" && st.OverlayPositionMode == "remember" && st.PriceUnitStyle == "abbr", "new defaults wrong");
+                    Assert(st.WhisperSoundVolume == 80 && !st.WhisperSoundMuted, "sound defaults wrong");
                     st.OverlayTheme = "light";
                     st.OverlayPositionMode = "cursor";
                     st.OverlayX = 123; st.OverlayY = 456;
                     st.WhisperBarX = 77; st.WhisperBarY = 88;
                     st.WhisperSoundVolume = 55;
                     st.WhisperSoundMuted = true;
-                    st.FilterSoundVolumeScale = 1.5;
                     st.PriceUnitStyle = "abbr";
                     st.StashGridLeft = 0.2; st.StashGridTop = 0.3; st.StashGridRight = 0.8; st.StashGridBottom = 0.9;
                     st.ActRewardProgress = "a1c1";
@@ -1437,14 +1438,15 @@ namespace ClientTests
                     AppSettings re = new AppSettings(repoRoot, null, null, tmp);
                     Assert(re.OverlayTheme == "light" && re.OverlayPositionMode == "cursor", "overlay theme/pos not persisted");
                     Assert(re.OverlayX == 123 && re.OverlayY == 456 && re.WhisperBarX == 77 && re.WhisperBarY == 88, "overlay coords not remembered");
-                    Assert(re.WhisperSoundVolume == 55 && re.WhisperSoundMuted && Math.Abs(re.FilterSoundVolumeScale - 1.5) < 0.0001, "sound settings not persisted");
+                    Assert(re.WhisperSoundVolume == 55 && re.WhisperSoundMuted, "sound settings not persisted");
                     Assert(re.PriceUnitStyle == "abbr" && re.ActRewardProgress == "a1c1", "price unit/act reward not persisted");
                     Assert(Math.Abs(re.StashGridLeft - 0.2) < 0.0001 && Math.Abs(re.StashGridBottom - 0.9) < 0.0001, "stash grid calibration not persisted");
                     Dictionary<string, object> dto = re.ToClientDto();
-                    foreach (string k in new string[] { "overlay_theme", "overlay_position_mode", "whisper_sound_volume", "whisper_sound_muted", "filter_sound_volume_scale", "price_unit_style", "stash_wheel_enabled" })
+                    foreach (string k in new string[] { "overlay_theme", "overlay_position_mode", "whisper_sound_volume", "whisper_sound_muted", "price_unit_style", "stash_wheel_enabled" })
                     {
                         Assert(dto.ContainsKey(k), "ToClientDto missing key: " + k);
                     }
+                    Assert(!dto.ContainsKey("filter_sound_volume_scale"), "ToClientDto should not expose removed filter_sound_volume_scale");
 
                     int cx = 1800, cy = -50;
                     AppSettings.ClampToWorkingArea(ref cx, ref cy, 500, 400, 0, 0, 1920, 1080);
@@ -2541,6 +2543,406 @@ console.log('NODE_OK len=' + res.length + ' excl=' + m[0].substring(0, 24) + ' e
                     "RecordMerchantTrade must prefer ev.PlayerName else 商人页 (P1-4)");
 
                 Console.WriteLine("       -> Relax L2 no-pseudo(Unique/Normal), frontend ov drop idx, fast-cache v3 rebuild, EN prices+150E ledger, overlay_pos_saved=false, CloneWithInvert(false), Program.cs lock/CTS gates, node=" + nodeOut.Trim());
+            });
+
+            // 36. [Real-machine feedback] 「被腐化」识别（腐化物品查价左右不一致根因）+ 挂单属性预览 DTO/中文化（参考 PoE Overlay 2）+ 悬浮窗重绘保帧（去 flash、保留滚动与输入焦点）
+            RunTest("36. [Feedback] CN 被腐化 flag → corrupted filter, listing item preview DTO + zh_cn mod translation, overlay anti-flicker (no flash, keep scroll/focus) + preview node gate", delegate()
+            {
+                // A. 真机截图同款物品：简中客户端物品行是「被腐化」→ 必须识别 Corrupted=true，corrupted_filter=auto 发送 corrupted:true
+                string widowTxt = "物品类别: 弓\n稀 有 度: 传奇\n遗孀之雹\n粗制弓\n--------\n弓: 物品等级: 81\n品质: +20%\n物理伤害: 7-11\n火焰伤害: 13-16\n暴击率: 5.00%\n每秒攻击次数: 1.20\n--------\n需求: 等级 30\n--------\n插槽: S\n--------\n附加 13 - 16 火焰伤害 (rune)\n每击败一名敌人获得 35 点生命 (rune)\n--------\n装备箭袋获得的加成提高 266(150-250)%\n--------\n被腐化";
+                ParsedItem wd = ItemParser.Parse(widowTxt, dict);
+                Assert(wd.Valid && wd.Corrupted, "CN 被腐化 must be recognized as Corrupted=true");
+                Assert(wd.Mirrored == false, "Widowhail must not be Mirrored");
+                Assert(wd.NameEn == "Widowhail" && wd.BaseTypeEn == "Crude Bow", "Widowhail parse drift: " + wd.NameEn + "/" + wd.BaseTypeEn);
+                ParsedMod wm = null;
+                for (int mi = 0; mi < wd.Mods.Count; mi++) if (wd.Mods[mi].TradeStatId == "explicit.stat_1200678966") wm = wd.Mods[mi];
+                Assert(wm != null && Math.Abs(wm.PrimaryValue - 266) < 0.01 && wm.RollMin == 150 && wm.RollMax == 250, "quiver mod 266 (150-250) parse failed");
+                Dictionary<string, object> wq = ItemParser.BuildTrade2Query(wd, null, new TradeSearchOptions(), dict);
+                Dictionary<string, object> wcorr = FilterObjOf(wq, "misc_filters", "corrupted");
+                Assert(wcorr != null && DictStr(wcorr, "option") == "true", "corrupted_filter=auto on 被腐化 item must send corrupted option=true (left/right mismatch root cause)");
+                ParsedItem beCorr = ItemParser.Parse(widowTxt.Replace("被腐化", "被污染"), dict);
+                Assert(beCorr.Corrupted, "被污染 variant must be recognized as Corrupted=true");
+                ParsedItem beMir = ItemParser.Parse(widowTxt.Replace("被腐化", "被复制"), dict);
+                Assert(beMir.Mirrored && !beMir.Corrupted, "被复制 variant must be recognized as Mirrored");
+
+                // B. 挂单属性预览 DTO：Markup 剥离 / props / mods 简中翻译 / 缺失 item 兼容
+                Assert(TradeApiClient.StripTradeMarkup("199% increased bonuses gained from Equipped [Quiver]") == "199% increased bonuses gained from Equipped Quiver", "StripTradeMarkup [Quiver] failed");
+                Assert(TradeApiClient.StripTradeMarkup("+19 to [Strength|Strength]") == "+19 to Strength", "StripTradeMarkup [A|B] failed");
+                Assert(TradeApiClient.StripTradeMarkup("[Physical] Damage") == "Physical Damage", "StripTradeMarkup prefix bracket failed");
+                string qModCn = TradeApiClient.TranslateTradeMod(dict, "stat.explicit.stat_1200678966", "199% increased bonuses gained from Equipped Quiver");
+                Assert(qModCn == "装备箭袋获得的加成提高 199%", "TranslateTradeMod quiver mod failed: " + qModCn);
+                string lifeModCn = TradeApiClient.TranslateTradeMod(dict, "stat.explicit.stat_3299347043", "+46 to maximum Life");
+                Assert(lifeModCn == "+46 生命上限", "TranslateTradeMod life mod failed: " + lifeModCn);
+
+                Dictionary<string, object> price = new Dictionary<string, object>();
+                price["amount"] = 1; price["currency"] = "exalted";
+                Dictionary<string, object> acc = new Dictionary<string, object>();
+                acc["name"] = "SellerPreview";
+                Dictionary<string, object> lst = new Dictionary<string, object>();
+                lst["price"] = price; lst["account"] = acc; lst["indexed"] = "2026-12-20T03:41:20Z"; lst["whisper"] = "hi";
+                System.Collections.ArrayList props = new System.Collections.ArrayList();
+                Dictionary<string, object> prop1 = new Dictionary<string, object>();
+                prop1["name"] = "[Physical] Damage";
+                System.Collections.ArrayList v1 = new System.Collections.ArrayList();
+                v1.Add(new object[] { "6-9", 0 });
+                prop1["values"] = v1;
+                props.Add(prop1);
+                Dictionary<string, object> typeProp = new Dictionary<string, object>();
+                typeProp["name"] = "Bow"; typeProp["values"] = new System.Collections.ArrayList();
+                props.Add(typeProp);
+                System.Collections.ArrayList expl = new System.Collections.ArrayList();
+                Dictionary<string, object> ex1 = new Dictionary<string, object>();
+                ex1["description"] = "199% increased bonuses gained from Equipped [Quiver]";
+                ex1["hash"] = "stat.explicit.stat_1200678966";
+                expl.Add(ex1);
+                System.Collections.ArrayList imp = new System.Collections.ArrayList();
+                Dictionary<string, object> im1 = new Dictionary<string, object>();
+                im1["description"] = "+19 to [Strength|Strength]";
+                im1["hash"] = "stat.explicit.stat_4080418644";
+                imp.Add(im1);
+                Dictionary<string, object> item = new Dictionary<string, object>();
+                item["name"] = "Widowhail"; item["typeLine"] = "Crude Bow"; item["rarity"] = "Unique"; item["ilvl"] = 81;
+                item["corrupted"] = true; item["identified"] = true; item["properties"] = props;
+                item["explicitMods"] = expl; item["implicitMods"] = imp;
+                Dictionary<string, object> entry = new Dictionary<string, object>();
+                entry["listing"] = lst; entry["item"] = item;
+                Dictionary<string, object> rowDto = TradeApiClient.ParseListingRow(entry, dict);
+                Assert(rowDto != null && rowDto.ContainsKey("item"), "ParseListingRow must include item preview DTO");
+                Dictionary<string, object> idto = rowDto["item"] as Dictionary<string, object>;
+                List<Dictionary<string, object>> pdto = idto["props"] as List<Dictionary<string, object>>;
+                List<Dictionary<string, object>> mdto = idto["mods"] as List<Dictionary<string, object>>;
+                Assert(pdto != null && pdto.Count == 1 && (string)pdto[0]["n"] == "Physical Damage" && (string)pdto[0]["v"] == "6-9", "preview props must strip markup and skip value-less type line");
+                Assert(mdto != null && mdto.Count == 2, "preview mods count should be 2, got " + (mdto != null ? mdto.Count : -1));
+                Assert((string)mdto[0]["kind"] == "implicit" && (string)mdto[0]["en"] == "+19 to Strength" && mdto[0].ContainsKey("cn"), "implicit preview mod must carry kind/en/cn");
+                Assert((string)mdto[1]["kind"] == "explicit" && (string)mdto[1]["cn"] == "装备箭袋获得的加成提高 199%", "explicit preview mod must be translated to zh_cn");
+                Assert((bool)idto["corrupted"] == true && Convert.ToInt32(idto["ilvl"]) == 81 && (string)idto["name"] == "Widowhail", "preview header fields wrong");
+                Dictionary<string, object> entryNoItem = new Dictionary<string, object>();
+                entryNoItem["listing"] = lst;
+                Dictionary<string, object> rowNoItem = TradeApiClient.ParseListingRow(entryNoItem);
+                Assert(rowNoItem != null && !rowNoItem.ContainsKey("item") && (string)rowNoItem["account"] == "SellerPreview", "ParseListingRow without item must keep old behavior");
+
+                // C. overlay.html 静态门禁：去 flash 动画、保滚动/焦点、挂单预览渲染、腐化超范围标注
+                string ovHtml36 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(ovHtml36.IndexOf("classList.add(\"flash\")", StringComparison.Ordinal) < 0 && ovHtml36.IndexOf("@keyframes flash", StringComparison.Ordinal) < 0,
+                    "overlay.html must NOT play the full-panel flash animation anymore (flicker on search)");
+                Assert(ovHtml36.IndexOf("box.scrollTop = prevScroll", StringComparison.Ordinal) >= 0 &&
+                       ovHtml36.IndexOf("captureEditableFocus(box)", StringComparison.Ordinal) >= 0 &&
+                       ovHtml36.IndexOf("restoreEditableFocus(box, focusSnap)", StringComparison.Ordinal) >= 0,
+                    "overlay.html must preserve scrollTop + editable focus across re-render");
+                Assert(ovHtml36.IndexOf("listingPreviewHtml", StringComparison.Ordinal) >= 0 && ovHtml36.IndexOf("data-lp=", StringComparison.Ordinal) >= 0 &&
+                       ovHtml36.IndexOf("data-lpbody=", StringComparison.Ordinal) >= 0,
+                    "overlay.html must render listing attribute preview toggle/body");
+                Assert(ovHtml36.IndexOf("超上限", StringComparison.Ordinal) >= 0,
+                    "overlay.html roll bar must flag corrupted out-of-range values (超上限)");
+
+                // D. Node 行为断言：挂单预览渲染（props 中文化 / 简中词缀 / 已腐化 / 折叠态 / 旧数据兼容）
+                string nodeScript36 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const prevCode = grab(ov, 'var LISTING_PROP_ZH = {', '// ---------- price check render ----------');
+const Q = String.fromCharCode(34);
+const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }).replace(/'/g, '&#39;').replace(new RegExp(Q, 'g'), '&quot;'); };
+const num = function (v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); };
+const state = { expandedPreviews: {} };
+const api = new Function('esc', 'num', 'expandedPreviews', prevCode + '; return { listingPreviewHtml: listingPreviewHtml, listingActionsHtml: listingActionsHtml, listingHasPreview: listingHasPreview }; ')(esc, num, state.expandedPreviews);
+const l = { account: 'SellerA', indexed: '2026-12-20T03:41:20Z', amount: 1, currency: 'exalted', whisper: 'w', item: { name: 'Widowhail', type: 'Crude Bow', rarity: 'Unique', ilvl: 81, corrupted: true, props: [{ n: 'Physical Damage', v: '6-9' }, { n: 'Critical Hit Chance', v: '5.00%' }], mods: [{ kind: 'rune', en: 'Adds 13 to 16 Fire Damage', cn: '附加 13 - 16 火焰伤害' }, { kind: 'explicit', en: '199% increased', cn: '装备箭袋获得的加成提高 199%' }] } };
+must(api.listingHasPreview(l) === true, 'hasPreview');
+const btn = api.listingActionsHtml(l);
+must(btn.indexOf('data-lp=') >= 0 && btn.indexOf('aria-expanded=') >= 0, 'actions missing data-lp/aria-expanded: ' + btn);
+must(btn.indexOf('复制密语') >= 0 && btn.indexOf('data-wh=') >= 0, 'actions missing whisper btn: ' + btn);
+const body = api.listingPreviewHtml(l);
+must(body.indexOf('listing-preview') >= 0 && body.indexOf('display:none') >= 0, 'preview should start collapsed: ' + body);
+must(body.indexOf('物理伤害') >= 0 && body.indexOf('6-9') >= 0, 'preview missing translated prop: ' + body);
+must(body.indexOf('暴击率') >= 0 && body.indexOf('5.00%') >= 0, 'preview missing crit prop: ' + body);
+must(body.indexOf('附加 13 - 16 火焰伤害') >= 0 && body.indexOf('装备箭袋获得的加成提高 199%') >= 0, 'preview missing zh_cn mods: ' + body);
+must(body.indexOf('已腐化') >= 0 && body.indexOf('物等 81') >= 0, 'preview missing ilvl/corrupted: ' + body);
+must(api.listingPreviewHtml({ account: 'x', item: null }) === '' && api.listingHasPreview({ account: 'x' }) === false, 'legacy listing without item must not render preview');
+state.expandedPreviews['SellerA|2026-12-20T03:41:20Z|1|exalted'] = true;
+const openBody = api.listingPreviewHtml(l);
+must(openBody.indexOf('display:none') < 0, 'expanded preview must be visible');
+const openBtn = api.listingActionsHtml(l);
+must(openBtn.indexOf('▲') >= 0 && openBtn.indexOf('aria-expanded=') >= 0, 'expanded button must show ▲: ' + openBtn);
+console.log('NODE_OK preview');
+";
+                string nodeOut36, nodeErr36;
+                int nodeRc36 = RunNodeScript(repoRoot, nodeScript36, out nodeOut36, out nodeErr36);
+                Assert(nodeRc36 == 0 && nodeOut36.IndexOf("NODE_OK", StringComparison.Ordinal) >= 0,
+                    "Node preview gate failed (rc=" + nodeRc36 + "): out=" + nodeOut36.Trim() + " err=" + nodeErr36.Trim());
+
+                Console.WriteLine("       -> CN 被腐化 flag + corrupted:true query, listing preview DTO/translation, overlay anti-flicker (no flash / keep scroll+focus), node=" + nodeOut36.Trim());
+            });
+
+            // 37. [Hotkey recorder + Trade2 filter correctness] 快捷键解析/规范化 + 引路石 map_tier 修复 + 腐化/双瓦/圣化/镜像过滤 + 腐化品质不虚高
+            RunTest("37. [Hotkey + Trade2] hotkey parse/normalize aliases, waystone map_tier, corrupted/twice/sanctified/mirrored filters, corrupted quality parity, node recorder", delegate()
+            {
+                // A. 快捷键解析：数字/OEM/小键盘/别名/大小写/空格 全部可识别并规范化
+                uint mods, vk; string hkErr;
+                Assert(HotkeyManager.TryParseHotkey("alt+e", out mods, out vk) && mods == 0x0001 && vk == 0x45, "alt+e parse failed");
+                Assert(HotkeyManager.TryParseHotkey("Ctrl+1", out mods, out vk) && mods == 0x0002 && vk == 0x31, "Ctrl+1 parse failed");
+                Assert(HotkeyManager.TryParseHotkey("Ctrl + Alt + D", out mods, out vk) && mods == 0x0003 && vk == 0x44, "Ctrl + Alt + D parse failed");
+                Assert(HotkeyManager.TryParseHotkey("Shift+`", out mods, out vk) && mods == 0x0004 && vk == 0xC0, "Shift+` parse failed");
+                Assert(HotkeyManager.TryParseHotkey("F5", out mods, out vk) && mods == 0 && vk == 0x74, "F5 parse failed");
+                Assert(HotkeyManager.TryParseHotkey("Num5", out mods, out vk) && mods == 0 && vk == 0x65, "Num5 parse failed");
+                Assert(!HotkeyManager.TryParseHotkey("Ctrl+Alt", out mods, out vk, out hkErr) && hkErr.Length > 0, "modifier-only must be rejected with a readable reason");
+                Assert(!HotkeyManager.TryParseHotkey("Alt+Mouse4", out mods, out vk, out hkErr), "unsupported mouse key must be rejected");
+                Assert(HotkeyManager.NormalizeHotkey("shift+alt+e") == "Alt+Shift+E", "normalize shift+alt+e failed: " + HotkeyManager.NormalizeHotkey("shift+alt+e"));
+                Assert(HotkeyManager.NormalizeHotkey("ctrl + alt + d") == "Ctrl+Alt+D", "normalize ctrl+alt+d failed");
+                Assert(HotkeyManager.NormalizeHotkey("F5") == "F5", "normalize F5 failed");
+                Assert(HotkeyManager.NormalizeHotkey("OemTilde") == "`", "normalize OemTilde failed: " + HotkeyManager.NormalizeHotkey("OemTilde"));
+                Assert(HotkeyManager.NormalizeHotkey("num5") == "Num5", "normalize num5 failed: " + HotkeyManager.NormalizeHotkey("num5"));
+                Assert(HotkeyManager.NormalizeHotkey("Alt+Shift+1") == "Alt+Shift+1", "normalize Alt+Shift+1 failed");
+                Assert(HotkeyManager.NormalizeHotkey("Ctrl+Alt") == "", "modifier-only normalize must be empty");
+                Assert(HotkeyManager.NormalizeHotkey("Alt+E") == "Alt+E" && HotkeyManager.NormalizeHotkey("Ctrl+Alt+D") == "Ctrl+Alt+D", "existing defaults must stay canonical");
+
+                // B. 引路石：trade2 无 waystone_tier 过滤器（实测 HTTP 400 Invalid filter），必须使用 map_filters.map_tier
+                string wsText37 = "物品类别: 引路石\n稀 有 度: 稀有\nCrimson Path\n引路石（ 15 阶）\n--------\n引路石阶级: 15\n--------\n物品等级: 80\n--------\n物品数量提高 45%\n物品稀有度提高 30%\n";
+                ParsedItem ws37 = ItemParser.Parse(wsText37, dict);
+                Dictionary<string, object> wq37 = ItemParser.BuildTrade2Query(ws37, null, new TradeSearchOptions(), dict);
+                Dictionary<string, object> wt37 = FilterObjOf(wq37, "map_filters", "map_tier");
+                Assert(wt37 != null && Convert.ToInt32(wt37["min"]) == 15, "waystone must send map_filters.map_tier.min=15");
+                Assert(FilterObjOf(wq37, "map_filters", "waystone_tier") == null, "waystone_tier must NOT be sent (trade2 rejects it with HTTP 400)");
+
+                // C. 腐化 / 双瓦 / 圣化 / 镜像过滤（参考 EE2）
+                string widowTxt37 = "物品类别: 弓\n稀 有 度: 传奇\n遗孀之雹\n粗制弓\n--------\n弓: 物品等级: 81\n品质: +20%\n物理伤害: 7-11\n火焰伤害: 13-16\n暴击率: 5.00%\n每秒攻击次数: 1.20\n--------\n需求: 等级 30\n--------\n插槽: S\n--------\n附加 13 - 16 火焰伤害 (rune)\n每击败一名敌人获得 35 点生命 (rune)\n--------\n装备箭袋获得的加成提高 266(150-250)%\n--------\n被腐化";
+                ParsedItem wd37 = ItemParser.Parse(widowTxt37, dict);
+                Dictionary<string, object> wq37b = ItemParser.BuildTrade2Query(wd37, null, new TradeSearchOptions(), dict);
+                Assert(DictStr(FilterObjOf(wq37b, "misc_filters", "corrupted"), "option") == "true", "corrupted:true missing");
+                Assert(DictStr(FilterObjOf(wq37b, "misc_filters", "twice_corrupted"), "option") == "false", "corrupted non-twice must send twice_corrupted:false (EE2 parity)");
+                Assert(DictStr(FilterObjOf(wq37b, "misc_filters", "sanctified"), "option") == "false", "corrupted non-sanctified must send sanctified:false (EE2 parity)");
+                ParsedItem twice37 = ItemParser.Parse(widowTxt37.Replace("被腐化", "被双瓦"), dict);
+                Assert(twice37.Corrupted && twice37.TwiceCorrupted, "被双瓦 must set Corrupted+TwiceCorrupted");
+                Dictionary<string, object> tq37 = ItemParser.BuildTrade2Query(twice37, null, new TradeSearchOptions(), dict);
+                Assert(DictStr(FilterObjOf(tq37, "misc_filters", "twice_corrupted"), "option") == "true", "twice corrupted must send twice_corrupted:true");
+                ParsedItem multiFlag37 = ItemParser.Parse(widowTxt37.Replace("被腐化", "已复制\n被腐化"), dict);
+                Assert(multiFlag37.Mirrored && multiFlag37.Corrupted, "multi-line flag section (已复制 + 被腐化) must set both flags");
+                TradeSearchOptions anyOpts37 = new TradeSearchOptions();
+                anyOpts37.CorruptedFilter = "any";
+                Dictionary<string, object> aq37 = ItemParser.BuildTrade2Query(wd37, null, anyOpts37, dict);
+                Assert(FilterObjOf(aq37, "misc_filters", "corrupted") == null && FilterObjOf(aq37, "misc_filters", "twice_corrupted") == null && FilterObjOf(aq37, "misc_filters", "sanctified") == null,
+                    "corrupted_filter=any must not send corrupted/twice_corrupted/sanctified");
+                string rareTxt37 = "物品类别: 戒指\n稀 有 度: 稀有\nDoom Band\nSapphire Ring\n--------\n物品等级: 80\n--------\n+30(20-30) 生命上限\n";
+                ParsedItem rr37 = ItemParser.Parse(rareTxt37, dict);
+                Dictionary<string, object> rq37 = ItemParser.BuildTrade2Query(rr37, null, new TradeSearchOptions(), dict);
+                Assert(DictStr(FilterObjOf(rq37, "misc_filters", "mirrored"), "option") == "false", "non-mirrored rare must send mirrored:false");
+
+                // D. 腐化装备品质折算（EE2 propAt20Quality）：不可改造装备按实际品质，绝不按 20% 品质放大
+                string bowCorr37 = "物品类别: 弓\n稀 有 度: 稀有\nDoom Bow\nCrude Bow\n--------\n弓: 物品等级: 80\n品质: +10%\n物理伤害: 10-20\n暴击率: 5.00%\n每秒攻击次数: 1.20\n--------\n物品等级: 80\n--------\n被腐化";
+                ParsedItem cb37 = ItemParser.Parse(bowCorr37, dict);
+                Assert(cb37.Valid && cb37.Corrupted && cb37.Quality == 10 && cb37.PhysDps > 0, "corrupted bow parse failed: valid=" + cb37.Valid + " corr=" + cb37.Corrupted + " q=" + cb37.Quality + " dps=" + cb37.PhysDps);
+                Assert(Math.Abs(cb37.QualityDps20 - cb37.PhysDps) < 0.01, "corrupted weapon with <20% quality must not be inflated to 20% quality: dps20=" + cb37.QualityDps20 + " phys=" + cb37.PhysDps);
+                ParsedItem bowNorm37 = ItemParser.Parse(bowCorr37.Replace("\n--------\n被腐化", ""), dict);
+                Assert(bowNorm37.Valid && !bowNorm37.Corrupted && bowNorm37.Quality == 10, "normal bow parse failed");
+                Assert(Math.Abs(bowNorm37.QualityDps20 - bowNorm37.PhysDps * 120.0 / 110.0) < 0.05, "modifiable weapon with 10% quality must still be normalised to 20%: " + bowNorm37.QualityDps20);
+                ParsedItem bowHiQ37 = ItemParser.Parse(bowCorr37.Replace("稀 有 度: 稀有", "稀 有 度: 魔法").Replace("品质: +10%", "品质: +28%"), dict);
+                Assert(bowHiQ37.Valid && bowHiQ37.Quality == 28, "28% quality corrupted bow parse failed: q=" + bowHiQ37.Quality);
+                Dictionary<string, object> hiQQuery37 = ItemParser.BuildTrade2Query(bowHiQ37, null, new TradeSearchOptions(), dict);
+                Assert(FilterMinOf(hiQQuery37, "misc_filters", "quality") == 28, "corrupted >20% quality weapon must send quality.min=28 (EE2 parity)");
+                Assert(Math.Abs(bowHiQ37.QualityDps20 - bowHiQ37.PhysDps) < 0.01, "corrupted 28% quality weapon must not be shrunk to 20% quality");
+
+                // E. Trade2 错误信息提取（HTTP 400 不再直接放弃，继续阶梯放宽并给出可读原因）
+                Assert(TradeApiClient.ExtractTradeApiError("{\"error\":{\"code\":2,\"message\":\"Invalid filter: waystone_tier\"}}") == "Invalid filter: waystone_tier", "ExtractTradeApiError failed");
+
+                // F. Node 行为断言：快捷键录制器按键映射
+                string nodeScript37 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const app = fs.readFileSync(path.join(root, 'client', 'web', 'app.js'), 'utf8');
+function must(c, m) { if (!c) throw new Error('NODE ASSERT FAILED: ' + m); }
+const i0 = app.indexOf('var HK_MODIFIER_KEYS');
+const i1 = app.indexOf('function attachHotkeyRecorder', i0);
+must(i0 >= 0 && i1 > i0, 'hotkey recorder slice markers missing');
+const api = new Function(app.slice(i0, i1) + '; return { hotkeyFromEvent: hotkeyFromEvent }; ')();
+must(api.hotkeyFromEvent({ code: 'KeyE', key: 'e', altKey: true }) === 'Alt+E', 'Alt+E');
+must(api.hotkeyFromEvent({ code: 'Digit1', key: '1', ctrlKey: true }) === 'Ctrl+1', 'Ctrl+1');
+must(api.hotkeyFromEvent({ code: 'F5', key: 'F5' }) === 'F5', 'F5');
+must(api.hotkeyFromEvent({ code: 'Backquote', key: '`' }) === '`', 'backquote');
+must(api.hotkeyFromEvent({ code: 'Semicolon', key: ';', shiftKey: true }) === 'Shift+;', 'semicolon shift');
+must(api.hotkeyFromEvent({ code: 'Numpad3', key: '3' }) === 'Num3', 'numpad');
+must(api.hotkeyFromEvent({ code: 'ControlLeft', key: 'Control', ctrlKey: true }) === '', 'modifier only must be ignored');
+must(api.hotkeyFromEvent({ code: 'KeyD', key: 'D', ctrlKey: true, altKey: true }) === 'Ctrl+Alt+D', 'Ctrl+Alt+D');
+must(app.indexOf('attachHotkeyRecorder') >= 0 && app.indexOf('hk-recording') >= 0 && app.indexOf('hotkey_errors') >= 0, 'recorder wiring missing');
+must(app.indexOf('readonly data-hk=') >= 0, 'hotkey input must be readonly recorder');
+console.log('NODE_OK hotkey');
+";
+                string nodeOut37, nodeErr37;
+                int nodeRc37 = RunNodeScript(repoRoot, nodeScript37, out nodeOut37, out nodeErr37);
+                Assert(nodeRc37 == 0 && nodeOut37.IndexOf("NODE_OK", StringComparison.Ordinal) >= 0,
+                    "Node hotkey recorder gate failed (rc=" + nodeRc37 + "): out=" + nodeOut37.Trim() + " err=" + nodeErr37.Trim());
+
+                Console.WriteLine("       -> hotkey aliases/normalize, waystone map_tier, corrupted/twice/sanctified/mirrored, quality parity, node=" + nodeOut37.Trim());
+            });
+
+            RunTest("38. [UI Refactor] ForegroundWindowMonitor + TrayMenu placement + overlay_enabled + frameless titlebar static gates", delegate()
+            {
+                // 38A. ForegroundWindowMonitor: process prefix matching (default PathOfExile covers Steam/Epic/renamed)
+                string[] def = ForegroundWindowMonitor.DefaultGameProcessPrefixes;
+                Assert(ForegroundWindowMonitor.MatchesGameProcessName("PathOfExile", def), "PathOfExile should match");
+                Assert(ForegroundWindowMonitor.MatchesGameProcessName("PathOfExileSteam", def), "PathOfExileSteam should match");
+                Assert(ForegroundWindowMonitor.MatchesGameProcessName("PathOfExile2", def), "PathOfExile2 should match");
+                Assert(ForegroundWindowMonitor.MatchesGameProcessName("pathofexile_x64", def), "case-insensitive match");
+                Assert(!ForegroundWindowMonitor.MatchesGameProcessName("chrome", def), "chrome must not match");
+                Assert(!ForegroundWindowMonitor.MatchesGameProcessName("", def), "empty process name must not match");
+                Assert(!ForegroundWindowMonitor.MatchesGameProcessName("PathOfExile", null), "null prefixes must not match");
+
+                // 38B. Config parsing: comma/semicolon separated, trims, dedupes, falls back to default
+                string[] parsed = ForegroundWindowMonitor.ParsePrefixes(" PathOfExile2 , PathOfExile ; pathofexile2 ");
+                Assert(parsed.Length == 2 && parsed[0] == "PathOfExile2" && parsed[1] == "PathOfExile", "ParsePrefixes should trim/dedupe");
+                string[] fallback = ForegroundWindowMonitor.ParsePrefixes(" , ; ");
+                Assert(fallback.Length == 1 && fallback[0] == "PathOfExile", "blank csv must fall back to default");
+                Assert(ForegroundWindowMonitor.FallbackIntervalMs == 400, "fallback timer must stay 400ms");
+                Assert(ForegroundWindowMonitor.MaxProcessNameCacheEntries == 128, "process name cache cap");
+
+                // 38C. Monitor lifecycle: no active state before start, zero whitelist handle ignored, custom prefixes applied
+                ForegroundWindowMonitor mon = new ForegroundWindowMonitor();
+                try
+                {
+                    Assert(!mon.IsActive, "monitor must not be active before start");
+                    Assert(!mon.IsStarted, "monitor must not be started before Start()");
+                    mon.RegisterWhitelistHandle(IntPtr.Zero);
+                    Assert(!mon.IsWhitelistedHandle(IntPtr.Zero), "zero handle must never be whitelisted");
+                    mon.SetGameProcessPrefixes(new string[] { "PathOfExile2" });
+                    string[] cur = mon.GameProcessPrefixes;
+                    Assert(cur.Length == 1 && cur[0] == "PathOfExile2", "custom prefixes must be applied");
+                    mon.SetGameProcessPrefixes(new string[0]);
+                    cur = mon.GameProcessPrefixes;
+                    Assert(cur.Length == 1 && cur[0] == "PathOfExile", "empty prefixes must fall back to default");
+                    mon.EvaluateNow();
+                    Assert(!mon.IsActive, "no foreground game window in test host -> inactive");
+                }
+                finally
+                {
+                    mon.Dispose();
+                }
+
+                // 38D. HotkeyManager: price-check class hotkeys are exactly price_check / trade_search / wiki_lookup
+                Assert(HotkeyManager.IsPriceCheckHotkey("price_check"), "price_check is a price-check hotkey");
+                Assert(HotkeyManager.IsPriceCheckHotkey("trade_search"), "trade_search is a price-check hotkey");
+                Assert(HotkeyManager.IsPriceCheckHotkey("wiki_lookup"), "wiki_lookup is a price-check hotkey");
+                Assert(HotkeyManager.IsPriceCheckHotkey("PRICE_CHECK"), "case-insensitive hotkey key");
+                Assert(!HotkeyManager.IsPriceCheckHotkey("next_whisper"), "whisper hotkeys must never be toggled off");
+                Assert(!HotkeyManager.IsPriceCheckHotkey("hideout"), "hideout hotkey must never be toggled off");
+                Assert(!HotkeyManager.IsPriceCheckHotkey("cheat_sheet"), "cheat_sheet is not a price-check hotkey");
+                Assert(!HotkeyManager.IsPriceCheckHotkey("toggle_main"), "toggle_main is global, not price-check");
+                Assert(!HotkeyManager.IsPriceCheckHotkey(""), "empty action is not a price-check hotkey");
+
+                // 38E. TrayMenuForm popup placement: above taskbar, clamped to all four edges, negative-monitor aware
+                Rectangle wa = new Rectangle(0, 0, 1920, 1040);
+                Size popup = new Size(196, 221);
+                Point onTaskbar = TrayMenuForm.ComputePopupLocation(wa, new Point(960, 1045), popup);
+                Assert(onTaskbar.Y == 1040 - 221 - 8, "menu must hug the top of the taskbar: y=" + onTaskbar.Y);
+                Assert(onTaskbar.X == 960 - 98, "menu must center on cursor x: x=" + onTaskbar.X);
+                Point leftEdge = TrayMenuForm.ComputePopupLocation(wa, new Point(5, 600), popup);
+                Assert(leftEdge.X == 8, "left edge clamp: x=" + leftEdge.X);
+                Point rightEdge = TrayMenuForm.ComputePopupLocation(wa, new Point(1915, 600), popup);
+                Assert(rightEdge.X == 1920 - 196 - 8, "right edge clamp: x=" + rightEdge.X);
+                Point topEdge = TrayMenuForm.ComputePopupLocation(wa, new Point(500, 2), popup);
+                Assert(topEdge.Y == 8, "top edge clamp: y=" + topEdge.Y);
+                Rectangle negWa = new Rectangle(-1920, 0, 0, 1040);
+                Point neg = TrayMenuForm.ComputePopupLocation(negWa, new Point(-1900, 500), popup);
+                Assert(neg.X == -1920 + 8, "negative secondary monitor clamp: x=" + neg.X);
+                Assert(TrayMenuForm.PreferredWidth == 196 && TrayMenuForm.Radius == 8, "tray menu width/radius constants");
+
+                // 38F. AppSettings persistence: overlay_enabled + game_process_names round-trip
+                string tmpCfgDir = Path.Combine(Path.GetTempPath(), "poe2_ui38_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(tmpCfgDir);
+                    string cfgPath = Path.Combine(tmpCfgDir, "config.json");
+                    AppSettings s1 = new AppSettings(repoRoot, null, cfgPath);
+                    Assert(s1.OverlayEnabled, "overlay_enabled defaults to true");
+                    Assert(s1.GameProcessNames == "PathOfExile", "game_process_names defaults to PathOfExile");
+                    s1.OverlayEnabled = false;
+                    s1.GameProcessNames = "PathOfExile,PathOfExile2";
+                    s1.Save();
+                    AppSettings s2 = new AppSettings(repoRoot, null, cfgPath);
+                    Assert(!s2.OverlayEnabled, "overlay_enabled=false must persist");
+                    Assert(s2.GameProcessNames == "PathOfExile,PathOfExile2", "game_process_names must persist");
+                    Dictionary<string, object> dto = s2.ToClientDto();
+                    Assert(dto.ContainsKey("overlay_enabled") && dto.ContainsKey("game_process_names"), "settings DTO must expose overlay_enabled/game_process_names");
+                }
+                finally
+                {
+                    try { Directory.Delete(tmpCfgDir, true); } catch { }
+                }
+
+                // 38G. Static gates: frameless titlebar, dedupe, palette, tray menu, single foreground hook
+                string indexHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "index.html"), Encoding.UTF8);
+                string stylesCss = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "styles.css"), Encoding.UTF8);
+                string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
+                string overlayHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                string mainCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "MainForm.cs"), Encoding.UTF8);
+                string progCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                string hotkeyCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "HotkeyManager.cs"), Encoding.UTF8);
+                string trayCs = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "TrayMenuForm.cs"), Encoding.UTF8);
+
+                foreach (string token in new string[] { "class=\"titlebar\"", "id=\"titlebar\"", "id=\"btnWinMin\"", "id=\"btnWinMax\"", "id=\"btnWinClose\"", "id=\"verLabel\"" })
+                {
+                    Assert(indexHtml.IndexOf(token, StringComparison.Ordinal) >= 0, "index.html missing titlebar token: " + token);
+                }
+                Assert(indexHtml.IndexOf("id=\"chipVersion\"", StringComparison.Ordinal) < 0, "topbar #chipVersion must be removed (version only in sidebar brand)");
+                Assert(indexHtml.IndexOf("trayHint", StringComparison.Ordinal) < 0, "sidebar tray hint must be removed");
+                Assert(indexHtml.IndexOf("class=\"topbar\"", StringComparison.Ordinal) < 0, "legacy topbar must be replaced by titlebar");
+                Assert(indexHtml.IndexOf("POE2 全能助手 v3.1.0", StringComparison.Ordinal) < 0, "version must not repeat in <title>");
+
+                Assert(stylesCss.IndexOf("--bg0: #121316", StringComparison.Ordinal) >= 0 &&
+                       stylesCss.IndexOf("--bg1: #1A1C21", StringComparison.Ordinal) >= 0 &&
+                       stylesCss.IndexOf("--gold: #EAB308", StringComparison.Ordinal) >= 0,
+                    "styles.css must use the dark-fantasy palette (#121316/#1A1C21/#EAB308)");
+                Assert(stylesCss.IndexOf("--titlebar-h: 34px", StringComparison.Ordinal) >= 0 &&
+                       stylesCss.IndexOf("--sidebar-w: 188px", StringComparison.Ordinal) >= 0,
+                    "styles.css must define 34px HTML titlebar (+4px host gutter = 38px) and 188px sidebar");
+                Assert(stylesCss.IndexOf(".win-btn", StringComparison.Ordinal) >= 0 && stylesCss.IndexOf(".titlebar-brand", StringComparison.Ordinal) >= 0,
+                    "styles.css missing titlebar/window-control rules");
+                Assert(stylesCss.IndexOf("#e8b45a", StringComparison.OrdinalIgnoreCase) < 0 && stylesCss.IndexOf("#090c12", StringComparison.OrdinalIgnoreCase) < 0,
+                    "old palette literals must be gone from styles.css");
+                Assert(overlayHtml.IndexOf("#EAB308", StringComparison.Ordinal) >= 0 && overlayHtml.IndexOf("#e8b04a", StringComparison.OrdinalIgnoreCase) < 0,
+                    "overlay.html must use the new palette");
+
+                Assert(appJs.IndexOf("callHost(\"window_drag\")", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("callHost(\"window_toggle_maximize\")", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("callHost(\"window_minimize\")", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("callHost(\"window_close\")", StringComparison.Ordinal) >= 0 &&
+                       appJs.IndexOf("window_state_changed", StringComparison.Ordinal) >= 0,
+                    "app.js must wire titlebar window controls through the host bridge");
+
+                Assert(mainCs.IndexOf("WM_NCCALCSIZE", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("WM_GETMINMAXINFO", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("WM_NCHITTEST", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("ReleaseCapture", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("TryEnableRoundedCorners", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("cmd == \"window_drag\"", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("cmd == \"window_toggle_maximize\"", StringComparison.Ordinal) >= 0 &&
+                       mainCs.IndexOf("cmd == \"window_close\"", StringComparison.Ordinal) >= 0,
+                    "MainForm must implement frameless window chrome + titlebar commands");
+                Assert(mainCs.IndexOf("POE2 全能助手 v3.1.0", StringComparison.Ordinal) < 0, "MainForm title must not repeat version");
+
+                Assert(progCs.IndexOf("ContextMenuStrip", StringComparison.Ordinal) < 0 && progCs.IndexOf("BuildTrayMenu(", StringComparison.Ordinal) < 0,
+                    "Program.cs must not use native ContextMenuStrip / BuildTrayMenu()");
+                Assert(progCs.IndexOf("TrayMenuForm", StringComparison.Ordinal) >= 0 &&
+                       progCs.IndexOf("ForegroundWindowMonitor", StringComparison.Ordinal) >= 0 &&
+                       progCs.IndexOf("SetPriceCheckHotkeysEnabled(_settings.OverlayEnabled)", StringComparison.Ordinal) >= 0 &&
+                       progCs.IndexOf("OnGameContextChanged", StringComparison.Ordinal) >= 0,
+                    "Program.cs must wire TrayMenuForm + ForegroundWindowMonitor + overlay toggle");
+                Assert(progCs.IndexOf("POE2 全能助手 v3.1.0", StringComparison.Ordinal) < 0, "tray tooltip must not repeat version");
+
+                int hookDefs = System.Text.RegularExpressions.Regex.Matches(hotkeyCs + "\n" + progCs + "\n" + mainCs, @"SetWinEventHook\(").Count;
+                Assert(hookDefs == 1, "only one SetWinEventHook call site allowed (reuse HotkeyManager foreground hook), got " + hookDefs);
+                Assert(hotkeyCs.IndexOf("ForegroundMayHaveChanged", StringComparison.Ordinal) >= 0 &&
+                       hotkeyCs.IndexOf("IsPriceCheckHotkey", StringComparison.Ordinal) >= 0,
+                    "HotkeyManager must expose ForegroundMayHaveChanged and price-check hotkey filtering");
+
+                foreach (string token in new string[] { "打开主面板", "一键同步物价与过滤", "悬浮查价", "退出", "OnDeactivate", "ComputePopupLocation" })
+                {
+                    Assert(trayCs.IndexOf(token, StringComparison.Ordinal) >= 0, "TrayMenuForm missing token: " + token);
+                }
+                Assert(trayCs.IndexOf("ContextMenuStrip", StringComparison.Ordinal) < 0, "TrayMenuForm must be custom-drawn (no ContextMenuStrip)");
+
+                Console.WriteLine("       -> foreground monitor, tray popup placement, overlay_enabled round-trip, frameless titlebar & palette gates verified");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

@@ -81,6 +81,7 @@ namespace Poe2AllInOne
         public int RuneSockets;
         public bool Unidentified;
         public bool Corrupted;
+        public bool TwiceCorrupted;
         public bool Mirrored;
         public bool IsSplit;
         public bool IsBreachOrKalandraRing;
@@ -171,6 +172,7 @@ namespace Poe2AllInOne
             d["rune_sockets"] = RuneSockets;
             d["unidentified"] = Unidentified;
             d["corrupted"] = Corrupted;
+            d["twice_corrupted"] = TwiceCorrupted;
             d["mirrored"] = Mirrored;
             d["is_tablet"] = IsTablet;
             d["is_breach_or_kalandra_ring"] = IsBreachOrKalandraRing;
@@ -455,18 +457,15 @@ namespace Poe2AllInOne
                 List<string> lines = NonEmptyLines(sections[s]);
                 if (lines.Count == 0) continue;
 
-                // Single-word / flag sections
-                if (lines.Count == 1)
+                // 状态标记行（已腐化/被腐化/已复制/被双瓦/…）：逐行识别，支持同一段落里出现多行标记
+                // （例如「已复制 + 被腐化」「被双瓦」）；旧实现只在段落恰好只有 1 行时识别，多标记段落会整段漏判。
+                List<string> remainingLines = new List<string>();
+                for (int i = 0; i < lines.Count; i++)
                 {
-                    string lone = lines[0].Trim();
-                    if (IsAnyOf(lone, "Unidentified", "未鉴定", "未鑑定")) { item.Unidentified = true; continue; }
-                    if (IsAnyOf(lone, "Corrupted", "已腐化", "已汙染")) { item.Corrupted = true; continue; }
-                    if (IsAnyOf(lone, "Mirrored", "已镜像", "已複製")) { item.Mirrored = true; continue; }
-                    if (IsAnyOf(lone, "Split", "已分裂", "已分化")) { item.IsSplit = true; continue; }
-                    if (IsAnyOf(lone, "Fractured", "破裂", "已破裂")) { item.Fractured = true; continue; }
-                    if (IsAnyOf(lone, "Desecrated", "亵渎", "褻瀆", "已亵渎")) { item.Desecrated = true; continue; }
-                    if (IsAnyOf(lone, "Sanctified", "圣化", "聖化")) { item.Sanctified = true; continue; }
+                    if (!TryConsumeItemFlag(lines[i], item)) remainingLines.Add(lines[i]);
                 }
+                if (remainingLines.Count == 0) continue;
+                lines = remainingLines;
 
                 // Skip flavour text / note / requirements / item level sections cleanly while extracting stats
                 bool isPropSec = false;
@@ -701,8 +700,11 @@ namespace Poe2AllInOne
                                           (item.NameEn ?? "").IndexOf("Kalandra", StringComparison.OrdinalIgnoreCase) >= 0;
 
             // Compute 20% full-quality normalised DPS / defences
-            // P1-5：品质只加成物理伤害；且仅在 Quality < 20 时折算（>20% 腐化武器绝不缩水）
-            double q20Factor = item.Quality < 20 ? (100.0 + 20.0) / (100.0 + Math.Max(0, item.Quality)) : 1.0;
+            // 参考 Exiled Exchange 2（propAt20Quality）：trade2 的 dps/ar/ev/es 过滤器只对「可改造装备」按 20% 品质折算；
+            // 腐化 / 镜像 / 圣化装备无法再上品质，接口按实际品质计算 —— 此时绝不能再按 20% 品质放大，
+            // 否则一件 10% 品质的腐化武器会以 120/110 倍的 DPS 下限查询，把自己的挂单也排除掉（查不到）。
+            bool qualityModifiable = !item.Corrupted && !item.Mirrored && !item.Sanctified;
+            double q20Factor = (qualityModifiable && item.Quality < 20) ? (100.0 + 20.0) / (100.0 + Math.Max(0, item.Quality)) : 1.0;
             if (item.PhysDps > 0 || item.EleDps > 0 || item.ChaosDps > 0)
             {
                 item.PhysDps20 = item.PhysDps * q20Factor;
@@ -1402,7 +1404,7 @@ namespace Poe2AllInOne
         /// POE2 Trade2 查询重写：
         ///  - 默认 status.option = securable（仅秒买）
         ///  - 黄装/蓝装按 type_filters.filters.category 大类查询（不再锁死底材/ilvl/DPS）
-        ///  - 引路石使用 map_filters.filters.waystone_tier（修复 POE1 map_tier 错配）
+        ///  - 引路石使用 map_filters.filters.map_tier（POE2 trade2 无 waystone_tier，发送会被 HTTP 400 拒绝）
         ///  - 带 `|` 的选项词缀拆解为 {"id": base, "value": {"option": opt}}
         ///  - 负向/降低词缀（invert_value）写入 max 取负
         ///  - 伪词缀优先预选、小整数下限不为 0
@@ -1551,6 +1553,13 @@ namespace Poe2AllInOne
             {
                 miscInner["quality"] = MakeMinOnly(opts.MinQuality);
             }
+            else if (item.Quality > 20 && item.Rarity != "Rare" && !isCurrency && !isGem && !isWaystone && !isTablet
+                && (item.QualityDps20 > 0 || item.Armour20 > 0 || item.Evasion20 > 0 || item.EnergyShield20 > 0))
+            {
+                // 参考 EE2（create-item-filters.ts）：品质 >20% 的武器/护甲/药剂（非稀有）默认要求不低于该品质；
+                // 稀有装默认不勾选，避免把已完工的稀有成品锁死。实测 misc_filters.filters.quality 在 trade2 生效。
+                miscInner["quality"] = MakeMinOnly(item.Quality);
+            }
             if (item.GemLevel > 0)
             {
                 miscInner["gem_level"] = MakeMinOnly(item.GemLevel);
@@ -1572,6 +1581,26 @@ namespace Poe2AllInOne
                 corr["option"] = corrOption;
                 miscInner["corrupted"] = corr;
             }
+            // 参考 Exiled Exchange 2：腐化物品进一步区分「双瓦 / 圣化」，避免普通腐化装与双瓦/圣化装混在一起
+            if (corrOption == "true")
+            {
+                Dictionary<string, object> twice = new Dictionary<string, object>();
+                twice["option"] = item.TwiceCorrupted ? "true" : "false";
+                miscInner["twice_corrupted"] = twice;
+                if (!item.Sanctified)
+                {
+                    Dictionary<string, object> sanc = new Dictionary<string, object>();
+                    sanc["option"] = "false";
+                    miscInner["sanctified"] = sanc;
+                }
+            }
+            // 参考 EE2：普通/魔法/稀有装备默认排除「镜像」复制品（镜像装备不可再改，且价格口径不同）
+            if (!item.Mirrored && (item.Rarity == "Normal" || item.Rarity == "Magic" || item.Rarity == "Rare"))
+            {
+                Dictionary<string, object> mir = new Dictionary<string, object>();
+                mir["option"] = "false";
+                miscInner["mirrored"] = mir;
+            }
             if (item.Unidentified)
             {
                 Dictionary<string, object> ident = new Dictionary<string, object>();
@@ -1585,13 +1614,14 @@ namespace Poe2AllInOne
                 filters["misc_filters"] = miscWrap;
             }
 
-            // POE2 waystone tier (was wrongly sent as POE1 map_tier)
+            // POE2 trade2 的引路石阶位过滤器是 map_filters.filters.map_tier（2026-12 实测：waystone_tier 会返回
+            // HTTP 400 Invalid filter: waystone_tier，导致所有引路石查价被接口拒绝 → 降级为查不到）
             if (isWaystone)
             {
                 Dictionary<string, object> mapInner = new Dictionary<string, object>();
                 Dictionary<string, object> wt = new Dictionary<string, object>();
                 wt["min"] = item.WaystoneTier;
-                mapInner["waystone_tier"] = wt;
+                mapInner["map_tier"] = wt;
                 Dictionary<string, object> mapWrap = new Dictionary<string, object>();
                 mapWrap["filters"] = mapInner;
                 filters["map_filters"] = mapWrap;
@@ -2189,6 +2219,37 @@ namespace Poe2AllInOne
             {
                 if (string.Equals(s, opts[i], StringComparison.OrdinalIgnoreCase)) return true;
             }
+            return false;
+        }
+
+        /// <summary>
+        /// 识别物品文本里的单行状态标记（已腐化/被腐化/被污染/被复制/被双瓦/被圣化/未鉴定/破裂/分裂…）。
+        /// 简中客户端与汉化补丁措辞不一致（官网页为「已腐化/已汙染」，简中客户端/补丁为「被腐化/被污染/被复制」），这里统一兼容。
+        /// </summary>
+        private static bool TryConsumeItemFlag(string rawLine, ParsedItem item)
+        {
+            if (item == null || string.IsNullOrEmpty(rawLine)) return false;
+            string lone = rawLine.Trim().TrimEnd('.', '。');
+            if (lone.Length == 0 || lone.Length > 24) return false;
+            if (IsAnyOf(lone, "Unidentified", "未鉴定", "未鑑定")) { item.Unidentified = true; return true; }
+            // 双瓦 / 双腐化：同时视为已腐化（POE2 trade2 用 twice_corrupted 区分）
+            if (IsAnyOf(lone, "Twice Corrupted", "Double Corrupted", "双瓦", "雙瓦", "已双瓦", "被双瓦", "已雙瓦", "被雙瓦",
+                "双腐化", "雙腐化", "已双腐化", "被双腐化", "已雙腐化", "被雙腐化", "二次腐化", "被二次腐化"))
+            {
+                item.Corrupted = true;
+                item.TwiceCorrupted = true;
+                return true;
+            }
+            if (IsAnyOf(lone, "Corrupted", "已腐化", "被腐化", "已汙染", "被汙染", "已污染", "被污染", "已腐败", "被腐败", "已腐敗", "被腐敗"))
+            {
+                item.Corrupted = true;
+                return true;
+            }
+            if (IsAnyOf(lone, "Mirrored", "已镜像", "被镜像", "已鏡像", "被鏡像", "已複製", "被複製", "已复制", "被复制")) { item.Mirrored = true; return true; }
+            if (IsAnyOf(lone, "Split", "已分裂", "被分裂", "已分化")) { item.IsSplit = true; return true; }
+            if (IsAnyOf(lone, "Fractured", "破裂", "已破裂", "被破裂")) { item.Fractured = true; return true; }
+            if (IsAnyOf(lone, "Desecrated", "亵渎", "褻瀆", "已亵渎", "被亵渎", "已褻瀆", "被褻瀆")) { item.Desecrated = true; return true; }
+            if (IsAnyOf(lone, "Sanctified", "圣化", "聖化", "已圣化", "被圣化", "已聖化", "被聖化")) { item.Sanctified = true; return true; }
             return false;
         }
 
