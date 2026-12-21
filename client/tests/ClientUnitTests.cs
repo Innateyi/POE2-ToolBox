@@ -3154,6 +3154,15 @@ console.log('NODE_OK hotkey');
                 long lastOff = BitConverter.ToUInt32(ico, lastEntry + 12);
                 long lastLen = BitConverter.ToUInt32(ico, lastEntry + 8);
                 Assert(lastOff + lastLen == ico.Length, "app_icon.ico frame table bounds mismatch");
+                // v3.2.2：验证 .NET System.Drawing.Icon 能按 16/32/48 选帧加载（PNG 压缩帧；
+                // 注：.NET Framework Icon 类请求 256 时会回落 128，256 PNG 帧由资源管理器/外壳按 Vista+ 规范读取，主窗/托盘只用 IconSize/SmallIconSize）
+                foreach (int want in new int[] { 16, 32, 48 })
+                {
+                    using (Icon probe = new Icon(icoPath40, new Size(want, want)))
+                    {
+                        Assert(probe.Width == want && probe.Height == want, ".NET Icon(" + want + ") load failed: " + probe.Width + "x" + probe.Height);
+                    }
+                }
 
                 string png256 = Path.Combine(repoRoot, "client", "app_icon_256.png");
                 Assert(File.Exists(png256), "client/app_icon_256.png missing");
