@@ -1,17 +1,20 @@
 """
-更纱黑体 UI 简体混合字体管理模块（v3.2.1 起）：
-1. 混合字体资产（assets/fonts/SarasaUiSC-*.ttf，由 scripts/build_hybrid_font.py 生成）：
-   - ASCII 0x20-0x7E（数字/字母/半角标点）取自游戏原版 Fontin Smallcaps（2048->1000 UPM 缩放），
-     保留原版暗黑奇幻旧式数字比例，避免 HUD 血球旁时钟等固定槽位溢出；
-   - CJK 字形与 1.0em 字宽保持 Sarasa UI SC / SemiBold 不变；
-   - hhea/OS/2 垂直度量对齐 Fontin Smallcaps 缩放值（hhea 889/-254/90，typo 800/-200/90，win 889/254）；
+POE2 字体底板管理模块（v3.2.3 起换装未来荧黑 GlowSansSC-Normal，决策 D22）：
+1. 字体资产（assets/fonts/SarasaUiSC-*.ttf，由 scripts/build_glow_sans_font.py 生成）：
+   - D 槽（正文）取自 GlowSansSC-Normal-Regular.otf，E 槽（粗体标题）取自 GlowSansSC-Normal-Medium.otf
+     （源版本无 SemiBold，Medium weight=600 比 Bold 更克制、2K 暗底小字号不糊边）；
+   - OTF(CFF) 转为标准 TrueType（UPM=1000，cu2qu 二次贝塞尔近似，无 TT 指令）；
+   - 方案 B（B2）：仅 ASCII 数字 0-9 与冒号 ':' 横向收窄至 86%（轮廓 X 与 sidebearing 同步缩放并清空 hinting），
+     避免 HUD 血球右侧时钟被雕花遮挡；其余 CJK/拉丁/标点保持未来荧黑原始比例；
+   - assets/fonts 系统兜底与 bundle 注入版字节完全一致（同一份收窄后字体），即使系统字体同名遮蔽也仍是窄数字；
+   - hhea/OS/2 垂直度量收敛到 POE2 安全行高窗口（hhea 889/-254/90，typo 800/-200/90，win 889/254，USE_TYPO_METRICS）；
    - name 表家族名仍为 Sarasa UI SC / Sarasa UI SC SemiBold，XML/系统字体注册无需改结构。
 2. 纯 Python TrueType 校验（验证 \\x00\\x01\\x00\\x00 文件头与 name 表家族名）
 3. 自动自检并用户级静默安装到 %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts + HKCU 注册表（零 UAC 弹窗）；
-   注意：系统安装的也是同一份混合字体，其他软件若显式选择 "Sarasa UI SC" 家族，其拉丁小写会呈现
-   Fontin Smallcaps 小型大写样式；Windows 默认界面字体不受影响（详见 docs/decisions.md D19）。
+   v3.2.3 起覆盖旧字体时若遇 WinError 5/32（文件被占用），自动改名 .old.<时间戳> 腾位后原子写入，
+   写入失败立即回滚旧文件，末尾 best-effort 清理遗留 .old 文件（详见 docs/decisions.md D22）。
 4. 动态安全改写 uisettings.traditional chinese.xml 与 uisettings.console.xml（保留 ClearTypeNatural 与原有 FZFW 路径）
-5. 跨版本单独注入混合字体双字重（仅复用既有 FZFW 字体槽位哈希，绝不新增路径）
+5. 跨版本单独注入字体双字重（仅复用既有 FZFW 字体槽位哈希，绝不新增路径）
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ from ctypes import wintypes
 import os
 import re
 import struct
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable
@@ -212,6 +216,94 @@ def check_system_sarasa_status(
     }
 
 
+FONT_INSTALL_BUSY_HINT = "系统字体被占用或无写权限，请关闭游戏/浏览器等程序或重启后重试"
+
+
+def _unique_old_font_path(dst: Path) -> Path:
+    """为将被替换的旧字体生成同目录唯一 .old.<时间戳>.<pid>.<n> 临时名（避免撞上历史残留 .old）。"""
+    stamp = time.strftime("%Y%m%d%H%M%S", time.localtime())
+    base = f"{dst.name}.old.{stamp}.{os.getpid():x}"
+    cand = dst.with_name(base)
+    n = 0
+    while cand.exists():
+        n += 1
+        cand = dst.with_name(f"{base}.{n}")
+    return cand
+
+
+def _cleanup_old_font_files(fonts_dir: Path) -> list[str]:
+    """best-effort 清理同目录下遗留的 SarasaUiSC-*.ttf.old* 文件（占用/无权限时静默跳过）。"""
+    removed: list[str] = []
+    try:
+        candidates = sorted(Path(fonts_dir).glob("SarasaUiSC-*.ttf.old*"))
+    except OSError:
+        return removed
+    for p in candidates:
+        try:
+            if p.is_file():
+                p.unlink()
+                removed.append(p.name)
+        except (OSError, PermissionError):
+            continue
+    return removed
+
+
+def _replace_font_file_with_rename_fallback(
+    src: Path,
+    dst: Path,
+    *,
+    replaced_outdated: list[str],
+    rename_fallback_used: list[bool],
+) -> None:
+    """
+    原子覆盖单个系统字体文件；若 os.replace 因文件被占用抛 PermissionError（WinError 5/32）：
+    1) 将已存在的 dst 改名为同目录唯一 .old.<ts> 临时旧名腾出目标路径；
+    2) 将 src 原子写入空出的 dst（记录 rename_fallback_used=True；旧文件与目标哈希不同计入 replaced_outdated）；
+    3) 若写入新 dst 失败，立即 best-effort 把 .old.* 改回原 dst，再抛出中文可读异常。
+    """
+    try:
+        config.atomic_copy_file(src, dst)
+        return
+    except PermissionError as exc:
+        winerr = getattr(exc, "winerror", None)
+        if winerr not in (None, 5, 32):
+            raise
+        if not dst.is_file():
+            raise PermissionError(
+                f"{FONT_INSTALL_BUSY_HINT}（无法写入 {dst.name}：{exc}）"
+            ) from exc
+
+    old_path = _unique_old_font_path(dst)
+    try:
+        os.rename(dst, old_path)
+    except OSError as exc:
+        raise PermissionError(
+            f"{FONT_INSTALL_BUSY_HINT}（无法腾出旧字体 {dst.name}：{exc}）"
+        ) from exc
+    rename_fallback_used.append(True)
+    try:
+        if bundles.sha256_file(old_path) != bundles.sha256_file(src):
+            if dst.name not in replaced_outdated:
+                replaced_outdated.append(dst.name)
+    except OSError:
+        pass
+
+    try:
+        config.atomic_copy_file(src, dst)
+    except Exception as exc:
+        rollback_ok = False
+        try:
+            if old_path.exists() and not dst.exists():
+                os.replace(old_path, dst)
+                rollback_ok = True
+        except OSError:
+            rollback_ok = False
+        raise PermissionError(
+            f"{FONT_INSTALL_BUSY_HINT}（写入 {dst.name} 失败：{exc}；"
+            f"旧文件回滚{'成功' if rollback_ok else '失败，残留于 ' + old_path.name}）"
+        ) from exc
+
+
 def install_system_sarasa_silent(
     *,
     assets_fonts_dir: Path = config.ASSETS_FONTS_DIR,
@@ -219,7 +311,7 @@ def install_system_sarasa_silent(
     register_hkcu: bool = True,
     notify_windows: bool = True,
 ) -> dict[str, Any]:
-    """如当前用户系统缺少更纱黑体，从工具箱内置目录静默安装（无需管理员 UAC）。"""
+    """如当前用户系统缺少或版本不匹配更纱字体，从工具箱内置目录静默安装（无需管理员 UAC）。"""
     src_reg = Path(assets_fonts_dir) / FONT_REG_FILENAME
     src_sb = Path(assets_fonts_dir) / FONT_SB_FILENAME
     validate_sarasa_ttf(src_reg, expect_semibold=False)
@@ -230,18 +322,26 @@ def install_system_sarasa_silent(
         check_registry=register_hkcu,
         assets_fonts_dir=assets_fonts_dir,
     )
+    fonts_dir = Path(user_fonts_dir) if user_fonts_dir is not None else get_user_fonts_dir()
     if status_before["installed"]:
+        _cleanup_old_font_files(fonts_dir)
         return {"action": "already_installed", "status": status_before}
 
-    fonts_dir = Path(user_fonts_dir) if user_fonts_dir is not None else get_user_fonts_dir()
     fonts_dir.mkdir(parents=True, exist_ok=True)
     dst_reg = fonts_dir / FONT_REG_FILENAME
     dst_sb = fonts_dir / FONT_SB_FILENAME
 
     installed_files: list[str] = []
+    replaced_outdated: list[str] = list(status_before.get("mismatched_files") or [])
+    rename_fallback_used: list[bool] = []
     for src, dst in ((src_reg, dst_reg), (src_sb, dst_sb)):
         if not dst.is_file() or bundles.sha256_file(dst) != bundles.sha256_file(src):
-            config.atomic_copy_file(src, dst)
+            _replace_font_file_with_rename_fallback(
+                src,
+                dst,
+                replaced_outdated=replaced_outdated,
+                rename_fallback_used=rename_fallback_used,
+            )
             installed_files.append(dst.name)
 
     if register_hkcu and winreg is not None:
@@ -277,10 +377,13 @@ def install_system_sarasa_silent(
         check_registry=register_hkcu,
         assets_fonts_dir=assets_fonts_dir,
     )
+    cleaned_old = _cleanup_old_font_files(fonts_dir)
     return {
         "action": "installed",
         "copied_files": installed_files,
-        "replaced_outdated": list(status_before.get("mismatched_files") or []),
+        "replaced_outdated": replaced_outdated,
+        "rename_fallback_used": bool(rename_fallback_used),
+        "cleaned_old_files": cleaned_old,
         "status": status_after,
     }
 
@@ -299,9 +402,9 @@ def download_sarasa_from_github(
     运行时 Python 无 fontTools，无法在线下载后即时合并，因此这里显式拒绝自动下载，改为提示修复安装。
     """
     raise RuntimeError(
-        "内置混合字体缺失：v3.2.1 起不再从 GitHub 自动下载纯 Sarasa（会回归 HUD 时钟溢出问题）。\n"
+        "内置字体底板缺失：v3.2.3 起不再从 GitHub 自动下载纯字体（会回归 HUD 时钟溢出/上下削边问题）。\n"
         f"请重新安装/修复工具箱以恢复 {Path(assets_fonts_dir) / FONT_REG_FILENAME} 与 {FONT_SB_FILENAME}，"
-        "或使用 scripts/build_hybrid_font.py 由纯 Sarasa 1.0.44 重新生成混合字体。"
+        "或使用 scripts/build_glow_sans_font.py 由 GlowSansSC-Normal-v0.93 重新生成未来荧黑字体底板。"
     )
 
 

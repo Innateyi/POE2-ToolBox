@@ -1377,8 +1377,15 @@ def test_19_deep_audit_m1_and_palette_regressions(tmp: Path) -> str:
     sig_dict = inspect.signature(dict_exporter.export_trilingual_dictionary)
     assert "config_path" in sig_dict.parameters, "export_trilingual_dictionary 必须接受 config_path"
     cli_src = (TOOLBOX_ROOT / "core" / "cli.py").read_text(encoding="utf-8")
-    assert "args.cache_root is None and args.data_dir is None" in cli_src, "cli.py --apply-patch 必须对 --data-dir 禁用系统字体写入"
-    assert "args.cache_root is not None or args.data_dir is not None" in cli_src, "cli.py --export-dict 必须对 --data-dir 隔离输出目录"
+    assert 'install_system_font=(font_variant == "sarasa" and not args.no_system_font)' in cli_src, (
+        "cli.py --apply-patch 必须通过显式 --no-system-font 开关禁用系统字体写入"
+    )
+    assert "is_sandbox_dict = bool(args.sandbox_output or args.cache_root is not None)" in cli_src, (
+        "cli.py --export-dict 必须通过显式 --sandbox-output 或 --cache-root 判定沙箱（不再因 --data-dir 误判）"
+    )
+    assert '"--no-system-font"' in cli_src and '"--sandbox-output"' in cli_src and '"--repair-system-font"' in cli_src, (
+        "cli.py 必须暴露 --no-system-font / --sandbox-output / --repair-system-font"
+    )
 
     # 19C. M1-04: updater whitelist (.webp / assets/icons / client/app_icon) & read-only precheck
     for ok_path in (
@@ -2269,28 +2276,34 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     expected = {
         "SarasaUiSC-Regular.ttf": (
             False,
-            24048660,
-            "7f3630394c9c612cd357dd1d51c6597bd49077b194bf77dd18c884a5ef447e91",
+            11592364,
+            "a11812ce6a72a8f8ad3f47936f67d8624f353eade2124989fce711f7c2c55d25",
+            511,
+            193,
         ),
         "SarasaUiSC-SemiBold.ttf": (
             True,
-            23977248,
-            "7a57b2f997f823eb75b06cb58adef66d61911653462f36e5841355891947985b",
+            11625888,
+            "19744bbd280c2888468101bc037f68ed2fad8bc5f3b23f80a1b147e8155e2870",
+            519,
+            223,
         ),
     }
     meta = json.loads((config.PATCH_1_0_0C_META_PATH).read_text(encoding="utf-8"))
     ver_entries = meta["verify_entries"]
-    for fname, (expect_sb, exp_size, exp_sha) in expected.items():
+    for fname, (expect_sb, exp_size, exp_sha, exp_digit0, exp_colon) in expected.items():
         fp = config.ASSETS_FONTS_DIR / fname
-        assert fp.is_file(), f"缺少混合字体资产：{fp}"
+        assert fp.is_file(), f"缺少未来荧黑字体资产：{fp}"
         data = fp.read_bytes()
         assert len(data) == exp_size, f"{fname} 大小异常：{len(data)} != {exp_size}"
-        assert hashlib.sha256(data).hexdigest() == exp_sha, f"{fname} SHA256 与混合字体基线不一致"
+        assert hashlib.sha256(data).hexdigest() == exp_sha, f"{fname} SHA256 与 v3.2.3 未来荧黑基线不一致"
         fonts.validate_sarasa_ttf(fp, expect_semibold=expect_sb)
 
         tbl = _tables(data)
         assert "glyf" in tbl and "GPOS" in tbl and "GSUB" in tbl and "vmtx" in tbl, tbl.keys()
-        assert "kern" not in tbl, "混合字体不应带旧 kern 表"
+        assert "CFF " not in tbl, "未来荧黑底板必须是 TrueType glyf 轮廓（不得残留 CFF）"
+        assert "kern" not in tbl, "字体不应带旧 kern 表"
+        assert "cvt " not in tbl and "fpgm" not in tbl and "prep" not in tbl, "OTF 转 TTF 后不应含 hinting 程序表"
         upm = struct.unpack_from(">H", data, tbl["head"][0] + 18)[0]
         assert upm == 1000, f"UPM={upm}"
         hhea_off = tbl["hhea"][0]
@@ -2300,10 +2313,25 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
         typo_asc, typo_desc, typo_gap, win_asc, win_desc = struct.unpack_from(">hhhHH", data, os2_off + 68)
         assert (typo_asc, typo_desc, typo_gap) == (800, -200, 90), (typo_asc, typo_desc, typo_gap)
         assert (win_asc, win_desc) == (889, 254), (win_asc, win_desc)
+        os2_ver, = struct.unpack_from(">H", data, os2_off)
+        fs_sel, = struct.unpack_from(">H", data, os2_off + 62)
+        assert os2_ver >= 4 and (fs_sel & 0x80), f"OS/2 必须 v4+ 且启用 USE_TYPO_METRICS(bit7): ver={os2_ver} fsSelection={hex(fs_sel)}"
+        maxp_off = tbl["maxp"][0]
+        num_glyphs, = struct.unpack_from(">H", data, maxp_off + 4)
+        assert num_glyphs == 32094, f"字形数异常：{num_glyphs}"
+        # 数字 0 与冒号收窄 86% 后的 advance（Regular: 594/224 -> 511/193；Medium: 603/259 -> 519/223）
+        cmap = fontTools_cmap = None
+        from fontTools.ttLib import TTFont as _TTFont
+        tt = _TTFont(str(fp), lazy=True)
+        hmtx = tt["hmtx"]
+        cm = tt.getBestCmap()
+        assert int(hmtx[cm[ord("0")]][0]) == exp_digit0, f"{fname} digit0 advance 异常"
+        assert int(hmtx[cm[ord(":")]][0]) == exp_colon, f"{fname} colon advance 异常"
+        tt.close()
 
         slot = "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf" if not expect_sb else "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"
         ent = ver_entries.get(slot)
-        assert ent and ent["sha256"] == exp_sha and ent["size"] == exp_size, f"{slot} patch_meta 未同步混合字体哈希：{ent}"
+        assert ent and ent["sha256"] == exp_sha and ent["size"] == exp_size, f"{slot} patch_meta 未同步未来荧黑字体哈希：{ent}"
 
     # 1.0.0c_original 保持纯原版：不携带字体槽，保持零改动
     orig_meta = json.loads((config.PATCH_1_0_0C_ORIGINAL_META_PATH).read_text(encoding="utf-8"))
@@ -2311,12 +2339,12 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
         assert slot not in orig_meta["verify_entries"], "1.0.0c_original 不应包含字体槽"
     assert orig_meta.get("font_variant") == "original"
 
-    # 缺失资产时不再自动下载纯 Sarasa（避免时钟溢出回归）
+    # 缺失资产时不再自动下载纯字体（避免时钟溢出/上下削边回归）
     try:
         fonts.download_sarasa_from_github(tmp)
-        raise AssertionError("download_sarasa_from_github 应显式拒绝纯 Sarasa 下载")
+        raise AssertionError("download_sarasa_from_github 应显式拒绝纯字体下载")
     except RuntimeError as exc:
-        assert "混合字体" in str(exc)
+        assert "未来荧黑" in str(exc), str(exc)
 
     # v3.2.2：系统字体自检比对内置混合字体 SHA256 —— 旧版纯 Sarasa（同样 >1024 字节）不得被误判为已安装而跳过升级
     fake_assets = tmp / "v322_fake_assets_fonts"
@@ -2342,13 +2370,296 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     st_legacy = fonts.check_system_sarasa_status(user_fonts_dir=fake_user, check_registry=False)
     assert st_legacy["installed"] is True and st_legacy["bundle_match"] is True, st_legacy
 
-    return "混合字体双字重度量(889/-254/90, 800/-200/90, win 889/254)、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
+    return "未来荧黑双字重度量(889/-254/90, 800/-200/90, win 889/254, USE_TYPO_METRICS)、数字/冒号 86% 收窄、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
+
+
+# =============================================================================
+# 30. v3.2.3 WinError 5 改名回退 / 残留清理 / CLI 显式沙箱门禁 / system_font 状态
+# =============================================================================
+def test_30_v323_font_rename_fallback_and_cli_gates(tmp: Path) -> str:
+    import contextlib
+    import io
+
+    from core import cli as cli_mod
+    from core import installer, updater
+
+    assets_dir = config.ASSETS_FONTS_DIR  # 只读引用真实资产，绝不写入
+    src_reg = assets_dir / fonts.FONT_REG_FILENAME
+    src_sb = assets_dir / fonts.FONT_SB_FILENAME
+
+    def _perm_err(dst: Path) -> PermissionError:
+        exc = PermissionError(13, "Access is denied", str(dst), 5)
+        return exc
+
+    # ---- 30A. WinError 5 改名回退成功：旧文件被改名为 .old.*，新文件原子写入，末尾清理 .old ----
+    uf_ok = tmp / "user_fonts_rename_ok"
+    uf_ok.mkdir(parents=True, exist_ok=True)
+    (uf_ok / fonts.FONT_REG_FILENAME).write_bytes(b"OLDREG" * 600)
+    (uf_ok / fonts.FONT_SB_FILENAME).write_bytes(b"OLDSB" * 600)
+    orig_copy = config.atomic_copy_file
+    state = {"calls": 0, "saw_existing": 0}
+
+    def _copy_raise_on_existing(src, dst, **kw):
+        state["calls"] += 1
+        if Path(dst).exists():
+            state["saw_existing"] += 1
+            raise _perm_err(Path(dst))
+        return orig_copy(src, dst, **kw)
+
+    config.atomic_copy_file = _copy_raise_on_existing
+    try:
+        res = fonts.install_system_sarasa_silent(
+            assets_fonts_dir=assets_dir,
+            user_fonts_dir=uf_ok,
+            register_hkcu=False,
+            notify_windows=False,
+        )
+    finally:
+        config.atomic_copy_file = orig_copy
+    assert state["saw_existing"] >= 1, "测试未触发 PermissionError 回退分支"
+    assert res["action"] == "installed" and res["rename_fallback_used"] is True, res
+    assert set(res["copied_files"]) == {fonts.FONT_REG_FILENAME, fonts.FONT_SB_FILENAME}, res
+    assert set(res["replaced_outdated"]) == {fonts.FONT_REG_FILENAME, fonts.FONT_SB_FILENAME}, res
+    assert bundles.sha256_file(uf_ok / fonts.FONT_REG_FILENAME) == bundles.sha256_file(src_reg)
+    assert bundles.sha256_file(uf_ok / fonts.FONT_SB_FILENAME) == bundles.sha256_file(src_sb)
+    leftovers = list(uf_ok.glob("SarasaUiSC-*.ttf.old*"))
+    assert leftovers == [], f"改名回退后 .old 残留未清理：{leftovers}"
+    assert res["status"]["installed"] is True and res["status"]["bundle_match"] is True
+
+    # ---- 30B. 写入新文件失败：立即把 .old.* 回滚为原文件并抛中文可读异常 ----
+    uf_fail = tmp / "user_fonts_rename_fail"
+    uf_fail.mkdir(parents=True, exist_ok=True)
+    old_reg_bytes = b"KEEP-OLD-REG" * 300
+    old_sb_bytes = b"KEEP-OLD-SB" * 300
+    (uf_fail / fonts.FONT_REG_FILENAME).write_bytes(old_reg_bytes)
+    (uf_fail / fonts.FONT_SB_FILENAME).write_bytes(old_sb_bytes)
+
+    def _copy_always_raise(src, dst, **kw):
+        raise _perm_err(Path(dst))
+
+    config.atomic_copy_file = _copy_always_raise
+    try:
+        try:
+            fonts.install_system_sarasa_silent(
+                assets_fonts_dir=assets_dir,
+                user_fonts_dir=uf_fail,
+                register_hkcu=False,
+                notify_windows=False,
+            )
+            raise AssertionError("应抛出 PermissionError")
+        except PermissionError as exc:
+            msg = str(exc)
+            assert "系统字体被占用或无写权限" in msg and "关闭游戏" in msg, msg
+            assert "回滚成功" in msg, msg
+    finally:
+        config.atomic_copy_file = orig_copy
+    assert (uf_fail / fonts.FONT_REG_FILENAME).read_bytes() == old_reg_bytes, "回滚后旧 Regular 字体内容未恢复"
+    assert (uf_fail / fonts.FONT_SB_FILENAME).read_bytes() == old_sb_bytes, "回滚后旧 SemiBold 字体内容未恢复"
+    assert list(uf_fail.glob("SarasaUiSC-*.ttf.old*")) == [], "回滚后不应残留 .old 文件"
+
+    # ---- 30C. already_installed 路径也会 best-effort 清理遗留 .old 文件 ----
+    uf_clean = tmp / "user_fonts_cleanup"
+    uf_clean.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src_reg, uf_clean / fonts.FONT_REG_FILENAME)
+    shutil.copy2(src_sb, uf_clean / fonts.FONT_SB_FILENAME)
+    stale_old = uf_clean / "SarasaUiSC-Regular.ttf.old.20260101000000.abc"
+    stale_old.write_bytes(b"stale")
+    res_clean = fonts.install_system_sarasa_silent(
+        assets_fonts_dir=assets_dir,
+        user_fonts_dir=uf_clean,
+        register_hkcu=False,
+        notify_windows=False,
+    )
+    assert res_clean["action"] == "already_installed", res_clean
+    assert not stale_old.exists(), "遗留 .old 文件未被清理"
+
+    # ---- 30D. --status / --self-check 输出 system_font（installed/bundle_match/mismatched_files） ----
+    st_ro = cli_mod.run_status(
+        game_dir=None,
+        filter_dir=tmp / "st_filters",
+        cache_root=tmp / "st_cache",
+        backup_root=tmp / "st_backups",
+        config_path=tmp / "st_config.json",
+    )
+    sf = st_ro.get("system_font") or {}
+    for k in ("installed", "bundle_match", "mismatched_files"):
+        assert k in sf, f"run_status.system_font 缺少 {k}: {sf}"
+    assert isinstance(sf["mismatched_files"], list)
+    sc_ro = cli_mod.run_self_check(
+        game_dir=None,
+        filter_dir=tmp / "sc_filters",
+        cache_root=tmp / "sc_cache",
+        config_path=tmp / "sc_config.json",
+        auto_fix_system_font=False,
+    )
+    sf2 = sc_ro.get("system_font") or {}
+    for k in ("installed", "bundle_match", "mismatched_files"):
+        assert k in sf2, f"run_self_check.system_font 缺少 {k}: {sf2}"
+
+    # ---- 30E. --apply-patch 行为级：--no-system-font 透传 install_system_font=False ----
+    captured: dict[str, Any] = {}
+
+    class _DummyVer:
+        def to_dict(self):
+            return {"version_tag": "1.0.0c"}
+
+    orig_resolve_game = cli_mod._resolve_game_dir_strict
+    orig_detect = cli_mod._detect_exact_1_0_0c_for_routing
+    orig_install = installer.install_1_0_0c_ultimate
+
+    def _fake_install(gdir, **kw):
+        captured["install_system_font"] = kw.get("install_system_font")
+        captured["font_variant"] = kw.get("font_variant")
+        return {"status": "ok", "steps": {}}
+
+    cli_mod._resolve_game_dir_strict = lambda *a, **kw: (tmp / "fake_game", None)
+    cli_mod._detect_exact_1_0_0c_for_routing = lambda gdir: (True, _DummyVer())
+    installer.install_1_0_0c_ultimate = _fake_install
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_mod.main([
+                "--apply-patch", "--font", "sarasa", "--no-system-font", "--no-prices",
+                "--cache-root", str(tmp / "ap_cache"), "--config-path", str(tmp / "ap_cfg.json"), "--json",
+            ])
+        assert rc == 0, f"--apply-patch --no-system-font 失败: {buf.getvalue()}"
+        assert captured.get("install_system_font") is False, captured
+        captured.clear()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc2 = cli_mod.main([
+                "--apply-patch", "--font", "sarasa", "--no-prices",
+                "--cache-root", str(tmp / "ap_cache2"), "--config-path", str(tmp / "ap_cfg2.json"), "--json",
+            ])
+        assert rc2 == 0, f"--apply-patch 默认失败: {buf.getvalue()}"
+        assert captured.get("install_system_font") is True, captured
+    finally:
+        cli_mod._resolve_game_dir_strict = orig_resolve_game
+        cli_mod._detect_exact_1_0_0c_for_routing = orig_detect
+        installer.install_1_0_0c_ultimate = orig_install
+
+    # ---- 30F. --export-dict 行为级：--sandbox-output 显式隔离 / 只读安装目录明确回退 ----
+    orig_export = dict_exporter.export_trilingual_dictionary
+    orig_writable = updater.is_install_dir_writable
+    orig_assets_i18n = config.ASSETS_I18N_DIR
+    orig_root = config.TOOLBOX_ROOT
+    calls: list[dict[str, Any]] = []
+
+    def _fake_export(**kw):
+        calls.append(dict(kw))
+        outp = Path(kw["output_path"])
+        outp.parent.mkdir(parents=True, exist_ok=True)
+        outp.write_text("{}", encoding="utf-8")
+        return {
+            "status": "ok",
+            "output_path": str(outp),
+            "stat_match_rate_pct": 99.0,
+            "synced_extension_path": str(kw["extension_output_path"]) if kw.get("sync_extension") else None,
+        }
+
+    def _last_json_event(text: str) -> dict[str, Any]:
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        return json.loads(lines[-1])
+
+    dict_exporter.export_trilingual_dictionary = _fake_export
+    try:
+        # F1: --data-dir 但无 --sandbox-output 且安装目录可写 -> 非沙箱，写 assets/i18n 与 extension/dist/data
+        fake_root = tmp / "fake_toolbox_root"
+        fake_assets_i18n = fake_root / "assets" / "i18n"
+        fake_assets_i18n.mkdir(parents=True, exist_ok=True)
+        config.TOOLBOX_ROOT = fake_root
+        config.ASSETS_I18N_DIR = fake_assets_i18n
+        updater.is_install_dir_writable = lambda root=None: True
+        calls.clear()
+        data_dir = tmp / "dict_data_writable"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_mod.main([
+                "--export-dict", "--sync-extension", "--data-dir", str(data_dir),
+                "--config-path", str(tmp / "dict_cfg.json"), "--json",
+            ])
+        assert rc == 0, buf.getvalue()
+        ev = _last_json_event(buf.getvalue())
+        assert ev["type"] == "result", ev
+        assert ev["data"].get("fallback_reason") is None, ev["data"]
+        assert Path(calls[-1]["output_path"]) == fake_assets_i18n / "poe2_trilingual_dict.json", calls[-1]
+        assert Path(calls[-1]["extension_output_path"]) == fake_root / "extension" / "dist" / "data" / "poe2_trilingual_dict.json"
+
+        # F2: 安装目录只读（非沙箱）-> 回退 cache/i18n + fallback_reason="install_dir_readonly" + hint，不伪装已同步
+        updater.is_install_dir_writable = lambda root=None: False
+        calls.clear()
+        data_dir2 = tmp / "dict_data_ro"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_mod.main([
+                "--export-dict", "--sync-extension", "--data-dir", str(data_dir2),
+                "--config-path", str(tmp / "dict_cfg2.json"), "--json",
+            ])
+        assert rc == 0, buf.getvalue()
+        ev2 = _last_json_event(buf.getvalue())
+        assert ev2["type"] == "result", ev2
+        assert ev2["data"].get("fallback_reason") == "install_dir_readonly", ev2["data"]
+        assert ev2["data"].get("fallback_hint"), ev2["data"]
+        expect_cache = config.data_dir_layout(data_dir2.resolve())["cache_root"]
+        assert Path(calls[-1]["output_path"]) == expect_cache / "i18n" / "poe2_trilingual_dict.json", calls[-1]
+        assert Path(calls[-1]["extension_output_path"]) == expect_cache / "extension_data" / "poe2_trilingual_dict.json"
+        assert str(fake_assets_i18n) not in str(calls[-1]["output_path"])
+
+        # F3: 显式 --sandbox-output（仅 --data-dir）-> 沙箱隔离输出到 cache_root/i18n
+        updater.is_install_dir_writable = lambda root=None: True
+        calls.clear()
+        data_dir3 = tmp / "dict_data_sb"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli_mod.main([
+                "--export-dict", "--sandbox-output", "--data-dir", str(data_dir3),
+                "--config-path", str(tmp / "dict_cfg3.json"), "--json",
+            ])
+        assert rc == 0, buf.getvalue()
+        ev3 = _last_json_event(buf.getvalue())
+        assert ev3["data"].get("sandbox_output") is True and ev3["data"].get("fallback_reason") is None, ev3["data"]
+        expect_cache3 = config.data_dir_layout(data_dir3.resolve())["cache_root"]
+        assert Path(calls[-1]["output_path"]) == expect_cache3 / "i18n" / "poe2_trilingual_dict.json", calls[-1]
+    finally:
+        dict_exporter.export_trilingual_dictionary = orig_export
+        updater.is_install_dir_writable = orig_writable
+        config.ASSETS_I18N_DIR = orig_assets_i18n
+        config.TOOLBOX_ROOT = orig_root
+
+    # ---- 30G. --repair-system-font：PermissionError -> 可读中文错误 + 非零退出码；成功 -> 0 ----
+    orig_install_sys = fonts.install_system_sarasa_silent
+    try:
+        def _raise_busy(**kw):
+            raise PermissionError(fonts.FONT_INSTALL_BUSY_HINT + "（测试占用）")
+
+        fonts.install_system_sarasa_silent = _raise_busy
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_busy = cli_mod.main(["--repair-system-font", "--json"])
+        assert rc_busy != 0, f"占用失败应返回非零退出码: {buf.getvalue()}"
+        ev_busy = _last_json_event(buf.getvalue())
+        assert ev_busy["type"] == "error" and "系统字体被占用" in str(ev_busy.get("msg", "")), ev_busy
+
+        fonts.install_system_sarasa_silent = lambda **kw: {
+            "action": "installed", "copied_files": [fonts.FONT_REG_FILENAME], "rename_fallback_used": True,
+            "status": {"installed": True, "bundle_match": True, "mismatched_files": []},
+        }
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_ok = cli_mod.main(["--repair-system-font", "--json"])
+        assert rc_ok == 0, buf.getvalue()
+        ev_ok = _last_json_event(buf.getvalue())
+        assert ev_ok["type"] == "result" and ev_ok["data"]["rename_fallback_used"] is True, ev_ok
+    finally:
+        fonts.install_system_sarasa_silent = orig_install_sys
+
+    return "WinError 5 改名回退/失败回滚/残留清理、--no-system-font 与 --sandbox-output 门禁、只读回退提示、--repair-system-font 错误映射与 system_font 状态全通过"
 
 
 def main() -> int:
     t_start = time.time()
     print("=" * 78)
-    print("POE2 全能助手 —— 单元测试套件 (29 项)")
+    print("POE2 全能助手 —— 单元测试套件 (30 项)")
     print("=" * 78)
 
     tests = [
@@ -2380,7 +2691,8 @@ def main() -> int:
         ("26. [Round 7] 危险词缀规则 · 词缀权重 · Sparkline 7d/30d 落盘", test_26_waystone_mod_rules_and_sparkline_history),
         ("27. [Review v2] 简中价格解析 12神圣/3.57混沌/5崇高/<1神圣/~1.5神圣 · audit 重点表含 affinities.datc64", test_27_cn_price_parse_and_audit_focus_tables),
         ("28. [Review v3/v4] Sparkline 平稳/极小序列 0.01 缩放 · affinities 行宽不符拒绝+未译英文原地补译 · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope", test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope),
-        ("29. [v3.2.1] 混合字体度量(889/-254/90 · 800/-200/90 · win 889/254) · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
+        ("29. [v3.2.1→v3.2.3] 未来荧黑字体度量(889/-254/90 · 800/-200/90 · win 889/254 · USE_TYPO_METRICS) · 数字/冒号收窄 86% · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
+        ("30. [v3.2.3] WinError 5 改名回退/失败回滚/残留清理 · --no-system-font/--sandbox-output 门禁 · 只读回退 · --repair-system-font · system_font 状态", test_30_v323_font_rename_fallback_and_cli_gates),
     ]
 
     passed = 0

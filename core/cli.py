@@ -199,6 +199,19 @@ def _run_linked_filter_sync_if_enabled() -> None:
 # =============================================================================
 # 环境、游戏路径、过滤器与字体自检（亦可供 --self-check 非交互调用）
 # =============================================================================
+def _system_font_summary(st: dict[str, Any]) -> dict[str, Any]:
+    """提炼系统字体状态（--status / --self-check / GUI 修复入口共用）。"""
+    return {
+        "installed": bool(st.get("installed")),
+        "bundle_match": bool(st.get("bundle_match", True)),
+        "mismatched_files": list(st.get("mismatched_files") or []),
+        "regular_file_exists": bool(st.get("regular_file_exists")),
+        "semibold_file_exists": bool(st.get("semibold_file_exists")),
+        "registry_ok": bool(st.get("registry_ok")),
+        "user_fonts_dir": st.get("user_fonts_dir", ""),
+    }
+
+
 def run_self_check(
     *,
     game_dir: Path | None = None,
@@ -303,6 +316,7 @@ def run_self_check(
             font_check["system_install_error"] = str(exc)
     font_check["system_status"] = sys_status
     checks["fonts"] = font_check
+    checks["system_font"] = _system_font_summary(sys_status)
 
     # 4. 游戏目录与版本探测（若显式传入了无效 --game-dir，不静默回退到其他目录）
     explicit_game_invalid = False
@@ -379,7 +393,11 @@ def _print_self_check(res: dict[str, Any]) -> None:
     )
     fc = res["fonts"]
     print(f"  内置更纱黑体 TTF  ：{'校验通过 (TrueType+name表)' if fc.get('assets_valid') else '缺失/异常: ' + fc.get('assets_error', '')}")
-    print(f"  用户系统更纱黑体  ：{'已安装' if fc['system_status']['installed'] else '未安装'}")
+    sf = res.get("system_font") or {}
+    sf_detail = "已安装" if sf.get("installed") else "未安装"
+    if sf.get("bundle_match") is False:
+        sf_detail += f"（版本不匹配：{', '.join(sf.get('mismatched_files') or [])}，请点「修复系统字体」）"
+    print(f"  用户系统更纱黑体  ：{sf_detail}")
     gc = res["game"]
     if gc.get("error"):
         print(f"  游戏目录          ：[错误] {gc['error']}")
@@ -1414,6 +1432,7 @@ def run_status(
             "pending_host_update": pending_host,
         },
         "game": game_status,
+        "system_font": _system_font_summary(fonts.check_system_sarasa_status(assets_fonts_dir=config.ASSETS_FONTS_DIR)),
         "price_layer": price_status,
         "filters": filter_status,
         "custom_sfx": filter_status.get("custom_sfx", []),
@@ -1638,6 +1657,9 @@ def _print_status_human(st: dict[str, Any]) -> None:
         f"{fl.get('sfx_folder', 'AA音效')} {fl.get('installed_sfx', 0)}/{fl.get('expected_sfx', 151)} 项 | "
         f"自改语音={len(st.get('custom_sfx') or [])} 项"
     )
+    sys_font_status = fonts.check_system_sarasa_status(assets_fonts_dir=config.ASSETS_FONTS_DIR)
+    print(f"  系统字体状态  ：{'正常' if sys_font_status.get('installed') else '需修复'}"
+          + ("（版本不匹配，请点「修复系统字体」）" if sys_font_status.get("bundle_match") is False else ""))
     print(f"  可用备份数    ：{st.get('backups_count', 0)}")
     print(_hr("="))
 
@@ -1667,6 +1689,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复安全融合补丁（自动分流精确底板覆写 / 跨版本增量）")
     parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=更纱黑体 / original=原版字体）")
     parser.add_argument("--no-prices", action="store_true", help="配合 --apply-patch 仅安装汉化补丁，不叠加实时物价层")
+    parser.add_argument("--no-system-font", action="store_true", help="配合 --apply-patch 禁用写入用户级系统字体目录（沙箱测试/只读环境显式开关）")
+    parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统更纱字体（自动处理 WinError 5 占用改名回退）")
+    parser.add_argument("--sandbox-output", action="store_true", help="配合 --export-dict 显式启用沙箱输出隔离（不写 assets/i18n 与扩展目录）")
     parser.add_argument("--daily-sync", action="store_true", help="非交互执行每日一键同步（三项实时物价 + 岛屿传言 + 5档过滤与151项音效）")
     parser.add_argument("--price-only", action="store_true", help="非交互仅更新三项实时物价与岛屿传言层")
     parser.add_argument("--clean-price", action="store_true", help="非交互无损清除物价与岛屿传言层（三表字节级还原）")
@@ -1752,6 +1777,33 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:
                 return em.error("SELF_CHECK_FAILED", str(exc), prefix="环境自检失败")
 
+    # ---- 2.5 --repair-system-font ----
+    if args.repair_system_font:
+        with _NdjsonEmitter(as_json=args.json, task="repair_system_font") as em:
+            try:
+                em.progress(20, "正在校验内置字体并修复用户级系统字体...")
+                res = fonts.install_system_sarasa_silent(assets_fonts_dir=config.ASSETS_FONTS_DIR)
+                em.progress(100, "系统字体修复完成")
+                if not args.json:
+                    if res.get("action") == "already_installed":
+                        print("[完成] 系统字体已是最新，无需修复。")
+                    else:
+                        print(
+                            f"[完成] 系统字体已更新：{', '.join(res.get('copied_files') or [])}"
+                            + ("（已通过改名回退覆盖被占用字体）" if res.get("rename_fallback_used") else "")
+                        )
+                    return 0
+                return em.result(res, ok=True)
+            except PermissionError as exc:
+                msg = str(exc) or fonts.FONT_INSTALL_BUSY_HINT
+                if not args.json:
+                    print(f"[错误] {msg}")
+                return em.error("REPAIR_SYSTEM_FONT_FAILED", msg, prefix="修复系统字体失败")
+            except Exception as exc:
+                if not args.json:
+                    print(f"[错误] 修复系统字体失败：{exc}")
+                return em.error("REPAIR_SYSTEM_FONT_FAILED", str(exc), prefix="修复系统字体失败")
+
     # ---- 3. --apply-patch ----
     if args.apply_patch:
         with _NdjsonEmitter(as_json=args.json, task="apply_patch") as em:
@@ -1773,7 +1825,7 @@ def main(argv: list[str] | None = None) -> int:
                         cache_root=cache_root,
                         config_path=config_path,
                         apply_prices=apply_prices,
-                        install_system_font=(font_variant == "sarasa" and args.cache_root is None and args.data_dir is None),
+                        install_system_font=(font_variant == "sarasa" and not args.no_system_font),
                         version_info=ver,
                         proxy=args.proxy,
                         no_proxy=args.no_proxy,
@@ -1789,7 +1841,7 @@ def main(argv: list[str] | None = None) -> int:
                         reports_dir=reports_dir,
                         config_path=config_path,
                         apply_prices=apply_prices,
-                        install_system_font=(font_variant == "sarasa" and args.cache_root is None and args.data_dir is None),
+                        install_system_font=(font_variant == "sarasa" and not args.no_system_font),
                         proxy=args.proxy,
                         no_proxy=args.no_proxy,
                     )
@@ -1896,18 +1948,22 @@ def main(argv: list[str] | None = None) -> int:
         with _NdjsonEmitter(as_json=args.json, task="export_dict") as em:
             try:
                 em.progress(15, "正在从融合补丁与原版基线导出简/繁/英三语词典...")
-                is_sandbox_dict = (args.cache_root is not None or args.data_dir is not None)
-                if not is_sandbox_dict and not updater.is_install_dir_writable(config.TOOLBOX_ROOT):
-                    raise PermissionError(f"无法将词典写入只读安装目录：{updater.INSTALL_DIR_READONLY_HINT}")
-                out_dir = (cache_root / "i18n") if is_sandbox_dict else config.ASSETS_I18N_DIR
+                is_sandbox_dict = bool(args.sandbox_output or args.cache_root is not None)
+                fallback_reason: str | None = None
+                if is_sandbox_dict:
+                    out_dir = cache_root / "i18n"
+                    ext_out = cache_root / "extension_data" / "poe2_trilingual_dict.json"
+                elif updater.is_install_dir_writable(config.TOOLBOX_ROOT):
+                    out_dir = config.ASSETS_I18N_DIR
+                    ext_out = config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json"
+                else:
+                    # 安装目录只读：明确回退到可写缓存目录并标注 fallback_reason，不伪装已同步到扩展
+                    fallback_reason = "install_dir_readonly"
+                    out_dir = cache_root / "i18n"
+                    ext_out = cache_root / "extension_data" / "poe2_trilingual_dict.json"
                 out_path = out_dir / "poe2_trilingual_dict.json"
                 schema_path = out_dir / "poe2_trilingual_dict.schema.json"
                 match_path = reports_dir / "dict_stat_match.json"
-                ext_out = (
-                    (cache_root / "extension_data" / "poe2_trilingual_dict.json")
-                    if is_sandbox_dict
-                    else (config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_trilingual_dict.json")
-                )
                 res = dict_exporter.export_trilingual_dictionary(
                     game_dir=args.game_dir,
                     output_path=out_path,
@@ -1919,12 +1975,21 @@ def main(argv: list[str] | None = None) -> int:
                     proxy=args.proxy,
                     no_proxy=args.no_proxy,
                 )
+                res["sandbox_output"] = is_sandbox_dict
+                res["fallback_reason"] = fallback_reason
+                if fallback_reason:
+                    res["fallback_hint"] = (
+                        f"安装目录只读（{updater.INSTALL_DIR_READONLY_HINT}）；词典已回退输出到 {res.get('output_path')}，"
+                        "未同步到扩展目录 extension\\dist\\data，请手动复制或使用可写安装目录。"
+                    )
                 em.progress(100, "三语词典导出与 Schema 校验完成")
                 if not args.json:
                     print(
                         f"[完成] 三语词典已导出至 {res['output_path']} | "
                         f"stats 对齐率={float(res.get('stat_match_rate_pct', 0.0)):.2f}%"
                     )
+                    if fallback_reason:
+                        print(f"[提示] {res['fallback_hint']}")
                     return 0
                 return em.result(res, ok=True)
             except Exception as exc:

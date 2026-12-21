@@ -1239,6 +1239,8 @@ def test_9_filter_and_audio_integration(sandbox_root: Path) -> str:
             str(sb_cache),
             "--config-path",
             str(sb_cfg),
+            "--no-system-font",
+            "--sandbox-output",
             "--snapshot-only",
             "--json",
         ],
