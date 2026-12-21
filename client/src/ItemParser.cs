@@ -332,6 +332,7 @@ namespace Poe2AllInOne
         public bool UsePseudo = true;             // 自动聚合伪词缀并优先预选
         public bool IncludeLowValueMods = false;  // 低价值垃圾词缀默认不勾
         public double ValueFactor = 0.85;         // 数值下限系数（85%）
+        public bool SearchStatRange = false;      // EE2 searchStatRange：词缀带 (min-max) 档位范围时提交 {min:RollMin, max:RollMax} 做同档比价
         // P0-7：悬浮窗顶部 4 个筛选控件（由 Program.ParseOptsFromMessage 透传）
         public int MinItemLevel = 0;              // ≥物等（0 = 不启用）
         public int MinQuality = 0;                // ≥品质（0 = 不启用）
@@ -935,7 +936,8 @@ namespace Poe2AllInOne
             else if (ln.IndexOf("(rune)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(符文", StringComparison.Ordinal) >= 0) cat = "rune";
             else if (ln.IndexOf("(fractured)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(破裂", StringComparison.Ordinal) >= 0) cat = "fractured";
             // P1-6：补齐 褻瀆 / sanctified / 圣化 / 聖化 行内标注
-            else if (ln.IndexOf("(desecrated)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(亵渎", StringComparison.Ordinal) >= 0 || ln.IndexOf("(褻瀆", StringComparison.Ordinal) >= 0) cat = "desecrated";
+            else if (ln.IndexOf("(desecrated)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(desaturated)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(亵渎", StringComparison.Ordinal) >= 0 || ln.IndexOf("(褻瀆", StringComparison.Ordinal) >= 0) cat = "desecrated";
+            else if (ln.IndexOf("(crafted)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(工艺", StringComparison.Ordinal) >= 0 || ln.IndexOf("(工藝", StringComparison.Ordinal) >= 0) cat = "crafted";
             else if (ln.IndexOf("(sanctified)", StringComparison.OrdinalIgnoreCase) >= 0 || ln.IndexOf("(圣化", StringComparison.Ordinal) >= 0 || ln.IndexOf("(聖化", StringComparison.Ordinal) >= 0) cat = "sanctified";
             return cat;
         }
@@ -1027,8 +1029,25 @@ namespace Poe2AllInOne
             mod.PrimaryValue = ComputePrimaryValue(nums, text);
             // P1-1：暗金装备所有词缀默认不勾选，杜绝切换秒买/在线状态重查时附带暗金显性词缀
             bool isUniqueItem = item != null && item.Rarity == "Unique";
-            mod.Selected = !isUniqueItem && (cat == "explicit" || cat == "fractured") && !string.IsNullOrEmpty(mod.TradeStatId) && ShouldPreselectMod(mod);
+            // D18-4/5（EE2 对齐）：T1/T2 一律默认启用（含工艺/亵渎/圣化等特殊类别）；
+            // 工艺（crafted）/亵渎（desecrated）等特殊类别非 T1/T2 默认禁用（悬浮窗可手动勾选）。
+            bool highTier = IsHighTierMod(mod);
+            bool normalCat = cat == "explicit" || cat == "fractured";
+            mod.Selected = !isUniqueItem && (highTier || (normalCat && ShouldPreselectMod(mod))) && !string.IsNullOrEmpty(mod.TradeStatId);
             return mod;
+        }
+
+        /// <summary>D18-4：T1/T2 启用规则 —— 阶位 1~2 的词缀默认启用（不受低价值提示、特殊类别影响）。</summary>
+        public static bool IsHighTierMod(ParsedMod m)
+        {
+            return m != null && m.Tier.HasValue && m.Tier.Value >= 1 && m.Tier.Value <= 2;
+        }
+
+        /// <summary>D18-5：Desaturated(亵渎)/Crafted(工艺) 等特殊类别词缀非 T1/T2 默认禁用。</summary>
+        public static bool IsDefaultDisabledCategory(string cat)
+        {
+            string c = (cat ?? "").ToLowerInvariant();
+            return c == "crafted" || c == "desecrated" || c == "desaturated" || c == "sanctified";
         }
 
         private static void ParseModSection(List<string> lines, ParsedItem item, TrilingualDict dict)
@@ -1078,6 +1097,11 @@ namespace Poe2AllInOne
                     else if (catPart.IndexOf("Desecrated", StringComparison.OrdinalIgnoreCase) >= 0 || catPart.IndexOf("亵渎", StringComparison.Ordinal) >= 0 || catPart.IndexOf("褻瀆", StringComparison.Ordinal) >= 0)
                     {
                         pendingCategory = "desecrated";
+                    }
+                    else if (catPart.IndexOf("Crafted", StringComparison.OrdinalIgnoreCase) >= 0 || catPart.IndexOf("工艺", StringComparison.Ordinal) >= 0 || catPart.IndexOf("工藝", StringComparison.Ordinal) >= 0)
+                    {
+                        // D18-5：`{ Crafted Prefix Modifier "..." }` → crafted（此前误判为 explicit 导致默认勾选）
+                        pendingCategory = "crafted";
                     }
                     else if (catPart.IndexOf("Sanctified", StringComparison.OrdinalIgnoreCase) >= 0 || catPart.IndexOf("圣化", StringComparison.Ordinal) >= 0 || catPart.IndexOf("聖化", StringComparison.Ordinal) >= 0)
                     {
@@ -1433,7 +1457,8 @@ namespace Poe2AllInOne
                 || clsLower.IndexOf("waystone", StringComparison.Ordinal) >= 0
                 || clsLower.IndexOf("uncut", StringComparison.Ordinal) >= 0;
 
-            if (isUnique && !string.IsNullOrEmpty(item.NameEn)) query["name"] = item.NameEn;
+            // D18-3：未鉴定暗金只有底材名（无传奇名）→ 只按 type + rarity:unique + identified:false + 基底词缀(implicit) 查询
+            if (isUnique && !item.Unidentified && !string.IsNullOrEmpty(item.NameEn)) query["name"] = item.NameEn;
             if (isUnique && !string.IsNullOrEmpty(item.BaseTypeEn)) query["type"] = item.BaseTypeEn;
 
             Dictionary<string, object> filters = new Dictionary<string, object>();
@@ -1568,12 +1593,12 @@ namespace Poe2AllInOne
             {
                 miscInner["gem_sockets"] = MakeMinOnly(item.GemSockets);
             }
-            // P0-5：腐化筛选 —— "auto"（未手动选择，按物品自身状态）| "any"（显式不限，绝不发 misc_filters.corrupted）| "yes" → true | "no" → false
+            // P0-5 / D18-2（EE2 corrupted.exact）：腐化筛选 —— "auto"（未手动选择→精确匹配物品自身状态：已腐化 true / 未腐化 false）| "any"（显式不限，绝不发 misc_filters.corrupted）| "yes" → true | "no" → false
             string corrFilter = (opts.CorruptedFilter ?? "auto").Trim().ToLowerInvariant();
             string corrOption = "";
             if (corrFilter == "yes" || corrFilter == "true" || corrFilter == "corrupted") corrOption = "true";
             else if (corrFilter == "no" || corrFilter == "false") corrOption = "false";
-            else if (corrFilter == "auto" && item.Corrupted) corrOption = "true";
+            else if (corrFilter == "auto" && !isCurrency) corrOption = item.Corrupted ? "true" : "false";
             // corrFilter == "any" → 显式不限：绝不发送 corrupted 过滤（即使物品已腐化）
             if (corrOption.Length > 0)
             {
@@ -1670,9 +1695,30 @@ namespace Poe2AllInOne
                     f["id"] = id;
                     f["disabled"] = false;
                     Dictionary<string, object> valObj = new Dictionary<string, object>();
+                    // D18-1：范围搜索（同档比价）在手动重查路径同样生效 —— 按 override.index 回指 item.Mods 取 (RollMin, RollMax)
+                    ParsedMod rangeMod = null;
+                    if (opts.SearchStatRange && string.IsNullOrEmpty(optVal) && ov.ContainsKey("index") && ov["index"] != null)
+                    {
+                        int oi;
+                        if (int.TryParse(ov["index"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out oi)
+                            && oi >= 0 && oi < item.Mods.Count) rangeMod = item.Mods[oi];
+                    }
                     if (!string.IsNullOrEmpty(optVal))
                     {
                         valObj = MakeOptionValue(optVal);
+                    }
+                    else if (rangeMod != null && rangeMod.RollMin.HasValue && rangeMod.RollMax.HasValue && rangeMod.RollMax.Value > rangeMod.RollMin.Value)
+                    {
+                        if (ovInvert || rangeMod.InvertValue)
+                        {
+                            valObj["min"] = -rangeMod.RollMax.Value;
+                            valObj["max"] = -rangeMod.RollMin.Value;
+                        }
+                        else
+                        {
+                            valObj["min"] = rangeMod.RollMin.Value;
+                            valObj["max"] = rangeMod.RollMax.Value;
+                        }
                     }
                     else
                     {
@@ -1735,46 +1781,27 @@ namespace Poe2AllInOne
                 for (int i = 0; i < item.Mods.Count; i++)
                 {
                     ParsedMod m = item.Mods[i];
-                    if (!m.Selected && !opts.IncludeLowValueMods) continue;
                     if (string.IsNullOrEmpty(m.TradeStatId)) continue;
+                    // D18-4/5：T1/T2 恒启用；工艺（crafted）/亵渎（desecrated）等特殊类别非 T1/T2 默认禁用（要搜只能走 modOverrides 手动勾选）
+                    bool highTier = IsHighTierMod(m);
+                    if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
+                    if (!m.Selected && !opts.IncludeLowValueMods && !highTier) continue;
                     // 自动取消勾选被已选高汇总伪词缀覆盖的单条基础抗性/生命/护盾/属性显性词缀，杜绝重复 AND 锁死
                     if (selectedPseudo.Count > 0 && IsModCoveredByPseudo(m, selectedPseudo)) continue;
                     // equipment_filters（DPS / 护甲 / 闪避 / 护盾）生效时抑制对应本地词缀避免双重叠加
                     if ((hasDpsFilter || hasDefenceFilter) && IsModSuppressedByEquipmentFilters(m, hasDpsFilter, hasDefenceFilter)) continue;
-                    Dictionary<string, object> f = new Dictionary<string, object>();
-                    string baseId = string.IsNullOrEmpty(m.StatIdBase) ? m.TradeStatId : m.StatIdBase;
-                    int bar = baseId.IndexOf('|');
-                    string optVal = m.OptionValue;
-                    if (bar > 0)
-                    {
-                        if (string.IsNullOrEmpty(optVal)) optVal = baseId.Substring(bar + 1);
-                        baseId = baseId.Substring(0, bar);
-                    }
-                    f["id"] = baseId;
-                    f["disabled"] = false;
-                    if (!string.IsNullOrEmpty(optVal))
-                    {
-                        f["value"] = MakeOptionValue(optVal);
-                    }
-                    else if (m.PrimaryValue != 0)
-                    {
-                        Dictionary<string, object> v = new Dictionary<string, object>();
-                        if (m.InvertValue)
-                        {
-                            double maxV = -ComputeMinThreshold(Math.Abs(m.PrimaryValue), opts.ValueFactor);
-                            v["max"] = maxV;
-                        }
-                        else
-                        {
-                            v["min"] = ComputeMinThreshold(m.PrimaryValue, opts.ValueFactor);
-                        }
-                        f["value"] = v;
-                    }
-                    else
-                    {
-                        // boolean / flag stats (e.g. cannot be frozen) still usable without value
-                    }
-                    statFilters.Add(f);
+                    AppendModStatFilter(statFilters, m, opts);
+                }
+            }
+            else if (isUnique && item.Unidentified)
+            {
+                // D18-3（EE2 未鉴定暗金 implicit-only）：未鉴定暗金看不到传奇名与显性词缀，只能按 type + rarity:unique + identified:false + 基底词缀(implicit) 查询
+                for (int i = 0; i < item.Mods.Count; i++)
+                {
+                    ParsedMod m = item.Mods[i];
+                    if (!string.Equals(m.Category, "implicit", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.IsNullOrEmpty(m.TradeStatId)) continue;
+                    AppendModStatFilter(statFilters, m, opts);
                 }
             }
 
@@ -1790,6 +1817,65 @@ namespace Poe2AllInOne
             root["query"] = query;
             root["sort"] = sort;
             return root;
+        }
+
+        /// <summary>
+        /// D18-1/3：把单条 ParsedMod 追加为 trade2 stat filter。
+        /// opts.SearchStatRange 且词缀文本带 (min-max) 档位范围时提交 {min:RollMin, max:RollMax}（负向词缀取反为 {min:-RollMax, max:-RollMin}），
+        /// 用于「同档比价」（排除更高档位挂牌拉高/拉低均价）；未开启时保持原 min = 现值 × ValueFactor。
+        /// </summary>
+        private static void AppendModStatFilter(List<Dictionary<string, object>> statFilters, ParsedMod m, TradeSearchOptions opts)
+        {
+            if (statFilters == null || m == null) return;
+            Dictionary<string, object> f = new Dictionary<string, object>();
+            string baseId = string.IsNullOrEmpty(m.StatIdBase) ? m.TradeStatId : m.StatIdBase;
+            int bar = baseId.IndexOf('|');
+            string optVal = m.OptionValue;
+            if (bar > 0)
+            {
+                if (string.IsNullOrEmpty(optVal)) optVal = baseId.Substring(bar + 1);
+                baseId = baseId.Substring(0, bar);
+            }
+            f["id"] = baseId;
+            f["disabled"] = false;
+            if (!string.IsNullOrEmpty(optVal))
+            {
+                f["value"] = MakeOptionValue(optVal);
+            }
+            else if (opts != null && opts.SearchStatRange && m.RollMin.HasValue && m.RollMax.HasValue && m.RollMax.Value > m.RollMin.Value)
+            {
+                Dictionary<string, object> rv = new Dictionary<string, object>();
+                if (m.InvertValue)
+                {
+                    rv["min"] = -m.RollMax.Value;
+                    rv["max"] = -m.RollMin.Value;
+                }
+                else
+                {
+                    rv["min"] = m.RollMin.Value;
+                    rv["max"] = m.RollMax.Value;
+                }
+                f["value"] = rv;
+            }
+            else if (m.PrimaryValue != 0)
+            {
+                Dictionary<string, object> v = new Dictionary<string, object>();
+                double vf = opts != null ? opts.ValueFactor : 0.85;
+                if (m.InvertValue)
+                {
+                    v["max"] = -ComputeMinThreshold(Math.Abs(m.PrimaryValue), vf);
+                }
+                else
+                {
+                    v["min"] = ComputeMinThreshold(m.PrimaryValue, vf);
+                }
+                f["value"] = v;
+            }
+            else
+            {
+                // boolean / flag stats (e.g. cannot be frozen) still usable without value
+            }
+            statFilters.Add(f);
         }
 
         /// <summary>
@@ -1811,6 +1897,7 @@ namespace Poe2AllInOne
                 ro.UsePseudo = opts.UsePseudo;
                 ro.IncludeLowValueMods = opts.IncludeLowValueMods;
                 ro.ValueFactor = opts.ValueFactor;
+                ro.SearchStatRange = opts.SearchStatRange;
                 ro.MinItemLevel = opts.MinItemLevel;
                 ro.MinQuality = opts.MinQuality;
                 ro.MinRuneSockets = opts.MinRuneSockets;
@@ -1928,8 +2015,11 @@ namespace Poe2AllInOne
             for (int i = 0; i < item.Mods.Count; i++)
             {
                 ParsedMod m = item.Mods[i];
-                if (!m.Selected && !opts.IncludeLowValueMods) continue;
                 if (string.IsNullOrEmpty(m.TradeStatId)) continue;
+                // D18-4/5：与主查询同口径 —— T1/T2 恒启用；工艺/亵渎等特殊类别非 T1/T2 默认禁用
+                bool highTier = IsHighTierMod(m);
+                if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
+                if (!m.Selected && !opts.IncludeLowValueMods && !highTier) continue;
                 if (selectedPseudo.Count > 0 && IsModCoveredByPseudo(m, selectedPseudo)) continue;
                 Dictionary<string, object> e = new Dictionary<string, object>();
                 string baseId = string.IsNullOrEmpty(m.StatIdBase) ? m.TradeStatId : m.StatIdBase;

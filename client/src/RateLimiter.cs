@@ -1632,34 +1632,85 @@ namespace Poe2AllInOne
                 string searchId = "";
                 int total = 0;
                 ListDictionaryHolder holder = new ListDictionaryHolder();
-                using (StringContent content = new StringContent(queryJson, Encoding.UTF8, "application/json"))
-                using (HttpResponseMessage resp = await http.PostAsync(searchUrl, content))
+                // D18-6：旧入口与 SearchAndFetchAdvancedAsync 同步 —— HTTP 400（过滤器/词缀 id 不被接受）不直接降级，
+                // 继续走 L1~L3 阶梯放宽（L2 放宽阈值+移除装备筛选+丢 1 条词缀，L3 仅保留大类与稀有度）再判定。
+                string curQueryJson = queryJson;
+                string relaxReasonOld = "";
+                string apiErrorOld = "";
+                bool anySearchOkOld = false;
+                for (int attempt = 0; attempt < 4; attempt++)
                 {
-                    UpdateLimiterFromResponse(resp);
-                    if (!resp.IsSuccessStatusCode)
+                    if (attempt > 0)
                     {
-                        return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + ((int)resp.StatusCode) + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                        string reasonOld;
+                        Dictionary<string, object> relaxedOld = ItemParser.BuildRelaxedTrade2Query(item, modOverrides, null, null, attempt, out reasonOld);
+                        if (relaxedOld == null) continue;
+                        JavaScriptSerializer serR = new JavaScriptSerializer();
+                        serR.MaxJsonLength = 16 * 1024 * 1024;
+                        string nextJson = serR.Serialize(relaxedOld);
+                        if (nextJson == curQueryJson) continue;
+                        curQueryJson = nextJson;
+                        relaxReasonOld = string.IsNullOrEmpty(relaxReasonOld) ? reasonOld : (relaxReasonOld + "；" + reasonOld);
+                        result["query_json"] = curQueryJson;
+                        result["relax_level"] = attempt;
                     }
-                    string body = await resp.Content.ReadAsStringAsync();
-                    JavaScriptSerializer ser = new JavaScriptSerializer();
-                    ser.MaxJsonLength = 16 * 1024 * 1024;
-                    Dictionary<string, object> sObj = ser.Deserialize<Dictionary<string, object>>(body);
-                    searchId = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
-                    total = sObj != null && sObj.ContainsKey("total") ? Convert.ToInt32(sObj["total"]) : 0;
-                    if (!string.IsNullOrEmpty(searchId))
+                    TimeSpan delaySearch = RateLimiter.ComputeRequiredDelay("search");
+                    if (delaySearch > TimeSpan.Zero) await Task.Delay(delaySearch);
+                    holder = new ListDictionaryHolder();
+                    searchId = "";
+                    total = 0;
+                    using (StringContent content = new StringContent(curQueryJson, Encoding.UTF8, "application/json"))
+                    using (HttpResponseMessage resp = await http.PostAsync(searchUrl, content))
                     {
-                        result["trade_url"] = BuildSearchUrl(league, searchId);
-                    }
-                    result["total"] = total;
-                    System.Collections.ArrayList rawIds = sObj != null && sObj.ContainsKey("result") ? sObj["result"] as System.Collections.ArrayList : null;
-                    if (rawIds != null)
-                    {
-                        for (int i = 0; i < rawIds.Count; i++)
+                        UpdateLimiterFromResponse(resp);
+                        if (!resp.IsSuccessStatusCode)
                         {
-                            if (rawIds[i] != null) holder.Ids.Add(rawIds[i].ToString());
+                            int httpCode = (int)resp.StatusCode;
+                            string errBody = "";
+                            try { errBody = await resp.Content.ReadAsStringAsync(); } catch { }
+                            string shortErr = ExtractTradeApiError(errBody);
+                            if (httpCode == 400)
+                            {
+                                apiErrorOld = shortErr.Length > 0 ? shortErr : "HTTP 400";
+                                if (attempt == 0) result["query_error"] = apiErrorOld;
+                                continue;
+                            }
+                            if (attempt == 0)
+                            {
+                                return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + httpCode + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                            }
+                            result["warning"] = "官网接口返回 HTTP " + httpCode + "，仅显示本地估价。";
+                            break;
+                        }
+                        string body = await resp.Content.ReadAsStringAsync();
+                        JavaScriptSerializer ser = new JavaScriptSerializer();
+                        ser.MaxJsonLength = 16 * 1024 * 1024;
+                        Dictionary<string, object> sObj = ser.Deserialize<Dictionary<string, object>>(body);
+                        anySearchOkOld = true;
+                        searchId = sObj != null && sObj.ContainsKey("id") && sObj["id"] != null ? sObj["id"].ToString() : "";
+                        total = sObj != null && sObj.ContainsKey("total") ? Convert.ToInt32(sObj["total"]) : 0;
+                        if (!string.IsNullOrEmpty(searchId))
+                        {
+                            result["trade_url"] = BuildSearchUrl(league, searchId);
+                        }
+                        result["total"] = total;
+                        System.Collections.ArrayList rawIds = sObj != null && sObj.ContainsKey("result") ? sObj["result"] as System.Collections.ArrayList : null;
+                        if (rawIds != null)
+                        {
+                            for (int i = 0; i < rawIds.Count; i++)
+                            {
+                                if (rawIds[i] != null) holder.Ids.Add(rawIds[i].ToString());
+                            }
                         }
                     }
+                    if (total > 0) break;
                 }
+                if (!anySearchOkOld)
+                {
+                    string errTextOld = string.IsNullOrEmpty(apiErrorOld) ? "HTTP 错误" : apiErrorOld;
+                    return BuildDegradedResult(result, item, localIndex, "官网接口拒绝了查询（" + errTextOld + "），已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                }
+                if (!string.IsNullOrEmpty(relaxReasonOld)) result["relax_reason"] = relaxReasonOld;
 
                 // Strict max 10 IDs per /fetch
                 List<string> batch = TradeRateLimiter.ClampFetchBatch(holder.Ids);

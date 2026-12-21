@@ -1376,6 +1376,7 @@
       lock_item_level: chk('input[data-opt="lock_item_level"]'),
       use_equipment_filters: chk('input[data-opt="use_equipment_filters"]'),
       use_pseudo: chk('input[data-opt="use_pseudo"]'),
+      search_stat_range: chk('input[data-opt="search_stat_range"]'),
       min_item_level: val('input[data-opt="min_item_level"]', 0),
       min_quality: val('input[data-opt="min_quality"]', 0),
       min_rune_sockets: val('input[data-opt="min_rune_sockets"]', 0),
@@ -1582,6 +1583,7 @@
       '<label class="pill' + (opt.lock_base_type ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_base_type" ' + (opt.lock_base_type ? "checked" : "") + ' />锁定底材</label>' +
       '<label class="pill' + (opt.use_equipment_filters !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_equipment_filters" ' + (opt.use_equipment_filters !== false ? "checked" : "") + ' />DPS/三防</label>' +
       '<label class="pill' + (opt.use_pseudo !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_pseudo" ' + (opt.use_pseudo !== false ? "checked" : "") + ' />伪词缀</label>' +
+      '<label class="pill' + (opt.search_stat_range ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="search_stat_range" ' + (opt.search_stat_range ? "checked" : "") + ' />范围搜索</label>' +
       '<label class="pill' + (opt.lock_item_level ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_item_level" ' + (opt.lock_item_level ? "checked" : "") + ' />物等</label>' +
       '<span class="pill">≥物等 <input class="opt-in" data-interactive data-opt="min_item_level" type="number" min="0" max="100" value="' + esc(opt.min_item_level || "") + '" aria-label="最低物品等级" /></span>' +
       '<span class="pill">≥品质 <input class="opt-in" data-interactive data-opt="min_quality" type="number" min="0" max="30" value="' + esc(opt.min_quality || "") + '" aria-label="最低品质" /></span>' +

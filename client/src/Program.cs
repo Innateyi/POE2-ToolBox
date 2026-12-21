@@ -564,6 +564,7 @@ namespace Poe2AllInOne
             d["min_item_level"] = o.MinItemLevel;
             d["min_quality"] = o.MinQuality;
             d["min_rune_sockets"] = o.MinRuneSockets;
+            d["search_stat_range"] = o.SearchStatRange;
             // P0-5：区分 auto（未手动选择 → 按物品自身腐化状态）与 any（显式不限 → 绝不发 misc_filters.corrupted）
             d["corrupted_filter"] = string.IsNullOrEmpty(o.CorruptedFilter) ? "auto" : o.CorruptedFilter;
             return d;
@@ -1573,6 +1574,7 @@ namespace Poe2AllInOne
             if (opts.ContainsKey("use_equipment_filters")) o.UseEquipmentFilters = Bool(opts["use_equipment_filters"], o.UseEquipmentFilters);
             if (opts.ContainsKey("use_pseudo")) o.UsePseudo = Bool(opts["use_pseudo"], o.UsePseudo);
             if (opts.ContainsKey("include_low_value_mods")) o.IncludeLowValueMods = Bool(opts["include_low_value_mods"], o.IncludeLowValueMods);
+            if (opts.ContainsKey("search_stat_range")) o.SearchStatRange = Bool(opts["search_stat_range"], o.SearchStatRange);
             if (opts.ContainsKey("value_factor") && opts["value_factor"] != null)
             {
                 // P1-3：固定 InvariantCulture，避免非英文系统区域把 "0.85" 解析失败或把 "0,85" 误读

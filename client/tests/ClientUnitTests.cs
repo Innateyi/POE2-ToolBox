@@ -1601,7 +1601,9 @@ namespace ClientTests
                 Assert(!HasFilterKey(qDef4, "type_filters") || FilterObjOf(qDef4, "type_filters", "ilvl") == null, "default query must not lock ilvl");
                 Assert(!HasFilterKey(qDef4, "equipment_filters") || FilterObjOf(qDef4, "equipment_filters", "rune_sockets") == null, "default query must not lock rune_sockets");
                 Assert(!HasFilterKey(qDef4, "misc_filters") || FilterObjOf(qDef4, "misc_filters", "quality") == null, "default query must not lock quality");
-                Assert(!HasFilterKey(qDef4, "misc_filters") || FilterObjOf(qDef4, "misc_filters", "corrupted") == null, "default query must not send corrupted filter");
+                // D18-2（EE2 corrupted.exact）：auto 精确匹配物品自身状态 —— 未腐化物品默认发 corrupted:false（此前不发）
+                Dictionary<string, object> corrDef4 = FilterObjOf(qDef4, "misc_filters", "corrupted");
+                Assert(corrDef4 != null && DictStr(corrDef4, "option") == "false", "default auto on non-corrupted item must send corrupted option=false (EE2 corrupted.exact)");
 
                 Console.WriteLine("       -> 88 CN #-# dmg templates, 4 special queries, pseudo DTO/scaling/suppression/override, top-4 filters verified");
             });
@@ -2945,6 +2947,190 @@ console.log('NODE_OK hotkey');
                 Console.WriteLine("       -> foreground monitor, tray popup placement, overlay_enabled round-trip, frameless titlebar & palette gates verified");
             });
 
+            // 39. [EE2 parity 剩余 6 项] searchStatRange / corrupted.exact / 未鉴定暗金 implicit-only / T1T2 启用 / crafted·desecrated 默认禁用 / 旧入口 400 放宽同步
+            RunTest("39. [EE2 parity] searchStatRange, corrupted.exact, unidentified unique implicit-only, T1/T2 enable rule, crafted/desecrated default disabled, legacy 400 relax sync", delegate()
+            {
+                // ---------- A. searchStatRange：带 (min-max) 档位范围时提交 {min:RollMin, max:RollMax}（含手动重查 override 路径） ----------
+                string rangeTxt = "Item Class: Body Armours\nRarity: Rare\nTest Shell\nVaal Regalia\n--------\nItem Level: 83\n--------\n+110 to maximum Life (100-119)\n+42% to Fire Resistance (42-45)\n";
+                ParsedItem rg = ItemParser.Parse(rangeTxt, dict);
+                Assert(rg.Valid && rg.Mods.Count >= 2, "range fixture parse failed: " + ModsDbg(rg));
+                int lifeIdx = -1;
+                for (int i = 0; i < rg.Mods.Count; i++)
+                {
+                    if (rg.Mods[i].RollMin.HasValue && rg.Mods[i].RollMax.HasValue && Math.Abs(rg.Mods[i].RollMin.Value - 100) < 0.01 && Math.Abs(rg.Mods[i].RollMax.Value - 119) < 0.01) lifeIdx = i;
+                }
+                Assert(lifeIdx >= 0, "roll range (100-119) not parsed: " + ModsDbg(rg));
+
+                TradeSearchOptions oRangeOff = new TradeSearchOptions();
+                oRangeOff.UsePseudo = false;
+                oRangeOff.UseEquipmentFilters = false;
+                TradeSearchOptions oRangeOn = new TradeSearchOptions();
+                oRangeOn.UsePseudo = false;
+                oRangeOn.UseEquipmentFilters = false;
+                oRangeOn.SearchStatRange = true;
+                Dictionary<string, object> qRangeOff = ItemParser.BuildTrade2Query(rg, null, oRangeOff, dict);
+                Dictionary<string, object> qRangeOn = ItemParser.BuildTrade2Query(rg, null, oRangeOn, dict);
+                List<Dictionary<string, object>> sfRangeOff = StatFiltersOf(qRangeOff);
+                List<Dictionary<string, object>> sfRangeOn = StatFiltersOf(qRangeOn);
+                Assert(sfRangeOff.Count >= 2 && sfRangeOn.Count >= 2, "range queries must carry stat filters: off=" + sfRangeOff.Count + " on=" + sfRangeOn.Count);
+                Assert(StatFilterWithMinMax(sfRangeOn, 100, 119) != null, "searchStatRange=on must send {min:100,max:119} for +110 (100-119) life");
+                Assert(StatFilterWithMinMax(sfRangeOn, 42, 45) != null, "searchStatRange=on must send {min:42,max:45} for +42% (42-45) fire res");
+                Assert(StatFilterWithMinMax(sfRangeOff, 100, 119) == null, "searchStatRange=off must NOT send roll-range max");
+                Assert(StatFilterWithMaxOnly(sfRangeOff) == 0, "searchStatRange=off must not emit max for positive mods");
+                Assert(Math.Abs(StatIdValueMin(sfRangeOff, rg.Mods[lifeIdx].StatIdBase) - Math.Floor(110 * 0.85)) < 0.01,
+                    "searchStatRange=off must keep min = floor(110*0.85) = 93, got " + StatIdValueMin(sfRangeOff, rg.Mods[lifeIdx].StatIdBase));
+
+                // 手动重查路径：override.index 回指 item.Mods，开启范围搜索时忽略手填 min 改用档位范围
+                List<Dictionary<string, object>> ovRange = new List<Dictionary<string, object>>();
+                Dictionary<string, object> ovLife = new Dictionary<string, object>();
+                ovLife["id"] = rg.Mods[lifeIdx].TradeStatId;
+                ovLife["enabled"] = true;
+                ovLife["min"] = "50";
+                ovLife["max"] = "";
+                ovLife["invert"] = false;
+                ovLife["index"] = lifeIdx;
+                ovRange.Add(ovLife);
+                List<Dictionary<string, object>> sfOvRange = StatFiltersOf(ItemParser.BuildTrade2Query(rg, ovRange, oRangeOn, dict));
+                Assert(StatFilterWithMinMax(sfOvRange, 100, 119) != null, "override path with searchStatRange=on must use roll range 100-119 instead of manual min 50");
+                List<Dictionary<string, object>> sfOvNoRange = StatFiltersOf(ItemParser.BuildTrade2Query(rg, ovRange, oRangeOff, dict));
+                Assert(StatIdValueMin(sfOvNoRange, rg.Mods[lifeIdx].StatIdBase) == 50.0 && StatFilterWithMinMax(sfOvNoRange, 100, 119) == null,
+                    "override path with searchStatRange=off must keep manual min=50");
+
+                // 负向词缀取反：幅度 (10-20) 的 -15% → {min:-20, max:-10}（直接构造 ParsedItem，避免依赖词典模板命中）
+                ParsedItem negItem = new ParsedItem();
+                negItem.Valid = true;
+                negItem.Rarity = "Rare";
+                negItem.BaseTypeEn = "Vaal Regalia";
+                negItem.ItemClassEn = "Body Armours";
+                ParsedMod negMod = new ParsedMod();
+                negMod.Category = "explicit";
+                negMod.TradeStatId = "explicit.stat_neg_test";
+                negMod.StatIdBase = "explicit.stat_neg_test";
+                negMod.PrimaryValue = -15;
+                negMod.RollMin = 10;
+                negMod.RollMax = 20;
+                negMod.InvertValue = true;
+                negMod.Selected = true;
+                negMod.CleanText = "15% reduced test";
+                negMod.RawText = "15% reduced test";
+                negItem.Mods.Add(negMod);
+                List<Dictionary<string, object>> sfNeg = StatFiltersOf(ItemParser.BuildTrade2Query(negItem, null, oRangeOn, dict));
+                Assert(StatFilterWithMinMax(sfNeg, -20, -10) != null, "inverted mod range must be sent as {min:-RollMax, max:-RollMin}");
+                List<Dictionary<string, object>> sfNegOff = StatFiltersOf(ItemParser.BuildTrade2Query(negItem, null, oRangeOff, dict));
+                Dictionary<string, object> negValOff = null;
+                for (int i = 0; i < sfNegOff.Count; i++) if (sfNegOff[i] != null && sfNegOff[i].ContainsKey("value")) negValOff = sfNegOff[i]["value"] as Dictionary<string, object>;
+                Assert(negValOff != null && negValOff.ContainsKey("max") && !negValOff.ContainsKey("min") && Math.Abs(Convert.ToDouble(negValOff["max"], CultureInfo.InvariantCulture) + Math.Floor(15 * 0.85)) < 0.01,
+                    "inverted mod with searchStatRange=off must stay {max:-floor(15*0.85)}");
+
+                // ---------- B. corrupted.exact：auto 双向精确（未腐化 false / 已腐化 true + twice_corrupted/sanctified） ----------
+                Dictionary<string, object> qAutoClean = ItemParser.BuildTrade2Query(rg, null, oRangeOff, dict);
+                Assert(DictStr(FilterObjOf(qAutoClean, "misc_filters", "corrupted"), "option") == "false", "auto on non-corrupted item must send corrupted:false");
+                Assert(FilterObjOf(qAutoClean, "misc_filters", "twice_corrupted") == null, "non-corrupted item must not send twice_corrupted");
+                rg.Corrupted = true;
+                Dictionary<string, object> qAutoCorr = ItemParser.BuildTrade2Query(rg, null, oRangeOff, dict);
+                Assert(DictStr(FilterObjOf(qAutoCorr, "misc_filters", "corrupted"), "option") == "true", "auto on corrupted item must send corrupted:true");
+                Assert(DictStr(FilterObjOf(qAutoCorr, "misc_filters", "twice_corrupted"), "option") == "false", "corrupted non-twice must send twice_corrupted:false");
+                Assert(DictStr(FilterObjOf(qAutoCorr, "misc_filters", "sanctified"), "option") == "false", "corrupted non-sanctified must send sanctified:false");
+                TradeSearchOptions oAnyCorr = new TradeSearchOptions();
+                oAnyCorr.UsePseudo = false;
+                oAnyCorr.CorruptedFilter = "any";
+                Dictionary<string, object> qAnyCorr = ItemParser.BuildTrade2Query(rg, null, oAnyCorr, dict);
+                Assert(FilterObjOf(qAnyCorr, "misc_filters", "corrupted") == null && FilterObjOf(qAnyCorr, "misc_filters", "twice_corrupted") == null,
+                    "corrupted_filter=any must never send corrupted/twice_corrupted");
+                rg.Corrupted = false;
+
+                // ---------- C. 未鉴定暗金：只按 type + rarity:unique + identified:false + 基底词缀(implicit) ----------
+                string unidTxt = "Item Class: Rings\nRarity: Unique\nSapphire Ring\n--------\nItem Level: 80\n--------\n+30% to Cold Resistance (implicit)\n--------\nUnidentified\n";
+                ParsedItem unid = ItemParser.Parse(unidTxt, dict);
+                Assert(unid.Valid && unid.Rarity == "Unique" && unid.Unidentified, "unidentified unique fixture parse failed: valid=" + unid.Valid + " rarity=" + unid.Rarity + " unid=" + unid.Unidentified + " mods=" + ModsDbg(unid));
+                Dictionary<string, object> qUnid = ItemParser.BuildTrade2Query(unid, null, new TradeSearchOptions(), dict);
+                Dictionary<string, object> unidQ = QueryOf(qUnid);
+                Assert(!unidQ.ContainsKey("name"), "unidentified unique must NOT send query.name");
+                Assert(DictStr(unidQ, "type") == "Sapphire Ring", "unidentified unique must keep base type, got " + DictStr(unidQ, "type"));
+                Assert(DictStr(FilterObjOf(qUnid, "type_filters", "rarity"), "option") == "unique", "unidentified unique must send rarity:unique");
+                Assert(DictStr(FilterObjOf(qUnid, "misc_filters", "identified"), "option") == "false", "unidentified unique must send identified:false");
+                List<Dictionary<string, object>> sfUnid = StatFiltersOf(qUnid);
+                Assert(sfUnid.Count == 1 && StatIdValueMin(sfUnid, unid.Mods[0].StatIdBase) == Math.Floor(30 * 0.85),
+                    "unidentified unique must search implicit mods only (count=" + sfUnid.Count + ", mods=" + ModsDbg(unid) + ")");
+
+                string idTxt = unidTxt.Replace("\n--------\nUnidentified", "").Replace("Rarity: Unique\nSapphire Ring", "Rarity: Unique\nDoom Loop\nSapphire Ring");
+                ParsedItem idUnique = ItemParser.Parse(idTxt, dict);
+                Dictionary<string, object> qId = ItemParser.BuildTrade2Query(idUnique, null, new TradeSearchOptions(), dict);
+                Assert(QueryOf(qId).ContainsKey("name") && StatFiltersOf(qId).Count == 0, "identified unique must still send name and 0 auto stat filters");
+
+                // ---------- D/E. T1/T2 恒启用；crafted/desecrated 非 T1/T2 默认禁用 ----------
+                string catTxt = "Item Class: Body Armours\nRarity: Rare\nTest Shell\nVaal Regalia\n--------\nItem Level: 83\n--------\n" +
+                    "{ Crafted Suffix Modifier \"of the Craft\" (Tier: 4) }\n+15% to Chaos Resistance (10-20)\n" +
+                    "{ Crafted Prefix Modifier \"of the Maker\" (Tier: 1) }\n+20 to Strength (15-25)\n" +
+                    "{ Desecrated Suffix Modifier \"of the Damned\" (Tier: 5) }\n+12% to Lightning Resistance (10-15)\n" +
+                    "{ Prefix Modifier \"Prime\" (Tier: 1) }\n+110 to maximum Life (100-119)\n";
+                ParsedItem catItem = ItemParser.Parse(catTxt, dict);
+                Assert(catItem.Valid && catItem.Mods.Count == 4, "category fixture parse failed: count=" + catItem.Mods.Count + " mods=" + ModsDbg(catItem));
+                ParsedMod mCraftT4 = null, mCraftT1 = null, mDesecT5 = null, mExplicitT1 = null;
+                for (int i = 0; i < catItem.Mods.Count; i++)
+                {
+                    ParsedMod mm = catItem.Mods[i];
+                    if (mm.Category == "crafted" && mm.Tier.HasValue && mm.Tier.Value == 4) mCraftT4 = mm;
+                    else if (mm.Category == "crafted" && mm.Tier.HasValue && mm.Tier.Value == 1) mCraftT1 = mm;
+                    else if (mm.Category == "desecrated") mDesecT5 = mm;
+                    else if (mm.Category == "explicit" && mm.Tier.HasValue && mm.Tier.Value == 1) mExplicitT1 = mm;
+                }
+                Assert(mCraftT4 != null, "crafted T4 header must map to category=crafted (mods=" + ModsDbg(catItem) + ")");
+                Assert(mCraftT1 != null, "crafted T1 header must map to category=crafted");
+                Assert(mDesecT5 != null, "desecrated header must map to category=desecrated");
+                Assert(mExplicitT1 != null, "explicit T1 header must map to category=explicit");
+                Assert(mCraftT4.Selected == false, "crafted non-T1/T2 mod must be disabled by default (D18-5)");
+                Assert(mDesecT5.Selected == false, "desecrated non-T1/T2 mod must be disabled by default (D18-5)");
+                Assert(mCraftT1.Selected == true, "crafted T1 mod must be enabled by default (D18-4 T1/T2 rule)");
+                Assert(mExplicitT1.Selected == true, "explicit T1 mod must be enabled by default");
+                Assert(ItemParser.IsDefaultDisabledCategory("desaturated") && ItemParser.IsDefaultDisabledCategory("Crafted") && !ItemParser.IsDefaultDisabledCategory("explicit"),
+                    "IsDefaultDisabledCategory must cover desaturated/crafted/desecrated/sanctified");
+
+                TradeSearchOptions oCat = new TradeSearchOptions();
+                oCat.UsePseudo = false;
+                oCat.UseEquipmentFilters = false;
+                List<Dictionary<string, object>> sfCat = StatFiltersOf(ItemParser.BuildTrade2Query(catItem, null, oCat, dict));
+                Assert(StatIdValueMinPresent(sfCat, mCraftT4.StatIdBase) == false, "crafted T4 mod must not appear in default query");
+                Assert(StatIdValueMinPresent(sfCat, mDesecT5.StatIdBase) == false, "desecrated mod must not appear in default query");
+                Assert(StatIdValueMinPresent(sfCat, mCraftT1.StatIdBase) == true, "crafted T1 mod must appear in default query");
+                Assert(StatIdValueMinPresent(sfCat, mExplicitT1.StatIdBase) == true, "explicit T1 mod must appear in default query");
+                // 手动勾选（modOverrides enabled=true）仍可强制搜索被默认禁用的工艺词缀
+                List<Dictionary<string, object>> ovCat = new List<Dictionary<string, object>>();
+                Dictionary<string, object> ovCraft = new Dictionary<string, object>();
+                ovCraft["id"] = mCraftT4.StatIdBase;
+                ovCraft["enabled"] = true;
+                ovCraft["min"] = "12";
+                ovCraft["max"] = "";
+                ovCraft["invert"] = false;
+                ovCat.Add(ovCraft);
+                List<Dictionary<string, object>> sfCatOv = StatFiltersOf(ItemParser.BuildTrade2Query(catItem, ovCat, oCat, dict));
+                Assert(StatIdValueMin(sfCatOv, mCraftT4.StatIdBase) == 12.0, "manually enabled crafted mod override must still be searchable");
+
+                // ---------- F. 旧 SearchAndFetchAsync 400 放宽同步（静态门禁） ----------
+                string rateCs39 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "RateLimiter.cs"), Encoding.UTF8);
+                int legacyAt = rateCs39.IndexOf("public async Task<Dictionary<string, object>> SearchAndFetchAsync(", StringComparison.Ordinal);
+                int advAt = rateCs39.IndexOf("public async Task<Dictionary<string, object>> SearchAndFetchAdvancedAsync(", legacyAt + 10, StringComparison.Ordinal);
+                Assert(legacyAt >= 0 && advAt > legacyAt, "legacy/advanced SearchAndFetchAsync markers missing (legacyAt=" + legacyAt + " advAt=" + advAt + ")");
+                string legacyBlock = rateCs39.Substring(legacyAt, advAt - legacyAt);
+                Assert(legacyBlock.IndexOf("BuildRelaxedTrade2Query(item, modOverrides, null, null, attempt, out reasonOld)", StringComparison.Ordinal) >= 0,
+                    "legacy SearchAndFetchAsync must reuse BuildRelaxedTrade2Query on HTTP 400 (D18-6)");
+                Assert(legacyBlock.IndexOf("attempt < 4", StringComparison.Ordinal) >= 0 && legacyBlock.IndexOf("\"relax_reason\"", StringComparison.Ordinal) >= 0 &&
+                       legacyBlock.IndexOf("\"query_error\"", StringComparison.Ordinal) >= 0,
+                    "legacy SearchAndFetchAsync must loop 4 attempts and expose query_error/relax_reason like the advanced path");
+
+                // ---------- G. 选项透传与浮窗开关（静态门禁） ----------
+                string progCs39 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                string overlay39 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(progCs39.IndexOf("d[\"search_stat_range\"] = o.SearchStatRange;", StringComparison.Ordinal) >= 0 &&
+                       progCs39.IndexOf("opts.ContainsKey(\"search_stat_range\")", StringComparison.Ordinal) >= 0,
+                    "Program.cs must round-trip opts.search_stat_range");
+                Assert(overlay39.IndexOf("data-opt=\"search_stat_range\"", StringComparison.Ordinal) >= 0 &&
+                       overlay39.IndexOf("search_stat_range: chk('input[data-opt=\"search_stat_range\"]')", StringComparison.Ordinal) >= 0,
+                    "overlay.html must render and collect the search_stat_range toggle");
+
+                Console.WriteLine("       -> searchStatRange(on/off/override/inverted), corrupted.exact(auto true+false/any), unidentified unique implicit-only, T1/T2 + crafted/desecrated rules, legacy 400 relax sync, opts plumbing verified");
+            });
+
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;
@@ -3054,8 +3240,39 @@ console.log('NODE_OK hotkey');
             return false;
         }
 
-        private static bool HasFilterKey(Dictionary<string, object> root, string filterSection)
+        /// <summary>D18-1：查找 value 同时含 min/max 且等于给定值的 stat filter（searchStatRange 断言用）。</summary>
+        private static Dictionary<string, object> StatFilterWithMinMax(List<Dictionary<string, object>> filters, double mn, double mx)
         {
+            if (filters == null) return null;
+            for (int i = 0; i < filters.Count; i++)
+            {
+                Dictionary<string, object> f = filters[i];
+                if (f == null || !f.ContainsKey("value")) continue;
+                Dictionary<string, object> v = f["value"] as Dictionary<string, object>;
+                if (v == null || !v.ContainsKey("min") || !v.ContainsKey("max") || v["min"] == null || v["max"] == null) continue;
+                double vmin, vmax;
+                if (!double.TryParse(v["min"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out vmin)) continue;
+                if (!double.TryParse(v["max"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out vmax)) continue;
+                if (Math.Abs(vmin - mn) < 0.01 && Math.Abs(vmax - mx) < 0.01) return f;
+            }
+            return null;
+        }
+
+        private static int StatFilterWithMaxOnly(List<Dictionary<string, object>> filters)
+        {
+            int n = 0;
+            if (filters == null) return 0;
+            for (int i = 0; i < filters.Count; i++)
+            {
+                Dictionary<string, object> f = filters[i];
+                if (f == null || !f.ContainsKey("value")) continue;
+                Dictionary<string, object> v = f["value"] as Dictionary<string, object>;
+                if (v != null && v.ContainsKey("max") && v["max"] != null) n++;
+            }
+            return n;
+        }
+
+        private static bool HasFilterKey(Dictionary<string, object> root, string filterSection)        {
             Dictionary<string, object> q = QueryOf(root);
             Dictionary<string, object> filters = DictAt(q, "filters");
             return filters != null && filters.ContainsKey(filterSection);
