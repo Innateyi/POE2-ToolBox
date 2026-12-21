@@ -4577,7 +4577,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--price-unit-style",
         choices=["cn", "abbr"],
         default=None,
-        help="物价单位风格：cn=简中后缀（神圣/崇高/混沌，默认，读 config.json 的 price_unit_style）；abbr=D/E/C 旧简写",
+        help="物价单位风格：abbr=D/E/C 简写（默认）；cn=神圣/崇高/混沌",
     )
     parser.add_argument(
         "--no-colorize-price",

@@ -23,12 +23,12 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142933357,
-      "sha256": "53018ad4b88f38eee787844d9e6d5488d3b3c3ae00ac40ad945103bce815de23"
+      "size": 142933366,
+      "sha256": "9f1b6aad90060e1afdfd50062cdf48e724c1a413c1c9a8b71551fe819df835ef"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 33141580,
-      "sha256": "6f3113205271a9c56f30629ddf8ba2e6c7bb6635dd02d7b417d2fa378d0ca967"
+      "size": 40784296,
+      "sha256": "f373a8f650878ea3b2a60246a44c389d6285a3f78be6d05cd0eedc9f319c32da"
     }
   },
   "verify_entries": {
@@ -41,16 +41,16 @@
       "sha256": "c6a48f7259fcfd3e9ce08ecf3194d2ef290a3d54f8415452306d8a2c1a7666a9"
     },
     "data/balance/traditional chinese/mappins.datc64": {
-      "size": 397940,
-      "sha256": "548ae9248f1e7aad985c29c7e89db992ada63dc05ab9731916e37945b6ce6b03"
+      "size": 411868,
+      "sha256": "be33454f15db48626549ba8c888d0314e17de90d83c5c5c7dced1e06129d7b4e"
     },
     "data/balance/traditional chinese/sanctumroomtypes.datc64": {
-      "size": 8098,
-      "sha256": "eed3271aef6137d92cb22267ecd4ad2aca22c893b27f655abb0be36e45ceaf91"
+      "size": 8596,
+      "sha256": "12095d79237160648e6c3c7d974f31eb095ba5b9de3125fa3d9fe78eb721dc7d"
     },
     "data/balance/traditional chinese/baseitemtypes.datc64": {
-      "size": 3150427,
-      "sha256": "63476de5638eeaf3268a1d930ef342b9d68e53ae5f0209c1a3a6c59b06c3a795"
+      "size": 3150763,
+      "sha256": "bc8999f5a35eea6d50481ed1c8516f204ba3b4cdaf74df29b5059d23847afe5a"
     },
     "data/balance/traditional chinese/endgamemaps.datc64": {
       "size": 95190,
@@ -101,12 +101,56 @@
       "sha256": "c6ee7545cc6b6ec87478adb882428900d95bd9f25ab2c6ed84f44c507b095f7a"
     },
     "data/balance/traditional chinese/words.datc64": {
-      "size": 491496,
-      "sha256": "f0f6b98aed6ff9bd0662d7010f84b000a30fa14fef946bc339b04c23945258cf"
+      "size": 491610,
+      "sha256": "8ee03d384aafff1dd46bae896008c79d6a96eed5d3f5fc6a3a18f7977dc60083"
     },
     "data/balance/traditional chinese/affinities.datc64": {
       "size": 24608,
       "sha256": "a057fffc216192c8991894c46dc2473ff1ca619cd1557c11b31766dedda42005"
+    },
+    "data/statdescriptions/sentinel_stat_descriptions.csd": {
+      "size": 71868,
+      "sha256": "b790545538995997c44cf9af894d98ff8ab945f5056199830605adf6d01e093c"
+    },
+    "data/balance/traditional chinese/betrayaltraitorrewards.datc64": {
+      "size": 27028,
+      "sha256": "a3215a19177fa477effa9ca0fccc71be293becc83d5f785b1819dcf53e3b6438"
+    },
+    "data/balance/traditional chinese/leagueinfo.datc64": {
+      "size": 386254,
+      "sha256": "874e1cee4e39fc86a900bd0e4c54fa7ee2cefbd6ecfaec40416d82130a0b0478"
+    },
+    "data/balance/traditional chinese/essencemods.datc64": {
+      "size": 19824,
+      "sha256": "eefcb5c5acad1d0c0cb998ff2a017ed0eba3565b203f4872b9f675af86bfcbbd"
+    },
+    "data/balance/traditional chinese/passiveskills.datc64": {
+      "size": 6415754,
+      "sha256": "f2a81ef89395d486779117a3a2080317d7b0d83597581a7843bdbe1cba6e34df"
+    },
+    "data/balance/traditional chinese/clientstrings.datc64": {
+      "size": 2406190,
+      "sha256": "0307f1e5ac2e17bc1ca468ab8fe61c8d50dbcb348e0cdce95e2a2c324458b34a"
+    },
+    "data/balance/traditional chinese/flavourtext.datc64": {
+      "size": 1102018,
+      "sha256": "35d4815cc6466fbcfa8c8672ca908364c71dd491001c1087dc5060f833a37d84"
+    },
+    "data/balance/traditional chinese/mtxtypes.datc64": {
+      "size": 4922864,
+      "sha256": "1417689a128a30e9e1e84207a0a5977bb963edec2f40ef0a45cce6e0ff2daee4"
+    },
+    "data/balance/traditional chinese/npctalkdialoguetextaudio.datc64": {
+      "size": 11929238,
+      "sha256": "dbdf26ac28432e1c93a52cb30cf8d7f6d38f2dd653914c4df5a4a9f64ec4679c"
+    },
+    "data/balance/traditional chinese/npctextaudio.datc64": {
+      "size": 14826771,
+      "sha256": "5421ddd5895a6cca04d64968a1b74e07467e3f6f84975357f32fa199cc97a98c"
+    },
+    "data/balance/traditional chinese/mods.datc64": {
+      "size": 15508942,
+      "sha256": "e3be5f4736453b05d83d3780b1d659657d243426f8960644639444cabd46608c"
     }
   },
   "font_variant": "original",

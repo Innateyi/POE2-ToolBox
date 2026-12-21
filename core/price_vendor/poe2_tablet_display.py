@@ -7,12 +7,12 @@ import os
 from pathlib import Path
 
 UNITS = {'exalted': 'E', 'chaos': 'C', 'divine': 'D'}
-# [POE2-CN-PRICE-UNIT-STYLE] 简中物价后缀（默认 "cn"）与旧简写（"abbr"）双风格
+# 物价单位默认采用简写 "abbr"（D / C / E），"cn"（神圣 / 崇高 / 混沌）仅保留历史解析兼容
 UNITS_CN = {'exalted': '崇高', 'chaos': '混沌', 'divine': '神圣'}
 UNIT_STYLE_CN = 'cn'
 UNIT_STYLE_ABBR = 'abbr'
 UNIT_STYLES = (UNIT_STYLE_CN, UNIT_STYLE_ABBR)
-DEFAULT_UNIT_STYLE = UNIT_STYLE_CN
+DEFAULT_UNIT_STYLE = UNIT_STYLE_ABBR
 _UNIT_STYLE = DEFAULT_UNIT_STYLE
 NOISE = Decimal('1e-9')
 
@@ -35,19 +35,20 @@ def get_unit_style():
 
 
 def resolve_unit_style(config_value=None, config_path=None):
-    """解析生效单位风格：显式值 > config.json 的 price_unit_style > 默认 "cn"。"""
+    """解析生效单位风格：显式值 > config.json 的 price_unit_style > 默认 "abbr"（D/C/E）。"""
     s = normalize_unit_style(config_value)
     if s:
         return s
     candidates = []
     if config_path:
         candidates.append(Path(config_path))
-    data_dir = (os.environ.get('POE2_DATA_DIR') or '').strip()
-    if data_dir:
-        candidates.append(Path(data_dir) / 'config.json')
-    local_app = (os.environ.get('LOCALAPPDATA') or '').strip()
-    if local_app:
-        candidates.append(Path(local_app) / 'POE2-ToolBox' / 'config.json')
+    else:
+        data_dir = (os.environ.get('POE2_DATA_DIR') or '').strip()
+        if data_dir:
+            candidates.append(Path(data_dir) / 'config.json')
+        local_app = (os.environ.get('LOCALAPPDATA') or '').strip()
+        if local_app:
+            candidates.append(Path(local_app) / 'POE2-ToolBox' / 'config.json')
     for path in candidates:
         try:
             if path.is_file():

@@ -1609,9 +1609,9 @@ ITEM_CLASS_TO_TRADE_CATEGORY: dict[str, str] = {
     # 宝石
     "Skill Gems": "gem.activegem",
     "Support Gems": "gem.supportgem",
-    "Spirit Gems": "gem.spiritgem",
-    "Uncut Skill Gems": "gem.uncut",
-    "Uncut Spirit Gems": "gem.uncut",
+    "Spirit Gems": "gem.activegem",
+    "Uncut Skill Gems": "gem",
+    "Uncut Spirit Gems": "gem",
     # 引路石 / 石板 / 碎片 / 通货
     "Waystones": "map.waystone",
     "Precursor Tablets": "map.tablet",

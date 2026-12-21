@@ -1439,8 +1439,7 @@ def run_status(
             "unique_low_confidence_mode": str(cfg.get("unique_low_confidence_mode", "tilde")),
             "filter_auto_sync": bool(cfg.get("filter_auto_sync", True)),
             "filter_palette": str(cfg.get("filter_palette", "neversink")),
-            "filter_sound_volume_scale": float(cfg.get("filter_sound_volume_scale", 1.0)),
-            "price_unit_style": str(cfg.get("price_unit_style", "cn")),
+            "price_unit_style": str(cfg.get("price_unit_style", "abbr")),
             "extension_sites": str(cfg.get("extension_sites", "trade2,poe_ninja,pobbin,poe2scout")),
             "proxy_mode": str(cfg.get("proxy_mode", "system")),
             "custom_proxy": str(cfg.get("custom_proxy", "")),
@@ -1684,7 +1683,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--restore-sfx", type=str, default=None, metavar="NAME", help="将指定单条官方语音（如 神圣石 或 神圣石.mp3）恢复到过滤器目录")
     parser.add_argument("--snapshot-only", action="store_true", help="配合 --sync-filters / --daily-sync 使用内置行情快照生成过滤器")
     parser.add_argument("--filter-palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="过滤器配色方案（覆盖 config.json 的 filter_palette；默认 neversink 经典优化版）")
-    parser.add_argument("--filter-sound-volume-scale", type=float, default=None, metavar="SCALE", help="掉落音效音量倍率 0.5~2.0（覆盖 config.json 的 filter_sound_volume_scale；默认 1.0）")
     parser.add_argument("--backup-list", action="store_true", help="非交互列出所有版本化备份（含永久保护基线标记）")
     parser.add_argument("--restore", type=str, default=None, metavar="ID", help="非交互恢复指定备份（支持目录名、1起编号或 baseline）")
     parser.add_argument("--net-diag", action="store_true", help="非交互并发测速诊断官网/poe.ninja/poe2scout/poe2db/github 连通性")
@@ -1839,7 +1837,6 @@ def main(argv: list[str] | None = None) -> int:
                         snapshot_only=args.snapshot_only,
                         quiet=True,
                         palette=args.filter_palette,
-                        sound_volume_scale=args.filter_sound_volume_scale,
                     )
                 em.progress(100, "每日一键同步全部完成")
                 payload = {"price_sync": pres, "filter_sync": fres}
@@ -1951,7 +1948,6 @@ def main(argv: list[str] | None = None) -> int:
                     snapshot_only=args.snapshot_only,
                     quiet=True,
                     palette=args.filter_palette,
-                    sound_volume_scale=args.filter_sound_volume_scale,
                 )
                 em.progress(100, "过滤器与 151 项语音同步完成")
                 if not args.json:
@@ -2077,11 +2073,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not isinstance(patch, dict):
                     raise ValueError("--set-config 参数必须是 JSON 对象")
                 cfg = config.load_config(config_path)
-                if "filter_sound_volume_scale" in patch:
-                    patch = dict(patch)
-                    patch["filter_sound_volume_scale"] = filter_engine.resolve_sound_volume_scale(
-                        config_path, patch.get("filter_sound_volume_scale")
-                    )
+                patch = {k: v for k, v in patch.items() if k != "filter_sound_volume_scale"}
+                cfg.pop("filter_sound_volume_scale", None)
                 cfg.update(patch)
                 config.save_config(cfg, config_path)
                 saved = config.load_config(config_path)

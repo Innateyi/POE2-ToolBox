@@ -8,12 +8,12 @@
   2. 严格保护用户自改语音：仅当磁盘文件 SHA256 等于清单登记的官方 sha256（或已在
      retired_official_sha256s 中）时才处理；否则跳过并记为 user_modified_preserved。
   3. 调用本机 ffmpeg：
-       - 第一遍 loudnorm 测量（I=-12 LUFS / TP=-1.0 dBTP / LRA=7, print_format=json）
+       - 第一遍 loudnorm 测量（I=-16.0 LUFS / TP=-1.5 dBTP / LRA=7, print_format=json）
        - 第二遍 loudnorm（带 measured_* 线性增益）+ alimiter 安全限幅，重编码为 MP3
   4. 处理成功后：先把旧 SHA256 追加进 retired_official_sha256s，再更新该条目的
      sha256 / size_bytes / duration_sec / measured_mean_db / measured_max_db /
-     calibrated_vol（整体抬到 200~300 清晰饱满区间；魔镜/神圣/T0 拉满 300，T1 270~290，
-     常规通货 200~240）并写入报告 assets/filter/sfx_loudness_report.json。
+     calibrated_vol（按掉落价值严格 6 档递进：T0 大奖 300 / T0 顶级 280 / T1 高价 245 /
+     T2 实用 205 / T3 日常 165 / T4 过渡 130）并写入报告 assets/filter/sfx_loudness_report.json。
 
 用法：
     python scripts/normalize_sfx_loudness.py --dry-run      # 只读预览，不调用 ffmpeg、不写盘
@@ -61,8 +61,8 @@ MANIFEST_PATH = ASSETS_FILTER_DIR / "sound_manifest.json"
 SFX_DIR = ASSETS_FILTER_DIR / "AA音效"
 REPORT_PATH = ASSETS_FILTER_DIR / "sfx_loudness_report.json"
 
-TARGET_I = -12.0
-TARGET_TP = -1.0
+TARGET_I = -16.0
+TARGET_TP = -1.5
 TARGET_LRA = 7.0
 MP3_BITRATE = "192k"
 
@@ -115,7 +115,7 @@ def normalize_one(ffmpeg: str, src: Path, dst_tmp: Path) -> dict[str, float]:
         f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}"
         f":measured_I={m1['input_i']}:measured_TP={m1['input_tp']}:measured_LRA={m1['input_lra']}"
         f":measured_thresh={m1['input_thresh']}:offset={m1['target_offset']}:linear=true:print_format=summary,"
-        f"alimiter=limit=0.888:attack=5:release=50:level=disabled"
+        f"alimiter=limit=0.84:attack=5:release=50:level=disabled"
     )
     proc = _run([
         ffmpeg, "-hide_banner", "-nostats", "-y", "-i", str(src),
@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         manifest["source_counts"] = compute_source_counts(entries)
         manifest["total_files"] = len(entries)
         manifest["loudness_normalization"] = {
-            "version": 1,
+            "version": 2,
             "target_lufs": TARGET_I,
             "target_tp_db": TARGET_TP,
             "mp3_bitrate": MP3_BITRATE,

@@ -641,25 +641,25 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     post_sig = price_engine.price_patch_mod.build_structure_signature(post_bi)
     post_entries = {e.metadata_path: e.name for e in price_engine.price_patch_mod.scan_base_item_names(post_bi)}
 
-    # 校验 5 档渲染与零叠字
+    # 校验 5 档价格均为无色纯文本 `[价格]` 且零叠字（v3 起强制去除内联杂色标记）
     assert post_entries[exalted_path].endswith(" [2E]"), post_entries[exalted_path]
-    assert "[<cold>{3C}]" in post_entries[regal_path], post_entries[regal_path]
-    assert "[<prophecy>{18C}]" in post_entries[chaos_path], post_entries[chaos_path]
-    assert "[<rare>{1.5D}]" in post_entries[divine_path], post_entries[divine_path]
-    assert "[<fire>{<gradient:rare>{520D}}]" in post_entries[mirror_path], post_entries[mirror_path]
+    assert post_entries[regal_path].endswith(" [3C]"), post_entries[regal_path]
+    assert post_entries[chaos_path].endswith(" [18C]"), post_entries[chaos_path]
+    assert post_entries[divine_path].endswith(" [1.5D]"), post_entries[divine_path]
+    assert post_entries[mirror_path].endswith(" [520D]"), post_entries[mirror_path]
     # 异界图鉴快捷揭示物品必须使用无色纯文本 `[价格]`，绝不输出 `<color>{...}` 标签源码
     assert post_entries[breachstone_path] == f"{by_path[breachstone_path].name} [15C]", post_entries[breachstone_path]
     assert post_entries[audience_path] == f"{by_path[audience_path].name} [1.8D]", post_entries[audience_path]
     assert post_entries[logbook_path] == f"{by_path[logbook_path].name} [5C]", post_entries[logbook_path]
     # 不可交易任务物品必须彻底跳过标价并清除历史残留标签
     assert post_entries[quest_breachstone_path] == by_path[quest_breachstone_path].name, post_entries[quest_breachstone_path]
-    # 先驱碑牌两轮幂等（6C >= 5C 为 <prophecy> 紫色档且零叠字）
-    assert "[<prophecy>{6C}]" in post_entries[sample_tablet_path] and "] [" not in post_entries[sample_tablet_path], post_entries[sample_tablet_path]
+    # 先驱碑牌两轮幂等（6C 纯文本档且零叠字）
+    assert post_entries[sample_tablet_path].endswith(" [6C]") and "] [" not in post_entries[sample_tablet_path], post_entries[sample_tablet_path]
     # 暗金 Words.datc64 两轮幂等（正常暗金 6.5D + 低置信度暗金 ~3D，零叠字）
     _, _, pw_sep = datc64.parse_datc64(post_words)
     post_words_txt = post_words[pw_sep:].decode("utf-16-le", errors="ignore")
-    assert f"{u_normal_name} [<rare>{{6.5D}}]" in post_words_txt, f"暗金两轮标价未命中 6.5D ({u_normal_name})"
-    assert f"{u_lowconf_name} [<rare>{{~3D}}]" in post_words_txt, f"低置信度暗金未标 [~3D] ({u_lowconf_name})"
+    assert f"{u_normal_name} [6.5D]" in post_words_txt, f"暗金两轮标价未命中 6.5D ({u_normal_name})"
+    assert f"{u_lowconf_name} [~3D]" in post_words_txt, f"低置信度暗金未标 [~3D] ({u_lowconf_name})"
     assert "] [" not in post_words_txt, "Words.datc64 出现价格叠字！"
     # 严禁任何旧 =价格 或 叠字 `] [`（剥离单个 [L1]~[L4] 阶位标签后必须且仅有一个价格方括号）
     for p in (
@@ -674,7 +674,7 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     # 校验精华 [L1]~[L4] 完整保留
     ess_tag = re.search(r"\[L[1-4]\]", sample_essence.name).group(0)
     assert ess_tag in post_entries[sample_essence.metadata_path], f"精华阶位标签被误删：{post_entries[sample_essence.metadata_path]}"
-    assert "[<prophecy>{20C}]" in post_entries[sample_essence.metadata_path], post_entries[sample_essence.metadata_path]
+    assert post_entries[sample_essence.metadata_path].endswith(" [20C]"), post_entries[sample_essence.metadata_path]
 
     # 校验表结构签名一致 & 价格状态检出
     assert post_sig["row_count"] == orig_sig["row_count"]

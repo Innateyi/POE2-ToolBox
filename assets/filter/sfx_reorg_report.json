@@ -10,11 +10,12 @@
     "total_entries": 151,
     "source_counts_after": {
       "曼波唱歌": 54,
-      "剑心音效": 81,
-      "文子": 14,
-      "剑心高清重制": 2
+      "剑心音效": 83,
+      "文子": 12,
+      "剑心高清重制": 2,
+      "曼波纯声": 0
     },
-    "retired_sha256_count": 244,
+    "retired_sha256_count": 246,
     "next_step": "python scripts/normalize_sfx_loudness.py"
   },
   "files": [
@@ -37,18 +38,18 @@
     {
       "file": "高级崇高石.mp3",
       "status": "replaced",
-      "new_source_pack": "文子",
+      "new_source_pack": "剑心音效",
       "old_sha256": "a999c23bb8d905531bf38793b797831cc7d40a3997a0a5ea9f21b59dfb457795",
-      "raw_sha256": "c1e7c27ba9a8efc3f891bff3560213fab9962590cc0acad001cd1a91332c6da5",
-      "size_bytes": 40585
+      "raw_sha256": "f4694136ceb733ff4a7d63c5a3036b12922716c853493f1484d0d7dc4ee8f54f",
+      "size_bytes": 21533
     },
     {
       "file": "高级混沌石.mp3",
       "status": "replaced",
-      "new_source_pack": "文子",
+      "new_source_pack": "剑心音效",
       "old_sha256": "6a94703c03bcc96510b70f191796222babb4cae4101e5b3ae3d2a1070b977b03",
-      "raw_sha256": "657de6e016f3e745bda5f2ec2005a442a0a8da096cae57e0f707813430fbdff3",
-      "size_bytes": 41003
+      "raw_sha256": "3a3d8935c56a45c0d513ee340a283bc88c8582ec99acfa1a102a0a87cefdc07c",
+      "size_bytes": 21115
     },
     {
       "file": "传奇先驱石板.mp3",

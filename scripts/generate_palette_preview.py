@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成 reports/filter_palette_preview.html —— 78 组样式 × 三调色板（neversink 默认 / vivid / velvet）× 暗黑地图模拟预览。"""
+"""生成 reports/filter_palette_preview.html —— 91 组样式 × 三调色板（neversink 默认 / vivid / velvet）× 暗黑地图模拟预览。"""
 from __future__ import annotations
 
 import json
@@ -13,25 +13,30 @@ OUT = ROOT / "reports" / "filter_palette_preview.html"
 TAGS = {"cold": (136, 200, 255), "prophecy": (181, 75, 255), "rare": (255, 255, 119), "fire": (185, 113, 35)}
 
 GROUPS = [
-    ("T0 定价通货（t0_mega / t0_divine）", lambda k: k.startswith("t0_") and k not in ("t0_unique",)),
-    ("T1 定价通货与材料（5C–1D）", lambda k: k.startswith("t1_") and not k.endswith(("unique_high", "exceptional", "double_corrupt", "fractured", "jewellery_breach", "jewellery_kalandra", "jewellery_mist", "tablet_unique", "trial_top", "jewel_timelost"))),
-    ("T2 定价通货与材料（1C–5C）", lambda k: k.startswith("t2_") and not k.endswith(("unique_mid", "base82", "base81", "alwaysshow", "chance_base", "id_double_t1", "waystone_special", "waystone_top", "tablet", "trial", "charm", "wombgift"))),
-    ("T3 定价小通货（<1C）", lambda k: k.startswith("t3_") and not k.endswith(("rare_id", "magic_id", "waystone_mid", "relic", "jewel", "flask"))),
-    ("暗金梯队", lambda k: k in ("t0_unique", "t1_unique_high", "t2_unique_mid", "t3_unique")),
-    ("卓越 / 双瓦 / 裂界 / 做装底材", lambda k: k in ("t1_exceptional", "t1_double_corrupt", "t1_fractured", "t2_base82", "t2_base81", "t2_alwaysshow", "t2_chance_base")),
-    ("首饰 / 鉴定 / 引路石 / 碑牌 / 试炼", lambda k: k in ("t1_jewellery_breach", "t1_jewellery_kalandra", "t1_jewellery_mist", "t2_id_double_t1", "t3_rare_id", "t3_magic_id", "t2_waystone_special", "t2_waystone_top", "t3_waystone_mid", "t1_tablet_unique", "t2_tablet", "t1_trial_top", "t2_trial")),
-    ("珠宝 / 遗物 / 药剂 / 赠礼 / 任务 / 金币", lambda k: k in ("t3_relic", "t1_jewel_timelost", "t3_jewel", "t2_charm", "t3_flask", "t2_wombgift", "t4_quest", "t4_gold", "t4_gear_campaign")),
+    ("T0 定价通货（!apex_stier: t0_mega / t0_divine）", lambda k: k.startswith("t0_") and k not in ("t0_unique",)),
+    ("征服者赛季通货与维金（!xeno_a~d）", lambda k: k in ("t1_season", "t2_season", "t3_season", "t4_verisium")),
+    ("T1 定价通货与材料（!currency_a / !fragments_a，5C–1D）", lambda k: k.startswith("t1_") and not k.endswith(("season", "unique_high", "unique_exceptional", "exceptional", "double_corrupt", "fractured", "jewellery_breach", "jewellery_kalandra", "jewellery_mist", "tablet_unique", "trial_top", "jewel_timelost"))),
+    ("T2 定价通货与材料（!currency_b / !fragments_b / 裂片，1C–5C）", lambda k: k.startswith("t2_") and not k.endswith(("season", "unique_mid", "base82", "base81", "alwaysshow", "chance_base", "id_double_t1", "waystone_special", "waystone_top", "tablet", "trial", "charm", "wombgift"))),
+    ("T3 崇高/常规小通货与裂片（!currency_c/d/e / !fragments_splinter4）", lambda k: k.startswith("t3_") and not k.endswith(("season", "rare_id", "rare_regular", "magic_id", "waystone_mid", "waystone_low", "relic", "jewel", "jewel_magic", "flask"))),
+    ("暗金梯队（!apex / !uniques_a / !uniques_exceptional / !uniques_x / !uniques_b）", lambda k: k in ("t0_unique", "t1_unique_high", "t1_unique_exceptional", "t2_unique_mid", "t3_unique")),
+    ("卓越 / 双瓦 / 裂界 / 做装底材（!exotics / !itemproperty）", lambda k: k in ("t1_exceptional", "t1_double_corrupt", "t1_fractured", "t2_base82", "t2_base81", "t2_alwaysshow", "t2_chance_base")),
+    ("首饰 / 鉴定 / 四阶引路石 / 碑牌 / 试炼", lambda k: k in ("t1_jewellery_breach", "t1_jewellery_kalandra", "t1_jewellery_mist", "t2_id_double_t1", "t3_rare_id", "t3_rare_regular", "t3_magic_id", "t2_waystone_special", "t2_waystone_top", "t3_waystone_mid", "t3_waystone_low", "t1_tablet_unique", "t2_tablet", "t1_trial_top", "t2_trial")),
+    ("珠宝 / 遗物 / 药剂咒符 / 赠礼 / 任务 / 金币", lambda k: k in ("t3_relic", "t1_jewel_timelost", "t3_jewel", "t3_jewel_magic", "t2_charm", "t3_flask", "t2_wombgift", "t4_quest", "t4_gold_huge", "t4_gold", "t4_gold_small", "t4_gear_campaign")),
 ]
 
 SAMPLE = {
-    "t0_mega": "卡兰德的魔镜", "t0_divine": "神圣石", "t1_currency": "剥离石", "t2_currency": "瓦尔宝珠",
-    "t3_currency": "机会石", "t3_quality_curr": "宝石匠的棱镜", "t3_currency_dim": "蜕变石",
-    "t0_unique": "猎首", "t1_unique_high": " Temporalis", "t2_unique_mid": "暗金腰带", "t3_unique": "普通暗金",
-    "t1_exceptional": "卓越 4 孔胸甲", "t1_double_corrupt": "双瓦传奇", "t2_base82": "82+ 做装白底",
-    "t2_base81": "81+ 做装白底", "t2_waystone_special": "T15 特殊引路石", "t2_waystone_top": "T15 引路石",
-    "t3_waystone_mid": "T12 引路石", "t1_tablet_unique": "传奇裂隙石板", "t2_tablet": "稀有先驱石板",
-    "t3_relic": "中型遗物", "t1_jewel_timelost": "传奇珠宝", "t3_jewel": "稀有珠宝", "t2_charm": "护符",
-    "t3_flask": "生命药剂", "t2_wombgift": "孕育赠礼", "t4_quest": "任务道具", "t4_gold": "金币",
+    "t0_mega": "卡兰德的魔镜", "t0_divine": "神圣石", "t1_currency": "剥离石", "t2_currency": "混沌石",
+    "t3_currency_mid": "崇高石", "t3_currency": "瓦尔宝珠", "t3_quality_curr": "宝石匠的棱镜", "t3_currency_dim": "富豪石",
+    "t1_season": "血瓶·主权铁", "t2_season": "原初血石", "t3_season": "猩红铁", "t4_verisium": "维金",
+    "t2_splinter_stack": "裂隙碎片 ×5", "t3_splinter": "裂隙碎片",
+    "t0_unique": "猎首", "t1_unique_high": "稀有传奇", "t1_unique_exceptional": "双瓦/多孔传奇", "t2_unique_mid": "高级传奇", "t3_unique": "普通暗金",
+    "t1_exceptional": "卓越三孔装备", "t1_double_corrupt": "双瓦装备", "t2_base82": "82+ 顶级白底",
+    "t2_base81": "81+ 经济白底", "t2_waystone_special": "T16/特殊引路石", "t2_waystone_top": "T15 引路石",
+    "t3_waystone_mid": "T12–14 引路石", "t3_waystone_low": "T1–11 引路石", "t1_tablet_unique": "传奇裂隙石板", "t2_tablet": "先驱石板",
+    "t3_relic": "中型遗物", "t1_jewel_timelost": "失落珠宝", "t3_jewel": "稀有珠宝", "t3_jewel_magic": "魔法珠宝",
+    "t3_rare_id": "高阶鉴黄/首饰", "t3_rare_regular": "常规黄装", "t3_magic_id": "鉴蓝装备",
+    "t2_charm": "80+ 咒符/82+ 药剂", "t3_flask": "品质/开荒药剂", "t2_wombgift": "孕育赠礼", "t4_quest": "任务道具/迷宫钥匙",
+    "t4_gold_huge": "金币 ×5000", "t4_gold": "金币 ×2000", "t4_gold_small": "金币 ×300", "t4_gear_campaign": "开荒白装",
 }
 
 
@@ -54,19 +59,19 @@ def rgb(s):
     return (v[0], v[1], v[2])
 
 
-def price_tag_for(st):
+def price_tag_for(st, text_rgb):
     pt = str(st.get("price_tier") or "")
     if not st.get("priced_safe"):
         return None, None
     if pt in ("t0_mega", "t0_divine"):
-        return " [12D]", TAGS["rare"]
+        return " [12D]", text_rgb
     if pt == "t1":
-        return " [3D]", TAGS["cold"]
+        return " [3D]", text_rgb
     if pt == "t2":
-        return " [3C]", TAGS["cold"]
+        return " [3C]", text_rgb
     if pt == "t3":
-        return " [9E]", (255, 255, 255)
-    return "", TAGS["cold"]
+        return " [9E]", text_rgb
+    return "", text_rgb
 
 
 def build() -> str:
@@ -104,7 +109,7 @@ def build() -> str:
                 tc = cr(tx, bg)
                 wc = cr((255, 255, 255), bg)
                 sep = sum((bd[i] - bg[i]) ** 2 for i in range(3)) ** 0.5
-                tag, tag_rgb = price_tag_for(st)
+                tag, tag_rgb = price_tag_for(st, tx)
                 name = SAMPLE.get(k, k)
                 tag_html = f'<span style="color:rgb({tag_rgb[0]},{tag_rgb[1]},{tag_rgb[2]})">{tag}</span>' if tag else ""
                 px = max(15, min(28, int(size * 0.56)))
@@ -114,14 +119,20 @@ def build() -> str:
                     f'border:3px solid rgb({bd[0]},{bd[1]},{bd[2]});font-size:{px}px;">{name}{tag_html}</div>'
                     f'<div class="meta"><b>{k}</b> {badge}<br/>text <i style="background:rgb({tx[0]},{tx[1]},{tx[2]})"></i> {st["text"]} · '
                     f'border <i style="background:rgb({bd[0]},{bd[1]},{bd[2]})"></i> {st["border"]} · bg {st["bg"]} · {size}pt<br/>'
-                    f'对比度 正文/底 <b class="{"ok" if tc >= 4.2 else "bad"}">{tc:.2f}</b> · 白字/底 <b class="{"ok" if wc >= 4.5 else "bad"}">{wc:.2f}</b> · 边框色距 <b class="{"ok" if sep >= 48 else "bad"}">{sep:.0f}</b></div></div>'
+                    f'对比度 正文/价格/底 <b class="{"ok" if tc >= 4.5 else "bad"}">{tc:.2f}</b> · 边框色距 <b class="{"ok" if sep >= 48 else "bad"}">{sep:.0f}</b></div></div>'
                 )
             cards.append("</div>")
         cards_by_palette[pname] = "\n".join(cards)
 
-    legend = "".join(
-        f'<span><i style="background:rgb({c[0]},{c[1]},{c[2]})"></i>{n}</span>'
-        for n, c in (("价格·T0/T1 亮黄", TAGS["rare"]), ("价格·T1/T2 冰蓝", TAGS["cold"]), ("价格·T1 紫（预言）", TAGS["prophecy"]), ("价格·T3 白", (255, 255, 255)))
+    legend = (
+        '<span><i style="background:rgb(255,255,255)"></i>!apex_stier 白底红字</span>'
+        '<span><i style="background:rgb(245,105,90)"></i>!currency_a/b 珊瑚白/黑字</span>'
+        '<span><i style="background:rgb(245,139,87)"></i>!currency_c 蜜桃橙黑字</span>'
+        '<span><i style="background:rgb(240,180,100)"></i>!currency_d 暖金褐黑字</span>'
+        '<span><i style="background:rgb(28,55,135)"></i>!xeno 征服者钴蓝系</span>'
+        '<span><i style="background:rgb(220,0,255)"></i>!fragments 碎片/碑牌/裂片紫</span>'
+        '<span><i style="background:rgb(188,96,37)"></i>!uniques 暗金褐/青绿框</span>'
+        '<span><i style="background:rgb(235,235,235)"></i>!maps 四阶引路石</span>'
     )
     data_js = json.dumps(cards_by_palette, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!doctype html>
@@ -168,9 +179,9 @@ def build() -> str:
 <body>
 <header>
   <h1>POE2 全能助手 · 过滤器配色方案预览（版本 {cfg.get('version','')}）</h1>
-  <div class="sub">78 组样式 × 三调色板（neversink 经典优化版 默认 / vivid 鲜艳高亮 v4.0 / velvet 经典丝绒）× 暗黑地图地面模拟渲染；价格后缀为 POE2 原生 5 色 <code>[价格]</code> 标签。</div>
+  <div class="sub">91 组样式 × 三调色板（neversink 官方 1.0 还原版 默认 / vivid 鲜艳高亮 v4.0 / velvet 经典丝绒）× 暗黑地图地面模拟渲染；价格后缀为清晰 <code>[D/C/E]</code> 简写并自适应继承标签前景色。</div>
   <div class="tabs">
-    <button class="tab" data-p="neversink">neversink · 经典优化版（默认）</button>
+    <button class="tab" data-p="neversink">neversink · 官方 1.0 还原版（默认）</button>
     <button class="tab" data-p="vivid">vivid · 鲜艳高亮 v4.0</button>
     <button class="tab" data-p="velvet">velvet · 经典丝绒</button>
     <button class="tab active" data-p="both">并排对比（三方案）</button>
@@ -179,7 +190,7 @@ def build() -> str:
 </header>
 <main>
   <div class="ground">
-    <p class="note">验证目标：<b>所有 Show 块正文/背景对比度 ≥ 4.2</b>（白字在可定价底色上 ≥ 4.5）；<b>neversink 与 vivid 全部 78 组样式边框与背景色距 ≥ 48</b>（彻底淘汰 border==bg 的闷平样式）；<b>t0/t1 的亮黄 &lt;rare&gt; 价格标签 ≥ 4.5</b>、<b>t1 的冰蓝标签 ≥ 4.0</b>、<b>t2 的冰蓝标签 ≥ 3.5</b>。字号阶梯保持 45 &gt; 42 &gt; 40 &gt; 38 &gt; 37。</p>
+    <p class="note">验证目标：<b>neversink 全部 91 槽位 100% 严格对齐官方 NeverSink PoE2 1.0（ER174xSj）标准视觉规范</b>（零偏色、零异色边框、零非官方图标，含征服者钴蓝 <code>!xeno</code>、紫风筝裂片、青绿框紫星特殊暗金、四阶引路石、四档金币等）；<b>vivid 全部 91 槽位正文对比度 ≥ 4.2 且边框色距 ≥ 48</b>。字号阶梯保持 45 &gt; 43 &gt; 42 &gt; 40 &gt; 39 &gt; 37。</p>
     <div id="viewBoth">
       <h2 style="font-size:13px;color:#ffd98a;margin:14px 0 0;">★ neversink · 经典优化版（默认）</h2>
       <div id="pv-neversink"></div>

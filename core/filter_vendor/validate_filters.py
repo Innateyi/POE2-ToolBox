@@ -11,11 +11,10 @@ POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v3.0)
      校验 `AA音效/<中文>.mp3` 存在且非空、音量在 1..300 校准区间，并统计 5 档总音频覆盖率。
   4. 1.0.0c/1.0.1a 官方词条校验：所有 `BaseType ==` 词条均存在于 `item_metadata_map.json`，
      且杜绝合金 (`Alloy`) 误归入 `Augment`、瓦尔虹吸者误归入 `Stackable Currency`。
-  5. 实色价值阶梯与分档 `[价格]` 可读性审计：
-     - 所有 Show 块 Alpha 255、字号 32..45、正文与背景对比度 >= 4.2；
-     - 所有可定价 Show 块按 `price_tier` 校验该档实际出现的 `[价格]` 标签对比度
-       （T0 魔镜/神圣亮黄 >= 4.5；T1 `<cold>` >= 4.0 & `<prophecy>` >= 2.2；T2 `<cold>` >= 3.5；T3 白字 >= 4.5）；
-     - 视觉层级防回归门禁：魔镜/神圣石必须为 45 号高饱和实底（max RGB >= 180），并严格大于混沌石(38) > 崇高石(35)。
+  5. 实色价值阶梯与自适应 `[价格]` 可读性审计：
+     - 所有 Show 块 Alpha 255、字号 36..45、正文与背景对比度 >= 4.2；
+     - 所有可定价 Show 块正文与 `[价格]` 后缀统一继承高对比 `SetTextColor`（自适应白底红字 / 亮底黑字 / 深底白字），要求对比度 >= 4.5；
+     - 视觉层级防回归门禁：魔镜/神圣石必须为 45 号不透明高光填充（max RGB >= 180），并严格大于剥离石(42) > 混沌石(40) > 崇高石(38)。
   6. 规则卫生与性能：零死 `Hide + HasExplicitMod`、轻量干净 `Hide` 块（实黑底 28..36pt）、
      零隐藏块重复遮蔽（检测后续合并 Hide 中的死条目）。
   7. 确定性模拟掉落回归测试：覆盖 5 档核心规则 + NeverSink 1.0.1a 全部 5 项新策略
@@ -41,6 +40,67 @@ VALID_SHAPES = {
     "Cross", "Moon", "Raindrop", "Kite", "Pentagon", "UpsideDownHouse",
 }
 RARITY_ORDER = {"Normal": 0, "Magic": 1, "Rare": 2, "Unique": 3}
+
+# Canonical official NeverSink PoE2 1.0 (ER174xSj) (text, border, bg) style whitelist.
+# Every slot in `palettes["neversink"]` and every Show block built with `--palette neversink`
+# MUST strictly match one of these verbatim official NeverSink styles (zero drift / zero invented tints).
+NEVERSINK_CANONICAL_TRIPLES: frozenset[tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]]] = frozenset({
+    # !apex_stier
+    ((255, 0, 0),     (255, 0, 0),     (255, 255, 255)),
+    # !currency_a / b / c / d / e
+    ((255, 255, 255), (255, 255, 255), (245, 105, 90)),
+    ((0, 0, 0),       (0, 0, 0),       (245, 105, 90)),
+    ((0, 0, 0),       (0, 0, 0),       (245, 139, 87)),
+    ((0, 0, 0),       (0, 0, 0),       (240, 180, 100)),
+    ((240, 207, 132), (240, 207, 132), (20, 20, 0)),
+    # !xeno_a / b / c / d (Conquerors Season Currency & Verisium)
+    ((255, 255, 255), (255, 255, 255), (28, 55, 135)),
+    ((0, 0, 0),       (0, 0, 0),       (70, 130, 225)),
+    ((0, 0, 0),       (0, 0, 0),       (125, 180, 240)),
+    ((180, 215, 248), (180, 215, 248), (20, 20, 0)),
+    # !fragments_a / b / c / fragdmuted & splinters
+    ((255, 255, 255), (255, 255, 255), (220, 0, 255)),
+    ((0, 0, 0),       (0, 0, 0),       (220, 0, 255)),
+    ((0, 0, 0),       (0, 0, 0),       (180, 75, 225)),
+    ((200, 75, 200),  (200, 75, 200),  (50, 0, 75)),
+    # !uniques_a / exceptional / x / b
+    ((255, 255, 255), (255, 255, 255), (188, 96, 37)),
+    ((0, 0, 0),       (0, 240, 190),   (188, 96, 37)),
+    ((0, 0, 0),       (0, 0, 0),       (188, 96, 37)),
+    ((188, 96, 37),   (188, 96, 37),   (53, 13, 13)),
+    # !typebased_gems1 / 2 / 3
+    ((20, 240, 240),  (20, 240, 240),  (6, 0, 60)),
+    ((20, 240, 240),  (20, 240, 240),  (20, 20, 0)),
+    # !exotics_artifacthigh / btier / dtier / identifiedmod
+    ((240, 0, 0),     (240, 0, 0),     (70, 0, 20)),
+    ((0, 240, 190),   (0, 240, 190),   (0, 75, 30)),
+    ((0, 240, 190),   (0, 240, 190),   (20, 20, 0)),
+    ((0, 240, 190),   (0, 240, 190),   (47, 0, 74)),
+    # !itemproperty_achancing / aecocraft / becocraft
+    ((125, 255, 89),  (125, 255, 89),  (0, 50, 0)),
+    ((255, 255, 255), (255, 127, 127), (65, 0, 0)),
+    ((200, 200, 200), (255, 127, 127), (20, 20, 0)),
+    # !maps_specialb / regularhighest / regularhigh / regularmid
+    ((145, 30, 220),  (145, 30, 220),  (235, 220, 245)),
+    ((0, 0, 0),       (0, 0, 0),       (235, 235, 235)),
+    ((0, 0, 0),       (0, 0, 0),       (200, 200, 200)),
+    ((255, 255, 255), (200, 200, 200), (20, 20, 0)),
+    # !gear_jewelrare / jewelmagic / tieredjewellery / highlightedsize / highlightdrop2
+    ((220, 220, 0),   (220, 220, 0),   (75, 75, 0)),
+    ((0, 70, 255),    (0, 70, 255),    (30, 0, 70)),
+    ((255, 255, 0),   (220, 220, 0),   (75, 75, 0)),
+    ((255, 255, 119), (0, 0, 0),       (20, 20, 0)),
+    ((136, 136, 255), (136, 136, 255), (30, 0, 70)),
+    # !typebased_flaskcharms1high / flaskcharms / quest
+    ((200, 200, 200), (245, 175, 0),   (10, 60, 40)),
+    ((200, 200, 200), (100, 100, 100), (10, 60, 40)),
+    ((74, 230, 58),   (74, 230, 58),   (20, 20, 0)),
+    # !gold_pilehuge / large / medium / small & !utility_decoremovernormal & !utility_unknownitem
+    ((255, 255, 255), (255, 255, 255), (20, 20, 0)),
+    ((180, 180, 180), (0, 0, 0),       (20, 20, 0)),
+    ((200, 200, 200), (127, 127, 127), (20, 20, 0)),
+    ((0, 255, 255),   (0, 255, 255),   (255, 0, 255)),
+})
 
 # Native POE2 5-tier `[价格]` tag RGBs used by core/price_vendor/poe2_name_price_patch.py
 PRICE_TAG_RGBS: dict[str, tuple[int, int, int]] = {
@@ -322,13 +382,13 @@ def validate_all_filters(
     valid_en = set(meta_map.values())
     sfx_folder = str(cfg.get("sfx_folder") or "AA音效")
 
-    # 解析生效配色方案（palettes.neversink 经典优化版 默认 / palettes.vivid 鲜艳高亮 v4.0 / palettes.velvet 经典丝绒）
+    # 解析生效配色方案（palettes.neversink 官方原版还原 默认 / palettes.vivid 鲜艳高亮 v4.0 / palettes.velvet 经典丝绒）
     palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
     pal_name = str(palette or cfg.get("default_palette") or "neversink").strip().lower()
     active_palette = (palettes.get(pal_name) if palettes else None) or cfg.get("palette") or {}
-    is_vivid = (not palettes) or (pal_name == "vivid")
-    # 强边框分离方案：vivid 与 neversink 的 78 组样式边框与底色欧氏色距均须 >= 48
-    need_border_sep = (not palettes) or (pal_name in ("vivid", "neversink"))
+    is_neversink = (pal_name == "neversink")
+    # 强边框分离方案：vivid 的全部样式边框与底色欧氏色距均须 >= 48；neversink 严格对齐官方 ER174xSj 白名单
+    need_border_sep = (not palettes) or (pal_name == "vivid")
 
     # Map background RGB -> declared price_tier from filter_config.json palette
     bg_to_price_tier: dict[tuple[int, int, int], str] = {}
@@ -353,7 +413,10 @@ def validate_all_filters(
     errors: list[str] = []
     warnings: list[str] = []
 
-    # 0a. V3 调色板自审：vivid 全部 78 组 text/bg 对比度 >= 4.2 且 border 与 bg 分离（>=48，不闷平）；velvet 保留经典丝绒但 text/bg >= 4.0
+    # 0a. 调色板自审：
+    # - neversink: 全部槽位必须严格命中 NeverSink PoE2 1.0 (ER174xSj) 官方标准三元组白名单，零自造偏色；
+    # - vivid: 全部槽位 text/bg 对比度 >= 4.2 且 border 与 bg 分离（>=48，不闷平）；
+    # - velvet: 保留经典丝绒但 text/bg >= 4.0。
     if palettes:
         if pal_name not in palettes:
             errors.append(f"filter_config.json: unknown palette '{pal_name}' (available: {', '.join(sorted(palettes))})")
@@ -370,13 +433,21 @@ def validate_all_filters(
                 if not tnum or len(tnum) < 3 or not bnum or len(bnum) < 3:
                     errors.append(f"filter_config.json: palette '{pname}.{sk}' missing text/bg RGB")
                     continue
-                tcr = wcag_contrast((tnum[0], tnum[1], tnum[2]), (bnum[0], bnum[1], bnum[2]))
+                tx = (tnum[0], tnum[1], tnum[2])
+                bg = (bnum[0], bnum[1], bnum[2])
+                bd = (dnum[0], dnum[1], dnum[2]) if (dnum and len(dnum) >= 3) else None
+                if pname == "neversink":
+                    if bd is None or (tx, bd, bg) not in NEVERSINK_CANONICAL_TRIPLES:
+                        errors.append(
+                            f"filter_config.json: palette 'neversink.{sk}' not in official NeverSink 1.0 style whitelist: "
+                            f"txt={tx} border={bd} bg={bg}"
+                        )
+                    continue
+                tcr = wcag_contrast(tx, bg)
                 min_cr = 4.0 if pname == "velvet" else 4.2
                 if tcr < min_cr:
                     errors.append(f"filter_config.json: palette '{pname}.{sk}' text/bg contrast {tcr:.2f} < {min_cr}")
-                if pname in ("vivid", "neversink") and dnum and len(dnum) >= 3:
-                    bd = (dnum[0], dnum[1], dnum[2])
-                    bg = (bnum[0], bnum[1], bnum[2])
+                if pname == "vivid" and bd is not None:
                     dval = rgb_distance(bd, bg)
                     if bd == bg or dval < 48:
                         errors.append(
@@ -386,7 +457,7 @@ def validate_all_filters(
         pal_name = str(cfg.get("default_palette") or "neversink")
 
     # 0. Four-source 151-SFX manifest & disk hygiene checks
-    # P1-15：只有四源（文子 14 / 剑心高清重制 2 / 曼波唱歌 54 / 剑心音效 81 = 151 条），"曼波纯声" 0 条已废弃，不再合法
+    # 只有四源（文子 12 / 剑心高清重制 2 / 曼波唱歌 54 / 剑心音效 83 = 151 条），"曼波纯声" 0 条已废弃，不再合法
     valid_source_packs = {"文子", "剑心高清重制", "曼波唱歌", "剑心音效"}
     if manifest_entries:
         for sfx_name, meta in manifest_entries.items():
@@ -534,63 +605,39 @@ def validate_all_filters(
                     errors.append(f"{fpath.name}:{b.line_no} Show block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
                 if fsize is not None and not (36 <= fsize <= 45):
                     errors.append(f"{fpath.name}:{b.line_no} Show block SetFontSize={fsize} outside 36..45 in '{b.title}'")
-                if txt_rgb is not None and bg_rgba is not None:
-                    cr = wcag_contrast(txt_rgb, bg_rgba[:3])
-                    if cr < 4.2:
-                        errors.append(
-                            f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
-                            f"txt={txt_rgb}, bg={bg_rgba[:3]}"
-                        )
-                # vivid / neversink: 边框必须与背景分离（告别 border==bg 闷平样式）
-                if need_border_sep and bg_rgba is not None and border_rgb is not None:
-                    bd_sep = rgb_distance(border_rgb, bg_rgba[:3])
-                    if border_rgb == bg_rgba[:3] or bd_sep < 48:
-                        errors.append(
-                            f"{fpath.name}:{b.line_no} Flat border (border/bg separation {bd_sep:.0f} < 48) in '{b.title}': "
-                            f"border={border_rgb}, bg={bg_rgba[:3]}"
-                        )
-                # Tier-aware `[价格]` tag readability audit for priced item classes
-                if bg_rgba is not None and _block_targets_priced_item(b):
-                    bg_rgb = bg_rgba[:3]
-                    pt = bg_to_price_tier.get(bg_rgb, "")
-                    white_cr = wcag_contrast((255, 255, 255), bg_rgb)
-                    if white_cr < 4.5:
-                        errors.append(
-                            f"{fpath.name}:{b.line_no} Priced block '{b.title}' fails white contrast >=4.5: "
-                            f"{white_cr:.2f} (bg={bg_rgb})"
-                        )
-                    if pt in ("t0_mega", "t0_divine"):
-                        rcr = wcag_contrast(PRICE_TAG_RGBS["rare"], bg_rgb)
-                        if rcr < 4.5:
+                if is_neversink:
+                    if txt_rgb is not None and border_rgb is not None and bg_rgba is not None:
+                        if (txt_rgb, border_rgb, bg_rgba[:3]) not in NEVERSINK_CANONICAL_TRIPLES:
                             errors.append(
-                                f"{fpath.name}:{b.line_no} T0 priced block '{b.title}' fails <rare> contrast >=4.5: "
-                                f"{rcr:.2f} (bg={bg_rgb})"
+                                f"{fpath.name}:{b.line_no} Show block '{b.title}' style not in official NeverSink 1.0 whitelist: "
+                                f"txt={txt_rgb}, border={border_rgb}, bg={bg_rgba[:3]}"
                             )
-                    elif pt == "t1":
-                        ccr = wcag_contrast(PRICE_TAG_RGBS["cold"], bg_rgb)
-                        pcr = wcag_contrast(PRICE_TAG_RGBS["prophecy"], bg_rgb)
-                        rcr = wcag_contrast(PRICE_TAG_RGBS["rare"], bg_rgb)
-                        if ccr < 4.0 or pcr < 2.2 or rcr < 4.5:
+                else:
+                    if txt_rgb is not None and bg_rgba is not None:
+                        cr = wcag_contrast(txt_rgb, bg_rgba[:3])
+                        if cr < 4.2:
                             errors.append(
-                                f"{fpath.name}:{b.line_no} T1 priced block '{b.title}' fails tier price contrast "
-                                f"(cold={ccr:.2f}>=4.0, proph={pcr:.2f}>=2.2, rare={rcr:.2f}>=4.5, bg={bg_rgb})"
+                                f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
+                                f"txt={txt_rgb}, bg={bg_rgba[:3]}"
                             )
-                    elif pt == "t2":
-                        ccr = wcag_contrast(PRICE_TAG_RGBS["cold"], bg_rgb)
-                        if ccr < 3.5:
+                    # vivid: 边框必须与背景分离（告别 border==bg 闷平样式）
+                    if need_border_sep and bg_rgba is not None and border_rgb is not None:
+                        bd_sep = rgb_distance(border_rgb, bg_rgba[:3])
+                        if border_rgb == bg_rgba[:3] or bd_sep < 48:
                             errors.append(
-                                f"{fpath.name}:{b.line_no} T2 priced block '{b.title}' fails <cold> contrast >=3.5: "
-                                f"{ccr:.2f} (bg={bg_rgb})"
+                                f"{fpath.name}:{b.line_no} Flat border (border/bg separation {bd_sep:.0f} < 48) in '{b.title}': "
+                                f"border={border_rgb}, bg={bg_rgba[:3]}"
                             )
-                    elif pt == "t3":
-                        # <1C items are priced in E (plain inherited text color); white_cr >= 4.5 already verified above
-                        pass
-                    else:
-                        ccr = wcag_contrast(PRICE_TAG_RGBS["cold"], bg_rgb)
-                        if ccr < 3.0:
+                    # 自适应 `[价格]` 标签可读性审计：物价后缀采用无杂色标记的 `D/C/E` 纯文本，
+                    # 地面标签直接继承该规则的 `SetTextColor`，仓库悬浮窗直接继承游戏原生标题色。
+                    if bg_rgba is not None and txt_rgb is not None and _block_targets_priced_item(b):
+                        bg_rgb = bg_rgba[:3]
+                        priced_cr = wcag_contrast(txt_rgb, bg_rgb)
+                        min_priced_cr = 4.2 if pal_name == "velvet" else 4.5
+                        if priced_cr < min_priced_cr:
                             errors.append(
-                                f"{fpath.name}:{b.line_no} Unclassified priced block '{b.title}' fails <cold> >=3.0: "
-                                f"{ccr:.2f} (bg={bg_rgb})"
+                                f"{fpath.name}:{b.line_no} Priced block '{b.title}' fails adaptive price contrast >={min_priced_cr}: "
+                                f"{priced_cr:.2f} (txt={txt_rgb}, bg={bg_rgb})"
                             )
             elif b.action == "Hide":
                 if bg_rgba is not None and bg_rgba[3] != 255:

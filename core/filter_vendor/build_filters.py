@@ -17,7 +17,7 @@ POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.2 + Neve
      81+ 经济热销白底与 1.0 新武器/陷阱/盾牌底材、T14-16 腐化 7-8 词满词高爆率引路石、
      `HasVaalUniqueMod True` 瓦尔词缀暗金保护、未知热修新通货显眼兜底 (`RestEx`)。
   5. 本地简体中文语音：`CustomAlertSoundOptional "AA音效/<中文>.mp3" <calibrated_vol>` + 全块 `DisableDropSound`，
-     151 项实测 dB 校准音量（四源 151 条：曼波唱歌 54 / 剑心音效 81 / 文子 14 / 剑心高清重制 2），响度按 200~300 校准倍率，100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
+     151 项四源语音（曼波唱歌 54 / 剑心音效 83 / 文子 12 / 剑心高清重制 2）统一 `-16 LUFS` 响度并按 6 档掉落价值阶梯（130~300）精准适配，100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
 """
 from __future__ import annotations
 
@@ -443,6 +443,7 @@ def categorize_priced_items(price_ctx: dict[str, Any], cfg: dict[str, Any]) -> d
         ("Crystallised Corruption", "temple", "t1"),
         ("Core Destabiliser", "temple", "t1"),
         ("Orb of Extraction", "temple", "t0"),
+        ("Mark of Silas", "season_currency", "t0_mega"),
         ("Sanguar Oil", "season_currency", "t2"),
         ("Sanguar Thread", "season_currency", "t2"),
         # Jianxin 1219 Expedition / Verisium / Starlit Ore (rescue from RestEx when temporarily unpriced)
@@ -479,19 +480,6 @@ def qlist(items: list[str]) -> str:
 
 MAX_SOUND_VOLUME = 300
 MAX_FILTER_SOUND_ENTRIES = 300
-MIN_SOUND_VOLUME_SCALE = 0.5
-MAX_SOUND_VOLUME_SCALE = 2.0
-DEFAULT_SOUND_VOLUME_SCALE = 1.0
-
-
-def clamp_sound_volume_scale(value: Any, default: float = DEFAULT_SOUND_VOLUME_SCALE) -> float:
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        v = default
-    if v != v:  # NaN
-        v = default
-    return max(MIN_SOUND_VOLUME_SCALE, min(MAX_SOUND_VOLUME_SCALE, round(v, 3)))
 
 
 class FilterBuilder:
@@ -506,12 +494,6 @@ class FilterBuilder:
         }
         self.sfx_folder = cfg["sfx_folder"]
         self.sound_entries = manifest["entries"]
-        # 模块 5：用户音量倍率（0.5~2.0，默认 1.0）与单档音量硬上限 300（音效条目上限 300）
-        try:
-            raw_scale = float(cfg.get("filter_sound_volume_scale", 1.0))
-        except (TypeError, ValueError):
-            raw_scale = 1.0
-        self.sound_volume_scale = max(MIN_SOUND_VOLUME_SCALE, min(MAX_SOUND_VOLUME_SCALE, raw_scale))
         self.used_sounds: list[str] = []
         self.lines: list[str] = []
 
@@ -578,8 +560,8 @@ class FilterBuilder:
             if sound not in self.sound_entries:
                 raise KeyError(f"Unknown sound asset '{sound}' in sound_manifest.json")
             ent = self.sound_entries[sound]
-            base_vol = int(ent.get("calibrated_vol", 140))
-            vol = max(1, min(MAX_SOUND_VOLUME, int(round(base_vol * self.sound_volume_scale))))
+            base_vol = int(ent.get("calibrated_vol", 165))
+            vol = max(1, min(MAX_SOUND_VOLUME, base_vol))
             if sound not in self.used_sounds:
                 self.used_sounds.append(sound)
                 if len(self.used_sounds) > MAX_FILTER_SOUND_ENTRIES:
@@ -787,12 +769,12 @@ def generate_tier(
     )
     _pal_name = cfg.get("palette_name", "neversink")
     if _pal_name == "neversink":
-        fb.comment("# 配色 neversink 经典优化版(默认): 反转赤红 T0 + 焦糖棕橙暗金 + 炽橙红/翡翠绿/冰青/湛蓝/皇家紫体系 + 分离亮边 × 强对比字号(45/42/40/38/37/Hide 36)")
+        fb.comment("# 配色 neversink 官方还原版(默认): 100% 对齐 NeverSink PoE2 1.0 视觉规范（!apex_stier 白底红字红框 + !currency_a~e 珊瑚/蜜桃/暖金通货圆点阶梯 + !xeno_a~d 征服者钴蓝系 + !fragments 紫罗兰六边形/裂片风筝 + !uniques_a/exceptional/x/b 暗金褐/青绿框紫星 + !maps 四阶引路石 + !exotics 青绿/暗红卓越 + !typebased 宝石/药剂/任务 + 四档金币）× 强对比字号(45/43/42/40/39/37/Hide 36)")
     elif _pal_name == "vivid":
         fb.comment("# 配色 v4.0 vivid 鲜艳高亮: 鲜红/电光品红/电光紫/鲜橙/亮天蓝实色阶梯 + 分离亮边(告别闷平无框) × 强对比字号(45/42/40/38/37/Hide 36)")
     else:
         fb.comment("# 配色 velvet 经典丝绒: 低饱和暗金丝绒实底(正红/玫红/皇家紫/焦糖橙/钴蓝) × 强对比字号(45/42/40/38/37/Hide 36)")
-    fb.comment("# 本地中文语音 v4.0: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 151 项四源 dB 校准中文语音")
+    fb.comment("# 本地中文语音 v4.1: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 151 项四源 -16 LUFS 6档精准音量")
     fb.comment("# NeverSink 1.0.1a 策略融合: AlwaysShow保护 + 81+热销经济白底 + 腐化7-8词满词图 + HasVaalUniqueMod + 未知新通货RestEx兜底")
     fb.comment(f"# 本地音效目录: 将 {cfg['sfx_folder']} 文件夹放入 文档\\My Games\\Path of Exile 2\\ 即可启用完整中文语音")
     fb.comment("# ===========================================================================")
@@ -846,13 +828,13 @@ def generate_tier(
         fb.block(
             "Show", "稀有赛季通货(实时5C-1D)",
             ['Class "Stackable Currency"', f"BaseType == {qlist(sc['t1'])}"],
-            "t1_currency", sound="赛季通货.mp3",
+            "t1_season", sound="赛季通货.mp3",
         )
     if sc.get("t2"):
         fb.block(
             "Show", "实用赛季通货(实时1C-5C)",
             ['Class "Stackable Currency"', f"BaseType == {qlist(sc['t2'])}"],
-            "t2_currency", sound="赛季通货.mp3",
+            "t2_season", sound="赛季通货.mp3",
         )
     sc_low = sc.get("t3_mid", []) + sc.get("t3", [])
     if sc_low:
@@ -860,7 +842,7 @@ def generate_tier(
             fb.block(
                 "Show", "低价赛季通货(实时<1C)",
                 ['Class "Stackable Currency"', f"BaseType == {qlist(sc_low)}"],
-                "t3_currency", sound="赛季通货.mp3",
+                "t3_season", sound="赛季通货.mp3",
             )
         else:
             hidden_stackable_currency.extend(sc_low)
@@ -889,14 +871,14 @@ def generate_tier(
     else:
         hidden_stackable_currency.append("Orb of Chance")
 
-    # Exalted Orb: single in [1]~[4], StackSize >= 3 rescue in [5]
+    # Exalted Orb: single in [1]~[4] (!currency_c peach-orange), StackSize >= 3 rescue in [5] (!currency_b coral)
     fb.block("Show", "崇高石(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Exalted Orb"', "StackSize >= 3"], "t2_currency", sound="崇高石.mp3")
     if t <= 4:
-        fb.block("Show", "崇高石(单颗)", ['Class "Stackable Currency"', 'BaseType == "Exalted Orb"'], "t3_currency", sound="崇高石.mp3")
+        fb.block("Show", "崇高石(单颗)", ['Class "Stackable Currency"', 'BaseType == "Exalted Orb"'], "t3_currency_mid", sound="崇高石.mp3")
     else:
         hidden_stackable_currency.append("Exalted Orb")
 
-    # Vaal Orb (StackSize >= 3 rescue in [5]) & Alchemy Orb
+    # Vaal Orb (StackSize >= 3 rescue in [5]) & Alchemy Orb (!currency_d)
     fb.block("Show", "瓦尔宝珠(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Vaal Orb"', "StackSize >= 3"], "t2_currency", sound="瓦尔宝珠.mp3")
     if t <= 4:
         fb.block("Show", "瓦尔宝珠(单颗)", ['Class "Stackable Currency"', 'BaseType == "Vaal Orb"'], "t3_currency", sound="瓦尔宝珠.mp3")
@@ -906,7 +888,7 @@ def generate_tier(
 
     # Regal / Greater Transmute & Aug / Chance Shard — kept in [1]~[3], hidden in [4][5]
     if t <= 3:
-        fb.block("Show", "高级富豪石", ['Class "Stackable Currency"', 'BaseType == "Greater Regal Orb"'], "t3_currency", sound="高级富豪石.mp3")
+        fb.block("Show", "高级富豪石", ['Class "Stackable Currency"', 'BaseType == "Greater Regal Orb"'], "t3_currency_mid", sound="高级富豪石.mp3")
         fb.block("Show", "富豪石", ['Class "Stackable Currency"', 'BaseType == "Regal Orb"'], "t3_currency_dim", sound="富豪石.mp3")
         fb.block("Show", "高级增幅石", ['Class "Stackable Currency"', 'BaseType == "Greater Orb of Augmentation"'], "t3_currency_dim", sound="高级增幅石.mp3")
         fb.block("Show", "高级蜕变石", ['Class "Stackable Currency"', 'BaseType == "Greater Orb of Transmutation"'], "t3_currency_dim", sound="高级蜕变石.mp3")
@@ -917,25 +899,25 @@ def generate_tier(
             "Greater Orb of Augmentation", "Greater Orb of Transmutation", "Chance Shard",
         ])
 
-    # Basic Transmute / Aug / Shards / Wisdom Scrolls — only [1][2]
+    # Basic Transmute / Aug / Shards / Wisdom Scrolls — only [1][2] (NeverSink !currency_supply2 clean style without icon/beam)
     if t <= 2:
-        fb.block("Show", "增幅石", ['Class "Stackable Currency"', 'BaseType == "Orb of Augmentation"'], "t3_currency_dim", sound="增幅石.mp3")
-        fb.block("Show", "蜕变石", ['Class "Stackable Currency"', 'BaseType == "Orb of Transmutation"'], "t3_currency_dim", sound="蜕变石.mp3")
+        fb.block("Show", "增幅石", ['Class "Stackable Currency"', 'BaseType == "Orb of Augmentation"'], "t3_currency_dim", override_icon=None, override_beam=None, sound="增幅石.mp3")
+        fb.block("Show", "蜕变石", ['Class "Stackable Currency"', 'BaseType == "Orb of Transmutation"'], "t3_currency_dim", override_icon=None, override_beam=None, sound="蜕变石.mp3")
     else:
         hidden_stackable_currency.extend(["Orb of Augmentation", "Orb of Transmutation"])
 
     if t == 1:
-        fb.block("Show", "低级通货碎片", ['Class "Stackable Currency"', 'BaseType == "Transmutation Shard" "Regal Shard" "Artificer\'s Shard"'], "t3_currency_dim")
-        fb.block("Show", "知识卷轴(剧情25级前)", ['Class "Stackable Currency"', 'BaseType == "Scroll of Wisdom"', "AreaLevel < 25"], "t3_currency_dim")
+        fb.block("Show", "低级通货碎片", ['Class "Stackable Currency"', 'BaseType == "Transmutation Shard" "Regal Shard" "Artificer\'s Shard"'], "t3_currency_dim", override_icon=None, override_beam=None)
+        fb.block("Show", "知识卷轴(剧情25级前)", ['Class "Stackable Currency"', 'BaseType == "Scroll of Wisdom"', "AreaLevel < 25"], "t3_currency_dim", override_icon=None, override_beam=None)
     else:
         hidden_stackable_currency.extend(["Transmutation Shard", "Regal Shard", "Artificer's Shard"])
     hidden_stackable_currency.append("Scroll of Wisdom")
 
-    # Socket & Quality Currency (deep brick-red `t3_quality_curr`)
+    # Socket & Quality Currency
     fb.section("插槽与品质通货")
     fb.block("Show", "完美工匠石", ['Class "Stackable Currency"', 'BaseType == "Perfect Jeweller\'s Orb"'], "t1_currency", sound="完美工匠石.mp3")
     if t <= 4:
-        fb.block("Show", "高等工匠石", ['Class "Stackable Currency"', 'BaseType == "Greater Jeweller\'s Orb"'], "t3_currency", sound="高等工匠石.mp3")
+        fb.block("Show", "高等工匠石", ['Class "Stackable Currency"', 'BaseType == "Greater Jeweller\'s Orb"'], "t3_currency_mid", sound="高等工匠石.mp3")
     else:
         hidden_stackable_currency.append("Greater Jeweller's Orb")
 
@@ -959,8 +941,8 @@ def generate_tier(
         hidden_stackable_currency.extend(["Gemcutter's Prism", "Arcanist's Etcher", "Glassblower's Bauble"])
 
     if t <= 3:
-        fb.block("Show", "护甲片", ['Class "Stackable Currency"', 'BaseType == "Armourer\'s Scrap"'], "t3_quality_curr", override_size=37, override_icon=None, sound="护甲片.mp3")
-        fb.block("Show", "磨刀石", ['Class "Stackable Currency"', 'BaseType == "Blacksmith\'s Whetstone"'], "t3_quality_curr", override_size=37, override_icon=None, sound="磨刀石.mp3")
+        fb.block("Show", "护甲片", ['Class "Stackable Currency"', 'BaseType == "Armourer\'s Scrap"'], "t3_quality_curr", override_size=38, override_icon=None, override_beam=None, sound="护甲片.mp3")
+        fb.block("Show", "磨刀石", ['Class "Stackable Currency"', 'BaseType == "Blacksmith\'s Whetstone"'], "t3_quality_curr", override_size=38, override_icon=None, override_beam=None, sound="磨刀石.mp3")
     else:
         hidden_stackable_currency.extend(["Armourer's Scrap", "Blacksmith's Whetstone"])
 
@@ -974,7 +956,7 @@ def generate_tier(
         ("t0", "顶级神庙通货(实时1D-3D)", "t0_divine", 5),
         ("t1", "高价神庙通货(实时5C-1D)", "t1_temple", 5),
         ("t2", "实用神庙通货(实时1C-5C)", "t2_temple", 5),
-        ("t3_mid", "中高价神庙通货(实时0.25C-1C)", "t3_temple", 4),
+        ("t3_mid", "中高价神庙通货(实时0.25C-1C)", "t3_currency_mid", 4),
         ("t3", "常规神庙通货(实时<0.25C)", "t3_temple", 4),
     ]
     for bkey, blabel, bstyle, max_tier in temple_bucket_meta:
@@ -1018,18 +1000,18 @@ def generate_tier(
     # SECTION 3: 高价传奇装备（纯白象牙高光由 T0 超级传奇独享）
     # =========================================================================
     fb.section("高价传奇与特殊多孔传奇")
-    fb.block("Show", "双瓦传奇", ["Rarity Unique", "TwiceCorrupted True"], "t0_unique", sound="双瓦传奇.mp3")
+    fb.block("Show", "双瓦传奇", ["Rarity Unique", "TwiceCorrupted True"], "t1_unique_exceptional", sound="双瓦传奇.mp3")
     fb.block("Show", "瓦尔传奇", ["Rarity Unique", "IsVaalUnique True"], "t1_unique_high", sound="瓦尔传奇.mp3")
-    fb.block("Show", "瓦尔词缀异化传奇(HasVaalUniqueMod)", ["Rarity Unique", "HasVaalUniqueMod True"], "t1_unique_high", sound="瓦尔传奇.mp3")
+    fb.block("Show", "瓦尔词缀异化传奇(HasVaalUniqueMod)", ["Rarity Unique", "HasVaalUniqueMod True"], "t1_unique_exceptional", sound="瓦尔传奇.mp3")
     fb.block("Show", "卡兰德之触", ["Mirrored True", "Rarity Unique", 'BaseType == "Ring"'], "t0_unique", sound="超级传奇.mp3")
     fb.block("Show", "限定传奇(老公老公~)", ["Rarity Unique", f"BaseType == {qlist(UNIQUE_LIMITED)}"], "t0_unique", sound="限定传奇.mp3")
     fb.block("Show", "超级传奇(哇哦牛的一匹!)", ["Rarity Unique", f"BaseType == {qlist(UNIQUE_SUPER)}"], "t0_unique", sound="超级传奇.mp3")
-    fb.block("Show", "三孔传奇(高价值底子)", ["Rarity Unique", "Sockets == 3", f"BaseType == {qlist(UNIQUE_3S_HIGH)}"], "t0_unique", override_size=42, sound="三孔传奇.mp3")
+    fb.block("Show", "三孔传奇(高价值底子)", ["Rarity Unique", "Sockets == 3", f"BaseType == {qlist(UNIQUE_3S_HIGH)}"], "t1_unique_exceptional", override_size=43, sound="三孔传奇.mp3")
     if t <= 4:
-        fb.block("Show", "三孔传奇(双手/胸甲)", ["Rarity Unique", "Sockets == 3", f"Class {TWO_HAND_BODY_CLASSES}"], "t1_unique_high", sound="三孔传奇.mp3")
-    fb.block("Show", "两孔传奇(高价值底子)", ["Rarity Unique", "Sockets == 2", f"BaseType == {qlist(UNIQUE_2S_HIGH)}"], "t0_unique", override_size=42, sound="两孔传奇.mp3")
+        fb.block("Show", "三孔传奇(双手/胸甲)", ["Rarity Unique", "Sockets == 3", f"Class {TWO_HAND_BODY_CLASSES}"], "t1_unique_exceptional", sound="三孔传奇.mp3")
+    fb.block("Show", "两孔传奇(高价值底子)", ["Rarity Unique", "Sockets == 2", f"BaseType == {qlist(UNIQUE_2S_HIGH)}"], "t1_unique_exceptional", override_size=43, sound="两孔传奇.mp3")
     if t <= 4:
-        fb.block("Show", "两孔传奇(单手/头手鞋盾)", ["Rarity Unique", "Sockets == 2", f"Class {ONE_HAND_ARMOUR_CLASSES}"], "t1_unique_high", sound="两孔传奇.mp3")
+        fb.block("Show", "两孔传奇(单手/头手鞋盾)", ["Rarity Unique", "Sockets == 2", f"Class {ONE_HAND_ARMOUR_CLASSES}"], "t1_unique_exceptional", sound="两孔传奇.mp3")
     fb.block("Show", "稀有传奇(哇哦传说!)", ["Rarity Unique", f"BaseType == {qlist(UNIQUE_RARE)}"], "t1_unique_high", sound="稀有高级传奇.mp3")
     if t <= 4:
         fb.block("Show", "高级传奇(哇哦传说!)", ["Rarity Unique", f"BaseType == {qlist(UNIQUE_HIGH)}"], "t2_unique_mid", sound="稀有高级传奇.mp3")
@@ -1037,7 +1019,7 @@ def generate_tier(
     fb.block("Show", "全部传奇珠宝(嘤嘤嘤~)", ['Class "Jewel"', "Rarity Unique"], "t0_unique", sound="传奇珠宝.mp3")
 
     # =========================================================================
-    # SECTION 4: 咒符与药剂（独立淡冰青咒符 / 深炭青药剂）
+    # SECTION 4: 咒符与药剂（NeverSink 深翠绿底 + 高阶金框 / 常规灰框）
     # =========================================================================
     fb.section("咒符与药剂")
     if t <= 2:
@@ -1050,9 +1032,9 @@ def generate_tier(
             "t2_charm", sound="咒符.mp3",
         )
     if t <= 2:
-        fb.block("Show", "品质咒符(拆解用)", ['Class "Charm"', "Quality >= 10"], "t4_gear_campaign")
+        fb.block("Show", "品质咒符(拆解用)", ['Class "Charm"', "Quality >= 10"], "t3_flask")
     if t == 1:
-        fb.block("Show", "开荒咒符", ['Class "Charm"'], "t4_gear_campaign")
+        fb.block("Show", "开荒咒符", ['Class "Charm"'], "t3_flask")
     else:
         fb.hide("屏蔽其余咒符", ['Class "Charm"'])
 
@@ -1060,11 +1042,11 @@ def generate_tier(
         fb.block("Show", "普通传奇药剂(高价药剂已由超级传奇捕获)", [f"Class {FLASK_CLASSES}", "Rarity Unique"], "t3_unique", sound="传奇药剂.mp3")
     fb.block("Show", "卓越药剂(品质>=21，药不能停~)", [f"Class {FLASK_CLASSES}", f"Quality >= {25 if t == 5 else 21}", 'BaseType == "Ultimate Life Flask" "Ultimate Mana Flask"'], "t1_exceptional", sound="卓越药剂.mp3")
     if t <= 4:
-        fb.block("Show", "82+终极生命/魔力药剂", [f"Class {FLASK_CLASSES}", "ItemLevel >= 82", 'BaseType == "Ultimate Life Flask" "Ultimate Mana Flask"'], "t3_flask")
+        fb.block("Show", "82+终极生命/魔力药剂", [f"Class {FLASK_CLASSES}", "ItemLevel >= 82", 'BaseType == "Ultimate Life Flask" "Ultimate Mana Flask"'], "t2_charm")
     if t <= 2:
-        fb.block("Show", "品质药剂(10品+)", [f"Class {FLASK_CLASSES}", "Quality >= 10"], "t4_gear_campaign")
+        fb.block("Show", "品质药剂(10品+)", [f"Class {FLASK_CLASSES}", "Quality >= 10"], "t3_flask")
     if t == 1:
-        fb.block("Show", "剧情药剂", [f"Class {FLASK_CLASSES}"], "t4_gear_campaign")
+        fb.block("Show", "剧情药剂", [f"Class {FLASK_CLASSES}"], "t3_flask")
     else:
         fb.hide("屏蔽其余药剂", [f"Class {FLASK_CLASSES}"])
 
@@ -1079,32 +1061,32 @@ def generate_tier(
         fb.block("Show", "神圣级Boss圣物厅钥匙(实时1D-3D)", ['Class "Vault Key"', f"BaseType == {qlist(vk['t0'])}"], "t0_divine", sound="顶级圣物厅钥匙.mp3")
     fb.block("Show", "暮光与其他圣物厅钥匙", ['Class "Vault Key"'], "t2_boss_frag", sound="圣物厅钥匙.mp3")
 
-    # Boss / Pinnacle Keys & High-Value Fragments
+    # Boss / Pinnacle Keys & High-Value Fragments (NeverSink !fragments Purple Hexagon + multi-divine !apex_stier)
     fb.block("Show", "起源碎片", ['Class "Pinnacle Key"', 'BaseType == "Origin Cradle" "Origin Spark" "Origin Core"'], "t0_mega", sound="起源碎片.mp3")
-    fb.block("Show", "征服者印记碎片", ['Class "Pinnacle Key"', 'BaseType == "Sevira\'s First Signet" "Sevira\'s Second Signet" "Sevira\'s Third Signet"'], "t0_divine", sound="地图碎片.mp3")
-    fb.block("Show", "巅峰危机碎片", ['Class "Pinnacle Key"', 'BaseType == "Ancient Crisis Fragment" "Faded Crisis Fragment" "Weathered Crisis Fragment"'], "t0_divine", sound="巅峰危机碎片.mp3")
+    fb.block("Show", "征服者印记碎片", ['Class "Pinnacle Key"', 'BaseType == "Sevira\'s First Signet" "Sevira\'s Second Signet" "Sevira\'s Third Signet"'], "t1_boss_frag", override_size=44, sound="地图碎片.mp3")
+    fb.block("Show", "巅峰危机碎片", ['Class "Pinnacle Key"', 'BaseType == "Ancient Crisis Fragment" "Faded Crisis Fragment" "Weathered Crisis Fragment"'], "t1_boss_frag", override_size=44, sound="巅峰危机碎片.mp3")
     fb.block("Show", "暗影呼唤", ['Class "Pinnacle Key"', 'BaseType == "Call of the Shadows"'], "t2_boss_frag", sound="暗影呼唤.mp3")
     fb.block("Show", "裂隙领主圣器", ['Class "Map Fragment"', 'BaseType == "Breachlord Sac"'], "t0_mega", sound="裂隙领主圣器.mp3")
     fb.block("Show", "渡鸦倒影", ['Class "Map Fragment"', 'BaseType == "Raven\'s Reflection"'], "t0_mega", sound="渡鸦倒影.mp3")
     fb.block("Show", "梦魇拟像", ['Class "Map Fragment"', 'BaseType == "Simulacrum"'], "t0_mega", sound="梦魇拟像.mp3")
-    fb.block("Show", "库勒马克之邀", ['Class "Map Fragment"', 'BaseType == "Kulemak\'s Invitation"'], "t0_divine", sound="库勒马克之邀.mp3")
-    fb.block("Show", "君王之颅", ['Class "Map Fragment"', 'BaseType == "Head of the King"'], "t0_divine", sound="君王之颅.mp3")
-    fb.block("Show", "谒王之约", ['Class "Map Fragment"', 'BaseType == "An Audience with the King"'], "t0_divine", sound="谒王之约.mp3")
+    fb.block("Show", "库勒马克之邀", ['Class "Map Fragment"', 'BaseType == "Kulemak\'s Invitation"'], "t1_boss_frag", override_size=44, sound="库勒马克之邀.mp3")
+    fb.block("Show", "君王之颅", ['Class "Map Fragment"', 'BaseType == "Head of the King"'], "t1_boss_frag", override_size=44, sound="君王之颅.mp3")
+    fb.block("Show", "谒王之约", ['Class "Map Fragment"', 'BaseType == "An Audience with the King"'], "t1_boss_frag", override_size=44, sound="谒王之约.mp3")
     fb.block("Show", "裂隙石", ['Class "Breachstone"', 'BaseType == "Breachstone"'], "t1_boss_frag", sound="裂隙石.mp3")
     fb.block("Show", "致命贪婪碎片", ['Class "Map Fragment"', 'BaseType == "Cowardly Fate" "Deadly Fate" "Victorious Fate"'], "t1_boss_frag", sound="致命贪婪碎片.mp3")
     fb.block("Show", "重铸三耀之火", ['Class "Map Fragment" "Pinnacle Key"', 'BaseType == "The Triskelion Reforged"'], "t1_boss_frag", sound="重铸三耀之火.mp3")
     fb.block("Show", "神圣之花与艾斯塔祖提雕像", ['Class "Map Fragment"', 'BaseType == "Sacred Bloom" "Idol of Estazunti"'], "t1_boss_frag", sound="神圣之花.mp3")
     fb.block("Show", "其他地图碎片兜底", ['Class "Map Fragment" "Pinnacle Key" "Breachstone"'], "t2_boss_frag", sound="地图碎片.mp3")
 
-    # Splinters (single kept in [1]~[4]; [5] requires StackSize >= 5)
-    fb.block("Show", "拟像裂片(堆叠>=5)", ['Class "Stackable Currency"', 'BaseType == "Simulacrum Splinter"', "StackSize >= 5"], "t2_boss_frag", sound="拟像裂片.mp3")
+    # Splinters (NeverSink !fragments_splinter Purple Kite; single kept in [1]~[4], [5] requires StackSize >= 5)
+    fb.block("Show", "拟像裂片(堆叠>=5)", ['Class "Stackable Currency"', 'BaseType == "Simulacrum Splinter"', "StackSize >= 5"], "t2_splinter_stack", sound="拟像裂片.mp3")
     if t <= 4:
-        fb.block("Show", "拟像裂片(单颗)", ['Class "Stackable Currency"', 'BaseType == "Simulacrum Splinter"'], "t3_currency", sound="拟像裂片.mp3")
+        fb.block("Show", "拟像裂片(单颗)", ['Class "Stackable Currency"', 'BaseType == "Simulacrum Splinter"'], "t3_splinter", sound="拟像裂片.mp3")
     else:
         hidden_stackable_currency.append("Simulacrum Splinter")
-    fb.block("Show", "裂隙碎片(堆叠>=5)", ['Class "Stackable Currency"', 'BaseType == "Breach Splinter"', "StackSize >= 5"], "t2_boss_frag", sound="裂隙碎片.mp3")
+    fb.block("Show", "裂隙碎片(堆叠>=5)", ['Class "Stackable Currency"', 'BaseType == "Breach Splinter"', "StackSize >= 5"], "t2_splinter_stack", sound="裂隙碎片.mp3")
     if t <= 4:
-        fb.block("Show", "裂隙碎片(单颗)", ['Class "Stackable Currency"', 'BaseType == "Breach Splinter"'], "t3_currency", sound="裂隙碎片.mp3")
+        fb.block("Show", "裂隙碎片(单颗)", ['Class "Stackable Currency"', 'BaseType == "Breach Splinter"'], "t3_splinter", sound="裂隙碎片.mp3")
     else:
         hidden_stackable_currency.append("Breach Splinter")
 
@@ -1197,20 +1179,25 @@ def generate_tier(
         fb.block("Show", "实用秘藏合金(实时1C-5C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t2)}"], "t2_expedition", sound="合金.mp3")
     if ex_alloys_t3m:
         if t <= 4:
-            fb.block("Show", "中高价秘藏合金(实时0.25C-1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t3m)}"], "t3_expedition", sound="合金.mp3")
+            fb.block("Show", "中高价秘藏合金(实时0.25C-1C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t3m)}"], "t3_currency_mid", sound="合金.mp3")
         else:
             hidden_stackable_currency.extend(ex_alloys_t3m)
     if ex_alloys_t3:
         if t <= 3:
-            fb.block("Show", "常规秘藏合金(实时<0.25C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t3)}"], "t3_expedition", override_size=37, override_icon=None, sound="合金.mp3")
+            fb.block("Show", "常规秘藏合金(实时<0.25C)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_t3)}"], "t3_expedition", override_size=38, override_icon=None, override_beam=None, sound="合金.mp3")
         else:
             hidden_stackable_currency.extend(ex_alloys_t3)
 
+    # Verisium (NeverSink !xeno_b/c/d blue stack ladder)
+    fb.block("Show", "维金超大堆叠(>=1000)", ['Class "Stackable Currency"', 'BaseType == "Verisium"', "StackSize >= 1000"], "t2_season")
+    fb.block("Show", "维金大堆叠(>=150)", ['Class "Stackable Currency"', 'BaseType == "Verisium"', "StackSize >= 150"], "t3_season")
     verisium_stack = {1: 1, 2: 1, 3: 1, 4: 50, 5: 150}[t]
     if verisium_stack <= 1:
-        fb.block("Show", "维金(开荒/起步/进阶全量保留)", ['Class "Stackable Currency"', 'BaseType == "Verisium"'], "t3_currency_dim")
+        fb.block("Show", "维金(开荒/起步/进阶全量保留)", ['Class "Stackable Currency"', 'BaseType == "Verisium"'], "t4_verisium")
+    elif verisium_stack < 150:
+        fb.block("Show", f"维金堆叠(>={verisium_stack})", ['Class "Stackable Currency"', 'BaseType == "Verisium"', f"StackSize >= {verisium_stack}"], "t4_verisium")
+        hidden_stackable_currency.append("Verisium")
     else:
-        fb.block("Show", f"维金堆叠(>={verisium_stack})", ['Class "Stackable Currency"', 'BaseType == "Verisium"', f"StackSize >= {verisium_stack}"], "t3_currency_dim")
         hidden_stackable_currency.append("Verisium")
 
     if t <= 4:
@@ -1277,7 +1264,7 @@ def generate_tier(
                 fb.block(
                     "Show", f"中高价{label_cn}(实时0.25C-1C)",
                     [cls_cond, f"BaseType == {qlist(b_t3_mid)}"],
-                    style_t3, sound=snd_t3,
+                    "t3_currency_mid", sound=snd_t3,
                 )
             elif defer_stackable_hide:
                 hidden_stackable_currency.extend(x for x in b_t3_mid if not _covered_by_catchall(x))
@@ -1288,7 +1275,7 @@ def generate_tier(
                 fb.block(
                     "Show", f"常规{label_cn}(实时<0.25C)",
                     [cls_cond, f"BaseType == {qlist(b_t3)}"],
-                    style_t3, override_size=37, override_icon=None, sound=snd_t3,
+                    style_t3, override_size=38, override_icon=None, override_beam=None, sound=snd_t3,
                 )
             elif defer_stackable_hide:
                 hidden_stackable_currency.extend(x for x in b_t3 if not _covered_by_catchall(x))
@@ -1299,7 +1286,7 @@ def generate_tier(
                 fb.block(
                     "Show", f"其他未定价{label_cn}兜底",
                     catchall_conds,
-                    style_t3, override_size=37, override_icon=None, sound=snd_t3,
+                    style_t3, override_size=38, override_icon=None, override_beam=None, sound=snd_t3,
                 )
             elif not skip_class_hide:
                 fb.hide(f"屏蔽低价{label_cn}兜底", catchall_conds)
@@ -1327,7 +1314,7 @@ def generate_tier(
     )
     if t <= 3:
         # Future-proof Show fallback for any brand-new Emotion (safe because Expedition / Liquid Verisium is already matched above!)
-        fb.block("Show", "其他未来新增液化情感兜底", ['Class "Stackable Currency"', 'BaseType "Liquid "'], "t3_emotion", override_size=37, override_icon=None, sound="液化情感.mp3")
+        fb.block("Show", "其他未来新增液化情感兜底", ['Class "Stackable Currency"', 'BaseType "Liquid "'], "t3_emotion", override_size=38, override_icon=None, override_beam=None, sound="液化情感.mp3")
 
     # Catalyst: ensure 超级催化剂.mp3 is active even when market catalysts sit below 1D (promote top refined catalyst)
     cat_dict = cats.get("catalyst", {})
@@ -1419,7 +1406,7 @@ def generate_tier(
     lg_low = lg.get("t3_mid", []) + lg.get("t3", [])
     if lg_low:
         if t <= 4:
-            fb.block("Show", "常规血脉宝石(实时<1C)", ['Class "Support Gem"', f"BaseType == {qlist(lg_low)}"], "t3_gem", sound="血脉宝石.mp3")
+            fb.block("Show", "常规血脉宝石(实时<1C)", ['Class "Support Gem"', f"BaseType == {qlist(lg_low)}"], "t3_unique", sound="血脉宝石.mp3")
         else:
             fb.hide("屏蔽低价常规血脉宝石", ['Class "Support Gem"', f"BaseType == {qlist(lg_low)}"])
 
@@ -1472,8 +1459,8 @@ def generate_tier(
 
     # Kalguuran & High-Level/Quality Cut Gems (runs AFTER all Uncut Gem terminal blocks!)
     if t <= 4:
-        fb.block("Show", "卡古兰技能石", ['Class "Skill Gem"', f"BaseType == {qlist(KALGUUR_SKILL_GEMS)}"], "t3_gem", sound="技能宝石.mp3")
-        fb.block("Show", "卡古兰辅助宝石", ['Class "Support Gem"', f"BaseType == {qlist(KALGUUR_SUPPORT_GEMS)}"], "t3_gem", sound="辅助宝石.mp3")
+        fb.block("Show", "卡古兰技能石", ['Class "Skill Gem"', f"BaseType == {qlist(KALGUUR_SKILL_GEMS)}"], "t3_gem", override_size=36, override_icon=None, override_beam="Cyan Temp", sound="技能宝石.mp3")
+        fb.block("Show", "卡古兰辅助宝石", ['Class "Support Gem"', f"BaseType == {qlist(KALGUUR_SUPPORT_GEMS)}"], "t3_gem", override_size=36, override_icon=None, override_beam="Cyan Temp", sound="辅助宝石.mp3")
     fb.block("Show", "高品已切割技能石(15品+)", ['Class "Skill Gem" "Support Gem"', "Quality >= 15"], "t2_gem19", sound="技能宝石.mp3")
     fb.block("Show", "20级已切割技能石", ['Class "Skill Gem" "Support Gem"', "GemLevel >= 20"], "t2_gem19", sound="技能宝石.mp3")
     if t <= 2:
@@ -1486,12 +1473,12 @@ def generate_tier(
     # =========================================================================
     fb.section("引路石（分阶过滤 + 污秽/破碎/迷雾特殊图强化）与先驱石板")
     # Tablets — ALL Unique Tablets keep dedicated `t1_tablet_unique` style across ALL 5 tiers!
-    fb.block("Show", "传奇先驱石板(高价值)", ["Rarity Unique", 'Class "Tablet"', 'BaseType == "Abyss Tablet" "Irradiated Tablet" "Ritual Tablet"'], "t1_tablet_unique", override_size=43, sound="传奇先驱石板.mp3")
+    fb.block("Show", "传奇先驱石板(高价值)", ["Rarity Unique", 'Class "Tablet"', 'BaseType == "Abyss Tablet" "Irradiated Tablet" "Ritual Tablet"'], "t1_tablet_unique", override_size=44, sound="传奇先驱石板.mp3")
     fb.block("Show", "其余传奇先驱石板", ["Rarity Unique", 'Class "Tablet"'], "t1_tablet_unique", sound="传奇先驱石板.mp3")
     fb.block(
         "Show", "有价词缀魔法碑牌(高价值收益词缀)",
         ['Class "Tablet"', "Corrupted False", "Identified True", "Rarity Magic", f"HasExplicitMod >= 1 {qlist(MODS_TABLET)}"],
-        "t2_tablet", override_size=40, override_beam="Green", sound="先驱石板.mp3",
+        "t2_tablet", sound="先驱石板.mp3",
     )
     fb.block(
         "Show", "主流先驱石板",
@@ -1522,10 +1509,10 @@ def generate_tier(
         fb.block(
             "Show", "T11-14迷雾/附魔引路石",
             ['Class "Waystone"', "AnyEnchantment True", 'BaseType == "Waystone (Tier 11)" "Waystone (Tier 12)" "Waystone (Tier 13)" "Waystone (Tier 14)"'],
-            "t2_waystone_top", sound="引路石.mp3",
+            "t2_waystone_special", override_size=40, override_icon="2 Purple Square", override_beam="Yellow", sound="引路石.mp3",
         )
 
-    # Regular Waystones by Tier
+    # Regular Waystones by Tier (4 exact NeverSink tiers: T16 / T15 / T12-T14 / T1-T11)
     fb.block("Show", "T16 引路石", ['Class "Waystone"', 'BaseType == "Waystone (Tier 16)"'], "t2_waystone_special", sound="引路石.mp3")
     if t <= 4:
         fb.block("Show", "T15 引路石", ['Class "Waystone"', 'BaseType == "Waystone (Tier 15)"'], "t2_waystone_top", sound="引路石.mp3")
@@ -1535,12 +1522,17 @@ def generate_tier(
 
     if t <= 3:
         fb.block(
-            "Show", "T11-T14 引路石(进阶档留图/三合一)",
-            ['Class "Waystone"', 'BaseType == "Waystone (Tier 11)" "Waystone (Tier 12)" "Waystone (Tier 13)" "Waystone (Tier 14)"'],
+            "Show", "T12-T14 引路石(进阶档留图/三合一)",
+            ['Class "Waystone"', 'BaseType == "Waystone (Tier 12)" "Waystone (Tier 13)" "Waystone (Tier 14)"'],
             "t3_waystone_mid", sound="引路石.mp3",
         )
+        fb.block(
+            "Show", "T11 引路石(进阶档留图)",
+            ['Class "Waystone"', 'BaseType == "Waystone (Tier 11)"'],
+            "t3_waystone_low", sound="引路石.mp3",
+        )
     if t <= 2:
-        fb.block("Show", "T1-T10 低阶引路石", ['Class "Waystone"'], "t3_waystone_mid", sound="引路石.mp3")
+        fb.block("Show", "T1-T10 低阶引路石", ['Class "Waystone"'], "t3_waystone_low", override_size=38, override_icon="2 White Square", sound="引路石.mp3")
     else:
         fb.hide("屏蔽其余低阶/腐化白蓝引路石", ['Class "Waystone"'])
 
@@ -1552,7 +1544,7 @@ def generate_tier(
     if t <= 4:
         fb.block("Show", "巨灵币(80-82四层卖钱档)", ["ItemLevel >= 80", 'Class "Trial Coin"'], "t2_trial", sound="巨灵币.mp3")
     if t <= 2:
-        fb.block("Show", "巨灵币(<80低级过渡)", ['Class "Trial Coin"'], "t3_currency_dim", sound="巨灵币.mp3")
+        fb.block("Show", "巨灵币(<80低级过渡)", ['Class "Trial Coin"'], "t2_trial", override_size=38, sound="巨灵币.mp3")
     else:
         fb.hide("屏蔽低物等巨灵币", ['Class "Trial Coin"'])
 
@@ -1560,11 +1552,11 @@ def generate_tier(
     if t <= 4:
         fb.block("Show", "贪婪战书(80-82卖钱档)", ["ItemLevel >= 80", 'Class "Inscribed Ultimatum" "Misc Map Item"', 'BaseType == "Inscribed Ultimatum"'], "t2_trial", sound="贪婪战书.mp3")
     if t <= 2:
-        fb.block("Show", "贪婪战书(<80低级过渡)", ['Class "Inscribed Ultimatum" "Misc Map Item"', 'BaseType == "Inscribed Ultimatum"'], "t3_currency_dim", sound="贪婪战书.mp3")
+        fb.block("Show", "贪婪战书(<80低级过渡)", ['Class "Inscribed Ultimatum" "Misc Map Item"', 'BaseType == "Inscribed Ultimatum"'], "t2_trial", override_size=38, sound="贪婪战书.mp3")
     else:
         fb.hide("屏蔽低物等贪婪战书", ['Class "Inscribed Ultimatum" "Misc Map Item"', 'BaseType == "Inscribed Ultimatum"'])
 
-    fb.block("Show", "圣所迷宫钥匙", ['Class "Stackable Currency"', 'BaseType == "Bronze Key" "Silver Key" "Gold Key"'], "t2_trial", sound="迷宫钥匙.mp3")
+    fb.block("Show", "圣所迷宫钥匙", ['Class "Stackable Currency"', 'BaseType == "Bronze Key" "Silver Key" "Gold Key"'], "t4_quest", sound="迷宫钥匙.mp3")
     if t <= 2:
         fb.block("Show", "其余普通传奇遗物(香炉/花瓶已在超级传奇高亮)", ["Rarity Unique", f"Class {RELIC_CLASSES}"], "t3_unique", sound="传奇遗物.mp3")
     if t <= 4:
@@ -1578,19 +1570,20 @@ def generate_tier(
         fb.hide("屏蔽其余低效遗物", [f"Class {RELIC_CLASSES}"])
 
     # =========================================================================
-    # SECTION 12: 珠宝（翠绿独立色系）
+    # SECTION 12: 珠宝（失落青绿 / 稀有亮黄 / 魔法深蓝，完全对齐 NeverSink）
     # =========================================================================
     fb.section("珠宝")
     fb.block("Show", "失落珠宝", ['Class "Jewel"', 'BaseType "Time-Lost"'], "t1_jewel_timelost", sound="失落珠宝.mp3")
     if t <= 4:
-        fb.block("Show", "常规珠宝(蓝玉/红玉/翡翠)", ['Class "Jewel"', 'BaseType == "Sapphire" "Ruby" "Emerald"'], "t3_jewel", sound="珠宝.mp3")
+        fb.block("Show", "稀有珠宝(蓝玉/红玉/翡翠)", ['Class "Jewel"', "Rarity Rare", 'BaseType == "Sapphire" "Ruby" "Emerald"'], "t3_jewel", sound="珠宝.mp3")
+        fb.block("Show", "魔法珠宝(蓝玉/红玉/翡翠)", ['Class "Jewel"', "Rarity Normal Magic", 'BaseType == "Sapphire" "Ruby" "Emerald"'], "t3_jewel_magic", sound="珠宝.mp3")
     if t == 5:
         fb.hide("屏蔽常规珠宝", ['Class "Jewel"'])
 
     # =========================================================================
     # SECTION 13: 装备与高价值底材（精分底色 + 卓越/特殊首饰位于普通暗金 Hide 之前！）
     # =========================================================================
-    fb.section("装备与高价值底材（卓越/双瓦/破溃/特殊首饰/82+翡翠白底/精准鉴黄）")
+    fb.section("装备与高价值底材（卓越/双瓦/破溃/特殊首饰/82+顶级底材/精准鉴黄）")
     hv = cfg["high_value_bases"]
     hv_weapons = hv["weapons"]
     hv_armour = hv["armour_offhand"]
@@ -1598,7 +1591,7 @@ def generate_tier(
 
     # Exceptional Quality & Extra-Socket Gear (MUST run BEFORE `Hide Rarity Unique` so 4S/3S/25Q Uniques are NEVER hidden!)
     fb.block("Show", "卓越四孔装备(666~)", ["Sockets >= 4", f"Class {TWO_HAND_BODY_CLASSES}"], "t0_mega", sound="卓越四孔装备.mp3")
-    fb.block("Show", "卓越三孔装备(单手/头手鞋盾)", ["Sockets >= 3", f"Class {ONE_HAND_ARMOUR_CLASSES}"], "t0_divine", sound="卓越三孔装备.mp3")
+    fb.block("Show", "卓越三孔装备(单手/头手鞋盾)", ["Sockets >= 3", f"Class {ONE_HAND_ARMOUR_CLASSES}"], "t1_exceptional", override_size=44, sound="卓越三孔装备.mp3")
     fb.block("Show", "卓越三孔装备(未腐化双手/胸甲)", ["Corrupted False", "Sockets >= 3", f"Class {TWO_HAND_BODY_CLASSES}"], "t1_exceptional", sound="卓越三孔装备.mp3")
     if t <= 4:
         fb.block("Show", "卓越两孔装备(未腐化单手/头手鞋盾)", ["Corrupted False", "Sockets >= 2", f"Class {ONE_HAND_ARMOUR_CLASSES}"], "t1_exceptional", override_size=40, sound="卓越两孔装备.mp3")
@@ -1708,11 +1701,11 @@ def generate_tier(
     if t == 1:
         fb.block("Show", "高价值底材过渡(普通)", ["Rarity Normal", "Corrupted False", "ItemLevel >= 50", f"BaseType == {qlist(hv_all)}"], "t4_gear_campaign")
         fb.block("Show", "高价值底材过渡(魔法)", ["Rarity Magic", "Corrupted False", "ItemLevel >= 50", f"BaseType == {qlist(hv_all)}"], "t3_magic_id")
-        fb.block("Show", "高价值底材过渡(稀有)", ["Rarity Rare", "Corrupted False", "ItemLevel >= 50", f"BaseType == {qlist(hv_all)}"], "t3_rare_id")
+        fb.block("Show", "高价值底材过渡(稀有)", ["Rarity Rare", "Corrupted False", "ItemLevel >= 50", f"BaseType == {qlist(hv_all)}"], "t3_rare_regular")
     elif t == 2:
         fb.block("Show", "高价值底材(异界起步80+白底)", ["Rarity Normal", "Corrupted False", "ItemLevel >= 80", f"BaseType == {qlist(hv_all)}"], "t4_gear_campaign")
         fb.block("Show", "高价值底材(异界起步魔法)", ["Rarity Magic", "Corrupted False", "ItemLevel >= 65", "UnidentifiedItemTier >= 2", f"BaseType == {qlist(hv_all)}"], "t3_magic_id")
-        fb.block("Show", "高价值底材(异界起步稀有)", ["Rarity Rare", "Corrupted False", "ItemLevel >= 65", "UnidentifiedItemTier >= 1", f"BaseType == {qlist(hv_all)}"], "t3_rare_id")
+        fb.block("Show", "高价值底材(异界起步稀有)", ["Rarity Rare", "Corrupted False", "ItemLevel >= 65", "UnidentifiedItemTier >= 1", f"BaseType == {qlist(hv_all)}"], "t3_rare_regular")
     elif t == 3:
         fb.block("Show", "高价值底材鉴黄(ilvl81+ T3+稀有)", ["Rarity Rare", "Corrupted False", "ItemLevel >= 81", "UnidentifiedItemTier >= 3", f"BaseType == {qlist(hv_all)}"], "t3_rare_id")
         fb.block("Show", "高价值底材鉴蓝(ilvl81+ T2+魔法)", ["Rarity Magic", "Corrupted False", "ItemLevel >= 81", "UnidentifiedItemTier >= 2", f"BaseType == {qlist(hv_all)}"], "t3_magic_id")
@@ -1728,7 +1721,7 @@ def generate_tier(
         fb.block("Show", "开荒/异界起步高价值首饰", ["Rarity Normal Magic Rare", "ItemLevel >= 65" if t == 2 else "ItemLevel >= 1", f"BaseType == {qlist(hv['jewellery_high_id'])}"], "t3_rare_id")
         fb.block("Show", "开荒/异界起步抗性戒指", ["Rarity Normal Magic Rare", 'BaseType == "Ruby Ring" "Sapphire Ring" "Topaz Ring" "Amethyst Ring" "Prismatic Ring"'], "t4_gear_campaign")
         fb.block("Show", f"开荒/异界起步品质拆解装(品质>={5 if t == 1 else 10})", [f"Quality >= {5 if t == 1 else 10}", "Rarity Normal Magic Rare", f"Class {ALL_GEAR_CLASSES}"], "t4_gear_campaign")
-        fb.block("Show", "开荒/异界起步常规稀有装备", ["Rarity Rare", f"Class {ALL_GEAR_CLASSES}"], "t3_rare_id")
+        fb.block("Show", "开荒/异界起步常规稀有装备", ["Rarity Rare", f"Class {ALL_GEAR_CLASSES}"], "t3_rare_regular")
     if t == 1:
         fb.block("Show", "剧情魔法过渡装(40级前)", ["AreaLevel < 40", "Rarity Magic", f"Class {ALL_GEAR_CLASSES}"], "t3_magic_id")
         fb.block("Show", "剧情普通过渡装(20级前)", ["AreaLevel < 20", "Rarity Normal", f"Class {ALL_GEAR_CLASSES}"], "t4_gear_campaign")
@@ -1748,14 +1741,22 @@ def generate_tier(
     fb.hide("合并屏蔽其余无用普通/魔法/稀有装备", ["Rarity <= Rare", f"Class {ALL_GEAR_CLASSES}"])
 
     # =========================================================================
-    # SECTION 14: 任务道具、金币堆叠与全局安全兜底
+    # SECTION 14: 任务道具、灵魂硬币、金币四档堆叠与全局安全兜底
     # =========================================================================
     fb.section("任务物品、金币堆叠与全局兜底")
     fb.block("Show", "任务物品与副本专属道具", ['Class "Quest Item" "Instance Local Item"'], "t4_quest", sound="任务道具.mp3")
-    fb.block("Show", "灵魂硬币", ['Class "Coin"', 'BaseType == "Prospero\'s Coin"'], "t2_currency", sound="灵魂硬币.mp3")
+    fb.block("Show", "灵魂硬币", ['Class "Coin"', 'BaseType == "Prospero\'s Coin"'], "t1_jewellery_breach", sound="灵魂硬币.mp3")
 
+    # Gold 4-tier NeverSink stack ladder (!gold_pilehuge / large / medium / small)
     gold_min = {1: 100, 2: 300, 3: 500, 4: 1000, 5: 3000}[t]
-    fb.block("Show", f"金币堆叠(>={gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {gold_min}"], "t4_gold")
+    fb.block("Show", "金币超大堆叠(>=5000)", ['Class "Stackable Currency"', 'BaseType == "Gold"', "StackSize >= 5000"], "t4_gold_huge")
+    large_min = max(2000, gold_min)
+    fb.block("Show", f"金币大堆叠(>={large_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {large_min}"], "t4_gold")
+    if gold_min < 2000:
+        med_min = max(650, gold_min)
+        fb.block("Show", f"金币中堆叠(>={med_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {med_min}"], "t4_gold", override_size=37, override_icon=None)
+    if gold_min < 650:
+        fb.block("Show", f"金币小堆叠(>={gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {gold_min}"], "t4_gold_small")
     fb.hide(f"低堆叠金币(<{gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"'])
 
     # NeverSink 1.0.1a `RestEx` style safety net: highlight any brand-new hotfix Currency/Omen/Augment/Fragment missed by static/price lists!
@@ -1780,15 +1781,11 @@ def build_all_filters(
     update_snapshot: bool = False,
     quiet: bool = False,
     palette: str | None = None,
-    sound_volume_scale: float | None = None,
 ) -> dict[str, Any]:
     assets_dir = Path(assets_dir)
     out_dir = Path(out_dir)
 
     cfg = json.loads((assets_dir / "filter_config.json").read_text(encoding="utf-8"))
-    # 模块 5：掉落音效音量倍率（0.5~2.0，默认 1.0）；显式参数 > filter_config.json 默认
-    scale_src = sound_volume_scale if sound_volume_scale is not None else cfg.get("filter_sound_volume_scale", DEFAULT_SOUND_VOLUME_SCALE)
-    cfg["filter_sound_volume_scale"] = clamp_sound_volume_scale(scale_src)
     # 配色方案解析：neversink（默认 NeverSink 经典优化版）/ vivid（鲜艳高亮 v4.0）/ velvet（经典丝绒）
     palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
     pal_name = str(palette or cfg.get("default_palette") or "neversink").strip().lower()
@@ -1846,7 +1843,6 @@ def build_all_filters(
         "version": cfg.get("version", ""),
         "palette": cfg.get("palette_name", ""),
         "sfx_folder": cfg.get("sfx_folder", "AA音效"),
-        "sound_volume_scale": cfg.get("filter_sound_volume_scale", DEFAULT_SOUND_VOLUME_SCALE),
         "source": price_ctx["source"],
         "league": price_ctx["league"],
         "fetched_at": price_ctx["fetched_at"],
@@ -1877,7 +1873,6 @@ def main() -> int:
     parser.add_argument("--snapshot-only", action="store_true", help="Use local price_snapshot.json without reading toolbox cache")
     parser.add_argument("--update-snapshot", action="store_true", help="Also refresh assets/filter/price_snapshot.json")
     parser.add_argument("--palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="配色方案：neversink 经典优化版（默认）/ vivid 鲜艳高亮 v4.0 / velvet 经典丝绒")
-    parser.add_argument("--sound-volume-scale", type=float, default=None, help="掉落音效音量倍率 0.5~2.0（默认 1.0，读取 filter_config.json 的 filter_sound_volume_scale）")
     args = parser.parse_args()
 
     build_all_filters(
@@ -1888,7 +1883,6 @@ def main() -> int:
         snapshot_only=args.snapshot_only,
         update_snapshot=args.update_snapshot,
         palette=args.palette,
-        sound_volume_scale=args.sound_volume_scale,
     )
     return 0
 

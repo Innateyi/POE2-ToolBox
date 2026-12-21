@@ -1,0 +1,2167 @@
+{
+ "schema_version": 1,
+ "description": "腾讯服（国服）1.0.0.5.3 官方简体译名同步与残留英文/繁体补译数据，供 scripts/sync_tencent_official_terms.py 使用",
+ "sources": [
+  "poexd-data-dist 1.0.0.5.3 items.json / passive-names.json（腾讯服官方简体译名）",
+  "人工按腾讯服官方术语补译（betrayaltraitorrewards / leagueinfo / essencemods 官方表未翻译条目）"
+ ],
+ "tables": {
+  "data/balance/traditional chinese/betrayaltraitorrewards.datc64": {
+   "col_replacements": {
+    "48": {
+     "Smuggling Attuned Equipment (Trapped Chests!)": "私运调谐装备（陷阱宝箱！）",
+     "Imbuing Veiled Magic": "灌注隐匿魔法",
+     "Transporting Breach Splinters": "运输裂隙碎片",
+     "Pillaging Sulphite Scarabs": "掠夺亚硫酸圣甲虫",
+     "Sheltering Harbinger Orbs": "庇护先驱石",
+     "Smuggling Timeworn Uniques": "私运尘封传奇",
+     "Fabricating Unmaking Orbs": "制造粉碎石",
+     "Safeguarding Unique Armour": "保护传奇护甲",
+     "Escorting Unique Weaponry": "护送传奇武器",
+     "Manufacturing Unique Forgeries": "制造传奇赝品",
+     "Amassing Divination Cards": "囤积命运卡",
+     "Gambling with Item Properties": "博物品属性",
+     "Betting on Item Outcomes": "赌物品结果",
+     "Wagering on Item Worth": "押物品价值",
+     "Investigating Item Odds": "研究物品几率",
+     "Guarding Unique Strongbox": "守卫传奇保险箱",
+     "Forging Powerful Equipment": "锻造强力装备",
+     "Guarding Fine Armoursmithing Equipment": "守卫精良护甲锻造装备",
+     "Escorting Personal Weaponsmithing Equipment": "护送私人武器锻造装备",
+     "Glassblowing (Impressive Lung Capacity!)": "吹制玻璃（肺活量惊人！）",
+     "Accumulating Currency Shards (Pathetic!)": "积攒通货碎片（真可悲！）",
+     "Transporting Quality-Modifying Currency": "运输品质修改通货",
+     "Securing Kalguuran Currencies (Fool!)": "保护卡古兰通货（蠢货！）",
+     "Snatching Elder Scarabs": "抢夺裂界者圣甲虫",
+     "Assembling Fragments": "组装碎片",
+     "Smuggling Essences": "私运精华",
+     "Examining Fossils": "研究化石",
+     "Claiming Metamorph Scarabs": "夺取灾变圣甲虫",
+     "Banking Currency (Winnings?)": "银行通货（赢来的？）",
+     "Stockpiling Catalysts": "囤积催化剂",
+     "Protecting Items from Theft (Paranoid?)": "保护物品免遭盗窃（疑神疑鬼？）",
+     "Rigging Item Selections (Likes Contraptions!)": "操纵物品选择（喜欢装置！）",
+     "Studying Anomalous Materials": "研究异常材料",
+     "Securing Rare Maps": "保护稀有地图",
+     "Guiding Maps Between Locations": "引导地图转移地点",
+     "Cataloguing Unique Maps": "编目传奇地图",
+     "Channeling the First Ones": "引导初生之子",
+     "Carrying Talismans on Pilgrimage": "朝圣携带魔符",
+     "Imbuing Amulets with Talismanic Power": "以魔符之力灌注项链",
+     "Enchanting Gloves": "附魔手套",
+     "Enchanting Boots": "附魔鞋子",
+     "Enchanting Helmets": "附魔头盔",
+     "Creating Timed Item Traps (Careful!)": "制作定时物品陷阱（小心！）",
+     "Exposing Gems to Combat": "让宝石参与战斗",
+     "Patrolling Legion Cache": "巡逻军团宝库",
+     "Relocating Timeless Splinters": "转移永恒裂片",
+     "Stashing Incubators": "存放孕育石",
+     "Thieving Shaper Scarabs": "窃取塑界者圣甲虫",
+     "Stowing Socket-Modifying Orbs": "存放插槽修改宝珠",
+     "Smuggling High-quality Gems": "私运高品质宝石",
+     "Forging Gem-Agnostic Sockets": "锻造通用宝石插槽"
+    },
+    "56": {
+     "Gambling with Boot Properties": "博鞋子属性",
+     "Securing Rare Equipment": "保护稀有装备",
+     "Securing Socketed Equipment": "保护带插槽的装备",
+     "Guarding Fine Armoursmithing Equipment": "守卫精良护甲锻造装备",
+     "Securing White Socketed Equipment": "保护带白色插槽的装备",
+     "Snatching Elder Scarabs": "抢夺裂界者圣甲虫",
+     "Claiming Metamorph Scarabs": "夺取灾变圣甲虫",
+     "Glassblowing (Impressive Lung Capacity!)": "吹制玻璃（肺活量惊人！）",
+     "Securing Linked Equipment": "保护已链接的装备",
+     "Guiding Maps Between Locations": "引导地图转移地点",
+     "Imbuing Amulets with Talismanic Power": "以魔符之力灌注项链",
+     "Securing Support Gems": "保护辅助宝石",
+     "Transporting Skill Gems": "运输技能宝石",
+     "Exposing Gems to Combat": "让宝石参与战斗",
+     "Guarding Personal Weaponsmithing Equipment": "守卫私人武器锻造装备",
+     "Thieving Shaper Scarabs": "窃取塑界者圣甲虫"
+    }
+   }
+  },
+  "data/balance/traditional chinese/leagueinfo.datc64": {
+   "col_replacements": {
+    "56": {
+     "We're also launching two sets of Supporter Packs alongside Delve - the Shadowstalker and Dreadforge Packs. There are two price points available for each and they feature masses of points alongside new Armour Sets and other exclusive cosmetic microtransactions!": "伴随地心赛季，我们还将推出两套支持者礼包——暗影追猎者礼包和恐惧熔炉礼包。每套礼包均提供两种价格档位，内含大量点数，以及全新的护甲套装和其他专属装饰性微交易！",
+     "Decaying memories yield Fractured Items with broken mods that are locked in place. While these are not generally useful as-is, you'll find occasional Fractured Items that have excellent locked mods, resulting in much easier crafting.": "腐朽的记忆会产出带有破裂词缀的破裂物品，这些词缀将被永久锁定。虽然它们通常并不实用，但你偶尔会发现带有极品锁定词缀的破裂物品，让制作变得轻松许多。",
+     "Synthesis also includes many other improvements: The content from December's Betrayal expansion has been integrated into the core game, the layout of the Atlas of Worlds has shifted once again, and a lot of Path of Exile's music has been overhauled. Check out the full patch notes in early March for more information!": "虚空忆境还包含许多其他改进：去年 12 月不朽辛迪加资料片的内容已并入核心游戏，异界图鉴的布局再次调整，流放之路的大量音乐也进行了重制。更多详情请查看 3 月初发布的完整更新公告！",
+     "We're also launching two sets of Supporter Packs alongside Synthesis - the Sunspire and Doomguard Packs. There are two price points available for each and they feature masses of points alongside new Armour Sets and other exclusive cosmetic microtransactions including new Hideouts!\n\nPath of Exile: Synthesis will launch on March 8th (PST) on PC, March 11 on Xbox One and mid-March on PlayStation 4.": "伴随虚空忆境，我们还将推出两套支持者礼包——日辉尖塔礼包和末日守卫礼包。每套礼包均提供两种价格档位，内含大量点数、全新的护甲套装以及其他专属装饰性微交易，包括全新的藏身处！\r\n\r\n《流放之路：虚空忆境》将于 3 月 8 日（太平洋标准时间）在 PC 平台上线，3 月 11 日登陆 Xbox One 和 PlayStation 4。",
+     "We're also launching two sets of Supporter Packs alongside Legion - the Cult of Darkness and Blood Knight Packs. There are two price points available for each and they feature masses of points alongside new Armour Sets and other exclusive cosmetic microtransactions!\n\nPath of Exile: Legion will launch on June 7th (PDT) on PC, and June 10 on Xbox One and PlayStation 4.": "伴随军团赛季，我们还将推出两套支持者礼包——黑暗教团礼包和鲜血骑士礼包。每套礼包均提供两种价格档位，内含大量点数，以及全新的护甲套装和其他专属装饰性微交易！\r\n\r\n《流放之路：军团》将于 6 月 7 日（太平洋夏令时间）在 PC 平台上线，6 月 10 日登陆 Xbox One 和 PlayStation 4。",
+     "Alongside Path of Exile: Delirium, we're also launching two sets of Supporter Packs - the Darkseer and Fateweaver Packs. There are two price points available for each and they each contain points, Armour sets and other cosmetic microtransactions!\n\nPath of Exile: Delirium will launch on March 13 (PST) on PC and the following week on Xbox One and PlayStation 4.": "伴随《流放之路：迷雾》的上线，我们还将推出两套支持者礼包——暗影先知礼包和命运编织者礼包。每套礼包均提供两种价格档位，内含点数、护甲套装和其他装饰性微交易！\r\n\r\n《流放之路：迷雾》将于 3 月 13 日（太平洋标准时间）在 PC 平台上线，并于次周登陆 Xbox One 和 PlayStation 4。",
+     "Last week we released a Beta of our new Vulkan renderer which has greatly reduced stuttering and smoothed out game performance. This renderer has made a massive improvement for many players, and we aim to fix issues that other players have encountered before the release of Harvest. This new renderer comes alongside continued graphics technology improvements such as a new Bloom system that is used extensively in the Harvest league.": "上周我们发布了全新 Vulkan 渲染器的测试版，大幅减少了画面卡顿并让游戏运行更加流畅。这款渲染器为许多玩家带来了显著改善，我们计划在丰收赛季上线前修复其他玩家遇到的问题。新渲染器还伴随着持续不断的图形技术改进，例如丰收赛季中广泛使用的新辉光系统。",
+     "We're also launching two sets of Supporter Packs alongside Harvest - the Malice and Benevolence Packs. There are two price points available for each and they feature masses of points alongside new Armour Sets and other exclusive cosmetic microtransactions!\n\nPath of Exile: Harvest will launch on June 19 (PDT) on PC, and June 24 on Xbox One and PlayStation 4.": "伴随丰收赛季，我们还将推出两套支持者礼包——恶意礼包和仁慈礼包。每套礼包均提供两种价格档位，内含大量点数，以及全新的护甲套装和其他专属装饰性微交易！\r\n\r\n《流放之路：丰收》将于 6 月 19 日（太平洋夏令时间）在 PC 平台上线，6 月 24 日登陆 Xbox One 和 PlayStation 4。",
+     "We're releasing Path of Exile for macOS alongside the Heist expansion! This version of Path of Exile is fully integrated into the main worldwide PC realm so you can access your existing accounts and microtransactions.": "我们将伴随夺宝奇兵资料片同步推出 macOS 版《流放之路》！该版本已完全并入全球 PC 主服务器，因此你可以直接使用现有账号和微交易。",
+     "We're also launching two sets of Supporter Packs alongside Heist - the Spellblade and Eagle Packs. There are two price points available for each and they feature masses of points, several exclusive microtransactions and a new type of character effect that charges up as you slay monsters.\n\n<italic>{Path of Exile: Heist} will launch on September 18 (PDT) on PC, and September 23 on Xbox One and PlayStation 4.": "伴随夺宝奇兵，我们还将推出两套支持者礼包——法刃礼包和雄鹰礼包。每套礼包均提供两种价格档位，内含大量点数、多种专属微交易，以及一种全新的角色特效，会在你击杀怪物时不断蓄能。\r\n\r\n<italic>{《流放之路：夺宝奇兵》}将于 9 月 18 日（太平洋夏令时间）在 PC 平台上线，9 月 23 日登陆 Xbox One 和 PlayStation 4。",
+     "In addition to the recently-released Core Packs, we're also launching two new sets of Supporter Packs to celebrate the release of Echoes of the Atlas and the Ritual League: the Renegade and Faithsworn Packs. There are two price points available for each and they feature masses of points and several exclusive microtransactions like armour sets and character effects.\n\n<italic>{Path of Exile: Echoes of the Atlas} will launch on January 15 (PST) on PC, and on January 20 on Xbox and PlayStation.": "除了近期推出的核心礼包之外，我们还将推出两套全新的支持者礼包，以庆祝《异界图鉴的回响》和祭仪赛季的上线：叛徒礼包和誓信者礼包。每套礼包均提供两种价格档位，内含大量点数，以及护甲套装、角色特效等多种专属微交易。\r\n\r\n<italic>{《流放之路：异界图鉴的回响》}将于 1 月 15 日（太平洋标准时间）在 PC 平台上线，1 月 20 日登陆 Xbox 和 PlayStation。",
+     "In addition to the recently-released Core Packs, we're also launching two new sets of Supporter Packs to celebrate the release of the Ultimatum League: the Silver Crescent and Imperial Sun packs. There are two price points available for each and they feature masses of points and several exclusive microtransactions like armour sets, helmet skins, weapon skins and more.\n\n<italic>{Path of Exile: Ultimatum} will launch on April 16 (PDT) on PC and Mac, and on April 21 on Xbox and PlayStation.": "除了近期推出的核心礼包之外，我们还将推出两套全新的支持者礼包，以庆祝通牒赛季的上线：银新月礼包和帝国之阳礼包。每套礼包均提供两种价格档位，内含大量点数，以及护甲套装、头盔外观、武器外观等多种专属微交易。\r\n\r\n<italic>{《流放之路：通牒》}将于 4 月 16 日（太平洋夏令时间）在 PC 和 Mac 平台上线，4 月 21 日登陆 Xbox 和 PlayStation。",
+     "We're launching two new sets of Supporter Packs to celebrate the release of the Expedition League: the Soulkeeper and Aesir packs. There are three price points available for each and they feature masses of points and several exclusive microtransactions like armour sets, weapon skins, apparition portals and more!\n\n<italic>{Path of Exile: Expedition} will launch on July 23 (PDT) on PC and Mac, and on July 28 on Xbox and PlayStation.": "我们将推出两套全新的支持者礼包，以庆祝远征赛季的上线：守魂者礼包和阿萨神族礼包。每套礼包均提供三种价格档位，内含大量点数，以及护甲套装、武器外观、幻影传送门等多种专属微交易！\r\n\r\n<italic>{《流放之路：远征》}将于 7 月 23 日（太平洋夏令时间）在 PC 和 Mac 平台上线，7 月 28 日登陆 Xbox 和 PlayStation。",
+     "We're launching two new sets of Supporter Packs to celebrate the release of the Scourge League: the Dread and Liege packs. There are three price points available for each and they feature masses of points and several exclusive microtransactions like armour sets, weapon skins, portal effects and more! To add extra value, we have also added $5 worth of extra points to the two lower tiers of packs.\n\nPath of Exile: Scourge will launch on October 22 (PDT) for PC and Mac, and on October 27 for Xbox and PlayStation. ": "我们将推出两套全新的支持者礼包，以庆祝天灾赛季的上线：恐惧礼包和领主礼包。每套礼包均提供三种价格档位，内含大量点数，以及护甲套装、武器外观、传送门特效等多种专属微交易！为了提升礼包价值，我们还在较低的两个档位中额外加入了价值 5 美元的点数。\r\n\r\n《流放之路：天灾》将于 10 月 22 日（太平洋夏令时间）在 PC 和 Mac 平台上线，10 月 27 日登陆 Xbox 和 PlayStation。",
+     "Alongside the launch of Siege of the Atlas, we're hosting a competitive event where players will race in the Archnemesis Hardcore Solo Self-found League to be the first to defeat a trio of bosses: The Maven, The Searing Exarch and the Eater of Worlds. We'll be providing more details on the event and its prizes in the coming week.": "伴随《异界图鉴围攻》的上线，我们将举办一场竞速活动：玩家将在宿敌硬核独狼赛季中竞速，争夺首个击败三位首领的殊荣——贤主、灼热督军和噬界者。我们将在下周公布活动及奖品的更多详情。",
+     "We're launching two new sets of Supporter Packs to celebrate the release of Siege of the Atlas and the Archnemesis League. These are the Wyrm and Emberkeep series. There are three price points available for each and they feature masses of points and several exclusive microtransactions like Apparition Effects, Armour Sets, Weapon Skins, and more.\n\n<italic>{Path of Exile: Siege of the Atlas} will launch on February 4 (PST) for PC and Mac, and on February 9 for Xbox and PlayStation.": "我们将推出两套全新的支持者礼包，以庆祝《异界图鉴围攻》和宿敌赛季的上线。它们分别是巨龙系列和余烬堡垒系列。每套礼包均提供三种价格档位，内含大量点数，以及幻影特效、护甲套装、武器外观等多种专属微交易。\r\n\r\n<italic>{《流放之路：异界图鉴围攻》}将于 2 月 4 日（太平洋标准时间）在 PC 和 Mac 平台上线，2 月 9 日登陆 Xbox 和 PlayStation。",
+     "Alongside the launch of Path of Exile: Sentinel, we're hosting an event where players will compete in the Hardcore Solo Self-Found Sentinel league to be the first to kill the new uber pinnacle bosses. Winners will immortalise themselves forever by designing an endgame unique item or divination card that will be added to Path of Exile in August's 3.19 expansion. Keep an eye on the upcoming news for more details.": "伴随《流放之路：哨兵》的上线，我们将举办一场活动：玩家将在硬核独狼哨兵赛季中竞速，争夺首个击杀全新超级巅峰首领的殊荣。获胜者将亲手设计一件终局传奇物品或命运卡，并将其加入 8 月的 3.19 资料片，从而名留青史。更多详情请留意后续新闻。",
+     "We're launching two new sets of Supporter Packs to celebrate the release of the Sentinel League: the Arcanist and Reaper packs. There are three price points available for each and they feature masses of points and several exclusive microtransactions that visually interact with gameplay in new ways.\n\n<italic>{Path of Exile: Sentinel} will launch on May 13th (PDT) for PC and Mac, and on May 18th for Xbox and PlayStation.": "我们将推出两套全新的支持者礼包，以庆祝哨兵赛季的上线：奥术师礼包和收割者礼包。每套礼包均提供三种价格档位，内含大量点数，以及多种以全新方式与游戏画面互动的专属微交易。\r\n\r\n<italic>{《流放之路：哨兵》}将于 5 月 13 日（太平洋夏令时间）在 PC 和 Mac 平台上线，5 月 18 日登陆 Xbox 和 PlayStation。",
+     "We're launching two new sets of Supporter Packs to celebrate the release of Lake of Kalandra: the Knight and Rogue packs. There are three price points available for each and they feature masses of points and several exclusive microtransactions that visually interact with gameplay in new ways.\n\n<italic>{Path of Exile: Lake of Kalandra} will launch on August 19th (PDT) for PC and Mac, and on August 24th for Xbox and PlayStation.": "我们将推出两套全新的支持者礼包，以庆祝卡兰德之湖的上线：骑士礼包和游侠礼包。每套礼包均提供三种价格档位，内含大量点数，以及多种以全新方式与游戏画面互动的专属微交易。\r\n\r\n<italic>{《流放之路：卡兰德之湖》}将于 8 月 19 日（太平洋夏令时间）在 PC 和 Mac 平台上线，8 月 24 日登陆 Xbox 和 PlayStation。",
+     "We're launching two new sets of Supporter Packs to celebrate the release of The Forbidden Sanctum: the Forge and Gemling packs. There are three price points available for each and they feature masses of points and several exclusive microtransactions that visually interact with gameplay in new ways.\n\nPath of Exile: The Forbidden Sanctum will launch on December 9th (PST) for PC and Mac, and on December 14th for Xbox and PlayStation.": "我们将推出两套全新的支持者礼包，以庆祝禁忌圣所的上线：熔炉礼包和宝石之子礼包。每套礼包均提供三种价格档位，内含大量点数，以及多种以全新方式与游戏画面互动的专属微交易。\r\n\r\n《流放之路：禁忌圣所》将于 12 月 9 日（太平洋标准时间）在 PC 和 Mac 平台上线，12 月 14 日登陆 Xbox 和 PlayStation。",
+     "The Crucible Challenge League also starts with a competitive boss kill event! The first player to kill the Uber Searing Exarch and Uber Eater of Worlds in Ruthless Hardcore Solo Self-found will get to work with our design team to add a new unique item to Path of Exile. They'll also receive a transferable Ultra VIP ticket to ExileCon in July. Second and third place finishers will receive a transferable VIP ticket to ExileCon. If you'd like to enter the event, just create a character in Ruthless Hardcore Solo Self-found on launch day!": "熔炉挑战赛季还将以一场首领竞速击杀活动拉开帷幕！首位在残酷硬核独狼模式中击杀超级灼热督军和超级噬界者的玩家，将与我们的设计团队合作，为《流放之路》添加一件全新的传奇物品。这位玩家还将获得一张可转让的 7 月 ExileCon 终极 VIP 门票。第二、三名将获得可转让的 ExileCon VIP 门票。如果你想参加活动，只需在开服当天创建一名残酷硬核独狼角色即可！",
+     "We're launching two new sets of Supporter Packs to celebrate the release of Crucible: the Lithomancer and Enchanter packs. There are three price points available for each and they feature masses of points and several exclusive microtransactions that visually interact with gameplay in new ways.\n\n<italic>{Path of Exile: Crucible} will launch on April 7th (PDT) for PC and Mac, and on April 12th for Xbox and PlayStation.": "我们将推出两套全新的支持者礼包，以庆祝熔炉的上线：岩石术士礼包和附魔师礼包。每套礼包均提供三种价格档位，内含大量点数，以及多种以全新方式与游戏画面互动的专属微交易。\r\n\r\n<italic>{《流放之路：熔炉》}将于 4 月 7 日（太平洋夏令时间）在 PC 和 Mac 平台上线，4 月 12 日登陆 Xbox 和 PlayStation。"
+    }
+   }
+  },
+  "data/balance/traditional chinese/essencemods.datc64": {
+   "base_asset": "assets/rules/official_tables/essencemods.datc64",
+   "row_replacements": {
+    "80": {
+     "0": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "1": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "2": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "3": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "4": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "5": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "6": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "7": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "8": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "9": [
+      "Allocates a random Notable Passive Skill",
+      "分配一个随机的核心天赋"
+     ],
+     "10": [
+      "[MarkofAbyssalLord|Mark of the Abyssal Lord]",
+      "[MarkofAbyssalLord|深渊领主的印记]"
+     ],
+     "11": [
+      "[MarkofAbyssalLord|Mark of the Abyssal Lord]",
+      "[MarkofAbyssalLord|深渊领主的印记]"
+     ],
+     "12": [
+      "[MarkofAbyssalLord|Mark of the Abyssal Lord]",
+      "[MarkofAbyssalLord|深渊领主的印记]"
+     ]
+    }
+   }
+  },
+  "data/balance/traditional chinese/baseitemtypes.datc64": {
+   "row_replacements": {
+    "32": {
+     "113": [
+      "强效增强精华[L3]",
+      "强效强化精华[L3]"
+     ],
+     "115": [
+      "强效火焰精华[L3]",
+      "强效烈焰精华[L3]"
+     ],
+     "1981": [
+      "黑暗之锋",
+      "黑暗之刃"
+     ],
+     "2117": [
+      "鲨颚爪",
+      "鲨颚利爪"
+     ],
+     "2129": [
+      "拆信刀",
+      "拆信小刀"
+     ],
+     "3063": [
+      "瓦拉库塔盾",
+      "塔赫亚塔盾"
+     ],
+     "3545": [
+      "符文瓦拉库塔盾",
+      "符文塔赫亚塔盾"
+     ],
+     "3618": [
+      "符文强固战弩",
+      "符文坚固战弩"
+     ],
+     "3634": [
+      "阿科扬战棒",
+      "阿寇亚战棒"
+     ],
+     "3641": [
+      "瓦拉库巨棍",
+      "塔赫亚巨棍"
+     ],
+     "3690": [
+      "阿科扬战矛",
+      "阿寇亚战矛"
+     ],
+     "3900": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3901": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3902": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3903": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3904": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3905": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3906": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3907": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3908": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3909": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3910": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3911": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3912": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3913": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3914": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3915": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3916": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3917": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3918": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3919": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3920": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3921": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3922": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3923": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3924": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3925": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3926": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3927": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3928": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3929": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3930": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3992": [
+      "躲闪时施放",
+      "翻滚时施放"
+     ],
+     "4112": [
+      "献祭",
+      "焚祭"
+     ],
+     "4837": [
+      "瓦拉库的照料",
+      "塔赫亚的照料"
+     ],
+     "5223": [
+      "迫急之结界符文",
+      "绝望之结界符文"
+     ],
+     "5470": [
+      "符文师匠磨难外衣",
+      "符文师匠清算外衣"
+     ],
+     "5684": [
+      "末日将至",
+      "末日迫近"
+     ],
+     "5694": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5695": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5696": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5697": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5698": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5699": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5700": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "5701": [
+      "传统宝藏",
+      "嘉年华宝藏"
+     ],
+     "3811": [
+      "瓦拉库的空白文身",
+      "塔赫亚的空白文身"
+     ],
+     "3815": [
+      "瓦拉库的敏捷文身",
+      "塔赫亚的敏捷文身"
+     ],
+     "3818": [
+      "瓦拉库的闪电文身",
+      "塔赫亚的闪电文身"
+     ]
+    }
+   }
+  },
+  "data/balance/traditional chinese/words.datc64": {
+   "col_replacements": {
+    "48": {
+     "血牺": "鲜血献祭",
+     "夜幕召唤": "华丽谢幕",
+     "库加尔的凝视": "古加尔的凝视",
+     "荆皮护靴": "荆刺之缚",
+     "光阴虚度": "闲置之手",
+     "天启": "天灾",
+     "日蚀": "黑暗之蚀",
+     "黄金": "金币",
+     "狱火": "炼狱火海"
+    }
+   }
+  },
+  "data/balance/traditional chinese/passiveskills.datc64": {
+   "row_replacements": {
+    "50": {
+     "731": [
+      "额外箭矢几率",
+      "箭矢溢出几率"
+     ],
+     "732": [
+      "额外箭矢几率",
+      "箭矢溢出几率"
+     ],
+     "733": [
+      "额外箭矢几率",
+      "箭矢溢出几率"
+     ],
+     "734": [
+      "额外箭矢几率",
+      "箭矢溢出几率"
+     ],
+     "835": [
+      "进攻姿态",
+      "防御姿态"
+     ],
+     "1034": [
+      "顾应打击",
+      "交错打击"
+     ],
+     "1110": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "1111": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "1113": [
+      "闪避",
+      "偏转和闪避"
+     ],
+     "1118": [
+      "闪避",
+      "偏转和闪避"
+     ],
+     "1132": [
+      "能量护盾和魔力再生速度",
+      "能量护盾和魔力回复速度"
+     ],
+     "1135": [
+      "能量护盾和魔力再生速度",
+      "能量护盾和魔力回复速度"
+     ],
+     "1138": [
+      "能量护盾和魔力再生速度",
+      "能量护盾和魔力回复速度"
+     ],
+     "1144": [
+      "能量护盾和魔力再生速度",
+      "能量护盾和魔力回复速度"
+     ],
+     "1226": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1227": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1229": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1230": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1233": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1234": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1351": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "1426": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "1430": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "1454": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "1517": [
+      "顺势招架",
+      "迅捷格挡"
+     ],
+     "1538": [
+      "迅捷偏转",
+      "迅捷打断"
+     ],
+     "1552": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1553": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1554": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1559": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1560": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1561": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1564": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1565": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1566": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1567": [
+      "闪避",
+      "偏转和闪避"
+     ],
+     "1568": [
+      "闪避",
+      "偏转和闪避"
+     ],
+     "1573": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1574": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1578": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1580": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1581": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1583": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1584": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1585": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1586": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1588": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "1675": [
+      "点燃几率",
+      "对你施加的点燃强度"
+     ],
+     "1677": [
+      "点燃几率",
+      "对你施加的点燃强度"
+     ],
+     "1691": [
+      "降低受到的冰缓效果",
+      "降低你受到的冰缓效果"
+     ],
+     "1692": [
+      "降低受到的冰缓效果",
+      "降低你受到的冰缓效果"
+     ],
+     "1704": [
+      "降低受到的感电时间",
+      "降低你受到的感电时间"
+     ],
+     "1795": [
+      "秘术增强效果",
+      "秘术增强效果和生命再生"
+     ],
+     "1798": [
+      "秘术增强效果",
+      "秘术增强效果和生命再生"
+     ],
+     "1814": [
+      "护甲粉碎",
+      "物理生命吸纳"
+     ],
+     "1815": [
+      "护甲粉碎",
+      "物理生命吸纳"
+     ],
+     "1816": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1817": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1818": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1820": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1821": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1822": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1823": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1824": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1825": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1826": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1827": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1834": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1835": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1836": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1837": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1838": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1839": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1840": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1841": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1842": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1843": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "1997": [
+      "对你的暴击伤害加成",
+      "你受到的暴击伤害加成"
+     ],
+     "1999": [
+      "对你的暴击伤害加成",
+      "你受到的暴击伤害加成"
+     ],
+     "2133": [
+      "攻击速度",
+      "对近期击中的闪避值"
+     ],
+     "2134": [
+      "攻击速度",
+      "灵敏连击"
+     ],
+     "2314": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2315": [
+      "点燃几率",
+      "易燃和点燃抗性"
+     ],
+     "2316": [
+      "点燃几率",
+      "易燃和点燃抗性"
+     ],
+     "2317": [
+      "点燃几率",
+      "易燃和点燃抗性"
+     ],
+     "2320": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2322": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2324": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2325": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2328": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2329": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2331": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "2625": [
+      "瓦拉库的耕耘",
+      "塔赫亚的耕耘"
+     ],
+     "2656": [
+      "瓦拉库的蔓生",
+      "塔赫亚的蔓生"
+     ],
+     "2812": [
+      "法术",
+      "法术伤害"
+     ],
+     "2813": [
+      "法术",
+      "法术伤害"
+     ],
+     "2814": [
+      "法术",
+      "法术伤害"
+     ],
+     "2815": [
+      "法术",
+      "法术伤害"
+     ],
+     "2816": [
+      "法术",
+      "法术伤害"
+     ],
+     "2817": [
+      "法术",
+      "法术伤害"
+     ],
+     "2820": [
+      "法术",
+      "法术伤害"
+     ],
+     "2821": [
+      "法术",
+      "法术伤害"
+     ],
+     "2822": [
+      "法术",
+      "法术伤害"
+     ],
+     "2823": [
+      "法术",
+      "法术伤害"
+     ],
+     "2826": [
+      "法术",
+      "法术伤害"
+     ],
+     "2829": [
+      "法术",
+      "法术伤害"
+     ],
+     "2864": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "2865": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "2866": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "2868": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "2869": [
+      "法术",
+      "法术伤害"
+     ],
+     "2870": [
+      "法术",
+      "鼓舞先导"
+     ],
+     "2871": [
+      "法术",
+      "强化残骸"
+     ],
+     "2964": [
+      "攻击伤害",
+      "周围有友军时攻击伤害"
+     ],
+     "2968": [
+      "攻击伤害",
+      "周围有友军时攻击伤害"
+     ],
+     "3062": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "3073": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "3081": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "3082": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "3099": [
+      "火焰伤害",
+      "火焰伤害和易燃强度"
+     ],
+     "3100": [
+      "火焰伤害",
+      "火焰伤害和易燃强度"
+     ],
+     "3101": [
+      "火焰伤害",
+      "火焰伤害和易燃强度"
+     ],
+     "3108": [
+      "火焰伤害",
+      "火焰伤害和易燃强度"
+     ],
+     "3120": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "3121": [
+      "纵火狂囚",
+      "纵火狂"
+     ],
+     "3166": [
+      "冰霜伤害",
+      "能量护盾转为冻结阈值"
+     ],
+     "3167": [
+      "冰霜伤害",
+      "能量护盾转为冻结阈值"
+     ],
+     "3168": [
+      "冰霜伤害",
+      "能量护盾转为冻结阈值"
+     ],
+     "3182": [
+      "群山的精华",
+      "群山精华"
+     ],
+     "3212": [
+      "冰霜伤害",
+      "脑部冻结"
+     ],
+     "3253": [
+      "风暴的精华",
+      "风暴精华"
+     ],
+     "3274": [
+      "冰霜与闪电伤害",
+      "冰霜和闪电伤害"
+     ],
+     "3281": [
+      "闪电伤害",
+      "闪电风暴"
+     ],
+     "3388": [
+      "护甲粉碎",
+      "物理生命吸纳"
+     ],
+     "3389": [
+      "护甲粉碎效果",
+      "物理伤害和生命吸纳"
+     ],
+     "3517": [
+      "冰霜与闪电伤害",
+      "冰霜和闪电伤害"
+     ],
+     "3664": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3665": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3743": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3744": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3745": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3746": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3747": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3748": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3749": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "3750": [
+      "击败获得魔力",
+      "击杀回复魔力"
+     ],
+     "4050": [
+      "雷电爪击",
+      "雷电利爪"
+     ],
+     "4082": [
+      "生命法术消耗和伤害",
+      "生命法术伤害和消耗"
+     ],
+     "4172": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "4173": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "4179": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "4180": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "4187": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "4205": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "4206": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "4213": [
+      "对你的减速效果和减益状态消减速度",
+      "对你的减速效果和减益状态失效能"
+     ],
+     "4281": [
+      "对致盲的暴击",
+      "对致盲目标的暴击"
+     ],
+     "4283": [
+      "对致盲的暴击",
+      "对致盲目标的暴击"
+     ],
+     "4349": [
+      "起爆区域",
+      "引爆范围"
+     ],
+     "4350": [
+      "起爆区域",
+      "引爆范围"
+     ],
+     "4400": [
+      "法术",
+      "法术伤害"
+     ],
+     "4537": [
+      "触电恍惚",
+      "电殛恍惚"
+     ],
+     "4538": [
+      "眩晕击中",
+      "晕眩击中"
+     ],
+     "4840": [
+      "额外投射物几率",
+      "投射物溢出几率"
+     ],
+     "4841": [
+      "额外投射物几率",
+      "投射物溢出几率"
+     ],
+     "4983": [
+      "法术",
+      "法术伤害"
+     ],
+     "4984": [
+      "法术",
+      "法术伤害"
+     ],
+     "5057": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "5058": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "5161": [
+      "攻击速度和伤害",
+      "攻击伤害和连击"
+     ],
+     "5162": [
+      "攻击速度",
+      "连击增益"
+     ],
+     "5166": [
+      "攻击速度",
+      "连击增益"
+     ],
+     "5186": [
+      "魔力再生",
+      "魔力再生和攻击速度"
+     ],
+     "5187": [
+      "魔力再生",
+      "魔力再生和攻击速度"
+     ],
+     "5204": [
+      "冰霜与闪电伤害",
+      "冰霜和闪电伤害"
+     ],
+     "5205": [
+      "冰霜与闪电伤害",
+      "冰霜和闪电伤害"
+     ],
+     "5215": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5216": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5217": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5218": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5219": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5220": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5221": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5222": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5223": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5224": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5225": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5226": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5227": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5228": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5229": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5230": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5231": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5232": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5233": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5234": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5235": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5236": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5237": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5238": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5239": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5240": [
+      "法术",
+      "法术和召唤生物伤害"
+     ],
+     "5530": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5532": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5533": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5536": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5539": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5540": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5555": [
+      "防御和伙伴伤害",
+      "防御和伙伴生命"
+     ],
+     "5636": [
+      "攻击伤害",
+      "荣耀生成和攻击伤害"
+     ],
+     "5637": [
+      "攻击伤害",
+      "荣耀生成和攻击伤害"
+     ],
+     "5639": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "5640": [
+      "攻击伤害",
+      "荣耀生成和攻击伤害"
+     ],
+     "5646": [
+      "攻击伤害",
+      "荣耀生成和攻击伤害"
+     ],
+     "5647": [
+      "攻击伤害",
+      "荣耀生成和攻击伤害"
+     ],
+     "5653": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "5654": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "5660": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "5661": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "5672": [
+      "诅咒和生命再生",
+      "对你的诅咒效果和生命再生率"
+     ],
+     "5696": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5697": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5698": [
+      "移动速度和对你施加的减速效果",
+      "移动速度和你受到的减速效果"
+     ],
+     "5700": [
+      "移动速度和对你施加的减速效果",
+      "移动速度和你受到的减速效果"
+     ],
+     "5715": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5716": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5721": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5722": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5724": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5727": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5729": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5730": [
+      "受到的减速效果",
+      "你受到的减速效果"
+     ],
+     "5859": [
+      "对你的暴击伤害加成",
+      "力量和对你的暴击伤害加成"
+     ],
+     "5862": [
+      "对你的暴击伤害加成",
+      "力量和对你的暴击伤害加成"
+     ],
+     "5863": [
+      "对你的暴击伤害加成",
+      "力量和对你的暴击伤害加成"
+     ],
+     "5868": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "5869": [
+      "闪避值偏转",
+      "偏转"
+     ],
+     "5880": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "5883": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "5892": [
+      "点燃几率",
+      "易燃强度"
+     ],
+     "6118": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "6120": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "6140": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "6141": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "6155": [
+      "群山的精华",
+      "群山精华"
+     ],
+     "6156": [
+      "风暴的精华",
+      "风暴精华"
+     ],
+     "6292": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "6293": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "6429": [
+      "占位",
+      "剑类伤害"
+     ],
+     "6430": [
+      "占位",
+      "剑类伤害"
+     ],
+     "6431": [
+      "占位",
+      "埋藏之刃位于在场范围内时，击中获得怒火"
+     ],
+     "6432": [
+      "占位",
+      "剑类伤害"
+     ],
+     "6433": [
+      "占位",
+      "埋藏之刃位于在场范围内时，击中获得怒火"
+     ],
+     "6434": [
+      "占位",
+      "埋藏之刃位于在场范围内时，击中获得怒火"
+     ],
+     "6436": [
+      "占位",
+      "沙盘行进距离"
+     ],
+     "6437": [
+      "占位",
+      "沙盘行进距离"
+     ],
+     "6446": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6447": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6449": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6450": [
+      "占位",
+      "降低就绪移动惩罚"
+     ],
+     "6451": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6452": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6453": [
+      "占位",
+      "埋藏之刃上限"
+     ],
+     "6454": [
+      "占位",
+      "埋藏之刃上限"
+     ],
+     "6481": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6484": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6490": [
+      "占位",
+      "埋藏之刃位于在场范围内时伤害"
+     ],
+     "6504": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "6507": [
+      "占位",
+      "降低就绪移动惩罚"
+     ],
+     "6516": [
+      "占位",
+      "降低就绪移动惩罚"
+     ],
+     "6521": [
+      "击败获得生命",
+      "击杀回复生命"
+     ],
+     "6631": [
+      "狂热者的誓言",
+      "狂热誓言"
+     ],
+     "6727": [
+      "绝武宗",
+      "武圣"
+     ],
+     "6769": [
+      "锻炉的热浪",
+      "锻炉热浪"
+     ],
+     "6839": [
+      "法术",
+      "法术伤害"
+     ],
+     "6840": [
+      "法术",
+      "法术伤害"
+     ],
+     "6870": [
+      "血腥潮汐",
+      "血魔之潮"
+     ],
+     "7068": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "7069": [
+      "荣耀产生",
+      "荣耀生成"
+     ],
+     "7159": [
+      "集成效率",
+      "集成效能"
+     ],
+     "7213": [
+      "法术",
+      "法术伤害"
+     ],
+     "7215": [
+      "对你的暴击伤害加成",
+      "你受到的暴击伤害加成"
+     ],
+     "7284": [
+      "起爆区域",
+      "引爆范围"
+     ],
+     "7397": [
+      "鹰眼",
+      "正中靶心"
+     ],
+     "7479": [
+      "精魂降低",
+      "精神降低"
+     ],
+     "7563": [
+      "[SinisterJewelSockets|凶邪][Jewel|珠宝]插槽",
+      "[SinisterJewelSockets|凶邪] [Jewel|珠宝]插槽"
+     ],
+     "7564": [
+      "[SinisterJewelSockets|凶邪][Jewel|珠宝]插槽",
+      "[SinisterJewelSockets|凶邪] [Jewel|珠宝]插槽"
+     ],
+     "7565": [
+      "[SinisterJewelSockets|凶邪][Jewel|珠宝]插槽",
+      "[SinisterJewelSockets|凶邪] [Jewel|珠宝]插槽"
+     ],
+     "7566": [
+      "[SinisterJewelSockets|凶邪][Jewel|珠宝]插槽",
+      "[SinisterJewelSockets|凶邪] [Jewel|珠宝]插槽"
+     ],
+     "7567": [
+      "[SinisterJewelSockets|凶邪][Jewel|珠宝]插槽",
+      "[SinisterJewelSockets|凶邪] [Jewel|珠宝]插槽"
+     ],
+     "7608": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "7702": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "8008": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "8009": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "8010": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "8011": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "8012": [
+      "致盲专精",
+      "目盲专精"
+     ],
+     "10931": [
+      "瓦拉库的文身",
+      "塔赫亚的文身"
+     ],
+     "10932": [
+      "瓦拉库的敏捷文身",
+      "塔赫亚的敏捷文身"
+     ],
+     "10933": [
+      "瓦拉库的闪电文身",
+      "塔赫亚的闪电文身"
+     ]
+    }
+   }
+  }
+ },
+ "trad2simp": {
+  "protected_phrases": [
+   "瞭望塔",
+   "瞭望高塔",
+   "瞭望",
+   "乾坤"
+  ],
+  "char_map": {
+   "锺": "钟",
+   "剎": "刹",
+   "奧": "奥",
+   "約": "约",
+   "恆": "恒",
+   "曆": "历",
+   "爾": "尔",
+   "調": "调",
+   "託": "托",
+   "諾": "诺",
+   "辦": "办",
+   "腫": "肿",
+   "頭": "头",
+   "獸": "兽",
+   "難": "难",
+   "牠": "它",
+   "經": "经",
+   "類": "类",
+   "嗎": "吗",
+   "營": "营",
+   "現": "现",
+   "敗": "败",
+   "貝": "贝",
+   "嫗": "妪",
+   "這": "这",
+   "顆": "颗",
+   "區": "区",
+   "與": "与",
+   "們": "们",
+   "變": "变",
+   "乾": "干",
+   "淨": "净",
+   "殺": "杀",
+   "對": "对",
+   "於": "于",
+   "縮": "缩",
+   "牆": "墙",
+   "間": "间",
+   "鎮": "镇",
+   "來": "来",
+   "說": "说",
+   "腳": "脚",
+   "靜": "静",
+   "覺": "觉",
+   "點": "点",
+   "荊": "荆",
+   "懼": "惧",
+   "動": "动",
+   "屍": "尸",
+   "體": "体",
+   "惡": "恶",
+   "殘": "残",
+   "攝": "摄",
+   "樹": "树",
+   "舊": "旧",
+   "潛": "潜",
+   "裡": "里",
+   "沒": "没",
+   "倖": "幸",
+   "卻": "却",
+   "個": "个",
+   "種": "种",
+   "狀": "状",
+   "態": "态",
+   "離": "离",
+   "尋": "寻",
+   "輝": "辉",
+   "儀": "仪",
+   "證": "证",
+   "實": "实",
+   "從": "从",
+   "鐵": "铁",
+   "鏽": "锈",
+   "屬": "属",
+   "聲": "声",
+   "復": "复",
+   "許": "许",
+   "戰": "战",
+   "場": "场",
+   "終": "终",
+   "蝕": "蚀",
+   "髏": "髅",
+   "將": "将",
+   "魯": "鲁",
+   "維": "维",
+   "協": "协",
+   "後": "后",
+   "確": "确",
+   "認": "认",
+   "發": "发",
+   "無": "无",
+   "盡": "尽",
+   "遺": "遗",
+   "跡": "迹",
+   "會": "会",
+   "騎": "骑",
+   "誠": "诚",
+   "務": "务",
+   "靈": "灵",
+   "暫": "暂",
+   "時": "时",
+   "隱": "隐",
+   "錢": "钱",
+   "財": "财",
+   "寶": "宝",
+   "運": "运",
+   "鮮": "鲜",
+   "願": "愿",
+   "墳": "坟",
+   "壞": "坏",
+   "驅": "驱",
+   "爭": "争",
+   "庫": "库",
+   "請": "请",
+   "開": "开",
+   "癒": "愈",
+   "鴉": "鸦",
+   "鈴": "铃",
+   "雖": "虽",
+   "獲": "获",
+   "兩": "两",
+   "裝": "装",
+   "賦": "赋",
+   "數": "数",
+   "壇": "坛",
+   "東": "东",
+   "關": "关",
+   "遠": "远",
+   "語": "语",
+   "漸": "渐",
+   "霧": "雾",
+   "蟲": "虫",
+   "還": "还",
+   "樣": "样",
+   "烏": "乌",
+   "麗": "丽",
+   "歸": "归",
+   "麥": "麦",
+   "農": "农",
+   "陣": "阵",
+   "獵": "猎",
+   "號": "号",
+   "環": "环",
+   "繞": "绕",
+   "倫": "伦",
+   "結": "结",
+   "擔": "担",
+   "顯": "显",
+   "劊": "刽",
+   "償": "偿",
+   "燒": "烧",
+   "滅": "灭",
+   "絞": "绞",
+   "當": "当",
+   "麼": "么",
+   "燭": "烛",
+   "處": "处",
+   "稱": "称",
+   "車": "车",
+   "隊": "队",
+   "潰": "溃",
+   "鋒": "锋",
+   "瘋": "疯",
+   "斷": "断",
+   "練": "练",
+   "蹤": "踪",
+   "懷": "怀",
+   "釋": "释",
+   "馬": "马",
+   "職": "职",
+   "責": "责",
+   "見": "见",
+   "脈": "脉",
+   "絲": "丝",
+   "瑪": "玛",
+   "薩": "萨",
+   "頓": "顿",
+   "凱": "凯",
+   "齒": "齿",
+   "試": "试",
+   "煉": "炼",
+   "顱": "颅",
+   "鳴": "鸣",
+   "鐘": "钟",
+   "響": "响",
+   "線": "线",
+   "揮": "挥",
+   "帳": "帐",
+   "爛": "烂",
+   "賈": "贾",
+   "選": "选",
+   "擇": "择",
+   "廢": "废",
+   "棄": "弃",
+   "識": "识",
+   "僱": "雇",
+   "傭": "佣",
+   "塵": "尘",
+   "為": "为",
+   "誌": "志",
+   "萬": "万",
+   "畫": "画",
+   "過": "过",
+   "殼": "壳",
+   "賜": "赐",
+   "歷": "历",
+   "劇": "剧",
+   "護": "护",
+   "獻": "献",
+   "隨": "随",
+   "記": "记",
+   "訓": "训",
+   "淵": "渊",
+   "贏": "赢",
+   "蠻": "蛮",
+   "輩": "辈",
+   "鬥": "斗",
+   "獎": "奖",
+   "締": "缔",
+   "欄": "栏",
+   "續": "续",
+   "敵": "敌",
+   "聖": "圣",
+   "闖": "闯",
+   "毀": "毁",
+   "讓": "让",
+   "殞": "殒",
+   "臥": "卧",
+   "價": "价",
+   "書": "书",
+   "銘": "铭",
+   "雙": "双",
+   "擺": "摆",
+   "脫": "脱",
+   "衛": "卫",
+   "換": "换",
+   "連": "连",
+   "創": "创",
+   "傳": "传",
+   "汙": "污",
+   "榮": "荣",
+   "萊": "莱",
+   "師": "师",
+   "遊": "游",
+   "蕩": "荡",
+   "優": "优",
+   "懲": "惩",
+   "罰": "罚",
+   "達": "达",
+   "礦": "矿",
+   "籠": "笼",
+   "絕": "绝",
+   "縛": "缚",
+   "納": "纳",
+   "昇": "升",
+   "華": "华",
+   "闊": "阔",
+   "軍": "军",
+   "鍛": "锻",
+   "褻": "亵",
+   "瀆": "渎",
+   "遷": "迁",
+   "亂": "乱",
+   "餘": "余",
+   "馴": "驯",
+   "採": "采",
+   "強": "强",
+   "盜": "盗",
+   "長": "长",
+   "參": "参",
+   "歐": "欧",
+   "債": "债",
+   "蟻": "蚁",
+   "徹": "彻",
+   "聯": "联",
+   "繫": "系",
+   "壓": "压",
+   "桿": "杆",
+   "話": "话",
+   "儘": "尽",
+   "鏈": "链",
+   "纏": "缠",
+   "嚴": "严",
+   "銀": "银",
+   "偉": "伟",
+   "幾": "几",
+   "報": "报",
+   "寫": "写",
+   "築": "筑",
+   "聳": "耸",
+   "脅": "胁",
+   "圖": "图",
+   "堯": "尧",
+   "訪": "访",
+   "藥": "药",
+   "窪": "洼",
+   "廟": "庙",
+   "緩": "缓",
+   "簡": "简",
+   "爐": "炉",
+   "溫": "温",
+   "龍": "龙",
+   "欽": "钦",
+   "錫": "锡",
+   "貨": "货",
+   "叢": "丛",
+   "繼": "继",
+   "顎": "颚",
+   "應": "应",
+   "該": "该",
+   "茲": "兹",
+   "亞": "亚",
+   "機": "机",
+   "鍵": "键",
+   "喚": "唤",
+   "貪": "贪",
+   "澤": "泽",
+   "墮": "堕",
+   "塊": "块",
+   "範": "范",
+   "橋": "桥",
+   "樑": "梁",
+   "幹": "干",
+   "別": "别",
+   "錯": "错",
+   "龕": "龛",
+   "甦": "苏",
+   "紅": "红",
+   "豔": "艳",
+   "陽": "阳",
+   "犧": "牺",
+   "損": "损",
+   "問": "问",
+   "題": "题",
+   "筆": "笔",
+   "術": "术",
+   "險": "险",
+   "譽": "誉",
+   "僕": "仆",
+   "暢": "畅",
+   "眾": "众",
+   "島": "岛",
+   "嶼": "屿",
+   "據": "据",
+   "貿": "贸",
+   "癱": "瘫",
+   "領": "领",
+   "偽": "伪",
+   "漿": "浆",
+   "灣": "湾",
+   "聽": "听",
+   "擱": "搁",
+   "淺": "浅",
+   "鯊": "鲨",
+   "閃": "闪",
+   "傷": "伤",
+   "夠": "够",
+   "禮": "礼",
+   "並": "并",
+   "訊": "讯",
+   "鯨": "鲸",
+   "駭": "骇",
+   "撐": "撑",
+   "脹": "胀",
+   "謠": "谣",
+   "鄉": "乡",
+   "給": "给",
+   "戲": "戏",
+   "邁": "迈",
+   "進": "进",
+   "額": "额",
+   "監": "监",
+   "獄": "狱",
+   "備": "备",
+   "堅": "坚",
+   "鋼": "钢",
+   "總": "总",
+   "義": "义",
+   "劑": "剂",
+   "驗": "验",
+   "賁": "贲",
+   "張": "张",
+   "勞": "劳",
+   "鳥": "鸟",
+   "禍": "祸",
+   "贖": "赎",
+   "黃": "黄",
+   "篤": "笃",
+   "懸": "悬",
+   "掛": "挂",
+   "帶": "带",
+   "橫": "横",
+   "淪": "沦",
+   "奪": "夺",
+   "掙": "挣",
+   "鎖": "锁",
+   "氣": "气",
+   "館": "馆",
+   "軼": "轶",
+   "競": "竞",
+   "鑄": "铸",
+   "擾": "扰",
+   "諸": "诸",
+   "紀": "纪",
+   "費": "费",
+   "羅": "罗",
+   "國": "国",
+   "團": "团",
+   "徵": "征",
+   "隻": "只",
+   "鑰": "钥",
+   "則": "则",
+   "緊": "紧",
+   "貧": "贫",
+   "愛": "爱",
+   "兒": "儿",
+   "樸": "朴",
+   "娛": "娱",
+   "樂": "乐",
+   "賊": "贼",
+   "賴": "赖",
+   "僅": "仅",
+   "飛": "飞",
+   "論": "论",
+   "謝": "谢",
+   "觀": "观",
+   "寢": "寝",
+   "宮": "宫",
+   "噴": "喷",
+   "獨": "独",
+   "統": "统",
+   "養": "养",
+   "門": "门",
+   "禱": "祷",
+   "設": "设",
+   "計": "计",
+   "儲": "储",
+   "園": "园",
+   "彿": "佛",
+   "潔": "洁",
+   "曉": "晓",
+   "飽": "饱",
+   "籬": "篱",
+   "貴": "贵",
+   "滿": "满",
+   "異": "异",
+   "陳": "陈",
+   "釀": "酿",
+   "廳": "厅",
+   "餽": "馈",
+   "贈": "赠",
+   "內": "内",
+   "顫": "颤",
+   "臨": "临",
+   "倉": "仓",
+   "迴": "回",
+   "擁": "拥",
+   "導": "导",
+   "謀": "谋",
+   "劃": "划",
+   "閉": "闭",
+   "祿": "禄",
+   "恥": "耻",
+   "稅": "税",
+   "啟": "启",
+   "歡": "欢",
+   "騰": "腾",
+   "親": "亲",
+   "資": "资",
+   "寧": "宁",
+   "輪": "轮",
+   "轉": "转",
+   "奮": "奋",
+   "虜": "虏",
+   "蒼": "苍",
+   "擊": "击",
+   "組": "组",
+   "夢": "梦",
+   "魘": "魇",
+   "災": "灾",
+   "慾": "欲",
+   "帥": "帅",
+   "傌": "马",
+   "俥": "车",
+   "砲": "炮",
+   "捱": "挨",
+   "簒": "篡",
+   "風": "风",
+   "蠟": "蜡",
+   "銅": "铜",
+   "勵": "励",
+   "貯": "贮",
+   "囓": "啮"
+  },
+  "columns": {
+   "data/balance/traditional chinese/clientstrings.datc64": [
+    8
+   ],
+   "data/balance/traditional chinese/flavourtext.datc64": [
+    10
+   ],
+   "data/balance/traditional chinese/mappins.datc64": [
+    32
+   ],
+   "data/balance/traditional chinese/mtxtypes.datc64": [
+    12
+   ],
+   "data/balance/traditional chinese/npctalkdialoguetextaudio.datc64": [
+    24
+   ],
+   "data/balance/traditional chinese/npctextaudio.datc64": [
+    24
+   ],
+   "data/balance/traditional chinese/sanctumroomtypes.datc64": [
+    52
+   ],
+   "data/balance/traditional chinese/words.datc64": [
+    48
+   ],
+   "data/balance/traditional chinese/mods.datc64": [
+    98
+   ]
+  }
+ }
+}

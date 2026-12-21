@@ -39,12 +39,9 @@ import poe2_tablet_refs as tablet_refs_mod  # noqa: E402
 
 
 def _resolve_price_unit_style(config_path: Path | str | None = None) -> str:
-    """读取 config.json 的 price_unit_style（默认 cn 简中后缀），供物价构建子进程使用。"""
-    try:
-        raw = config.load_config(Path(config_path) if config_path else config.CONFIG_PATH).get("price_unit_style")
-    except Exception:
-        raw = None
-    return tablet_display_mod.resolve_unit_style(raw, config_path)
+    """物价补丁统一采用 D/C/E 简写后缀（不在游戏内物品名后追加中文单位）。"""
+    _ = config_path
+    return tablet_display_mod.UNIT_STYLE_ABBR
 
 BUNDLE_EN_BASEITEMS = "data/balance/baseitemtypes.datc64"
 BUNDLE_TC_BASEITEMS = "data/balance/traditional chinese/baseitemtypes.datc64"
@@ -650,6 +647,43 @@ def load_verified_season_price_cache(
 # =============================================================================
 # 4. 核心标价与去价纯函数（直接作用于 BaseItemTypes / EndgameMaps 字节）
 # =============================================================================
+_CN_UNIT_SUFFIX_RE = re.compile(r"(神圣石?|混沌石?|崇高石?)(?=\s*\Z)")
+
+
+def _normalize_price_str_to_abbr(price: str) -> str:
+    s = (price or "").strip()
+    if not s:
+        return s
+    return _CN_UNIT_SUFFIX_RE.sub(lambda m: price_labels_mod.normalize_price_unit(m.group(1)), s)
+
+
+def _prepare_abbr_prices_csv(src_csv: Path, dst_csv: Path) -> Path:
+    """将 prices.csv 中的历史中文单位后缀（神圣/混沌/崇高）归一化为 D/C/E，确保离线缓存回退也不显示中文后缀。"""
+    try:
+        with src_csv.open("r", encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            fieldnames = list(reader.fieldnames or [])
+            if not fieldnames or "price" not in fieldnames:
+                return src_csv
+            rows = list(reader)
+        changed = False
+        for row in rows:
+            raw_p = row.get("price") or ""
+            norm_p = _normalize_price_str_to_abbr(raw_p)
+            if norm_p != raw_p:
+                row["price"] = norm_p
+                changed = True
+        if not changed:
+            return src_csv
+        with dst_csv.open("w", encoding="utf-8", newline="") as out_fh:
+            writer = csv.DictWriter(out_fh, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+        return dst_csv
+    except Exception:
+        return src_csv
+
+
 def apply_prices_csv_to_baseitems_bytes(
     tc_baseitems_bytes: bytes,
     prices_csv_path: Path,
@@ -658,7 +692,7 @@ def apply_prices_csv_to_baseitems_bytes(
     chaos_exalted: str = "",
 ) -> tuple[bytes, dict[str, Any]]:
     """
-    使用 poe2_name_price_patch 对 BaseItemTypes.datc64 应用 `物品名 [价格]`（5档动态彩色）。
+    使用 poe2_name_price_patch 对 BaseItemTypes.datc64 应用 `物品名 [价格]`（D/C/E 简写，无内联杂色标签，自动继承过滤器标签高对比字色与仓库原生标题色）。
     - 保留尾部换行符与 [L1]~[L4] 精华阶位标签
     - 自动剥离旧 `=价格` 与旧 ` [价格]` 防止叠字
     - 严禁修改表结构签名（row_count / row_size / metadata_paths_sha256）
@@ -671,10 +705,11 @@ def apply_prices_csv_to_baseitems_bytes(
         out_zip = tmp_dir / "stage.zip"
         rep_json = tmp_dir / "report.json"
         src_dat.write_bytes(tc_baseitems_bytes)
+        effective_csv = _prepare_abbr_prices_csv(Path(prices_csv_path), tmp_dir / "prices.abbr.csv")
 
         price_patch_mod.build_patch(
             source=src_dat,
-            prices=Path(prices_csv_path),
+            prices=effective_csv,
             output_zip=out_zip,
             patched_dat=out_dat,
             game_path=BUNDLE_TC_BASEITEMS,
@@ -683,7 +718,7 @@ def apply_prices_csv_to_baseitems_bytes(
             mode="append",
             patch_same_name_duplicates=True,
             report=rep_json,
-            colorize_price=True,
+            colorize_price=False,
             divine_exalted=_normalize_rate_str(divine_exalted),
             chaos_exalted=_normalize_rate_str(chaos_exalted),
         )
@@ -858,6 +893,7 @@ def fetch_live_market_prices(
             "--unique-low-confidence-mode", str(unique_low_confidence_mode or "tilde"),
             "--no-tablet-affixes",
             "--mode", "append",
+            "--no-colorize-price",
             "--price-unit-style", _resolve_price_unit_style(config_path),
             "--en-baseitems", str(en_dat),
             "--tc-baseitems", str(tc_dat),
@@ -944,13 +980,8 @@ def fetch_live_market_prices(
                 chaos_exalted=chaos_ex,
             )
             if eff_tablets and whole_tablets.get("base_prices"):
-                t_colors = price_patch_mod.compute_price_color_thresholds(
-                    list(whole_tablets["base_prices"].values()),
-                    divine_exalted=div_ex,
-                    chaos_exalted=chaos_ex,
-                )
                 patched_bytes, _ = price_builder_mod.price_tablet_names(
-                    patched_bytes, whole_tablets["base_prices"], t_colors
+                    patched_bytes, whole_tablets["base_prices"], None
                 )
         else:
             patched_bytes = patched_dat.read_bytes()
@@ -1210,11 +1241,8 @@ def build_price_and_rumour_entries(
                     norm_tb[k] = item
                 elif v:
                     norm_tb[k] = {"metadata_path": k, "price": str(v)}
-            t_colors = price_patch_mod.compute_price_color_thresholds(
-                list(norm_tb.values()), divine_exalted="250", chaos_exalted="12"
-            )
             working_bi, tablet_base_rows = price_builder_mod.price_tablet_names(
-                working_bi, norm_tb, t_colors
+                working_bi, norm_tb, None
             )
             if tablet_base_rows:
                 bi_changed = True
@@ -1233,9 +1261,6 @@ def build_price_and_rumour_entries(
                 p_enw.write_bytes(en_words)
                 p_tcw.write_bytes(tc_words)
                 uniques_map = price_builder_mod.load_unique_names(p_ugp, p_enw, p_tcw)
-                u_colors = price_patch_mod.PriceColorThresholds(
-                    divine_exalted=Decimal("250"), chaos_exalted=Decimal("12")
-                )
                 unique_words_patched, _u_rows, _u_miss = price_builder_mod.patch_unique_word_prices(
                     p_tcw,
                     uniques_map,
@@ -1243,8 +1268,8 @@ def build_price_and_rumour_entries(
                     p_outw,
                     label_mode="bracket",
                     tablet_prices=offline_tablet_unique_prices,
-                    color_thresholds=u_colors,
-                    tablet_colors=u_colors,
+                    color_thresholds=None,
+                    tablet_colors=None,
                     unique_min_listing_count=min_listings,
                     unique_low_confidence_mode=low_conf_mode,
                 )
