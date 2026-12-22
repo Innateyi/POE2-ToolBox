@@ -3316,7 +3316,22 @@ console.log('NODE_OK hotkey');
                     string verJson41 = File.ReadAllText(Path.Combine(repoRoot, "version.json"), Encoding.UTF8);
                     Assert(index41.IndexOf("v3.1.0", StringComparison.Ordinal) < 0, "index.html still has stale v3.1.0 literal");
                     Assert(appJs41.IndexOf("|| \"3.1.0\"", StringComparison.Ordinal) < 0, "app.js still has stale 3.1.0 fallback");
-                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.3.0\"", StringComparison.Ordinal) >= 0, "version.json must be 3.3.0");
+                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.4.0\"", StringComparison.Ordinal) >= 0, "version.json must be 3.4.0");
+                    // v3.4.0 版本号全仓同步门禁：首页 / app.js 兜底 / 扩展 manifest 与 dist/version.json / 安装脚本 / 使用说明
+                    Assert(index41.IndexOf(">v3.4.0<", StringComparison.Ordinal) >= 0 && index41.IndexOf("当前版本：v3.4.0", StringComparison.Ordinal) >= 0, "index.html must show v3.4.0");
+                    Assert(appJs41.IndexOf("|| \"3.4.0\"", StringComparison.Ordinal) >= 0, "app.js version fallback must be 3.4.0");
+                    string extManifest41 = File.ReadAllText(Path.Combine(repoRoot, "extension", "dist", "manifest.json"), Encoding.UTF8);
+                    string extVersion41 = File.ReadAllText(Path.Combine(repoRoot, "extension", "dist", "version.json"), Encoding.UTF8);
+                    string extPkg41 = File.ReadAllText(Path.Combine(repoRoot, "extension", "package.json"), Encoding.UTF8);
+                    Assert(extManifest41.IndexOf("\"version\": \"3.4.0\"", StringComparison.Ordinal) >= 0, "extension/dist/manifest.json must be 3.4.0");
+                    Assert(extVersion41.IndexOf("\"toolboxVersion\": \"3.4.0\"", StringComparison.Ordinal) >= 0 && extVersion41.IndexOf("\"extensionVersion\": \"3.4.0\"", StringComparison.Ordinal) >= 0,
+                        "extension/dist/version.json must be 3.4.0");
+                    Assert(extPkg41.IndexOf("\"version\": \"3.4.0\"", StringComparison.Ordinal) >= 0, "extension/package.json must be 3.4.0");
+                    string readme41 = File.ReadAllText(Path.Combine(repoRoot, "README.md"), Encoding.UTF8);
+                    string readmeTxt41 = File.ReadAllText(Path.Combine(repoRoot, "README_使用说明.txt"), Encoding.UTF8);
+                    Assert(readme41.IndexOf("Setup_v3.4.0.exe", StringComparison.Ordinal) >= 0 && readme41.IndexOf("Setup_v3.3.0.exe", StringComparison.Ordinal) < 0,
+                        "README.md must point to Setup_v3.4.0.exe");
+                    Assert(readmeTxt41.IndexOf("v3.4.0 使用说明", StringComparison.Ordinal) >= 0, "README_使用说明.txt must be v3.4.0");
 
                     Console.WriteLine("       -> overlay_trade_opts round-trip (12 keys) + dirty fallback, Program wiring, tray anchor DPI, browser exe/url whitelist, v3.2.2 literals verified");
                 }

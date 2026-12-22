@@ -1716,7 +1716,7 @@
     var chipU = document.getElementById("chipUpdateAvail");
     if (!box || !chk) return;
     state.lastUpdateCheck = chk;
-    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.3.0";
+    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.4.0";
     var rv = (chk.remote_version && chk.remote_version.toolbox_version) || lv;
     var hasCode = !!chk.code_update_available;
     var hasBins = !!chk.patch_bins_update_available;
