@@ -6,3 +6,5 @@
 *.png binary
 *.ico binary
 client/lib/*.dll binary
+# Preserve CRLF in GitHub source archives used for Windows self-updates.
+*.bat -text
