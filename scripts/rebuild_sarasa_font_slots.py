@@ -1,7 +1,7 @@
 """
 重建 patches/1.0.0c（更纱混合字体版）底板：
 - 以 patches/1.0.0c_original（纯原版字体底板）为干净基底（绝不改动 1.0.0c_original）
-- 注入 2 个混合字体槽（Fontin Smallcaps ASCII + Sarasa UI SC CJK）与 2 个更纱版 XML
+- 注入 2 个字体槽（狮尾珍珠完全体 Shiwei Pearl SC 正文/标题）与 2 个字体版 XML
 - 同步 patch_meta.json 的 files / verify_entries，并做完整冷读回校验（32 项）
 - 纯 Python Oodle 重压缩，不依赖外部 PatchBundle3 / 游戏进程
 
@@ -30,8 +30,8 @@ TINY_BUNDLE_NAME = "Tiny.V0.1"
 SARASA_PATCH_ID = "1.0.0c_1.0.0.5.3_ultimate_safe_sarasa"
 
 EXPECTED_XML_SHA = {
-    fonts.BUNDLE_UI_TC: "d86e5b6ba734704a1ad5ece2f5eba6867d31e19b3f84dc72a6f78a5d786b3e93",
-    fonts.BUNDLE_UI_CONSOLE: "3c527e9aed900b654b2de3b0e0d2ad1b832b5255312e3640443a905718671b2f",
+    fonts.BUNDLE_UI_TC: "d47b748bcf2a6d994f9aef956fb675a18eff81f47d771d9c61fe4a79320aaca0",
+    fonts.BUNDLE_UI_CONSOLE: "c7fc91e54bfc77db94306da2d099c4446ee7745e0dd4d9b5c3bfbf1eff185a43",
 }
 
 
@@ -167,7 +167,7 @@ def rebuild(check_only: bool = False) -> dict:
 
     meta = build_target_meta(orig_meta, entries_meta, new_idx_bytes, new_tiny_bytes)
 
-    # 确定性校验：更纱 XML 哈希应与历史一致
+    # 确定性校验：字体版 XML 哈希应与锁定值一致
     for path in (fonts.BUNDLE_UI_TC, fonts.BUNDLE_UI_CONSOLE):
         got = entries_meta[path]["sha256"]
         if path == fonts.BUNDLE_UI_TC and got != EXPECTED_XML_SHA[path]:

@@ -140,7 +140,7 @@ def build() -> str:
 <title>POE2 过滤器配色预览 · {cfg.get('version','')}（neversink / vivid / velvet）</title>
 <style>
   :root {{ color-scheme: dark; }}
-  body {{ margin:0; background:#0b0d11; color:#e8ecf3; font-family:"Sarasa UI SC","Microsoft YaHei UI","Segoe UI",sans-serif; }}
+  body {{ margin:0; background:#0b0d11; color:#e8ecf3; font-family:"Shiwei Pearl SC","Microsoft YaHei UI","Segoe UI",sans-serif; }}
   header {{ padding:18px 24px 10px; border-bottom:1px solid rgba(232,180,90,.25); background:linear-gradient(180deg,rgba(232,180,90,.12),transparent); }}
   h1 {{ margin:0 0 6px; font-size:20px; color:#ffd98a; }}
   .sub {{ color:#96a0b3; font-size:12.5px; }}
