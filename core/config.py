@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import string
 import struct
 import tempfile
@@ -169,8 +170,22 @@ def _replace_with_retry(src: Path, dst: Path, *, retries: int = 5, base_delay: f
         raise last_exc
 
 
+def _safe_unlink(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _ensure_writable_file(path: Path) -> None:
+    try:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+    except OSError:
+        pass
+
+
 def atomic_copy_file(src: Path, dst: Path, *, retries: int = 5) -> None:
-    """跨模块统一的原子文件复制（先复制到同目录临时文件再原子 os.replace）。"""
+    """跨模块统一的原子文件复制（先复制到同目录临时文件再原子 os.replace，自动清除只读位且不吞原始异常）。"""
     src = Path(src)
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -179,9 +194,10 @@ def atomic_copy_file(src: Path, dst: Path, *, retries: int = 5) -> None:
     tmp_path = Path(tmp_name)
     try:
         shutil.copy2(src, tmp_path)
+        _ensure_writable_file(tmp_path)
         _replace_with_retry(tmp_path, dst, retries=retries)
     finally:
-        tmp_path.unlink(missing_ok=True)
+        _safe_unlink(tmp_path)
 
 
 def atomic_write_bytes(path: Path, data: bytes, *, retries: int = 5) -> None:
@@ -193,9 +209,10 @@ def atomic_write_bytes(path: Path, data: bytes, *, retries: int = 5) -> None:
     tmp_path = Path(tmp_name)
     try:
         tmp_path.write_bytes(data)
+        _ensure_writable_file(tmp_path)
         _replace_with_retry(tmp_path, path, retries=retries)
     finally:
-        tmp_path.unlink(missing_ok=True)
+        _safe_unlink(tmp_path)
 
 
 def atomic_write_text(
@@ -215,13 +232,14 @@ def atomic_write_text(
     try:
         with tmp_path.open("w", encoding=encoding, newline=newline) as f:
             f.write(text)
+        _ensure_writable_file(tmp_path)
         _replace_with_retry(tmp_path, path, retries=retries)
     finally:
-        tmp_path.unlink(missing_ok=True)
+        _safe_unlink(tmp_path)
 
 
 # =============================================================================
-# 配置文件读写（原子写入）
+# 配置文件读写（原子写入 + UTF-8 BOM 兼容 + 损坏备份兜底 + 防覆盖合并）
 # =============================================================================
 def atomic_write_json(path: Path, payload: Any) -> None:
     atomic_write_text(
@@ -232,24 +250,68 @@ def atomic_write_json(path: Path, payload: Any) -> None:
     )
 
 
-def load_config(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
+def _backup_corrupt_config(config_path: Path) -> None:
+    try:
+        if not config_path.is_file():
+            return
+        stamp = time.strftime("%Y%m%d_%H%M%S", time.localtime())
+        bak = config_path.with_name(f"{config_path.name}.corrupt.{stamp}.bak")
+        if not bak.exists():
+            shutil.copy2(config_path, bak)
+    except OSError:
+        pass
+
+
+def load_config(config_path: Path = CONFIG_PATH, *, strict_io: bool = False) -> dict[str, Any]:
     merged = dict(DEFAULT_CONFIG)
+    config_path = Path(config_path)
     if not config_path.is_file():
         return merged
+    raw_text: str | None = None
+    last_io_exc: OSError | None = None
+    for attempt in range(5):
+        try:
+            raw_text = config_path.read_text(encoding="utf-8-sig")
+            last_io_exc = None
+            break
+        except PermissionError as exc:
+            last_io_exc = exc
+            if attempt < 4:
+                time.sleep(0.06 * (2 ** attempt))
+        except OSError as exc:
+            last_io_exc = exc
+            break
+    if last_io_exc is not None or raw_text is None:
+        if strict_io and last_io_exc is not None:
+            raise last_io_exc
+        return merged
     try:
-        data = json.loads(config_path.read_text(encoding="utf-8"))
+        data = json.loads(raw_text)
         if isinstance(data, dict):
             merged.update(data)
+        else:
+            _backup_corrupt_config(config_path)
     except Exception:
-        pass
+        _backup_corrupt_config(config_path)
     return merged
 
 
 def save_config(data: dict[str, Any], config_path: Path = CONFIG_PATH) -> None:
+    config_path = Path(config_path)
     merged = dict(DEFAULT_CONFIG)
     if isinstance(data, dict):
         merged.update(data)
     atomic_write_json(config_path, merged)
+
+
+def update_config(patch: dict[str, Any], config_path: Path = CONFIG_PATH) -> dict[str, Any]:
+    """重新读取磁盘最新配置并仅合并指定键值后原子落盘，避免跨进程/长耗时任务写回过期快照覆盖用户设置。"""
+    config_path = Path(config_path)
+    fresh = load_config(config_path, strict_io=True)
+    if isinstance(patch, dict):
+        fresh.update(patch)
+    save_config(fresh, config_path)
+    return fresh
 
 
 def get_patch_1_0_0c_dir(font_variant: str = "sarasa") -> Path:

@@ -1179,7 +1179,10 @@ def build_price_and_rumour_entries(
     do_uniques = bool(cfg.get("price_patch_uniques", True)) if enable_uniques is None else bool(enable_uniques)
     do_tablets = bool(cfg.get("price_patch_tablets", True)) if enable_tablets is None else bool(enable_tablets)
     do_rumours = bool(cfg.get("price_patch_island_rumours", True)) if include_island_rumours is None else bool(include_island_rumours)
-    min_listings = int(cfg.get("unique_min_listing_count", 3))
+    try:
+        min_listings = max(1, int(cfg.get("unique_min_listing_count", 3)))
+    except (TypeError, ValueError):
+        min_listings = 3
     low_conf_mode = str(cfg.get("unique_low_confidence_mode", "tilde") or "tilde")
 
     req_files = [
@@ -1326,9 +1329,14 @@ def build_price_and_rumour_entries(
                 entries_to_write[BUNDLE_TC_BASEITEMS] = live["patched_baseitems_bytes"]
             if live.get("patched_words_bytes") is not None and live["patched_words_bytes"] != tc_words:
                 entries_to_write[BUNDLE_TC_WORDS] = live["patched_words_bytes"]
-            cfg["last_known_league"] = live["league"]
-            cfg["last_scout_league"] = live["scout_league"]
-            config.save_config(cfg, config_path)
+            # 重新读取最新 config.json 并仅更新赛季键，避免耗时网络请求期间覆盖并发写入的用户配置
+            config.update_config(
+                {
+                    "last_known_league": live["league"],
+                    "last_scout_league": live["scout_league"],
+                },
+                config_path=config_path,
+            )
             price_info = {
                 "mode": "online",
                 "league": live["league"],
@@ -1365,20 +1373,25 @@ def build_price_and_rumour_entries(
                     "cache_meta": cached,
                     "reason": "用户取消沿用离线缓存，已保持游戏原状安全退出。",
                 }
-            patched_bi, rep = apply_prices_csv_to_baseitems_bytes(
-                tc_bi,
-                Path(cached["prices_csv_path"]),
-                divine_exalted=_normalize_rate_str(cached.get("divine_exalted", "")),
-                chaos_exalted=_normalize_rate_str(cached.get("chaos_exalted", "")),
-            )
-            entries_to_write[BUNDLE_TC_BASEITEMS] = patched_bi
+            matched_offline = 0
+            if do_currency:
+                patched_bi, rep = apply_prices_csv_to_baseitems_bytes(
+                    tc_bi,
+                    Path(cached["prices_csv_path"]),
+                    divine_exalted=_normalize_rate_str(cached.get("divine_exalted", "")),
+                    chaos_exalted=_normalize_rate_str(cached.get("chaos_exalted", "")),
+                )
+                matched_offline = int(rep.get("patched_names", 0))
+                if patched_bi != tc_bi:
+                    entries_to_write[BUNDLE_TC_BASEITEMS] = patched_bi
             price_info = {
                 "mode": "offline_same_season_cache",
                 "league": cached["league"],
                 "cache_fetched_at": cached["fetched_at"],
-                "matched_items": int(rep.get("patched_names", 0)),
+                "matched_items": matched_offline,
                 "divine_exalted": _normalize_rate_str(cached.get("divine_exalted", "")),
                 "chaos_exalted": _normalize_rate_str(cached.get("chaos_exalted", "")),
+                "layers": {"currency": do_currency, "uniques": False, "tablets": False},
                 "used_cache": True,
                 "online_error": str(online_exc),
             }
@@ -1390,7 +1403,7 @@ def build_price_and_rumour_entries(
             rumour_info = {"status": "skipped_missing", "reason": f"未在游戏索引中找到 {BUNDLE_TC_ENDGAMEMAPS}"}
         else:
             patched_em, rumour_info = apply_island_rumour_safe(tc_em)
-            if patched_em is not None:
+            if patched_em is not None and patched_em != tc_em:
                 entries_to_write[BUNDLE_TC_ENDGAMEMAPS] = patched_em
 
     out_meta: dict[str, Any] = {
@@ -1458,8 +1471,39 @@ def update_daily_prices(
     clean_bi = meta.pop("_clean_tc_bi", None)
     clean_em = meta.pop("_clean_tc_em", None)
     clean_words = meta.pop("_clean_tc_words", None)
-    if meta.get("status") != "ready" or not entries:
+    if meta.get("status") != "ready":
         return meta
+    if not entries:
+        updated_at = datetime.now().isoformat(timespec="seconds")
+        try:
+            pinfo = meta["price"]
+            save_price_layer_state(
+                {
+                    "updated_at": updated_at,
+                    "cleared": False,
+                    "buildid_key": buildid_key,
+                    "league": pinfo.get("league"),
+                    "divine_exalted": pinfo.get("divine_exalted"),
+                    "chaos_exalted": pinfo.get("chaos_exalted"),
+                    "matched_items": pinfo.get("matched_items", 0),
+                    "unique_words_patched": pinfo.get("unique_words_patched", 0),
+                    "tablet_bases_patched": pinfo.get("tablet_bases_patched", 0),
+                    "tablet_uniques_patched": pinfo.get("tablet_uniques_patched", 0),
+                    "layers": pinfo.get("layers", {}),
+                },
+                cache_root=cache_root,
+            )
+        except Exception:
+            pass
+        return {
+            "status": "ok",
+            "unchanged": True,
+            "updated_at": updated_at,
+            "version": ver.to_dict(),
+            "price": meta["price"],
+            "island_rumours": meta["island_rumours"],
+            "transaction": {"status": "noop", "written_files": [], "backup": None},
+        }
 
     tx = bundles.apply_patch_entries_transactional(
         game_dir,

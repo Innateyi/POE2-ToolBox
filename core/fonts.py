@@ -1,13 +1,12 @@
 """
-POE2 字体底板管理模块（v3.2.3 起换装未来荧黑 GlowSansSC-Normal，决策 D22；v3.2.5 / D24 修正垂直居中并恢复数字原版宽度）：
-1. 字体资产（assets/fonts/SarasaUiSC-*.ttf，由 scripts/build_glow_sans_font.py 生成）：
-   - D 槽（正文）取自 GlowSansSC-Normal-Regular.otf，E 槽（粗体标题）取自 GlowSansSC-Normal-Medium.otf
-     （源版本无 SemiBold，Medium weight=600 比 Bold 更克制、2K 暗底小字号不糊边）；
-   - OTF(CFF) 转为标准 TrueType（UPM=1000，cu2qu 二次贝塞尔近似，无 TT 指令）；
-   - 方案 B（B2）：数字 0-9 与冒号 ':' 保持 100% 原版宽度（v3.2.5 取消 86% 横向收窄），CJK/拉丁/标点保持未来荧黑原始比例；
+POE2 字体底板管理模块（v3.3.0 起换装「狮尾珍珠完全体 Swei XD Pearl CJK SC」）：
+1. 字体资产（assets/fonts/ShiweiPearlSC-*.ttf，由 scripts/build_shiwei_pearl_font.py 生成）：
+   - 源字体：D://code//POE2//字体//狮尾珍珠完全体.ttf（只读，绝不覆盖源文件）；
+   - D 槽（正文）= ShiweiPearlSC-Regular.ttf，E 槽（标题）= ShiweiPearlSC-SemiBold.ttf（同源轮廓）；
+   - 垂直度量按汉字视觉中心下移 DELTA（约 UPEM 的 6%），hhea/typo 总行高不变，修正 POE2 名牌/黑框文字偏上；
+   - 数字 0-9 与冒号 ':' 按安全比例（默认 86%）收窄 advanceWidth 与轮廓 X，防止时钟/HUD/查价数字裁切；
    - assets/fonts 系统兜底与 bundle 注入版字节完全一致，即使系统字体同名遮蔽也保持一致；
-   - 垂直度量上移修正文字偏上（v3.2.5：hhea 943/-200/90，typo 880/-120/90，win 943/254，USE_TYPO_METRICS）；
-   - name 表家族名仍为 Sarasa UI SC / Sarasa UI SC SemiBold，XML/系统字体注册无需改结构。
+   - name 表家族名 Shiwei Pearl SC / Shiwei Pearl SC SemiBold，与 XML/系统字体注册一致。
 2. 纯 Python TrueType 校验（验证 \\x00\\x01\\x00\\x00 文件头与 name 表家族名）
 3. 自动自检并用户级静默安装到 %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts + HKCU 注册表（零 UAC 弹窗）；
    v3.2.3 起覆盖旧字体时若遇 WinError 5/32（文件被占用），自动改名 .old.<时间戳> 腾位后原子写入，
@@ -19,8 +18,10 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
+import errno
 import os
 import re
+import shutil
 import struct
 import subprocess
 import time
@@ -35,16 +36,27 @@ except ImportError:  # pragma: no cover
 
 from . import bundles, config
 
-FONT_REG_FILENAME = "SarasaUiSC-Regular.ttf"
-FONT_SB_FILENAME = "SarasaUiSC-SemiBold.ttf"
+FONT_REG_FILENAME = "ShiweiPearlSC-Regular.ttf"
+FONT_SB_FILENAME = "ShiweiPearlSC-SemiBold.ttf"
+# 旧版兼容文件名（仅用于清理 .old 残留与系统字体版本迁移检测）
+LEGACY_FONT_FILENAMES = ("SarasaUiSC-Regular.ttf", "SarasaUiSC-SemiBold.ttf")
+
+# v3.3.0 内置字体产物 SHA256（由 scripts/build_shiwei_pearl_font.py 生成并在此锁定）
+FONT_REG_SHA256 = "1c684b83c0533f1afec71fdd5132f902a912567fef9429d06433f3072693616a"
+FONT_SB_SHA256 = "d63ce501195683eb995a4bac3bfed3149c673df74ecb6a0fb184414f5e62b897"
+EXPECTED_FONT_SHA256 = {
+    FONT_REG_FILENAME: FONT_REG_SHA256,
+    FONT_SB_FILENAME: FONT_SB_SHA256,
+}
 
 BUNDLE_FONT_SLOT_D = "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf"
 BUNDLE_FONT_SLOT_E = "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"
 BUNDLE_UI_TC = "metadata/ui/uisettings.traditional chinese.xml"
 BUNDLE_UI_CONSOLE = "metadata/ui/uisettings.console.xml"
 
-SARASA_REG_TYPEFACE = "Sarasa UI SC"
-SARASA_SB_TYPEFACE = "Sarasa UI SC SemiBold"
+SARASA_REG_TYPEFACE = "Shiwei Pearl SC"
+SARASA_SB_TYPEFACE = "Shiwei Pearl SC SemiBold"
+FONT_DISPLAY_NAME = "狮尾珍珠完全体（Shiwei Pearl SC）"
 
 # =============================================================================
 # 1. 纯 Python TrueType 文件头与 name 表校验
@@ -103,18 +115,24 @@ def parse_ttf_name_table(data: bytes) -> dict[int, list[str]]:
     return names
 
 
-def validate_sarasa_ttf(ttf_path: Path, *, expect_semibold: bool = False) -> dict[str, Any]:
-    """验证更纱黑体 TTF 文件头 (\\x00\\x01\\x00\\x00) 与 name 表家族名。"""
+def validate_sarasa_ttf(ttf_path: Path, *, expect_semibold: bool = False,
+                        expected_sha256: str | None = None) -> dict[str, Any]:
+    """验证 UI 字体 TTF 文件头 (\\x00\\x01\\x00\\x00)、name 表家族名（Shiwei Pearl SC）与可选 SHA256 锁定值。"""
     ttf_path = Path(ttf_path)
     if not ttf_path.is_file():
         raise FileNotFoundError(f"字体文件不存在：{ttf_path}")
     data = ttf_path.read_bytes()
+    actual_sha = bundles.sha256_bytes(data)
+    if expected_sha256 and actual_sha.lower() != expected_sha256.lower():
+        raise ValueError(
+            f"字体文件 SHA256 与内置锁定值不一致：{ttf_path.name} -> {actual_sha} != {expected_sha256}"
+        )
     names = parse_ttf_name_table(data)
     all_names = [s for vals in names.values() for s in vals]
     family_names = names.get(1, []) + names.get(16, []) + names.get(4, [])
-    has_sarasa = any("sarasa" in s.lower() and "sc" in s.lower() for s in family_names)
+    has_sarasa = any(("shiwei" in s.lower() or "pearl" in s.lower()) and "sc" in s.lower() for s in family_names)
     if not has_sarasa:
-        raise ValueError(f"字体 name 表未包含 Sarasa UI SC 家族名：{ttf_path.name} -> {family_names[:6]}")
+        raise ValueError(f"字体 name 表未包含 Shiwei Pearl SC 家族名：{ttf_path.name} -> {family_names[:6]}")
     subfamily_names = names.get(2, []) + names.get(17, []) + names.get(4, [])
     has_sb = any("semibold" in s.lower() for s in all_names)
     if expect_semibold:
@@ -175,9 +193,21 @@ def check_system_sarasa_status(
                         idx += 1
                     except OSError:
                         break
-                vals_joined = "\n".join(found_vals.values())
-                has_r = FONT_REG_FILENAME.lower() in vals_joined
-                has_s = FONT_SB_FILENAME.lower() in vals_joined
+                def _reg_val_matches(target_file: Path, filename: str) -> bool:
+                    target_norm = os.path.normcase(os.path.abspath(str(target_file)))
+                    fname_low = filename.lower()
+                    for raw_val in found_vals.values():
+                        v = raw_val.strip().strip('"')
+                        if not v:
+                            continue
+                        if v.lower() == fname_low:
+                            return True
+                        if os.path.normcase(os.path.abspath(v)) == target_norm:
+                            return True
+                    return False
+
+                has_r = _reg_val_matches(reg_file, FONT_REG_FILENAME)
+                has_s = _reg_val_matches(sb_file, FONT_SB_FILENAME)
                 if not has_r:
                     missing_reg_entries.append(FONT_REG_FILENAME)
                 if not has_s:
@@ -203,7 +233,10 @@ def check_system_sarasa_status(
                     mismatched_files.append(FONT_SB_FILENAME)
             except OSError:
                 bundle_match = False
+        else:
+            bundle_match = False
 
+    legacy_files_present = [name for name in LEGACY_FONT_FILENAMES if (fonts_dir / name).is_file()]
     return {
         "user_fonts_dir": str(fonts_dir),
         "regular_file_exists": reg_ok,
@@ -212,6 +245,7 @@ def check_system_sarasa_status(
         "missing_registry_entries": missing_reg_entries,
         "bundle_match": bundle_match,
         "mismatched_files": mismatched_files,
+        "legacy_files_present": legacy_files_present,
         "installed": reg_ok and sb_ok and reg_key_ok and bundle_match,
     }
 
@@ -258,12 +292,23 @@ def _is_real_user_fonts_dir(fonts_dir: Path) -> bool:
         return False
 
 
+def _sc_run(args: list[str], *, timeout: int = 20) -> subprocess.CompletedProcess[str]:
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    return subprocess.run(
+        ["sc.exe", *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
+        creationflags=creationflags,
+    )
+
+
 def _font_cache_is_stopped() -> bool:
     try:
-        cp = subprocess.run(
-            ["sc.exe", "query", "FontCache"],
-            capture_output=True, text=True, timeout=15, check=False,
-        )
+        cp = _sc_run(["query", "FontCache"], timeout=15)
         return "STOPPED" in (cp.stdout or "").upper()
     except Exception:
         return False
@@ -276,10 +321,7 @@ def _stop_font_cache_service() -> bool:
     try:
         if _font_cache_is_stopped():
             return True
-        subprocess.run(
-            ["sc.exe", "stop", "FontCache"],
-            capture_output=True, text=True, timeout=20, check=False,
-        )
+        _sc_run(["stop", "FontCache"], timeout=20)
         for _ in range(10):
             time.sleep(0.4)
             if _font_cache_is_stopped():
@@ -294,10 +336,7 @@ def _start_font_cache_service() -> bool:
     if os.name != "nt":
         return False
     try:
-        cp = subprocess.run(
-            ["sc.exe", "start", "FontCache"],
-            capture_output=True, text=True, timeout=20, check=False,
-        )
+        cp = _sc_run(["start", "FontCache"], timeout=20)
         return cp.returncode == 0
     except Exception:
         return False
@@ -316,10 +355,10 @@ def _unique_old_font_path(dst: Path) -> Path:
 
 
 def _cleanup_old_font_files(fonts_dir: Path) -> list[str]:
-    """best-effort 清理同目录下遗留的 SarasaUiSC-*.ttf.old* 文件（占用/无权限时静默跳过）。"""
+    """best-effort 清理同目录下遗留的 ShiweiPearlSC-*.ttf.old* / SarasaUiSC-*.ttf.old* 文件（占用/无权限时静默跳过）。"""
     removed: list[str] = []
     try:
-        candidates = sorted(Path(fonts_dir).glob("SarasaUiSC-*.ttf.old*"))
+        candidates = sorted(Path(fonts_dir).glob("ShiweiPearlSC-*.ttf.old*")) + sorted(Path(fonts_dir).glob("SarasaUiSC-*.ttf.old*"))
     except OSError:
         return removed
     for p in candidates:
@@ -332,6 +371,15 @@ def _cleanup_old_font_files(fonts_dir: Path) -> list[str]:
     return removed
 
 
+def _is_lock_or_perm_error(exc: OSError) -> bool:
+    winerr = getattr(exc, "winerror", None)
+    if winerr in (5, 32, 33):
+        return True
+    if getattr(exc, "errno", None) in (errno.EACCES, errno.EPERM, errno.EBUSY):
+        return True
+    return isinstance(exc, PermissionError) and winerr is None
+
+
 def _replace_font_file_with_rename_fallback(
     src: Path,
     dst: Path,
@@ -339,41 +387,45 @@ def _replace_font_file_with_rename_fallback(
     replaced_outdated: list[str],
     rename_fallback_used: list[bool],
     allow_fontcache_restart: bool = False,
-) -> None:
+) -> Path | None:
     """
-    原子覆盖单个系统字体文件；若 os.replace 因文件被占用抛 PermissionError（WinError 5/32）：
+    原子覆盖单个系统字体文件；若 os.replace 因文件被占用抛 PermissionError（WinError 5/32/33 或 EBUSY）：
     1) 将已存在的 dst 改名为同目录唯一 .old.<ts> 临时旧名腾出目标路径；
-    2) 将 src 原子写入空出的 dst（记录 rename_fallback_used=True；旧文件与目标哈希不同计入 replaced_outdated）；
+    2) 将 src 原子写入空出的 dst（仅成功后再记录 rename_fallback_used=True）；
     3) 若写入新 dst 失败，立即 best-effort 把 .old.* 改回原 dst，再抛出中文可读异常。
-    v3.2.4：当调用方已通过安全门禁（CLI --repair-system-font + 真实系统字体目录 + 管理员），
-    且错误确为 WinError 32（文件被 FontCache 占用）时，尝试一次「停 FontCache → 重试替换 → finally 恢复启动」。
+    v3.2.4+：当调用方已通过安全门禁（CLI --repair-system-font + 真实系统字体目录 + 管理员），
+    且错误确为 WinError 32（文件被 FontCache 占用）时，尝试一次「停 FontCache → 重试替换 → finally 恢复启动」；
+    无论停止轮询是否超时，只要发起过 stop 就必定在 finally 恢复启动 FontCache。
+    返回改名腾出（可用于多文件事务回滚）的旧文件路径，若未改名则返回 None。
     """
     try:
-        _replace_font_file_once(
+        return _replace_font_file_once(
             src,
             dst,
             replaced_outdated=replaced_outdated,
             rename_fallback_used=rename_fallback_used,
         )
-        return
     except PermissionError as exc:
         if _permission_winerror(exc) != 32 or not allow_fontcache_restart:
             raise
-        stopped = _stop_font_cache_service()
-        if not stopped:
-            raise
+        stop_attempted = True
+        stopped = False
         try:
-            _replace_font_file_once(
+            stopped = _stop_font_cache_service()
+            if not stopped:
+                raise
+            return _replace_font_file_once(
                 src,
                 dst,
                 replaced_outdated=replaced_outdated,
                 rename_fallback_used=rename_fallback_used,
             )
         finally:
-            try:
-                _start_font_cache_service()
-            except Exception:
-                pass
+            if stop_attempted:
+                try:
+                    _start_font_cache_service()
+                except Exception:
+                    pass
 
 
 def _replace_font_file_once(
@@ -382,13 +434,12 @@ def _replace_font_file_once(
     *,
     replaced_outdated: list[str],
     rename_fallback_used: list[bool],
-) -> None:
+) -> Path | None:
     try:
         config.atomic_copy_file(src, dst)
-        return
-    except PermissionError as exc:
-        winerr = getattr(exc, "winerror", None)
-        if winerr not in (None, 5, 32):
+        return None
+    except OSError as exc:
+        if not _is_lock_or_perm_error(exc):
             raise
         if not dst.is_file():
             raise PermissionError(
@@ -402,17 +453,16 @@ def _replace_font_file_once(
         raise PermissionError(
             f"{FONT_INSTALL_BUSY_HINT}（无法腾出旧字体 {dst.name}：{exc}）"
         ) from exc
-    rename_fallback_used.append(True)
+
+    old_differs = False
     try:
-        if bundles.sha256_file(old_path) != bundles.sha256_file(src):
-            if dst.name not in replaced_outdated:
-                replaced_outdated.append(dst.name)
+        old_differs = bundles.sha256_file(old_path) != bundles.sha256_file(src)
     except OSError:
-        pass
+        old_differs = False
 
     try:
         config.atomic_copy_file(src, dst)
-    except Exception as exc:
+    except OSError as exc:
         rollback_ok = False
         try:
             if old_path.exists() and not dst.exists():
@@ -420,10 +470,35 @@ def _replace_font_file_once(
                 rollback_ok = True
         except OSError:
             rollback_ok = False
-        raise PermissionError(
-            f"{FONT_INSTALL_BUSY_HINT}（写入 {dst.name} 失败：{exc}；"
-            f"旧文件回滚{'成功' if rollback_ok else '失败，残留于 ' + old_path.name}）"
+        if _is_lock_or_perm_error(exc):
+            raise PermissionError(
+                f"{FONT_INSTALL_BUSY_HINT}（写入 {dst.name} 失败：{exc}；"
+                f"旧文件回滚{'成功' if rollback_ok else '失败，残留于 ' + old_path.name}）"
+            ) from exc
+        raise RuntimeError(
+            f"写入字体 {dst.name} 失败：{exc}；旧文件回滚{'成功' if rollback_ok else '失败，残留于 ' + old_path.name}"
         ) from exc
+    except Exception as exc:
+        try:
+            if old_path.exists() and not dst.exists():
+                os.replace(old_path, dst)
+        except OSError:
+            pass
+        raise
+
+    rename_fallback_used.append(True)
+    if old_differs and dst.name not in replaced_outdated:
+        replaced_outdated.append(dst.name)
+    return old_path
+
+
+def _is_default_assets_fonts_dir(assets_fonts_dir: Path) -> bool:
+    try:
+        a = os.path.normcase(os.path.abspath(str(Path(assets_fonts_dir))))
+        b = os.path.normcase(os.path.abspath(str(config.ASSETS_FONTS_DIR)))
+        return a == b
+    except Exception:
+        return False
 
 
 def install_system_sarasa_silent(
@@ -434,11 +509,21 @@ def install_system_sarasa_silent(
     notify_windows: bool = True,
     allow_fontcache_restart: bool = False,
 ) -> dict[str, Any]:
-    """如当前用户系统缺少或版本不匹配未来荧黑字体，从工具箱内置目录静默安装（无需管理员 UAC）。"""
-    src_reg = Path(assets_fonts_dir) / FONT_REG_FILENAME
-    src_sb = Path(assets_fonts_dir) / FONT_SB_FILENAME
-    validate_sarasa_ttf(src_reg, expect_semibold=False)
-    validate_sarasa_ttf(src_sb, expect_semibold=True)
+    """如当前用户系统缺少或版本不匹配狮尾珍珠字体，从工具箱内置目录静默安装（无需管理员 UAC）。"""
+    assets_fonts_dir = Path(assets_fonts_dir)
+    src_reg = assets_fonts_dir / FONT_REG_FILENAME
+    src_sb = assets_fonts_dir / FONT_SB_FILENAME
+    verify_builtin_sha = _is_default_assets_fonts_dir(assets_fonts_dir)
+    validate_sarasa_ttf(
+        src_reg,
+        expect_semibold=False,
+        expected_sha256=EXPECTED_FONT_SHA256.get(FONT_REG_FILENAME) if verify_builtin_sha else None,
+    )
+    validate_sarasa_ttf(
+        src_sb,
+        expect_semibold=True,
+        expected_sha256=EXPECTED_FONT_SHA256.get(FONT_SB_FILENAME) if verify_builtin_sha else None,
+    )
 
     status_before = check_system_sarasa_status(
         user_fonts_dir=user_fonts_dir,
@@ -463,24 +548,61 @@ def install_system_sarasa_silent(
     installed_files: list[str] = []
     replaced_outdated: list[str] = list(status_before.get("mismatched_files") or [])
     rename_fallback_used: list[bool] = []
-    for src, dst in ((src_reg, dst_reg), (src_sb, dst_sb)):
-        if not dst.is_file() or bundles.sha256_file(dst) != bundles.sha256_file(src):
-            _replace_font_file_with_rename_fallback(
-                src,
-                dst,
-                replaced_outdated=replaced_outdated,
-                rename_fallback_used=rename_fallback_used,
-                allow_fontcache_restart=can_restart_fontcache,
-            )
-            installed_files.append(dst.name)
+    # 事务回滚记录：(dst, pre_existing_backup_path_or_None)
+    tx_backups: list[tuple[Path, Path | None]] = []
+    temp_backups_to_clean: list[Path] = []
+    try:
+        for src, dst in ((src_reg, dst_reg), (src_sb, dst_sb)):
+            if not dst.is_file() or bundles.sha256_file(dst) != bundles.sha256_file(src):
+                pre_bak: Path | None = None
+                if dst.is_file():
+                    try:
+                        cand_bak = _unique_old_font_path(dst)
+                        shutil.copy2(dst, cand_bak)
+                        pre_bak = cand_bak
+                        temp_backups_to_clean.append(cand_bak)
+                    except OSError:
+                        pre_bak = None
+                renamed_old = _replace_font_file_with_rename_fallback(
+                    src,
+                    dst,
+                    replaced_outdated=replaced_outdated,
+                    rename_fallback_used=rename_fallback_used,
+                    allow_fontcache_restart=can_restart_fontcache,
+                )
+                tx_backups.append((dst, renamed_old or pre_bak))
+                installed_files.append(dst.name)
 
-    if register_hkcu and winreg is not None:
-        with winreg.CreateKey(
-            winreg.HKEY_CURRENT_USER,
-            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
-        ) as key:
-            winreg.SetValueEx(key, "Sarasa UI SC (TrueType)", 0, winreg.REG_SZ, str(dst_reg))
-            winreg.SetValueEx(key, "Sarasa UI SC SemiBold (TrueType)", 0, winreg.REG_SZ, str(dst_sb))
+        if register_hkcu and winreg is not None:
+            with winreg.CreateKey(
+                winreg.HKEY_CURRENT_USER,
+                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
+            ) as key:
+                winreg.SetValueEx(key, "Shiwei Pearl SC (TrueType)", 0, winreg.REG_SZ, str(dst_reg))
+                winreg.SetValueEx(key, "Shiwei Pearl SC SemiBold (TrueType)", 0, winreg.REG_SZ, str(dst_sb))
+    except Exception:
+        # 任一字体文件或注册表写入失败时，原子回滚已覆盖的前序字体文件，避免 Regular/SemiBold 失配半状态
+        for rb_dst, rb_bak in reversed(tx_backups):
+            try:
+                if rb_bak is not None and rb_bak.is_file():
+                    config.atomic_copy_file(rb_bak, rb_dst)
+                elif rb_dst.is_file():
+                    rb_dst.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for tb in temp_backups_to_clean:
+            try:
+                tb.unlink(missing_ok=True)
+            except OSError:
+                pass
+        _cleanup_old_font_files(fonts_dir)
+        raise
+
+    for tb in temp_backups_to_clean:
+        try:
+            tb.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     if notify_windows:
         try:
@@ -519,7 +641,7 @@ def install_system_sarasa_silent(
 
 
 # =============================================================================
-# 3. 内置混合字体资产缺失保护（不再自动下载纯 Sarasa，避免时钟溢出回归）
+# 3. 内置狮尾珍珠字体资产缺失保护（不再自动下载纯字体，避免时钟溢出回归）
 # =============================================================================
 def download_sarasa_from_github(
     assets_fonts_dir: Path = config.ASSETS_FONTS_DIR,
@@ -527,14 +649,13 @@ def download_sarasa_from_github(
     timeout: int = 30,
 ) -> dict[str, Any]:
     """
-    v3.2.1 起内置字体为「Fontin Smallcaps ASCII + Sarasa UI SC CJK」混合版：
-    纯 Sarasa UI SC 自带 ASCII 数字过宽（+32.6%）且字面过高（+24.1%），会重新触发 HUD 时钟溢出；
-    运行时 Python 无 fontTools，无法在线下载后即时合并，因此这里显式拒绝自动下载，改为提示修复安装。
+    v3.3.0 起内置字体为「狮尾珍珠完全体」处理后产物（Shiwei Pearl SC）：
+    运行时 Python 无 fontTools，无法在线下载后即时处理度量/数字宽度，因此这里显式拒绝自动下载，改为提示修复安装。
     """
     raise RuntimeError(
-        "内置字体底板缺失：v3.2.3 起不再从 GitHub 自动下载纯字体（会回归 HUD 时钟溢出/上下削边问题）。\n"
+        "内置字体底板缺失：不再从 GitHub 自动下载纯字体（会回归 HUD 时钟溢出/上下削边问题）。\n"
         f"请重新安装/修复工具箱以恢复 {Path(assets_fonts_dir) / FONT_REG_FILENAME} 与 {FONT_SB_FILENAME}，"
-        "或使用 scripts/build_glow_sans_font.py 由 GlowSansSC-Normal-v0.93 重新生成未来荧黑字体底板。"
+        "或使用 scripts/build_shiwei_pearl_font.py 由 狮尾珍珠完全体.ttf 重新生成字体底板。"
     )
 
 
@@ -543,12 +664,14 @@ def ensure_assets_fonts(
     assets_fonts_dir: Path = config.ASSETS_FONTS_DIR,
     allow_download: bool = False,
 ) -> tuple[Path, Path]:
-    """确保 assets\\fonts 下的双字重混合字体（Fontin Smallcaps ASCII + Sarasa UI SC CJK）存在并通过 TrueType 校验。"""
+    """确保 assets\\fonts 下的双字重狮尾珍珠字体存在并通过 TrueType 校验。"""
     reg_path = Path(assets_fonts_dir) / FONT_REG_FILENAME
     sb_path = Path(assets_fonts_dir) / FONT_SB_FILENAME
     if reg_path.is_file() and sb_path.is_file():
-        validate_sarasa_ttf(reg_path, expect_semibold=False)
-        validate_sarasa_ttf(sb_path, expect_semibold=True)
+        validate_sarasa_ttf(reg_path, expect_semibold=False,
+                            expected_sha256=EXPECTED_FONT_SHA256.get(FONT_REG_FILENAME))
+        validate_sarasa_ttf(sb_path, expect_semibold=True,
+                            expected_sha256=EXPECTED_FONT_SHA256.get(FONT_SB_FILENAME))
         return reg_path, sb_path
 
     if allow_download:
@@ -626,7 +749,7 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
     - 保留 ClearTypeNatural 与原有的 value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-D/E.ttf" 路径
     - 兼容真实 POE2 `<Props id="PathOfExile" ...>` 与 `<UISettings>` 根节点
     - 兼容三种输入形态：
-      1) 已是更纱黑体且槽位完整 -> 幂等返回原字节
+      1) 已是狮尾珍珠且槽位完整 -> 幂等返回原字节
       2) A大 / FZFW 或第三方 InstalledFont XML -> 按长优先替换属性中的 typeface/fonts（防前缀碰撞）
       3) 官方原版 Noto Sans CJK TC / Console XML -> 注入 InstalledFont (复用既有 FZFW-D/E 槽位) + 更新 FallbackFont 与 typeface
     """
@@ -658,6 +781,11 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
             repl_pairs.append((tf_e, SARASA_SB_TYPEFACE))
         for old_tf, new_tf in sorted(repl_pairs, key=lambda x: len(x[0]), reverse=True):
             new_text = _replace_typeface_in_xml_attrs(new_text, old_tf, new_tf)
+
+        # Case B+: 兼容从旧版工具箱（v3.2.x Sarasa UI SC，含无 InstalledFont 标签的 console XML）升级到 Shiwei Pearl SC
+        if "Sarasa UI SC" in new_text:
+            new_text = _replace_typeface_in_xml_attrs(new_text, "Sarasa UI SC SemiBold", SARASA_SB_TYPEFACE)
+            new_text = _replace_typeface_in_xml_attrs(new_text, "Sarasa UI SC", SARASA_REG_TYPEFACE)
 
         # Case C: 官方原版 XML（使用 Noto Sans CJK TC / Bold，或 console 原版使用 Fontin/Fontin Smallcaps）
         if "Noto Sans CJK TC" in new_text:
@@ -691,12 +819,12 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
             inject_parts: list[str] = []
             if "FZFWZhuZiAOldMincho-D.ttf" not in new_text:
                 inject_parts.append(
-                    '\t<InstalledFont id="FZFWD" typeface="Sarasa UI SC" quality="ClearTypeNatural" '
+                    '\t<InstalledFont id="FZFWD" typeface="Shiwei Pearl SC" quality="ClearTypeNatural" '
                     'value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-D.ttf"/>\r\n'
                 )
             if "FZFWZhuZiAOldMincho-E.ttf" not in new_text:
                 inject_parts.append(
-                    '\t<InstalledFont id="FZFWE" typeface="Sarasa UI SC SemiBold" quality="ClearTypeNatural" '
+                    '\t<InstalledFont id="FZFWE" typeface="Shiwei Pearl SC SemiBold" quality="ClearTypeNatural" '
                     'value="Art/2DArt/Fonts/FZFWZhuZiAOldMincho-E.ttf"/>\r\n'
                 )
             inject_lines = "".join(inject_parts)
@@ -740,7 +868,7 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
         else:
             fb_line = (
                 '\t<FallbackFont id="CJK" ranges="CJK" '
-                'fonts="Sarasa UI SC,Sarasa UI SC SemiBold,Fontin Smallcaps,Microsoft YaHei,Simsun,PMinglu,Gulim,MS UI Gothic"/>\r\n'
+                'fonts="Shiwei Pearl SC,Shiwei Pearl SC SemiBold,Fontin Smallcaps,Microsoft YaHei,Simsun,PMinglu,Gulim,MS UI Gothic"/>\r\n'
             )
             new_text, n_fb = re.subn(
                 r'(FZFWZhuZiAOldMincho-E\.ttf"[^>]*/?>\r?\n)',
@@ -766,7 +894,7 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
 
 
 # =============================================================================
-# 5. 跨版本单独注入更纱黑体（维护菜单 [3] -> [6] 与跨版本增量修复共用底层）
+# 5. 跨版本单独注入狮尾珍珠字体（维护菜单 [3] -> [6] 与跨版本增量修复共用底层）
 # =============================================================================
 def build_sarasa_font_patch_entries(
     index_bin: Path,
@@ -775,7 +903,7 @@ def build_sarasa_font_patch_entries(
     allow_download: bool = False,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """
-    提取当前游戏 uisettings XML，动态改写为更纱黑体，并装载双字重 TTF 到既有 FZFW 槽位。
+    提取当前游戏 uisettings XML，动态改写为狮尾珍珠字体，并装载双字重 TTF 到既有 FZFW 槽位。
     仅返回待写入字典，不直接写盘（便于与跨版本增量修复合并一次性事务写入）。
     """
     reg_path, sb_path = ensure_assets_fonts(
@@ -820,7 +948,7 @@ def inject_sarasa_fonts(
     install_system_font: bool = True,
     process_names_override: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """维护菜单 [3] -> [6]：跨版本单独注入/修复更纱黑体（含系统字体自检静默补装 + 事务性冷读回校验）。"""
+    """维护菜单 [3] -> [6]：跨版本单独注入/修复狮尾珍珠字体（含系统字体自检静默补装 + 事务性冷读回校验）。"""
     game_dir = Path(game_dir).resolve()
     index_bin = game_dir / "Bundles2" / "_.index.bin"
 
@@ -830,13 +958,6 @@ def inject_sarasa_fonts(
         allow_download=allow_download,
     )
 
-    sys_font_result = None
-    if install_system_font:
-        try:
-            sys_font_result = install_system_sarasa_silent(assets_fonts_dir=assets_fonts_dir)
-        except Exception as exc:
-            sys_font_result = {"action": "failed", "error": str(exc)}
-
     tx_result = bundles.apply_patch_entries_transactional(
         game_dir,
         entries,
@@ -844,6 +965,14 @@ def inject_sarasa_fonts(
         backup_root=backup_root,
         process_names_override=process_names_override,
     )
+
+    sys_font_result = None
+    if install_system_font:
+        try:
+            sys_font_result = install_system_sarasa_silent(assets_fonts_dir=assets_fonts_dir)
+        except Exception as exc:
+            sys_font_result = {"action": "failed", "error": str(exc)}
+
     return {
         "status": "ok",
         "font_meta": font_meta,

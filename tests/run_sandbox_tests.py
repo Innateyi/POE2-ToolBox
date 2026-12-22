@@ -967,14 +967,14 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
 
     return (
         f"模拟新版(b99999999)审计精准检出表结构变化/漏译/圣所Bug并输出txt+json；"
-        f"[3]动态注入更纱黑体、补齐地图钉{st['mappins']['tagged_added']}条、修复圣所26行4元组、"
+        f"[3]动态注入狮尾珍珠字体、补齐地图钉{st['mappins']['tagged_added']}条、修复圣所26行4元组、"
         f"补齐CSD {st['csd']['blocks_filled_rules']}块、补译{st['missing_translations']['total_translated']}条、"
         "安全跳过不兼容EndgameMaps"
     )
 
 
 # =============================================================================
-# 门禁 7：一键备份恢复（首次基线）& 仅清物价层（保留汉化与更纱黑体）测试
+# 门禁 7：一键备份恢复（首次基线）& 仅清物价层（保留汉化与狮尾珍珠字体）测试
 # =============================================================================
 def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
@@ -1286,6 +1286,7 @@ def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
         "assets/filter/mix_sfx/divine.mp3",
         "assets/filter/evil.py",
         "assets/fonts/SarasaUiSC-Regular.ttf",
+        "assets/fonts/ShiweiPearlSC-Regular.ttf",
         "config.json",
         "runtime/python/python.exe",
     ]

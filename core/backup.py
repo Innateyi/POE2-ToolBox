@@ -280,10 +280,11 @@ def restore_backup(
     if not files_meta or "_.index.bin" not in files_meta:
         raise ValueError(f"备份元数据无效：{meta_path}")
 
-    # 1. 恢复前校验进程退出与写权限
+    bundles2_dir = game_dir / "Bundles2"
+    # 1. 恢复前校验进程退出与写权限（若当前游戏目录存在 Tiny.V0.1.bundle.bin 也需检测锁定，便于原版回滚后清理）
     safety.assert_safe_to_write(
         game_dir,
-        check_tiny_lock=("Tiny.V0.1.bundle.bin" in files_meta),
+        check_tiny_lock=("Tiny.V0.1.bundle.bin" in files_meta) or (bundles2_dir / "Tiny.V0.1.bundle.bin").is_file(),
         process_names_override=process_names_override,
     )
 
@@ -303,7 +304,6 @@ def restore_backup(
                 + "；".join(mismatches)
             )
 
-    bundles2_dir = game_dir / "Bundles2"
     # 2. 严格校验全部相对路径与备份源自身 SHA256（绝不用越界或损坏备份覆盖游戏）
     validated_pairs: list[tuple[str, Path, Path, str]] = []
     for rel, info in files_meta.items():
@@ -325,7 +325,14 @@ def restore_backup(
     for _rel, src, dst, _sha in index_pairs:
         config.atomic_copy_file(src, dst)
 
-    # 4. 索引已切换完毕后，再清理多余的旧 LibGGPK3 文件与空目录（Windows 大小写不敏感比对）
+    # 4. 索引已切换完毕后，清理多余的孤立 Tiny.V0.1.bundle.bin（恢复原版基线时）与旧 LibGGPK3
+    if "Tiny.V0.1.bundle.bin" not in files_meta:
+        orphan_tiny = bundles2_dir / "Tiny.V0.1.bundle.bin"
+        if orphan_tiny.is_file():
+            try:
+                orphan_tiny.unlink()
+            except OSError:
+                pass
     lib_dir = bundles2_dir / "LibGGPK3"
     if not meta.get("had_libggpk3", False):
         if lib_dir.is_dir():

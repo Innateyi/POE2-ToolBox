@@ -190,7 +190,7 @@ def get_sfx_folder_name(assets_dir: Path = config.ASSETS_FILTER_DIR) -> str:
     try:
         cfg = _load_filter_config(assets_dir)
         val = str(cfg.get("sfx_folder") or "").strip()
-        if val and "/" not in val and "\\" not in val and ".." not in val:
+        if val and "/" not in val and "\\" not in val and ".." not in val and ":" not in val and "\x00" not in val:
             return val
     except Exception:
         pass
@@ -233,7 +233,7 @@ def inspect_filter_assets(assets_dir: Path = config.ASSETS_FILTER_DIR) -> dict[s
                 if not isinstance(parsed.get("palette"), dict) or not parsed["palette"]:
                     malformed_json.append(f"{fname}: missing non-empty palette")
                 sf = str(parsed.get("sfx_folder") or "").strip()
-                if not sf or "/" in sf or "\\" in sf or ".." in sf:
+                if not sf or "/" in sf or "\\" in sf or ".." in sf or ":" in sf or "\x00" in sf:
                     malformed_json.append(f"{fname}: invalid sfx_folder")
                 else:
                     sfx_folder = sf
@@ -420,21 +420,26 @@ def restore_single_sfx(
     raw_name = str(name or "").strip()
     if not raw_name:
         raise ValueError("音频文件名不能为空")
-    if "/" in raw_name or "\\" in raw_name or ".." in raw_name:
+    if "/" in raw_name or "\\" in raw_name or ".." in raw_name or ":" in raw_name or "\x00" in raw_name:
         raise ValueError(f"非法音频文件名（禁止路径穿越）：{raw_name}")
     fname = raw_name if raw_name.lower().endswith(".mp3") else f"{raw_name}.mp3"
 
     assets_dir = Path(assets_dir)
     cache_root = Path(cache_root)
     sfx_folder = get_sfx_folder_name(assets_dir)
-    src_p = assets_dir / sfx_folder / fname
+    src_dir = (assets_dir / sfx_folder).resolve()
+    src_p = (src_dir / fname).resolve()
+    if src_p.parent != src_dir:
+        raise ValueError(f"非法音频文件路径越界：{raw_name}")
     if not src_p.is_file():
         raise FileNotFoundError(f"官方音频清单中不存在：{fname}")
 
     target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
-    dst_dir = target_dir / sfx_folder
+    dst_dir = (target_dir / sfx_folder).resolve()
     dst_dir.mkdir(parents=True, exist_ok=True)
-    dst_p = dst_dir / fname
+    dst_p = (dst_dir / fname).resolve()
+    if dst_p.parent != dst_dir:
+        raise ValueError(f"非法音频目标路径越界：{raw_name}")
 
     src_sha = _file_sha256(src_p).lower()
     prev_dst_sha = _file_sha256(dst_p).lower() if dst_p.is_file() else ""
@@ -913,7 +918,7 @@ def uninstall_managed_filters_and_audio(
                         allowed_hashes.add(str(r_sha).strip().lower())
 
                 dst_sha = _file_sha256(fp).lower()
-                if allowed_hashes and dst_sha not in allowed_hashes:
+                if not allowed_hashes or dst_sha not in allowed_hashes:
                     preserved_custom_sfx.append(fname)
                     continue
                 fp.unlink()

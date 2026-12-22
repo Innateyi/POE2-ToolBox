@@ -162,7 +162,7 @@ def extract_files_batch(
             else:
                 missing.append(norm)
 
-        if proc.returncode != 0 and not allow_missing:
+        if proc.returncode != 0 and (not allow_missing or len(result) == 0):
             raise RuntimeError(
                 f"BundleExtractor 批量提取失败（退出码={proc.returncode}，缺失 {len(missing)}/{len(ordered)}）："
                 f"{missing[:5]}\n{proc.stdout[-500:]}\n{proc.stderr[-500:]}"
@@ -287,7 +287,10 @@ def build_safe_patch_zip(entries: dict[str, bytes], output_zip: Path) -> Path:
         os.replace(tmp_path, output_zip)
         return output_zip
     finally:
-        tmp_path.unlink(missing_ok=True)
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def run_patch_bundle3(index_bin: Path, patch_zip: Path) -> str:
@@ -421,12 +424,18 @@ def apply_patch_entries_transactional(
 
         except Exception as exc:
             if rollback_target is not None:
-                backup_mod.restore_backup(
-                    Path(rollback_target["backup_dir"]),
-                    game_dir,
-                    process_names_override=process_names_override,
-                    allow_version_mismatch=True,
-                )
+                rb_dir = Path(rollback_target["backup_dir"])
+                try:
+                    backup_mod.restore_backup(
+                        rb_dir,
+                        game_dir,
+                        process_names_override=process_names_override,
+                        allow_version_mismatch=True,
+                    )
+                except Exception as rb_exc:
+                    raise RuntimeError(
+                        f"写入或冷读回校验失败（{exc}），且自动回滚失败（{rb_exc}）；请手动从 {rb_dir} 恢复"
+                    ) from exc
                 raise RuntimeError(f"写入或冷读回校验失败（已自动回滚）：{exc}") from exc
             raise RuntimeError(f"写入或冷读回校验失败（无可用回滚点）：{exc}") from exc
 
@@ -581,5 +590,8 @@ def write_bundle_file_atomic(path: Path, raw: bytes, template_path: Path) -> dic
             raise RuntimeError("write_bundle_file_atomic 冷读回校验失败：解压结果不一致")
         os.replace(tmp_path, path)
     finally:
-        tmp_path.unlink(missing_ok=True)
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
     return {"size": len(data), "sha256": sha256_bytes(data)}

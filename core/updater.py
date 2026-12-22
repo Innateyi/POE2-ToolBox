@@ -19,6 +19,7 @@ GitHub 实时自更新引擎（零外部依赖，纯内置 Python 标准库）�
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
 from datetime import datetime
 import hashlib
 import json
@@ -50,6 +51,7 @@ DEFAULT_FALLBACK_MIRRORS: tuple[str, ...] = (
 )
 
 USER_AGENT = "POE2-Portable-Toolbox-Updater/1.0"
+DIRECT_PROXY_SENTINEL = "__DIRECT__"
 RESTART_EXIT_CODE = 42
 
 SELF_UPDATE_BACKUP_DIRNAME = "_toolbox_self_update_prev"  # 旧便携版快照目录名（仅作回滚兼容探测）
@@ -351,7 +353,25 @@ def get_update_settings(
             mirror_mode = "custom"
             custom_mirror = mo if mo.endswith("/") else mo + "/"
 
-    proxy = (proxy_override if proxy_override is not None else str(ucfg.get("proxy") or "")).strip()
+    no_proxy = False
+    if proxy_override == DIRECT_PROXY_SENTINEL:
+        proxy = ""
+        no_proxy = True
+    elif proxy_override is not None:
+        proxy = proxy_override.strip()
+    else:
+        updater_proxy = str(ucfg.get("proxy") or "").strip()
+        if updater_proxy:
+            proxy = updater_proxy
+        else:
+            global_pm = str(cfg.get("proxy_mode") or "system").strip().lower()
+            if global_pm == "direct":
+                proxy = ""
+                no_proxy = True
+            elif global_pm == "custom":
+                proxy = str(cfg.get("custom_proxy") or "").strip()
+            else:
+                proxy = ""
 
     return {
         "repo": repo,
@@ -359,6 +379,7 @@ def get_update_settings(
         "mirror_mode": mirror_mode,
         "custom_mirror": custom_mirror,
         "proxy": proxy,
+        "no_proxy": no_proxy,
         "api_base": (api_base or ucfg.get("api_base") or DEFAULT_API_BASE).rstrip("/"),
         "raw_base": (raw_base or ucfg.get("raw_base") or DEFAULT_RAW_BASE).rstrip("/"),
         "web_base": (web_base or ucfg.get("web_base") or DEFAULT_WEB_BASE).rstrip("/"),
@@ -405,11 +426,33 @@ def save_update_settings(
 # =============================================================================
 # 2. HTTP 网络层（支持代理、镜像候选回退、HTML 错误页拦截、流式进度下载）
 # =============================================================================
-def _build_opener(proxy: str = "") -> urllib.request.OpenerDirector:
+def _build_opener(proxy: str = "", *, no_proxy: bool = False) -> urllib.request.OpenerDirector:
     handlers: list[Any] = []
-    if proxy:
+    if no_proxy:
+        handlers.append(urllib.request.ProxyHandler({}))
+    elif proxy:
+        parsed = urllib.parse.urlparse(proxy)
+        scheme = (parsed.scheme or "").lower()
+        if scheme in ("socks5", "socks5h", "socks4", "socks4a"):
+            raise UpdateError(
+                f"更新通道内置标准库暂不支持 SOCKS 代理 ({proxy})，请改用 HTTP 代理（如 http://127.0.0.1:7890）或切换直连模式。"
+            )
         handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
     return urllib.request.build_opener(*handlers)
+
+
+def _rename_dir_with_retry(src: Path, dst: Path, *, attempts: int = 10, delay_sec: float = 0.1) -> None:
+    last_exc: Exception | None = None
+    for i in range(max(1, attempts)):
+        try:
+            src.rename(dst)
+            return
+        except OSError as exc:
+            last_exc = exc
+            if i + 1 < attempts:
+                time.sleep(delay_sec)
+    if last_exc is not None:
+        raise last_exc
 
 
 def _apply_mirror_prefix(url: str, mirror_prefix: str) -> str:
@@ -458,7 +501,7 @@ def _http_get_json(
     accept: str = "application/vnd.github+json",
     allow_mirror: bool = False,
 ) -> dict[str, Any]:
-    opener = _build_opener(settings.get("proxy", ""))
+    opener = _build_opener(settings.get("proxy", ""), no_proxy=bool(settings.get("no_proxy", False)))
     cands = _candidate_urls_for_download(url, settings) if allow_mirror else [("直连", url)]
     last_err: Exception | None = None
     for label, target_url in cands:
@@ -486,7 +529,7 @@ def _http_get_json(
 
 def _probe_url_exists(url: str, settings: dict[str, Any], timeout: int = 8) -> bool:
     """通过 HEAD 探测 Release 附件是否真实存在（避免 API 限流降级时伪造不存在的 .bin 附件）。"""
-    opener = _build_opener(settings.get("proxy", ""))
+    opener = _build_opener(settings.get("proxy", ""), no_proxy=bool(settings.get("no_proxy", False)))
     for _label, target_url in _candidate_urls_for_download(url, settings):
         req = urllib.request.Request(target_url, method="HEAD", headers={"User-Agent": USER_AGENT})
         try:
@@ -504,7 +547,7 @@ def _probe_url_exists(url: str, settings: dict[str, Any], timeout: int = 8) -> b
 
 def _resolve_latest_release_tag_via_redirect(settings: dict[str, Any], timeout: int = 12) -> str | None:
     """当 api.github.com 限流或不可达时，通过 releases/latest 重定向提取最新 Release Tag（零 API 配额）。"""
-    opener = _build_opener(settings.get("proxy", ""))
+    opener = _build_opener(settings.get("proxy", ""), no_proxy=bool(settings.get("no_proxy", False)))
     url = f"{settings['web_base']}/{settings['repo']}/releases/latest"
     for _label, target_url in _candidate_urls_for_download(url, settings):
         req = urllib.request.Request(target_url, headers={"User-Agent": USER_AGENT})
@@ -535,7 +578,7 @@ def _download_file(
     """流式下载文件（支持直连+镜像回退、第三方镜像可执行码分级确认、HTML 拦截、SHA256 校验）。"""
     dst_path = Path(dst_path)
     dst_path.parent.mkdir(parents=True, exist_ok=True)
-    opener = _build_opener(settings.get("proxy", ""))
+    opener = _build_opener(settings.get("proxy", ""), no_proxy=bool(settings.get("no_proxy", False)))
     cands = _candidate_urls_for_download(url, settings)
     if require_mirror_confirm:
         direct_cands = [c for c in cands if c[0].startswith("直连")]
@@ -614,10 +657,16 @@ def _download_file(
                     "used_mirror": is_mirror,
                 }
         except MirrorConfirmationRequired:
-            tmp_path.unlink(missing_ok=True)
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
             raise
         except Exception as exc:
-            tmp_path.unlink(missing_ok=True)
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
             errors.append(f"{label}: {exc}")
 
     raise UpdateError("所有下载线路均失败：\n  - " + "\n  - ".join(errors))
@@ -1019,6 +1068,7 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
 
         prefix = _strip_single_root_prefix([n for _, n in validated_names])
         staged: dict[str, Path] = {}
+        seen_lower: dict[str, str] = {}
         total_uncompressed = 0
 
         for info, safe_name in validated_names:
@@ -1026,6 +1076,12 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
             allowed_rel = normalize_allowed_update_path(rel)
             if not allowed_rel:
                 continue
+            low_key = allowed_rel.lower()
+            if low_key in seen_lower:
+                raise UpdateValidationError(
+                    f"更新包存在大小写冲突或重复条目，已拒绝安装：{seen_lower[low_key]} vs {allowed_rel}"
+                )
+            seen_lower[low_key] = allowed_rel
             if info.file_size > _MAX_ZIP_SINGLE_FILE_BYTES:
                 raise UpdateValidationError(
                     f"更新包单文件体积超过安全上限（{allowed_rel}: {info.file_size} 字节）"
@@ -1158,7 +1214,7 @@ def _stage_pending_host_files(
     config.atomic_write_json(staging_dir / PENDING_HOST_MANIFEST_NAME, manifest)
     if p_dir.exists():
         shutil.rmtree(p_dir, ignore_errors=True)
-    staging_dir.rename(p_dir)
+    _rename_dir_with_retry(staging_dir, p_dir)
     manifest["manifest_path"] = str((p_dir / PENDING_HOST_MANIFEST_NAME).resolve())
     return manifest
 
@@ -1170,7 +1226,13 @@ def _wait_for_pid_exit(pid: int, timeout_sec: float = 20.0) -> bool:
     if os.name == "nt":
         SYNCHRONIZE = 0x00100000
         WAIT_OBJECT_0 = 0x00000000
-        kernel32 = ctypes.windll.kernel32
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
         handle = kernel32.OpenProcess(SYNCHRONIZE, False, int(pid))
         if not handle:
             return True
@@ -1264,7 +1326,7 @@ def apply_staged_host_update(
                 if prev_bytes is None:
                     target_fp.unlink(missing_ok=True)
                 else:
-                    target_fp.write_bytes(prev_bytes)
+                    config.atomic_write_bytes(target_fp, prev_bytes)
             except OSError:
                 pass
         raise UpdateError(f"宿主程序替换失败（已回滚）：{exc}") from exc
@@ -1603,13 +1665,16 @@ def apply_code_and_rules_update(
             config.atomic_write_json(rb_staging / SELF_UPDATE_ROLLBACK_META, rb_meta)
             moved_old = False
             if rb_dir.exists():
-                rb_dir.rename(rb_old)
+                _rename_dir_with_retry(rb_dir, rb_old)
                 moved_old = True
             try:
-                rb_staging.rename(rb_dir)
+                _rename_dir_with_retry(rb_staging, rb_dir)
             except Exception:
                 if moved_old and rb_old.exists() and not rb_dir.exists():
-                    rb_old.rename(rb_dir)
+                    try:
+                        _rename_dir_with_retry(rb_old, rb_dir)
+                    except OSError:
+                        pass
                 raise
             if rb_old.exists():
                 shutil.rmtree(rb_old, ignore_errors=True)
@@ -1618,6 +1683,7 @@ def apply_code_and_rules_update(
             raise
 
         pending_host_items: list[tuple[str, Path]] = []
+        pending_manifest_path = ""
         try:
             for rel in to_update + to_add:
                 dst_fp = toolbox_root / rel.replace("/", os.sep)
@@ -1637,21 +1703,23 @@ def apply_code_and_rules_update(
                     fp.unlink()
             if force_write_failure_for_test:
                 raise RuntimeError("模拟自更新中途写入故障（验证自动回滚）")
+            if pending_host_items:
+                p_doc = _stage_pending_host_files(pending_host_items, toolbox_root, cache_root, action="update")
+                pending_manifest_path = str(p_doc.get("manifest_path") or "")
+            else:
+                clear_pending_host_update(cache_root)
         except Exception as exc:
-            rollback_last_self_update(
-                toolbox_root=toolbox_root,
-                backup_root=backup_root,
-                cache_root=cache_root,
-                defer_host_binaries=defer_host_binaries,
-            )
+            try:
+                clear_pending_host_update(cache_root)
+                rollback_last_self_update(
+                    toolbox_root=toolbox_root,
+                    backup_root=backup_root,
+                    cache_root=cache_root,
+                    defer_host_binaries=defer_host_binaries,
+                )
+            except Exception as rb_exc:
+                raise UpdateError(f"工具箱自更新应用失败（且回滚失败：{rb_exc}）：{exc}") from exc
             raise UpdateError(f"工具箱自更新应用失败（已自动回滚到更新前快照）：{exc}") from exc
-
-        pending_manifest_path = ""
-        if pending_host_items:
-            p_doc = _stage_pending_host_files(pending_host_items, toolbox_root, cache_root, action="update")
-            pending_manifest_path = str(p_doc.get("manifest_path") or "")
-        else:
-            clear_pending_host_update(cache_root)
 
         legacy_sfx_dir = toolbox_root / "assets" / "filter" / "mix_sfx"
         if legacy_sfx_dir.is_dir():
@@ -1778,10 +1846,36 @@ def apply_release_patch_bins_update(
             staged_paths[fname] = dst_stage
             download_meta[fname] = res
 
-        # 全部校验通过后再原子替换目标文件 + 更新 patch_meta.json
-        for fname, sp in staged_paths.items():
-            os.replace(sp, target_dir / fname)
-        config.atomic_write_json(target_dir / "patch_meta.json", remote_meta)
+        # 全部校验通过后再事务替换目标文件 + 更新 patch_meta.json（失败自动回滚已替换底板）
+        prev_dir = staging_dir / "_prev"
+        prev_dir.mkdir(parents=True, exist_ok=True)
+        replaced: list[tuple[Path, Path | None]] = []
+        try:
+            for fname, sp in staged_paths.items():
+                dst_fp = target_dir / fname
+                bkp_fp: Path | None = None
+                if dst_fp.is_file():
+                    bkp_fp = prev_dir / fname
+                    shutil.copy2(dst_fp, bkp_fp)
+                config._replace_with_retry(sp, dst_fp)
+                replaced.append((dst_fp, bkp_fp))
+            meta_dst = target_dir / "patch_meta.json"
+            meta_bkp: Path | None = None
+            if meta_dst.is_file():
+                meta_bkp = prev_dir / "patch_meta.json"
+                shutil.copy2(meta_dst, meta_bkp)
+            config.atomic_write_json(meta_dst, remote_meta)
+            replaced.append((meta_dst, meta_bkp))
+        except Exception as exc:
+            for dst_fp, bkp_fp in reversed(replaced):
+                try:
+                    if bkp_fp is not None and bkp_fp.is_file():
+                        _atomic_copy_file(bkp_fp, dst_fp)
+                    elif dst_fp.is_file():
+                        dst_fp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise UpdateError(f"补丁底板替换失败（已自动回滚）：{exc}") from exc
     finally:
         shutil.rmtree(staging_dir, ignore_errors=True)
 

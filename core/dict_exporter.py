@@ -87,19 +87,44 @@ def build_runtime_i18n_doc(dict_doc: dict[str, Any]) -> dict[str, Any]:
             ]))
 
     tsi_arr: list[list[Any]] = []
+    tsi_en_seen: set[str] = set()
     tsi_src = dict_doc.get("trade_stats_index") or {}
     if isinstance(tsi_src, dict):
         for sid, st in tsi_src.items():
             if not isinstance(st, dict) or not st.get("en"):
                 continue
+            en_s = str(st.get("en") or "").strip()
+            if not en_s:
+                continue
+            tsi_en_seen.add(en_s.lower())
             row: list[Any] = [
                 str(sid),
                 1 if str(st.get("type") or "") == "explicit" else 0,
-                str(st.get("en") or ""),
-                str(st.get("zh_cn") or ""),
-                str(st.get("zh_tw") or ""),
+                en_s,
+                str(st.get("zh_cn") or "").strip(),
+                str(st.get("zh_tw") or "").strip(),
             ]
             tsi_arr.append(_trim_tail(row))
+
+    extra_stats: list[list[Any]] = []
+    if isinstance(dict_doc.get("stats"), list):
+        for st in dict_doc["stats"]:
+            if not isinstance(st, dict) or not st.get("trade_stat_ids"):
+                continue
+            variants = st.get("variants") if isinstance(st.get("variants"), list) and st.get("variants") else [st]
+            for v in variants:
+                if not isinstance(v, dict) or not v.get("en"):
+                    continue
+                en_s = str(v.get("en") or "").strip()
+                cn_s = str(v.get("zh_cn") or "").strip()
+                tw_s = str(v.get("zh_tw") or "").strip()
+                if not en_s or (not cn_s and not tw_s) or "\n" in en_s:
+                    continue
+                key_l = en_s.lower()
+                if key_l in tsi_en_seen:
+                    continue
+                tsi_en_seen.add(key_l)
+                extra_stats.append(_trim_tail([en_s, cn_s, tw_s]))
 
     uniques = compact3(dict_doc.get("uniques"))
     skills = compact3(dict_doc.get("skills"))
@@ -124,6 +149,7 @@ def build_runtime_i18n_doc(dict_doc: dict[str, Any]) -> dict[str, Any]:
             "keywords": len(keywords),
             "world_areas": len(world_areas),
             "trade_stats_compact": len(tsi_arr),
+            "stats_extra_compact": len(extra_stats),
         },
         "base_items": base_items,
         "uniques": uniques,
@@ -133,6 +159,7 @@ def build_runtime_i18n_doc(dict_doc: dict[str, Any]) -> dict[str, Any]:
         "keywords": keywords,
         "world_areas": world_areas,
         "trade_stats_compact": tsi_arr,
+        "stats_extra_compact": extra_stats,
     }
 
 
@@ -891,17 +918,29 @@ def export_trilingual_dictionary(
                     csd_param_patterns.append((re.compile(pat), key, en_clean, cn_clean, tw_clean))
 
     # 5. Fetch/Load official trade2 stats (EN + TW) and align!
+    eff_proxy = proxy
+    eff_no_proxy = bool(no_proxy)
+    if eff_proxy is None and not eff_no_proxy:
+        try:
+            _cfg = config.load_config(config_path)
+            _pm = str(_cfg.get("proxy_mode") or "system").strip().lower()
+            if _pm == "direct":
+                eff_no_proxy = True
+            elif _pm == "custom":
+                eff_proxy = str(_cfg.get("custom_proxy") or "").strip() or None
+        except Exception:
+            pass
     if offline_trade_stats_en and Path(offline_trade_stats_en).is_file():
         trade_en_doc = json.loads(Path(offline_trade_stats_en).read_text(encoding="utf-8"))
     else:
-        trade_en_doc = _http_get_json(TRADE2_STATS_EN_URL, proxy=proxy, no_proxy=no_proxy)
+        trade_en_doc = _http_get_json(TRADE2_STATS_EN_URL, proxy=eff_proxy, no_proxy=eff_no_proxy)
 
     trade_tw_by_id: dict[str, str] = {}
     try:
         if offline_trade_stats_tw and Path(offline_trade_stats_tw).is_file():
             trade_tw_doc = json.loads(Path(offline_trade_stats_tw).read_text(encoding="utf-8"))
         else:
-            trade_tw_doc = _http_get_json(TRADE2_STATS_TW_URL, proxy=proxy, no_proxy=no_proxy)
+            trade_tw_doc = _http_get_json(TRADE2_STATS_TW_URL, proxy=eff_proxy, no_proxy=eff_no_proxy)
         for g in trade_tw_doc.get("result") or []:
             for e in g.get("entries") or []:
                 if e.get("id") and e.get("text"):
@@ -1759,6 +1798,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--game-dir", type=Path, default=None)
     parser.add_argument("--patch-dir", type=Path, default=config.PATCHES_1_0_0C_DIR)
     parser.add_argument("--out", type=Path, default=DEFAULT_DICT_OUTPUT)
+    parser.add_argument("--schema-out", type=Path, default=None)
     parser.add_argument("--match-report", type=Path, default=DEFAULT_STAT_MATCH_REPORT)
     parser.add_argument("--sync-extension", action="store_true")
     parser.add_argument("--offline-trade-stats-en", type=Path, default=None)
@@ -1781,10 +1821,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[OK] Runtime i18n dictionary written to {res['output_path']} ({n} bytes <= {RUNTIME_I18N_MAX_BYTES})")
         return 0
 
+    schema_out = args.schema_out
+    if schema_out is None:
+        schema_out = (
+            DEFAULT_SCHEMA_OUTPUT
+            if Path(args.out).resolve() == DEFAULT_DICT_OUTPUT.resolve()
+            else Path(args.out).parent / "poe2_trilingual_dict.schema.json"
+        )
     res = export_trilingual_dictionary(
         game_dir=args.game_dir,
         patch_dir=args.patch_dir,
         output_path=args.out,
+        schema_output_path=schema_out,
         match_report_path=args.match_report,
         sync_extension=args.sync_extension,
         offline_trade_stats_en=args.offline_trade_stats_en,

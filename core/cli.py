@@ -295,7 +295,7 @@ def run_self_check(
     }
     checks["filter"] = filter_installed
 
-    # 3. 更纱黑体资产校验与用户级系统字体自检/静默补装
+    # 3. 狮尾珍珠字体资产校验与用户级系统字体自检/静默补装
     font_check: dict[str, Any] = {}
     try:
         reg_p, sb_p = fonts.ensure_assets_fonts(allow_download=allow_font_download)
@@ -392,12 +392,12 @@ def _print_self_check(res: dict[str, Any]) -> None:
         f"自动联动={'开启' if fi.get('auto_sync_enabled', True) else '关闭'}"
     )
     fc = res["fonts"]
-    print(f"  内置未来荧黑 TTF  ：{'校验通过 (TrueType+name表)' if fc.get('assets_valid') else '缺失/异常: ' + fc.get('assets_error', '')}")
+    print(f"  内置狮尾珍珠 TTF  ：{'校验通过 (TrueType+name表)' if fc.get('assets_valid') else '缺失/异常: ' + fc.get('assets_error', '')}")
     sf = res.get("system_font") or {}
     sf_detail = "已安装" if sf.get("installed") else "未安装"
     if sf.get("bundle_match") is False:
         sf_detail += f"（版本不匹配：{', '.join(sf.get('mismatched_files') or [])}，请点「修复系统字体」）"
-    print(f"  用户系统未来荧黑  ：{sf_detail}")
+    print(f"  用户系统狮尾珍珠  ：{sf_detail}")
     gc = res["game"]
     if gc.get("error"):
         print(f"  游戏目录          ：[错误] {gc['error']}")
@@ -475,7 +475,7 @@ def _detect_exact_1_0_0c_for_routing(game_dir: Path) -> tuple[bool, config.GameV
 
 
 def _run_cross_version_repair(game_dir: Path, *, with_filter_sync: bool = True) -> None:
-    print("\n>>> 正在执行跨版本动态修复增强 + 未来荧黑 + 实时物价（不覆盖新版索引）...")
+    print("\n>>> 正在执行跨版本动态修复增强 + 狮尾珍珠 + 实时物价（不覆盖新版索引）...")
     res = installer.apply_cross_version_enhancements(
         game_dir,
         apply_prices=True,
@@ -483,7 +483,7 @@ def _run_cross_version_repair(game_dir: Path, *, with_filter_sync: bool = True) 
     )
     st = res["steps"]
     print("\n[完成] 跨版本动态修复增强写入并通过冷读回校验！")
-    print(f"  未来荧黑  ：{st['fonts']}")
+    print(f"  狮尾珍珠  ：{st['fonts']}")
     print(f"  地图钉    ：{st['mappins']}")
     print(f"  圣所4元组 ：{st['sanctum']}")
     print(
@@ -515,7 +515,7 @@ def _action_2_smart_install(game_dir: Path) -> None:
             version_info=ver,
         )
         print("\n[完成] 1.0.0c 终极融合完全版覆盖成功，全部关键条目冷解压回读 SHA256 100% 一致！")
-        print(f"  校验条目数：{len(res['verified_entries'])} 项（含未来荧黑双字重、UI XML、第1~6章地图钉、圣所4元组、缺失CSD与5张净化表）")
+        print(f"  校验条目数：{len(res['verified_entries'])} 项（含狮尾珍珠双字重、UI XML、第1~6章地图钉、圣所4元组、缺失CSD与5张净化表）")
         b = res["backup"]
         print(f"  备份目录  ：{b['folder_name']} ({b['backup_kind']})")
         pr = res.get("price_result") or {}
@@ -545,7 +545,7 @@ def _sub_restore_or_clear(game_dir: Path) -> bool:
     print(_hr("-"))
     print("【一键恢复游戏备份 / 仅清除物价层】")
     print("  [A] 从 backups\\ 中选择版本备份，一键完整恢复并校验 SHA256")
-    print("  [B] 仅清除物价与岛屿传言层（保留汉化与未来荧黑）")
+    print("  [B] 仅清除物价与岛屿传言层（保留汉化与狮尾珍珠）")
     print("  [0] 返回上级菜单")
     sub = input("请选择 [A/B/0]：").strip().upper()
     if sub in ("", "0"):
@@ -591,12 +591,12 @@ def _sub_restore_or_clear(game_dir: Path) -> bool:
         print(f"\n[完成] 已完整恢复到 {res['folder_name']}，全部 {len(res['verified_files'])} 个文件 SHA256 100% 校验吻合！")
         return True
     if sub == "B":
-        print("\n>>> 正在清除通货物价与岛屿传言层（完整保留汉化与未来荧黑）...")
+        print("\n>>> 正在清除通货物价与岛屿传言层（完整保留汉化与狮尾珍珠）...")
         res = price_engine.clear_price_layer_only(game_dir)
         if res["status"] == "already_clean":
             print("\n[提示] 当前游戏未检测到通货物价或岛屿传言标记，无需修改。")
         else:
-            print("\n[完成] 已清除物价与岛屿传言层并通过冷读回校验！汉化与未来荧黑保持原样。")
+            print("\n[完成] 已清除物价与岛屿传言层并通过冷读回校验！汉化与狮尾珍珠保持原样。")
             print(f"  明细：{json.dumps(res['cleaned'], ensure_ascii=False)}")
         return True
     print(f"[提示] 无效选项：{sub!r}")
@@ -608,8 +608,8 @@ def _sub_env_and_paths(game_dir: Path | None) -> Path | None:
     _print_self_check(res)
 
     if not res["fonts"].get("assets_valid"):
-        print("[提示] 内置混合字体（Fontin Smallcaps ASCII + Sarasa UI SC CJK）缺失或校验失败。")
-        print("       v3.2.1 起不再自动下载纯 Sarasa（会回归 HUD 时钟溢出），请重新安装/修复工具箱，")
+        print("[提示] 内置狮尾珍珠字体（Shiwei Pearl SC）缺失或校验失败。")
+        print("       不再自动下载纯字体（会回归 HUD 时钟溢出/裁切），请重新安装/修复工具箱，")
         print(f"       或使用 scripts/build_hybrid_font.py 重新生成 {fonts.FONT_REG_FILENAME} / {fonts.FONT_SB_FILENAME}。")
 
     chg_g = input("是否切换/重新配置游戏目录？[y/N]：").strip().lower()
@@ -646,7 +646,7 @@ def _action_3_maintenance_menu(game_dir: Path | None) -> Path | None:
         print(f"  [3] 一键卸载本工具箱托管的 AA_*.filter 与 {sfx_folder}          [保留用户自建过滤与自改语音]")
         print("  [4] 打开本地过滤器目录                                     [含中文语音对照表与自定义指南]")
         print("  [5] 一键恢复游戏备份 / 仅清除物价与岛屿传言层")
-        print("  [6] 强制跨版本增量修复 / 单独注入未来荧黑                  [1.0.0c 下保留外置底包专用]")
+        print("  [6] 强制跨版本增量修复 / 单独注入狮尾珍珠                  [1.0.0c 下保留外置底包专用]")
         print("  [7] 大更新差异与漏译只读审计检测                           [只读，输出 reports\\audit_*.txt]")
         print("  [8] 环境、游戏目录、过滤器目录与字体自检 / 配置")
         print("  [0] 返回主菜单")
@@ -714,15 +714,15 @@ def _action_3_maintenance_menu(game_dir: Path | None) -> Path | None:
                 if gdir:
                     game_dir = gdir
                     print("\n  [A] 强制执行跨版本动态增量修复（不覆盖原索引，适合保留新版 A 大底包）")
-                    print("  [B] 仅单独注入 / 修复未来荧黑（跨版本通用）")
+                    print("  [B] 仅单独注入 / 修复狮尾珍珠（跨版本通用）")
                     print("  [0] 取消")
                     m = input("请选择 [A/B/0]：").strip().upper()
                     if m == "A":
                         _run_cross_version_repair(gdir, with_filter_sync=True)
                     elif m == "B":
-                        print("\n>>> 正在单独注入/修复未来荧黑（跨版本通用）...")
+                        print("\n>>> 正在单独注入/修复狮尾珍珠（跨版本通用）...")
                         res = fonts.inject_sarasa_fonts(gdir)
-                        print("\n[完成] 未来荧黑双字重与 UI XML 已注入并通过冷读回 SHA256 校验！")
+                        print("\n[完成] 狮尾珍珠双字重与 UI XML 已注入并通过冷读回 SHA256 校验！")
                         print(f"  XML 改写状态：{res['font_meta']['xml_status']}")
                         print(f"  用户系统字体：{res['system_font']}")
                     else:
@@ -968,7 +968,7 @@ def _action_4_github_update() -> tuple[int | None, bool]:
         if upd_res["status"] == "already_up_to_date":
             print("[提示] 本地全部白名单源码、规则与过滤音效文件均与 GitHub 字节一致，无需修改。")
         else:
-            pruned_cnt = len(upd_res.get("pruned_files") or [])
+            pruned_cnt = len(upd_res.get("removed_files") or upd_res.get("pruned_files") or [])
             print(
                 f"[完成] 工具箱已更新：{upd_res['from_version']} -> {upd_res['to_version']} "
                 f"（更新 {len(upd_res['updated_files'])} 个，新增 {len(upd_res['added_files'])} 个，"
@@ -1324,8 +1324,16 @@ def run_status(
         ]
         try:
             ext = bundles.extract_files_batch(index_bin, probe_paths, allow_missing=True)
-            sarasa_meta = config.load_patch_1_0_0c_meta("sarasa")
-            orig_meta = config.load_patch_1_0_0c_meta("original")
+            sarasa_meta: dict[str, Any] = {}
+            orig_meta: dict[str, Any] = {}
+            try:
+                sarasa_meta = config.load_patch_1_0_0c_meta("sarasa")
+            except Exception:
+                sarasa_meta = {}
+            try:
+                orig_meta = config.load_patch_1_0_0c_meta("original")
+            except Exception:
+                orig_meta = {}
             sarasa_ver = sarasa_meta.get("verify_entries") or {}
             orig_ver = orig_meta.get("verify_entries") or {}
 
@@ -1362,8 +1370,10 @@ def run_status(
                     font_variant = "original"
                 else:
                     ui_txt = ui_bytes.decode("utf-16-le", errors="ignore")
-                    if "Sarasa" in ui_txt or "FZFWZhuZiAOldMincho" in ui_txt:
-                        font_variant = "sarasa" if "Sarasa" in ui_txt else "original"
+                    has_new_font = "Shiwei Pearl SC" in ui_txt
+                    has_sarasa_font = "Sarasa" in ui_txt
+                    if has_new_font or has_sarasa_font or "FZFWZhuZiAOldMincho" in ui_txt:
+                        font_variant = "sarasa" if (has_new_font or has_sarasa_font) else "original"
 
             game_status["patch_active"] = patch_active
             game_status["patch_is_latest_1219"] = patch_is_latest_1219
@@ -1413,6 +1423,10 @@ def run_status(
     dict_ext_runtime = _inspect_dict_meta(config.TOOLBOX_ROOT / "extension" / "dist" / "data" / "poe2_runtime_i18n.json")
     rb_info = updater.get_self_update_rollback_info(cache_root=cache_root, backup_root=backup_root)
     pending_host = updater.get_pending_host_update_info(cache_root=cache_root)
+    try:
+        min_listing_cnt = max(1, int(cfg.get("unique_min_listing_count", 3)))
+    except (TypeError, ValueError):
+        min_listing_cnt = 3
 
     return {
         "ok": game_error is None,
@@ -1448,7 +1462,7 @@ def run_status(
             "price_patch_uniques": bool(cfg.get("price_patch_uniques", True)),
             "price_patch_tablets": bool(cfg.get("price_patch_tablets", True)),
             "price_patch_island_rumours": bool(cfg.get("price_patch_island_rumours", True)),
-            "unique_min_listing_count": int(cfg.get("unique_min_listing_count", 3)),
+            "unique_min_listing_count": min_listing_cnt,
             "unique_low_confidence_mode": str(cfg.get("unique_low_confidence_mode", "tilde")),
             "filter_auto_sync": bool(cfg.get("filter_auto_sync", True)),
             "filter_palette": str(cfg.get("filter_palette", "neversink")),
@@ -1626,9 +1640,10 @@ def _resolve_backup_target(backup_id: str, backup_root: Path) -> Path:
     for b in bkps:
         if b.get("folder_name") == raw:
             return Path(b["backup_dir"])
-    cand = backup_root / raw
-    if cand.is_dir():
-        return cand
+    if "/" not in raw and "\\" not in raw and ":" not in raw and "\x00" not in raw and raw not in (".", ".."):
+        cand = (backup_root / raw).resolve()
+        if cand.parent == backup_root.resolve() and cand.is_dir():
+            return cand
     raise FileNotFoundError(f"未找到指定备份：{raw}（请先执行 --backup-list 查看可用备份名称或编号）")
 
 
@@ -1687,10 +1702,10 @@ def main(argv: list[str] | None = None) -> int:
     # 核心子命令（M1.6 定稿）
     parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照/过滤器/自改音效综合状态")
     parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复安全融合补丁（自动分流精确底板覆写 / 跨版本增量）")
-    parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=未来荧黑（GlowSansSC-Normal） / original=原版字体）")
+    parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=狮尾珍珠完全体（Shiwei Pearl SC） / original=原版字体）")
     parser.add_argument("--no-prices", action="store_true", help="配合 --apply-patch 仅安装汉化补丁，不叠加实时物价层")
     parser.add_argument("--no-system-font", action="store_true", help="配合 --apply-patch 禁用写入用户级系统字体目录（沙箱测试/只读环境显式开关）")
-    parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统未来荧黑字体（自动处理 WinError 5 占用改名回退）")
+    parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统狮尾珍珠字体（自动处理 WinError 5 占用改名回退）")
     parser.add_argument("--sandbox-output", action="store_true", help="配合 --export-dict 显式启用沙箱输出隔离（不写 assets/i18n 与扩展目录）")
     parser.add_argument("--daily-sync", action="store_true", help="非交互执行每日一键同步（三项实时物价 + 岛屿传言 + 5档过滤与151项音效）")
     parser.add_argument("--price-only", action="store_true", help="非交互仅更新三项实时物价与岛屿传言层")
@@ -1799,12 +1814,8 @@ def main(argv: list[str] | None = None) -> int:
                 return em.result(res, ok=True)
             except PermissionError as exc:
                 msg = str(exc) or fonts.FONT_INSTALL_BUSY_HINT
-                if not args.json:
-                    print(f"[错误] {msg}")
                 return em.error("REPAIR_SYSTEM_FONT_FAILED", msg, prefix="修复系统字体失败")
             except Exception as exc:
-                if not args.json:
-                    print(f"[错误] 修复系统字体失败：{exc}")
                 return em.error("REPAIR_SYSTEM_FONT_FAILED", str(exc), prefix="修复系统字体失败")
 
     # ---- 3. --apply-patch ----
@@ -1815,7 +1826,9 @@ def main(argv: list[str] | None = None) -> int:
                 if not gdir:
                     return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="补丁安装失败")
                 cfg = config.load_config(config_path)
-                font_variant = args.font or str(cfg.get("font_variant") or "sarasa")
+                font_variant = (args.font or str(cfg.get("font_variant") or "sarasa")).strip().lower()
+                if font_variant not in ("sarasa", "original"):
+                    font_variant = "sarasa"
                 em.progress(10, f"正在识别客户端版本（目标字体：{font_variant}）...")
                 is_exact, ver = _detect_exact_1_0_0c_for_routing(gdir)
                 apply_prices = not bool(args.no_prices)
@@ -2134,12 +2147,13 @@ def main(argv: list[str] | None = None) -> int:
                 patch = json.loads(args.set_config)
                 if not isinstance(patch, dict):
                     raise ValueError("--set-config 参数必须是 JSON 对象")
-                cfg = config.load_config(config_path)
                 patch = {k: v for k, v in patch.items() if k != "filter_sound_volume_scale"}
-                cfg.pop("filter_sound_volume_scale", None)
-                cfg.update(patch)
-                config.save_config(cfg, config_path)
-                saved = config.load_config(config_path)
+                if "unique_min_listing_count" in patch:
+                    try:
+                        patch["unique_min_listing_count"] = max(1, int(patch["unique_min_listing_count"]))
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("unique_min_listing_count 必须是正整数") from exc
+                saved = config.update_config(patch, config_path=config_path)
                 if not args.json:
                     print(json.dumps(saved, ensure_ascii=False, indent=2))
                     return 0
@@ -2222,7 +2236,7 @@ def main(argv: list[str] | None = None) -> int:
         task_name = "update" if args.update else "check_update"
         with _NdjsonEmitter(as_json=args.json, task=task_name) as em:
             try:
-                eff_proxy = "" if args.no_proxy else args.proxy
+                eff_proxy = updater.DIRECT_PROXY_SENTINEL if args.no_proxy else args.proxy
                 em.progress(15, "正在连接 GitHub 检查最新版本...")
                 chk = updater.check_for_updates(
                     repo_override=args.repo,

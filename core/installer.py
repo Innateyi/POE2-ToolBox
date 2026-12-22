@@ -2,7 +2,7 @@
 补丁安装与跨版本增强核心引擎：
 - 主菜单 [2]（1.0.0c 精确匹配）：一键覆盖安装 1.0.0c 终极融合完全版（硬版本锁 + 事务备份 + 完整冷读回校验 + 失败自动回滚 + 可选实时物价）
 - 主菜单 [2]（大更新自动分流） / [3]->[6]：跨版本动态修复增强（全量通过 PatchBundle3 增量叠加，绝不覆盖新版索引）
-    1. 更纱黑体双字重内置注入 + 动态改写 uisettings XML
+    1. 狮尾珍珠双字重内置注入 + 动态改写 uisettings XML
     2. 第 1~6 章永久奖励地图钉动态补齐（按英文 ID / 英文原名匹配，零硬编码行号）
     3. sanctumroomtypes 4 元组数组自动检测与修复
     4. 缺失 .csd 技能汉化块按 stat key 动态补齐（绝不覆盖已有中文）
@@ -49,7 +49,7 @@ def install_1_0_0c_ultimate(
     no_proxy: bool = False,
 ) -> dict[str, Any]:
     """
-    一键覆盖安装 1.0.0c(1.0.0.5.3) 终极融合安全版（支持更纱黑体 sarasa / 原版字体 original），
+    一键覆盖安装 1.0.0c(1.0.0.5.3) 终极融合安全版（支持狮尾珍珠完全体 sarasa / 原版字体 original），
     可选随后直接叠加最新三项物价与岛屿传言。
     无论游戏当前是 1.0.0c 官方原版还是已打 A 大 1.0.0c 补丁，均可直接备份并覆盖。
     非 1.0.0c 版本硬锁定拒绝覆盖（采用 fail-closed 原则）！
@@ -91,12 +91,14 @@ def install_1_0_0c_ultimate(
                 bi_sig = price_engine.price_patch_mod.build_structure_signature(
                     extracted_bi[price_engine.BUNDLE_TC_BASEITEMS]
                 )
+            else:
+                bi_err = f"未能提取 {price_engine.BUNDLE_TC_BASEITEMS}"
         except Exception as exc:
             bi_err = str(exc)
 
         acf = config.parse_steam_appmanifest(game_dir)
-        # 无 Steam buildid（如 Epic / 独立目录）时强制要求 BaseItemTypes 结构指纹存在，严防 fail-open
-        require_bi = (acf is None)
+        # 无论是否 Steam 目录，提取失败或缺少结构指纹均强制 fail-closed，严禁跳过 BaseItemTypes 校验
+        require_bi = (acf is None) or (bi_err is not None)
         ver = config.detect_game_version(
             game_dir,
             baseitems_sig=bi_sig,
@@ -120,15 +122,7 @@ def install_1_0_0c_ultimate(
         process_names_override=process_names_override,
     )
 
-    # 5. 用户级更纱黑体静默自检补装（仅 sarasa 版执行）
-    sys_font_info = None
-    if install_system_font and fv == "sarasa":
-        try:
-            sys_font_info = fonts.install_system_sarasa_silent()
-        except Exception as exc:
-            sys_font_info = {"action": "failed", "error": str(exc)}
-
-    # 6. 写前创建版本化备份（首次基线永久保护 / 最近覆盖前）
+    # 5. 写前创建版本化备份（首次基线永久保护 / 最近覆盖前）
     bkp_info = backup.create_pre_write_backup(
         game_dir,
         operation_name="install_1_0_0c_ultimate",
@@ -136,7 +130,7 @@ def install_1_0_0c_ultimate(
         version_info=ver,
     )
 
-    # 7 & 8. 原子替换 Tiny.V0.1.bundle.bin + _.index.bin，清理残留 LibGGPK3，再做完整冷解压回读校验！
+    # 6 & 7. 原子替换 Tiny.V0.1.bundle.bin + _.index.bin，清理残留 LibGGPK3，再做完整冷解压回读校验！
     try:
         _copy_atomic(src_tiny, tiny_bin)
         _copy_atomic(src_index, index_bin)
@@ -157,13 +151,27 @@ def install_1_0_0c_ultimate(
             raise RuntimeError("模拟 1.0.0c 覆盖冷读回失败（测试自动回滚）")
 
     except Exception as exc:
-        backup.restore_backup(
-            Path(bkp_info["backup_dir"]),
-            game_dir,
-            process_names_override=process_names_override,
-            allow_version_mismatch=True,
-        )
+        bkp_dir = Path(bkp_info["backup_dir"])
+        try:
+            backup.restore_backup(
+                bkp_dir,
+                game_dir,
+                process_names_override=process_names_override,
+                allow_version_mismatch=True,
+            )
+        except Exception as rb_exc:
+            raise RuntimeError(
+                f"1.0.0c 终极融合版写入或冷读回校验失败（{exc}），且自动回滚失败（{rb_exc}）；请手动从 {bkp_dir} 恢复"
+            ) from exc
         raise RuntimeError(f"1.0.0c 终极融合版写入或冷读回校验失败（已自动回滚到覆盖前备份）：{exc}") from exc
+
+    # 8. 游戏底板校验通过后再执行用户级狮尾珍珠静默自检补装（仅 sarasa 版执行，避免游戏写入失败时提前污染系统字体）
+    sys_font_info = None
+    if install_system_font and fv == "sarasa":
+        try:
+            sys_font_info = fonts.install_system_sarasa_silent()
+        except Exception as exc:
+            sys_font_info = {"action": "failed", "error": str(exc)}
 
     # 9. 成功后再滚动清理同版本更早的旧覆盖快照（永久保留首次基线 + 最新一次覆盖前）
     pruned: list[str] = []
@@ -254,7 +262,7 @@ def apply_cross_version_enhancements(
 ) -> dict[str, Any]:
     """
     跨版本动态修复增强（绝不覆盖新版索引，全量基于当前 Bundles2 实时提取 + PatchBundle3 增量叠加）：
-      1. 更纱黑体双字重内置注入 + 动态改写 uisettings XML
+      1. 狮尾珍珠双字重内置注入 + 动态改写 uisettings XML
       2. 第 1~6 章永久奖励地图钉动态补齐（按英文 ID/原名匹配）
       3. sanctumroomtypes 单元素逗号折叠 Bug 检测与 4 元组数组修复
       4. 缺失 .csd 技能汉化块动态补齐（绝不覆盖新版已有中文）
@@ -300,31 +308,30 @@ def apply_cross_version_enhancements(
         "prices": None,
     }
 
-    # --- 1. 更纱黑体双字重 + 动态 XML 改写（仅 font_variant=sarasa 时注入）---
+    # --- 1. 狮尾珍珠双字重 + 动态 XML 改写（仅 font_variant=sarasa 时注入）---
     if (font_variant or "sarasa").strip().lower() == "original":
         step_report["fonts"] = {"status": "skipped_original_font"}
     else:
         try:
             reg_p, sb_p = fonts.ensure_assets_fonts(allow_download=allow_font_download)
-            patch_entries[fonts.BUNDLE_FONT_SLOT_D] = reg_p.read_bytes()
-            patch_entries[fonts.BUNDLE_FONT_SLOT_E] = sb_p.read_bytes()
             xml_res: dict[str, str] = {}
+            xml_patched_any = False
             for xml_p in (fonts.BUNDLE_UI_TC, fonts.BUNDLE_UI_CONSOLE):
                 if xml_p in extracted:
                     try:
                         patch_entries[xml_p] = fonts.patch_uisettings_xml_for_sarasa(extracted[xml_p], xml_p)
                         xml_res[xml_p] = "patched"
+                        xml_patched_any = True
                     except Exception as xml_exc:
                         xml_res[xml_p] = f"skipped_incompatible: {xml_exc}"
                 else:
                     xml_res[xml_p] = "missing_skipped"
-            sys_font = None
-            if install_system_font:
-                try:
-                    sys_font = fonts.install_system_sarasa_silent()
-                except Exception as exc:
-                    sys_font = {"action": "failed", "error": str(exc)}
-            step_report["fonts"] = {"status": "ready", "xml": xml_res, "system_font": sys_font}
+            if xml_patched_any:
+                patch_entries[fonts.BUNDLE_FONT_SLOT_D] = reg_p.read_bytes()
+                patch_entries[fonts.BUNDLE_FONT_SLOT_E] = sb_p.read_bytes()
+                step_report["fonts"] = {"status": "ready", "xml": xml_res, "system_font": None}
+            else:
+                step_report["fonts"] = {"status": "skipped_no_xml", "xml": xml_res, "system_font": None}
         except Exception as exc:
             step_report["fonts"] = {"status": "skipped_error", "error": str(exc)}
 
@@ -449,6 +456,20 @@ def apply_cross_version_enhancements(
         backup_root=backup_root,
         process_names_override=process_names_override,
     )
+
+    # 事务成功后再安装用户级系统字体，避免游戏包写入失败时留下孤立系统字体变更
+    if (
+        install_system_font
+        and (font_variant or "sarasa").strip().lower() != "original"
+        and isinstance(step_report.get("fonts"), dict)
+        and step_report["fonts"].get("status") == "ready"
+    ):
+        try:
+            step_report["fonts"]["system_font"] = fonts.install_system_sarasa_silent(
+                assets_fonts_dir=config.ASSETS_FONTS_DIR,
+            )
+        except Exception as sf_exc:
+            step_report["fonts"]["system_font"] = {"status": "failed", "error": str(sf_exc)}
 
     # 事务成功后再保存洁净无物价基线，避免失败事务污染缓存
     if clean_bi_to_cache is not None or clean_em_to_cache is not None or clean_words_to_cache is not None:
