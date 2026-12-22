@@ -2,16 +2,16 @@
 
 面向 **Path of Exile 2 国际服（Steam / Epic）** 的一站式桌面辅助工具，集成双字体汉化、实时物价、5 档过滤器与 151 项中文掉落音效、游戏内悬浮查价及浏览器市集扩展。
 
-> **下载安装**：前往 [Releases](https://github.com/Innateyi/POE2-ToolBox/releases/latest) 下载 **`POE2全能助手_Setup_v3.2.6.exe`** 直接安装使用（支持覆盖升级，自动保留全部配置、备份与登录状态）。
+> **下载安装**：前往 [Releases](https://github.com/Innateyi/POE2-ToolBox/releases/latest) 下载 **`POE2全能助手_Setup_v3.3.0.exe`** 直接安装使用（支持覆盖升级，自动保留全部配置、备份与登录状态）。
 
 ---
 
 ## 主要功能
 
 - **安全融合汉化与实时物价**
-  - 提供 **未来荧黑字体底板**（GlowSansSC-Normal Regular/Medium，数字 0–9 与冒号保持 100% 原版宽度，垂直度量上移至 hhea 943/-200/90 与 OS/2 typo 880/-120/90 修正文字偏上并防上下削边）/ **游戏原版字体** 双版本，支持通货与底材、暗金装备、先驱/暗金碑牌实时标价（统一 `D / C / E` 简写，文字颜色自动适配标签底色）、异界岛屿传言与 97 条亲和简中补译；汉化内容已按腾讯服 1.0.0.5.3 官方简中译名全量对齐（14 张表术语同步与繁转简）。
+  - 提供 **狮尾珍珠字体底板**（狮尾珍珠完全体 Shiwei Pearl SC Regular/SemiBold，按汉字实际视觉中心精确下移 57/1000 em 修正文字偏上，保持总行高 1000 不变；数字 0–9 与冒号收窄至 86% 防止 HUD 时钟裁切）/ **游戏原版字体** 双版本，支持通货与底材、暗金装备、先驱/暗金碑牌实时标价（统一 `D / C / E` 简写，文字颜色自动适配标签底色）、异界岛屿传言与 97 条亲和简中补译；汉化内容已按腾讯服 1.0.0.5.3 官方简中译名全量对齐（14 张表术语同步与繁转简）。
   - 仅修改前端本地化、UI、2D 图标与既有字体槽位，不触碰游戏逻辑文件；写入后自动校验并永久保护首次原版基线，支持一键清除物价或还原原版。
-  - 未来荧黑字体底板说明：由 GlowSansSC-Normal-v0.93 的 Regular（正文）与 Medium（标题，源版本无 SemiBold）经 OTF→TTF 转换生成，数字 0–9 与冒号保持 100% 原版宽度，全部中文/英文/标点保持未来荧黑原始比例；系统兜底与游戏注入版字节完全一致，避免同名系统字体遮蔽；会同时注册用户级「Sarasa UI SC」系统字体（Windows 默认界面字体不受影响），若系统字体与内置版本不一致可在概览页点「修复系统字体」。
+  - 狮尾珍珠字体底板说明：由「狮尾珍珠完全体」源字体经 scripts/build_shiwei_pearl_font.py 生成双字重产物（Regular/SemiBold，ShiweiPearlSC-*.ttf），按 96 个汉字样本视觉中心与 UPEM 计算精确下移量 +57，hhea 937/-63/0、OS/2 typo 937/-63/0、win 937/183、启用 USE_TYPO_METRICS，总行高保持 1000 不变；数字 0–9 与冒号 advance 收窄至 86%（517/516/256）防止 HUD 时钟裁切。系统兜底与游戏注入版字节完全一致（SHA256 锁定），会同时注册用户级「Shiwei Pearl SC」系统字体（Windows 默认界面字体不受影响），若系统字体与内置版本不一致可在概览页点「修复系统字体」。
 - **游戏内悬浮查价与行情工具**
   - 支持简/繁/英三语物品解析，查价悬浮窗展示词缀权重评分、Roll 百分比条、单行大字价格汇总（`区间 · 均价 · 总数`）、近 7 日价格走势 Sparkline、引路石/石板危险词缀预警与 250 字符仓库正则生成器；挂单列表为紧凑单行表格，支持展开查看物品属性与简中词缀预览。
   - 浮窗统一展示官方简体中文译名（物品名、基底、词缀描述均走三语词典官方 `zh_cn` 模板并剥离双语剪贴板的英文括号）；已鉴定传奇默认按超上限/核心高 Roll 词缀自动勾选并锁死 Min（如 `266%` 不再放宽为 `226%`），符文词缀默认不勾选；默认查询「即刻交易（securable）」，可在顶部切换「即刻交易 / 在线 / 全部」。
@@ -33,7 +33,7 @@
 
 ## 快速开始
 
-1. **安装软件**：运行 [POE2全能助手_Setup_v3.2.6.exe](https://github.com/Innateyi/POE2-ToolBox/releases/latest)（默认安装至 `E:\Program Files\POE2-ToolBox`，用户配置、缓存与基线备份独立存放在 `%LOCALAPPDATA%\POE2-ToolBox`）。
+1. **安装软件**：运行 [POE2全能助手_Setup_v3.3.0.exe](https://github.com/Innateyi/POE2-ToolBox/releases/latest)（默认安装至 `E:\Program Files\POE2-ToolBox`，用户配置、缓存与基线备份独立存放在 `%LOCALAPPDATA%\POE2-ToolBox`）。
 2. **安装补丁与每日同步**：打开客户端，首次前往「汉化与物价」安装融合补丁；日常游戏前点击首页 **「每日一键同步」** 即可更新当日物价与过滤器。
 3. **安装浏览器扩展**：进入「浏览器扩展」点击对应浏览器按钮 → 打开右上角 **开发者模式** → 点 **加载已解压的扩展程序**，粘贴已自动复制的路径确认即可。
 
@@ -85,4 +85,4 @@ powershell -ExecutionPolicy Bypass -File .\installer\build_installer.ps1
 ## 开源致谢
 
 - 浏览器扩展基于 MIT 协议的 [yehshune/PoeXD-Extension](https://github.com/yehshune/PoeXD-Extension) 集成构建，完整许可与第三方声明见 [extension/NOTICE.md](extension/NOTICE.md)。
-- 实时行情数据来源于 [poe.ninja](https://poe.ninja/) 与 [poe2scout](https://poe2scout.com/)；中文字体底板使用 [未来荧黑 Glow Sans SC Normal](https://github.com/welai/glow-sans)（GlowSansSC-Normal Regular/Medium，经 OTF→TTF 转换并保持数字 0–9 与冒号 100% 原版宽度；兼容槽位家族名保留 `Sarasa UI SC`）；游戏原版字体槽位的 ASCII 数字/英文来自游戏内置 Fontin Smallcaps（仅作比例还原，不单独分发）。
+- 实时行情数据来源于 [poe.ninja](https://poe.ninja/) 与 [poe2scout](https://poe2scout.com/)；中文字体底板使用「狮尾珍珠完全体」（Shiwei Pearl SC，处理后产物 `ShiweiPearlSC-Regular.ttf` / `ShiweiPearlSC-SemiBold.ttf`，数字 0–9 与冒号收窄至 86% 防裁切）；游戏原版字体槽位的 ASCII 数字/英文来自游戏内置 Fontin Smallcaps（仅作比例还原，不单独分发）。
