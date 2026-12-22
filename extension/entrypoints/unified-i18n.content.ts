@@ -5,13 +5,10 @@ import {
   UNIFIED_SETTINGS_STORAGE_KEY,
   UnifiedTranslatorEngine,
   type SiteId,
-  type TranslationMode,
   type TrilingualDictRaw,
   type UnifiedI18nSettings,
 } from '@/src/i18n/translator-core';
-import { attachPoeNinjaEnhancer } from '@/src/i18n/poe-ninja-enhancer';
 import { extensionMessaging } from '@/utils/extension-protocol';
-import { mergeUnifiedI18n } from '@/utils/toolbox-settings';
 
 const RUNTIME_DICT_PATH = 'data/poe2_runtime_i18n.json';
 const RUNTIME_DICT_MAX_BYTES = 3 * 1024 * 1024;
@@ -23,6 +20,7 @@ function mergeSettings(raw: unknown): UnifiedI18nSettings {
   const sitesRaw = (src.sites && typeof src.sites === 'object' ? src.sites : {}) as Partial<UnifiedI18nSettings['sites']>;
   return {
     trade2ChineseInput: src.trade2ChineseInput !== false,
+    debugCollectMissing: src.debugCollectMissing === true,
     sites: {
       trade2: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.trade2, ...(sitesRaw.trade2 || {}) },
       poe_ninja: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites.poe_ninja, ...(sitesRaw.poe_ninja || {}) },
@@ -188,17 +186,42 @@ export default defineContentScript({
     if (w[MOUNT_GUARD_KEY]) return; // anti-duplicate-mount guard (SPA re-injection / double content scripts)
     w[MOUNT_GUARD_KEY] = true;
 
-    const stored = await chrome.storage.local.get([UNIFIED_SETTINGS_STORAGE_KEY]);
+    // Clean up any legacy floating panel if a page survived an in-place extension reload
+    try {
+      const stalePanel = document.getElementById('poe2-ninja-helper-panel');
+      if (stalePanel && stalePanel.parentNode) stalePanel.parentNode.removeChild(stalePanel);
+    } catch {
+      // ignore
+    }
+
+    const [stored, dict] = await Promise.all([
+      chrome.storage.local.get([UNIFIED_SETTINGS_STORAGE_KEY]),
+      loadRuntimeDict(),
+    ]);
+    if (!dict || ctx.isInvalid) {
+      try {
+        delete w[MOUNT_GUARD_KEY];
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
     let settings = mergeSettings(stored[UNIFIED_SETTINGS_STORAGE_KEY]);
-
-    const dict = await loadRuntimeDict();
-    if (!dict) return;
-
     const engine = new UnifiedTranslatorEngine(dict);
+    engine.debugCollectMissing = settings.debugCollectMissing === true;
+
     let activeSite: SiteId | null = null;
     let siteCfg = settings.sites.poe_ninja;
     let stopObserver: (() => void) | null = null;
-    let stopNinjaEnhancer: (() => void) | null = null;
+    let routeRescanTimer: number | null = null;
+
+    const clearRouteRescan = () => {
+      if (routeRescanTimer !== null) {
+        window.clearTimeout(routeRescanTimer);
+        routeRescanTimer = null;
+      }
+    };
 
     const applyActiveMode = () => {
       if (stopObserver) {
@@ -208,6 +231,7 @@ export default defineContentScript({
       const root = document.body || document.documentElement;
       if (!root) return;
       if (siteCfg.enabled && siteCfg.mode !== 'en') {
+        // Silent, seamless full-page translation — zero injected floating panels or page UI overlays.
         stopObserver = engine.attachObserver(root, () => siteCfg.mode);
       } else {
         engine.translateSubtree(root, 'en', true);
@@ -215,20 +239,36 @@ export default defineContentScript({
     };
 
     const teardownSite = () => {
+      clearRouteRescan();
       if (stopObserver) {
         stopObserver();
         stopObserver = null;
       }
-      if (stopNinjaEnhancer) {
-        stopNinjaEnhancer();
-        stopNinjaEnhancer = null;
-      }
       activeSite = null;
+    };
+
+    const triggerImmediateAndDeferredScan = () => {
+      const root = document.body || document.documentElement;
+      if (!root || !siteCfg.enabled || siteCfg.mode === 'en') return;
+      engine.translateSubtree(root, siteCfg.mode, false);
+      clearRouteRescan();
+      // Catch delayed React hydration / route transition renders on poe.ninja SPA
+      routeRescanTimer = window.setTimeout(() => {
+        routeRescanTimer = null;
+        if (!activeSite || !siteCfg.enabled || siteCfg.mode === 'en') return;
+        const r = document.body || document.documentElement;
+        if (r) engine.translateSubtree(r, siteCfg.mode, false);
+      }, 260);
     };
 
     const setupSite = () => {
       const nextSite = detectSiteId(window.location.hostname, window.location.pathname);
-      if (nextSite === activeSite) return; // same site/SPA route -> keep existing observers & widgets (no duplicates)
+      if (nextSite === activeSite) {
+        // SPA route change within the same site (e.g. poe.ninja /poe2/builds -> /poe2/builds/char/...):
+        // keep single observer, actively scan newly rendered/reused React DOM nodes.
+        if (activeSite) triggerImmediateAndDeferredScan();
+        return;
+      }
       teardownSite();
       // Yield official /trade2 pages completely to native PoeXD market-translation (single-engine, zero DOM fighting).
       if (!nextSite || nextSite === 'trade2') return;
@@ -238,37 +278,8 @@ export default defineContentScript({
       engine.skipFormsAndCode =
         nextSite === 'maxroll' || nextSite === 'mobalytics' || nextSite === 'filterblade' || nextSite === 'craftofexile';
       applyActiveMode();
-
-      if (nextSite === 'poe_ninja') {
-        stopNinjaEnhancer = attachPoeNinjaEnhancer(
-          document,
-          engine,
-          () => siteCfg.mode,
-          (nextMode: TranslationMode) => {
-            siteCfg = { ...siteCfg, enabled: nextMode !== 'en', mode: nextMode };
-            settings = {
-              ...settings,
-              sites: { ...settings.sites, poe_ninja: siteCfg },
-            };
-            // v3.2.4：只合并写回 poe_ninja 站点配置，保留其他站点与未知字段，避免整包覆盖用户设置
-            void chrome.storage.local
-              .get([UNIFIED_SETTINGS_STORAGE_KEY])
-              .then((latest: Record<string, unknown>) => {
-                const merged = mergeUnifiedI18n(latest[UNIFIED_SETTINGS_STORAGE_KEY], {
-                  sites: { poe_ninja: siteCfg },
-                });
-                settings = merged;
-                return chrome.storage.local.set({ [UNIFIED_SETTINGS_STORAGE_KEY]: merged });
-              })
-              .catch(() => {
-                void chrome.storage.local.set({ [UNIFIED_SETTINGS_STORAGE_KEY]: settings });
-              });
-            const root = document.body || document.documentElement;
-            if (root) engine.translateSubtree(root, nextMode, true);
-            applyActiveMode();
-          },
-        );
-      }
+      // Eliminate first-paint async dictionary race: actively scan again right after hydration settles.
+      triggerImmediateAndDeferredScan();
     };
 
     setupSite();
@@ -278,6 +289,7 @@ export default defineContentScript({
     const onStorageChange = (changes: StorageChangesLike, areaName: string) => {
       if (areaName !== 'local' || !(UNIFIED_SETTINGS_STORAGE_KEY in changes)) return;
       settings = mergeSettings(changes[UNIFIED_SETTINGS_STORAGE_KEY].newValue);
+      engine.debugCollectMissing = settings.debugCollectMissing === true;
       if (!activeSite) return;
       siteCfg = settings.sites[activeSite];
       const root = document.body || document.documentElement;

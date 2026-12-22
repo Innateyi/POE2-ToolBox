@@ -46,6 +46,8 @@ function readFormSettings(): UnifiedI18nSettings {
   const next: UnifiedI18nSettings = {
     trade2ChineseInput:
       ($('chkTrade2CnInput') as HTMLInputElement | null)?.checked !== false,
+    debugCollectMissing:
+      ($('chkDebugMissingTerms') as HTMLInputElement | null)?.checked === true,
     sites: { ...DEFAULT_UNIFIED_I18N_SETTINGS.sites },
   };
   for (const sid of SITE_IDS) {
@@ -70,6 +72,8 @@ function applyFormSettings(raw: unknown): void {
   }
   const cnInp = $('chkTrade2CnInput') as HTMLInputElement | null;
   if (cnInp) cnInp.checked = settings.trade2ChineseInput;
+  const dbgInp = $('chkDebugMissingTerms') as HTMLInputElement | null;
+  if (dbgInp) dbgInp.checked = settings.debugCollectMissing === true;
 }
 
 async function saveFormSettings(silent = false): Promise<void> {
@@ -275,6 +279,15 @@ async function init() {
     fileInput.value = '';
     if (file) void importSettingsFromFile(file);
   });
+
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener(
+      (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
+        if (areaName !== 'local' || !(UNIFIED_SETTINGS_STORAGE_KEY in changes)) return;
+        applyFormSettings(changes[UNIFIED_SETTINGS_STORAGE_KEY].newValue);
+      },
+    );
+  }
 
   void runUpdateCheck(false);
 }

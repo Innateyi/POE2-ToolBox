@@ -74,9 +74,29 @@ if (fs.existsSync(srcDict)) {
     .map((r) => trimTail([String(r.metadata_path || ''), String(r.en || ''), String(r.zh_cn || ''), String(r.zh_tw || '')]));
   const tsiSrc = raw.trade_stats_index && typeof raw.trade_stats_index === 'object' ? raw.trade_stats_index : {};
   const tsiArr = [];
+  const tsiEnSeen = new Set();
   for (const [sid, st] of Object.entries(tsiSrc)) {
     if (!st || typeof st !== 'object' || !st.en) continue;
-    tsiArr.push(trimTail([String(sid), String(st.type || '') === 'explicit' ? 1 : 0, String(st.en || ''), String(st.zh_cn || ''), String(st.zh_tw || '')]));
+    const enStr = String(st.en || '').trim();
+    if (!enStr) continue;
+    tsiEnSeen.add(enStr.toLowerCase());
+    tsiArr.push(trimTail([String(sid), String(st.type || '') === 'explicit' ? 1 : 0, enStr, String(st.zh_cn || '').trim(), String(st.zh_tw || '').trim()]));
+  }
+  const extraStats = [];
+  for (const st of Array.isArray(raw.stats) ? raw.stats : []) {
+    if (!st || !Array.isArray(st.trade_stat_ids) || st.trade_stat_ids.length === 0) continue;
+    const variants = Array.isArray(st.variants) && st.variants.length > 0 ? st.variants : [st];
+    for (const v of variants) {
+      if (!v || !v.en || (!v.zh_cn && !v.zh_tw)) continue;
+      const en = String(v.en).trim();
+      const cn = String(v.zh_cn || '').trim();
+      const tw = String(v.zh_tw || '').trim();
+      if (!en || (!cn && !tw) || en.includes('\n')) continue;
+      const k = en.toLowerCase();
+      if (tsiEnSeen.has(k)) continue;
+      tsiEnSeen.add(k);
+      extraStats.push(trimTail([en, cn, tw]));
+    }
   }
   const uniques = compact3(raw.uniques);
   const skills = compact3(raw.skills);
@@ -100,6 +120,7 @@ if (fs.existsSync(srcDict)) {
       keywords: keywords.length,
       world_areas: worldAreas.length,
       trade_stats_compact: tsiArr.length,
+      stats_extra_compact: extraStats.length,
     },
     base_items: baseItems,
     uniques,
@@ -109,6 +130,7 @@ if (fs.existsSync(srcDict)) {
     keywords,
     world_areas: worldAreas,
     trade_stats_compact: tsiArr,
+    stats_extra_compact: extraStats,
   };
   const payload = Buffer.from(JSON.stringify(runtimeDoc), 'utf8');
   runtimeBytes = payload.length;

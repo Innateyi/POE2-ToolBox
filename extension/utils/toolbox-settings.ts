@@ -108,6 +108,9 @@ export function normalizeUnifiedI18n(raw: unknown): UnifiedI18nSettings {
       typeof src.trade2ChineseInput === 'boolean'
         ? src.trade2ChineseInput
         : DEFAULT_UNIFIED_I18N_SETTINGS.trade2ChineseInput,
+    ...(typeof src.debugCollectMissing === 'boolean'
+      ? { debugCollectMissing: src.debugCollectMissing }
+      : {}),
     sites,
   };
 }
@@ -136,12 +139,14 @@ export function mergeUnifiedI18n(current: unknown, incoming: unknown): UnifiedI1
     };
   }
   const inputRaw = 'trade2ChineseInput' in patch ? patch.trade2ChineseInput : base.trade2ChineseInput;
+  const debugRaw = 'debugCollectMissing' in patch ? patch.debugCollectMissing : base.debugCollectMissing;
   return {
     ...(base as object),
     trade2ChineseInput:
       typeof inputRaw === 'boolean'
         ? inputRaw
         : DEFAULT_UNIFIED_I18N_SETTINGS.trade2ChineseInput,
+    ...(typeof debugRaw === 'boolean' ? { debugCollectMissing: debugRaw } : {}),
     sites: mergedSites as unknown as Record<SiteId, SiteConfig>,
   } as UnifiedI18nSettings;
 }

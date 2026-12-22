@@ -10,6 +10,12 @@ import { applyThemeFromPreferences } from '@/lib/theme/theme-runtime';
 import { syncUiRuntimeTokens } from '@/lib/tokens/ui-contract';
 import { extensionMessaging } from '@/utils/extension-protocol';
 import { useMarketAnalyticsModuleSwitch } from '@/components/market-analytics/useMarketAnalyticsModuleSwitch';
+import {
+  DEFAULT_UNIFIED_I18N_SETTINGS,
+  UNIFIED_SETTINGS_STORAGE_KEY,
+  type TranslationMode,
+} from '@/src/i18n/translator-core';
+import { mergeUnifiedI18n, normalizeUnifiedI18n } from '@/utils/toolbox-settings';
 
 const containerRef = useTemplateRef<HTMLElement>('containerRef');
 const brandIconUrl =
@@ -27,6 +33,8 @@ function openOptionsPage() {
 }
 const preferencesState = shallowRef<Preferences>({ ...DEFAULT_PREFERENCES });
 const loading = shallowRef(true);
+const ninjaEnabled = shallowRef<boolean>(DEFAULT_UNIFIED_I18N_SETTINGS.sites.poe_ninja.enabled);
+const ninjaMode = shallowRef<TranslationMode>(DEFAULT_UNIFIED_I18N_SETTINGS.sites.poe_ninja.mode);
 // 兩個遊戲版本都關閉市集統計模組時不顯示入口
 const { enabled: marketAnalyticsEnabled } = useMarketAnalyticsModuleSwitch();
 
@@ -40,6 +48,45 @@ let isUnmounted = false;
 let currentModule: PreferencesModule | null = null;
 let stopSubscription: (() => void) | null = null;
 let stopDocumentMeta: (() => void) | null = null;
+let stopStorageListener: (() => void) | null = null;
+
+async function loadNinjaI18nState() {
+  try {
+    if (typeof chrome === 'undefined' || !chrome?.storage?.local) return;
+    const stored = await chrome.storage.local.get([UNIFIED_SETTINGS_STORAGE_KEY]);
+    if (isUnmounted) return;
+    const norm = normalizeUnifiedI18n(stored[UNIFIED_SETTINGS_STORAGE_KEY]);
+    ninjaEnabled.value = norm.sites.poe_ninja.enabled;
+    ninjaMode.value = norm.sites.poe_ninja.mode;
+  } catch {
+    // ignore storage read errors in non-extension test environments
+  }
+}
+
+async function saveNinjaI18nState(enabled: boolean, mode: TranslationMode) {
+  ninjaEnabled.value = enabled;
+  ninjaMode.value = mode;
+  try {
+    if (typeof chrome === 'undefined' || !chrome?.storage?.local) return;
+    const latest = await chrome.storage.local.get([UNIFIED_SETTINGS_STORAGE_KEY]);
+    const merged = mergeUnifiedI18n(latest[UNIFIED_SETTINGS_STORAGE_KEY], {
+      sites: { poe_ninja: { enabled, mode } },
+    });
+    await chrome.storage.local.set({ [UNIFIED_SETTINGS_STORAGE_KEY]: merged });
+  } catch (err) {
+    console.error('[POE2 Popup] 保存 poe.ninja 翻译设置失败:', err);
+  }
+}
+
+function onNinjaToggle(ev: Event) {
+  const checked = (ev.target as HTMLInputElement).checked;
+  void saveNinjaI18nState(checked, ninjaMode.value);
+}
+
+function onNinjaModeChange(ev: Event) {
+  const nextMode = (ev.target as HTMLSelectElement).value as TranslationMode;
+  void saveNinjaI18nState(nextMode !== 'en' ? true : ninjaEnabled.value, nextMode);
+}
 
 function applyThemeAndTokens(snapshot: Readonly<Preferences>) {
   setActiveDisplayLocalePreference(snapshot.displayLocale, { hostname: '' });
@@ -111,11 +158,26 @@ async function openMarketAnalytics() {
 
 onMounted(async () => {
   stopDocumentMeta = bindDocumentLocaleMeta(() => t('popup.documentTitle'));
-  await loadPreferences();
+  await Promise.all([loadPreferences(), loadNinjaI18nState()]);
+  if (typeof chrome !== 'undefined' && chrome?.storage?.onChanged) {
+    const onChanged = (
+      changes: Record<string, { newValue?: unknown }>,
+      areaName: string,
+    ) => {
+      if (isUnmounted || areaName !== 'local' || !(UNIFIED_SETTINGS_STORAGE_KEY in changes)) return;
+      const norm = normalizeUnifiedI18n(changes[UNIFIED_SETTINGS_STORAGE_KEY].newValue);
+      ninjaEnabled.value = norm.sites.poe_ninja.enabled;
+      ninjaMode.value = norm.sites.poe_ninja.mode;
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    stopStorageListener = () => chrome.storage.onChanged.removeListener(onChanged);
+  }
 });
 
 onUnmounted(() => {
   isUnmounted = true;
+  stopStorageListener?.();
+  stopStorageListener = null;
   stopDocumentMeta?.();
   stopDocumentMeta = null;
   stopSubscription?.();
@@ -248,6 +310,34 @@ onUnmounted(() => {
           >
         </button>
       </template>
+      <Separator class="bg-border/60 my-1" />
+      <div
+        data-ninja-i18n-control
+        class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border border-border/80 bg-card"
+      >
+        <label class="flex items-center gap-1.5 cursor-pointer text-[length:var(--pxd-font-caption,12px)] font-medium text-foreground">
+          <input
+            type="checkbox"
+            data-ninja-i18n-toggle
+            :checked="ninjaEnabled"
+            class="cursor-pointer accent-primary"
+            @change="onNinjaToggle"
+          />
+          <span>poe.ninja 自动汉化</span>
+        </label>
+        <select
+          data-ninja-i18n-mode
+          :value="ninjaMode"
+          :disabled="!ninjaEnabled"
+          class="text-[length:var(--pxd-font-micro,11px)] px-1.5 py-0.5 rounded border border-border bg-background text-foreground disabled:opacity-50"
+          @change="onNinjaModeChange"
+        >
+          <option value="zh_cn">官方简体</option>
+          <option value="zh_tw">官方繁体</option>
+          <option value="bilingual">中英对照</option>
+          <option value="en">英文原版</option>
+        </select>
+      </div>
     </div>
 
     <!-- v3.2.4：版本展示与设置/更新入口 -->

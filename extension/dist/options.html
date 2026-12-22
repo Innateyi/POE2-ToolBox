@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>POE2 全能助手 · 合体扩展设置</title>
   <style>body{color:#edf1f8;background:#0f131b;margin:0;padding:24px;font-family:Segoe UI,Microsoft YaHei UI,PingFang SC,sans-serif;font-size:14px}.wrap{max-width:760px;margin:0 auto}h1{color:#e5b85c;margin:0 0 6px;font-size:20px}.sub{color:#8290a8;margin-bottom:18px;font-size:13px}.card{background:#19202e;border:1px solid #2a3448;border-radius:10px;margin-bottom:14px;padding:16px}.row{border-bottom:1px solid #2a3448;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;display:flex}.row:last-child{border-bottom:none}select{color:#edf1f8;background:#111621;border:1px solid #3d4b66;border-radius:6px;padding:6px 10px}.btn{color:#14171f;cursor:pointer;background:#e5b85c;border:none;border-radius:7px;padding:9px 16px;font-weight:700}.btn:disabled{opacity:.6;cursor:default}.btn-ghost{color:#edf1f8;background:0 0;border:1px solid #3d4b66}.update-banner{color:#f6d58b;background:#e5b85c24;border:1px solid #e5b85c8c;border-radius:8px;margin-top:12px;padding:10px 12px;font-weight:600}a{color:#e5b85c}.muted{color:#8290a8;font-size:12px}</style>
-  <script type="module" crossorigin src="/chunks/options-Cgz8H7p3.js"></script>
+  <script type="module" crossorigin src="/chunks/options-BNIEM9xJ.js"></script>
   <link rel="modulepreload" crossorigin href="/chunks/storage-BoK0YVPa.js">
+  <link rel="modulepreload" crossorigin href="/chunks/toolbox-settings-Blx62mPh.js">
   <link rel="modulepreload" crossorigin href="/chunks/extension-protocol-BUY8nkfX.js">
 </head>
 <body>
@@ -37,7 +38,7 @@
       <div class="row">
         <div>
           <b>poe.ninja/poe2 (Builds &amp; Economy)</b>
-          <div class="muted">含中文模糊搜索、Alt 锁悬浮窗、PoE2DB/Wiki 跳转、宝石复制与可拖拽侧栏</div>
+          <div class="muted">默认静默开启官方简体全页自动汉化（三层词缀管线，不注入任何网页浮窗，绝不遮挡 Build Planner 等原站按钮）</div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
           <label><input type="checkbox" id="en_poe_ninja"> 启用</label>
@@ -152,6 +153,14 @@
           <div class="muted">在官网搜索框输入中文或 <code>cn:ss</code> 自动弹出候选并填入官方英文名</div>
         </div>
         <label><input type="checkbox" id="chkTrade2CnInput"> 启用</label>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>开发调试：控制台采集未命中词条（默认关闭）</b>
+          <div class="muted">开启后在浏览器开发者控制台去重打印未命中的整行词缀与 UI 文本，便于后续补库</div>
+        </div>
+        <label><input type="checkbox" id="chkDebugMissingTerms"> 启用</label>
       </div>
     </div>
 

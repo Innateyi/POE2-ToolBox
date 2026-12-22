@@ -71,7 +71,7 @@
       <div class="row">
         <div>
           <b>poe.ninja/poe2 (Builds &amp; Economy)</b>
-          <div class="muted">含中文模糊搜索、Alt 锁悬浮窗、PoE2DB/Wiki 跳转、宝石复制与可拖拽侧栏</div>
+          <div class="muted">默认静默开启官方简体全页自动汉化（三层词缀管线，不注入任何网页浮窗，绝不遮挡 Build Planner 等原站按钮）</div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
           <label><input type="checkbox" id="en_poe_ninja" /> 启用</label>
@@ -186,6 +186,14 @@
           <div class="muted">在官网搜索框输入中文或 <code>cn:ss</code> 自动弹出候选并填入官方英文名</div>
         </div>
         <label><input type="checkbox" id="chkTrade2CnInput" /> 启用</label>
+      </div>
+
+      <div class="row">
+        <div>
+          <b>开发调试：控制台采集未命中词条（默认关闭）</b>
+          <div class="muted">开启后在浏览器开发者控制台去重打印未命中的整行词缀与 UI 文本，便于后续补库</div>
+        </div>
+        <label><input type="checkbox" id="chkDebugMissingTerms" /> 启用</label>
       </div>
     </div>
 

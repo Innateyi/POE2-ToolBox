@@ -13,7 +13,6 @@ import {
   type TrilingualDictRaw,
 } from '../src/i18n/translator-core';
 import { attachTrade2ChineseSearchHelper } from '../src/i18n/trade2-search-helper';
-import { attachPoeNinjaEnhancer } from '../src/i18n/poe-ninja-enhancer';
 
 const EXT_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(EXT_ROOT, '..');
@@ -218,7 +217,7 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     root.remove();
   });
 
-  it('5. Chinese/TW/Pinyin fuzzy search & Trade2 Chinese input mapping + poe.ninja enhancer work end-to-end', () => {
+  it('5. Chinese/TW/Pinyin fuzzy search & Trade2 Chinese input mapping work end-to-end and poe.ninja injects ZERO floating panel', () => {
     // Direct search engine checks
     expect(engine.search('神圣石', 5)[0]?.en).toBe('Divine Orb');
     expect(engine.search('神聖石', 5)[0]?.en).toBe('Divine Orb');
@@ -243,28 +242,15 @@ describe('M3 Unified MV3 Extension Acceptance Gates', () => {
     detachTrade();
     inp.remove();
 
-    // poe.ninja enhancer mounts draggable panel, filters page search via ArrowDown/Enter, and locks Alt tooltip
-    const ninjaPageSearch = document.createElement('input');
-    ninjaPageSearch.type = 'search';
-    ninjaPageSearch.placeholder = 'Search items...';
-    document.body.appendChild(ninjaPageSearch);
-    let currentMode: 'zh_cn' | 'zh_tw' | 'en' | 'bilingual' = 'zh_cn';
-    const detachNinja = attachPoeNinjaEnhancer(document, engine, () => currentMode, (m) => {
-      currentMode = m;
-    });
-    const panel = document.getElementById('poe2-ninja-helper-panel');
-    expect(panel).toBeTruthy();
-    const helperSearch = document.getElementById('poe2-ninja-search') as HTMLInputElement;
-    helperSearch.value = '神圣石';
-    helperSearch.dispatchEvent(new Event('input', { bubbles: true }));
-    helperSearch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(ninjaPageSearch.value).toBe('Divine Orb');
-
-    // Alt tooltip lock toggles cleanly
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', bubbles: true }));
-    expect(document.getElementById('poe2-ninja-alt-badge')?.textContent).toContain('已锁定');
-    detachNinja();
-    ninjaPageSearch.remove();
+    // poe.ninja floating sidebar module is completely removed (never blocks Build Planner)
+    expect(fs.existsSync(path.join(EXT_ROOT, 'src', 'i18n', 'poe-ninja-enhancer.ts'))).toBe(false);
+    const unifiedSrc = fs.readFileSync(
+      path.join(EXT_ROOT, 'entrypoints', 'unified-i18n.content.ts'),
+      'utf8',
+    );
+    expect(unifiedSrc).not.toContain('attachPoeNinjaEnhancer');
+    expect(unifiedSrc).not.toContain('POE2 助手 · Ninja 词典');
+    expect(document.getElementById('poe2-ninja-helper-panel')).toBeNull();
   });
 
   it('6. [V5 P2] maxroll/mobalytics/filterblade/craftofexile site detection, minimal host_permissions, form & code block protection', () => {
