@@ -294,11 +294,13 @@ namespace Poe2AllInOne
     {
         public string League;
         public string FetchedAt;
+        public bool DivineRateVerified=true,ChaosRateVerified=true;
         public double DivineExalted;
         public double ChaosExalted;
         public int SnapshotItemCount;
         public int SyntheticCoreCurrencyCount;
         public bool HasLiveCache;
+        public ExchangeIndex Exchange;
         public readonly Dictionary<string, string> PriceByMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> PriceByEnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, string> PriceByCnName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -313,6 +315,7 @@ namespace Poe2AllInOne
         {
             LocalMarketIndex idx = new LocalMarketIndex();
             idx.League = "Conquerors of Wraeclast";
+            idx.DivineRateVerified=false;idx.ChaosRateVerified=false;
             idx.DivineExalted = 250.0;
             idx.ChaosExalted = 14.0;
 
@@ -339,6 +342,7 @@ namespace Poe2AllInOne
             }
             // 3. Synthesize the three exchange-base currencies from meta rates (not listed inside items[]):
             //    1 Divine = DivineExalted E, 1 Exalted = 1E, 1 Chaos = 1C (ChaosExalted E each)
+            idx.Exchange=new ExchangeIndex(repoRoot,cacheRoot,idx.League);
             idx.SyntheticCoreCurrencyCount = 0;
             if (idx.DivineExalted > 0)
             {
@@ -504,14 +508,14 @@ namespace Poe2AllInOne
         {
             if (meta == null) return;
             string league = GetStr(meta, "league");
-            if (league.Length > 0) League = league;
+            if (league.Length > 0){if(League!=league){DivineRateVerified=false;ChaosRateVerified=false;}League = league;}
             string fetched = GetStr(meta, "fetched_at");
             if (fetched.Length > 0) FetchedAt = fetched;
             double d;
             string div = GetStr(meta, "divine_exalted");
-            if (div.Length > 0 && double.TryParse(div, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0) DivineExalted = d;
+            if (div.Length > 0 && double.TryParse(div, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0){DivineExalted=d;DivineRateVerified=true;}
             string chaos = GetStr(meta, "chaos_exalted");
-            if (chaos.Length > 0 && double.TryParse(chaos, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0) ChaosExalted = d;
+            if (chaos.Length > 0 && double.TryParse(chaos, NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0){ChaosExalted=d;ChaosRateVerified=true;}
         }
 
         private void OverlayPriceCache(string cacheRoot)
@@ -1069,6 +1073,33 @@ namespace Poe2AllInOne
         }
     }
 
+    internal sealed class TradePageGate
+    {
+        readonly object sync=new object(); readonly CancellationTokenSource source=new CancellationTokenSource();
+        readonly CancellationToken token; bool active,retired;int cursor;
+        public TradePageGate():this(0){} public TradePageGate(int offset){cursor=offset;token=source.Token;}
+        public CancellationToken Token {get{return token;}}
+        public bool TryBegin(int offset){lock(sync){if(retired||active||offset!=cursor)return false;active=true;return true;}}
+        public bool Finish(int offset,int next){lock(sync){if(!active||offset!=cursor)return false;active=false;if(retired)return false;cursor=Math.Max(offset,next);return true;}}
+        public void Cancel(){lock(sync){if(retired)return;retired=true;}source.Cancel();source.Dispose();}
+    }
+
+    internal static class TradeQueryIdentity
+    {
+        // JSON objects are unordered; arrays only commute under an 'and' stat group.
+        public static string Key(string json){var s=new JavaScriptSerializer();return Canon(s.DeserializeObject(json),s,false);}
+        static string Canon(object v,JavaScriptSerializer s,bool unordered){
+            var obj=v as Dictionary<string,object>;
+            if(obj!=null){var keys=new List<string>(obj.Keys);keys.Sort(StringComparer.Ordinal);var parts=new List<string>();object kind;
+                bool and=obj.TryGetValue("type",out kind)&&Convert.ToString(kind)=="and";
+                foreach(string k in keys)parts.Add(s.Serialize(k)+":"+Canon(obj[k],s,and&&k=="filters"));return "{"+string.Join(",",parts.ToArray())+"}";}
+            var arr=v as System.Collections.IEnumerable;
+            if(arr!=null&&!(v is string)){var parts=new List<string>();foreach(object e in arr)parts.Add(Canon(e,s,false));if(unordered)parts.Sort(StringComparer.Ordinal);return "["+string.Join(",",parts.ToArray())+"]";}
+            if(v is decimal || v is double || v is int || v is long)return Convert.ToDecimal(v,CultureInfo.InvariantCulture).ToString("G29",CultureInfo.InvariantCulture);
+            return s.Serialize(v);
+        }
+    }
+
     internal sealed class TradeApiClient : IDisposable
     {
         public readonly TradeRateLimiter RateLimiter = new TradeRateLimiter();
@@ -1398,7 +1429,6 @@ namespace Poe2AllInOne
                     }
                     pv = string.Join(" / ", parts.ToArray());
                 }
-                if (pv.Length == 0) continue; // 纯类别行（如 "Belt"）不展示
                 // 需求 5：Limited to / Limited to 1 → 仅限 1 件
                 string pnLower = pn.ToLowerInvariant();
                 if (pnLower == "limited to" || pnLower.StartsWith("limited to ", StringComparison.Ordinal)
@@ -1419,6 +1449,7 @@ namespace Poe2AllInOne
                         continue;
                     }
                 }
+                if (pv.Length == 0) continue;
                 Dictionary<string, object> pd = new Dictionary<string, object>();
                 pd["n"] = pn;
                 pd["v"] = pv;
@@ -1973,7 +2004,8 @@ namespace Poe2AllInOne
                 bool anySearchOkOld = false;
                 string effectiveStatusOld = ExtractStatusOptionFromJson(queryJson, "securable");
                 result["status_option"] = effectiveStatusOld;
-                for (int attempt = 0; attempt < 4; attempt++)
+                var seenLegacy=new HashSet<string>(StringComparer.Ordinal){TradeQueryIdentity.Key(queryJson)};
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
                     if (attempt > 0)
                     {
@@ -1983,7 +2015,7 @@ namespace Poe2AllInOne
                         JavaScriptSerializer serR = new JavaScriptSerializer();
                         serR.MaxJsonLength = 16 * 1024 * 1024;
                         string nextJson = serR.Serialize(relaxedOld);
-                        if (nextJson == curQueryJson) continue;
+                        if (!seenLegacy.Add(TradeQueryIdentity.Key(nextJson))) continue;
                         curQueryJson = nextJson;
                         relaxReasonOld = string.IsNullOrEmpty(relaxReasonOld) ? reasonOld : (relaxReasonOld + "；" + reasonOld);
                         effectiveStatusOld = ExtractQueryStatusOption(relaxedOld, effectiveStatusOld);
@@ -2009,8 +2041,8 @@ namespace Poe2AllInOne
                             if (httpCode == 400)
                             {
                                 apiErrorOld = shortErr.Length > 0 ? shortErr : "HTTP 400";
-                                if (attempt == 0) result["query_error"] = apiErrorOld;
-                                continue;
+                                result["query_error"] = apiErrorOld; result["http_status"]=400; result["warning"]="查询条件被官网拒绝："+apiErrorOld;
+                                break;
                             }
                             if (attempt == 0)
                             {
@@ -2140,7 +2172,7 @@ namespace Poe2AllInOne
             TradeSearchOptions opts,
             TrilingualDict dict,
             bool forceLiveAfterLocal,
-            CancellationToken ct)
+            CancellationToken ct, int startRelaxLevel=0)
         {
             if (opts == null) opts = new TradeSearchOptions();
             Dictionary<string, object> result = new Dictionary<string, object>();
@@ -2151,10 +2183,20 @@ namespace Poe2AllInOne
             result["status_option"] = opts.StatusOption ?? "securable";
             ApplyProxyInfo(result);
 
+            if(localIndex!=null&&localIndex.Exchange!=null&&startRelaxLevel==0){
+                var exchange=localIndex.Exchange.ForLeague(league);string category;var ex=exchange.Quote(item,league,out category);
+                if(ex==null&&category!=null){
+                    await exchange.RefreshIfStale(category,_settings).ConfigureAwait(false);ct.ThrowIfCancellationRequested();ex=exchange.Quote(item,league,out category);
+                    if(ex==null){result["source"]="exchange_unavailable";result["source_label"]="该赛季暂无可核验的交易所行情";result["exchange_quote"]=null;result["listings"]=new object[0];result["warning"]="当前联赛没有有效缓存或报价，未用其他赛季价格代替。";result["ok"]=true;return result;}
+                }
+                if(ex!=null){ct.ThrowIfCancellationRequested();if((bool)ex["stale"])exchange.ScheduleRefresh(category,_settings);
+                    return ApplyExchangeQuote(result,ex);}
+            }
+
             string localPrice = "";
             string localSrc = "";
             bool localHit = false;
-            if (modOverrides == null && localIndex != null)
+            if (modOverrides == null && localIndex != null && (string.IsNullOrEmpty(localIndex.League)||localIndex.League==league))
             {
                 localHit = localIndex.TryLookupLocalPrice(item, out localPrice, out localSrc);
             }
@@ -2185,7 +2227,7 @@ namespace Poe2AllInOne
             string effectiveStatus = ExtractStatusOptionFromJson(queryJson, opts.StatusOption ?? "securable");
             result["status_option"] = effectiveStatus;
             // P1-4：30 秒 LRU 缓存（adv 前缀避免与旧 SearchAndFetchAsync 串味；查询条件完全相同直接秒回）
-            string cacheKey = "adv|" + league + "|" + queryJson;
+            string cacheKey = "adv|" + startRelaxLevel + "|" + opts.HideSuspects + "|" + league + "|" + TradeQueryIdentity.Key(queryJson);
             string cachedAdv = RateLimiter.TryGetCached(cacheKey);
             if (!string.IsNullOrEmpty(cachedAdv))
             {
@@ -2212,6 +2254,9 @@ namespace Poe2AllInOne
                 // 严格梯度放宽：attempt 0 为原始查询，attempt 1..RelaxMaxLevel 依次对应
                 // 状态 → 80% → 60% → 清空下限 → 去装备筛选 → 仅减 1 条非核心词缀 → 最终兜底（仅保留大类/稀有度）
                 int maxRelaxLevel = ItemParser.RelaxMaxLevel;
+                startRelaxLevel=Math.Max(0,Math.Min(maxRelaxLevel,startRelaxLevel));
+                int searchRequests=0, budget=startRelaxLevel==0?3:1;
+                var seenQueries=new HashSet<string>(StringComparer.Ordinal){TradeQueryIdentity.Key(queryJson)};
                 for (int attempt = 0; attempt <= maxRelaxLevel; attempt++)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -2226,7 +2271,9 @@ namespace Poe2AllInOne
                         JavaScriptSerializer serR = new JavaScriptSerializer();
                         serR.MaxJsonLength = 16 * 1024 * 1024;
                         string nextJson = serR.Serialize(relaxed);
-                        if (nextJson == curQueryJson) continue;
+                        if (!seenQueries.Add(TradeQueryIdentity.Key(nextJson))) continue;
+                        if(attempt<startRelaxLevel) continue;
+                        if(searchRequests>=budget){result["next_relax_level"]=attempt;break;}
                         curQueryJson = nextJson;
                         relaxReason = string.IsNullOrEmpty(relaxReason) ? reason : (relaxReason + "；" + reason);
                         if (!string.IsNullOrEmpty(relaxWarn))
@@ -2241,6 +2288,8 @@ namespace Poe2AllInOne
                         result["query_json"] = curQueryJson;
                         result["relax_level"] = attempt;
                     }
+                    if(attempt<startRelaxLevel)continue;
+                    searchRequests++;
                     TimeSpan delay = RateLimiter.ComputeRequiredDelay("search");
                     if (delay > TimeSpan.FromSeconds(5))
                     {
@@ -2267,10 +2316,11 @@ namespace Poe2AllInOne
                             if (httpCode == 400)
                             {
                                 // 400 = 查询条件不被接口接受（例如过滤器改名/词缀 id 已下线）。
-                                // 绝不直接放弃：继续按严格梯度放宽（80% → 60% → 清空下限 → 去装备筛选 → 减 1 条非核心词缀 → 最终兜底），往往仍能拿到挂单。
+                                // 请求格式/复杂度错误不能通过重复试探修复。向前端保留原始错误；当前搜索立即停止。
                                 apiErrorMsg = shortErr.Length > 0 ? shortErr : "HTTP 400";
-                                if (attempt == 0) result["query_error"] = apiErrorMsg;
-                                continue;
+                                result["query_error"]=apiErrorMsg;result["http_status"]=400;
+                                result["warning"]="查询条件被官网拒绝，已停止自动放宽："+apiErrorMsg;
+                                break;
                             }
                             if (httpCode == 429)
                             {
@@ -2371,6 +2421,7 @@ namespace Poe2AllInOne
                 result["source"] = "trade2_live";
                 result["source_label"] = listings.Count > 0 ? "官网 Trade2 实时挂单" : (localHit ? "本地估价（官网实时挂单为空）" : "官网 Trade2 实时挂单");
                 result["listings"] = listings;
+                result["_raw_listings"]=listings; var view=PriceEngine.View(listings,opts,localIndex,DateTimeOffset.UtcNow,league);result["listings"]=view["listings"];result["summary"]=view["summary"];
                 result["fetched_ids"] = fetchedIds;
                 result["available_ids"] = fetchIds.Count;
                 result["has_more"] = fetchedIds < fetchIds.Count;
@@ -2446,6 +2497,12 @@ namespace Poe2AllInOne
             public readonly List<string> Ids = new List<string>();
         }
 
+        public static Dictionary<string,object> ApplyExchangeQuote(Dictionary<string,object> result,Dictionary<string,object> ex){
+            result["source"]="exchange_cache";result["source_label"]=(bool)ex["stale"]?"poe.ninja 缓存 · "+ex["as_of_utc"]:"poe.ninja 交易所行情";result["exchange_quote"]=ex;
+            result["local_price"]=Convert.ToDouble(ex["unit_e"]).ToString("0.######",CultureInfo.InvariantCulture)+" E";result["local_price_exalted"]=ex["unit_e"];result["local_total_exalted"]=ex["total_e"];result["stack_size"]=ex["stack_size"];
+            result["currency_rates"]=new Dictionary<string,object>{{"divine",ex["divine_exalted"]},{"chaos",ex["chaos_exalted"]},{"exalted",1},{"divine_exalted",ex["divine_exalted"]},{"chaos_exalted",ex["chaos_exalted"]}};
+            result["local_price_source"]=result["source_label"];result["listings"]=new object[0];result["ok"]=true;return result;
+        }
         public Dictionary<string, object> ApplyProxyInfo(Dictionary<string, object> payload)
         {
             string w = GetCurrentProxyWarning();

@@ -265,6 +265,7 @@ namespace Poe2AllInOne
             for (int i = 0; i < item.Mods.Count; i++)
             {
                 ParsedMod m = item.Mods[i];
+                m.DangerHits.Clear();
                 if (m.Category != "explicit" && m.Category != "implicit" && m.Category != "fractured" && m.Category != "desecrated") continue;
                 string text = ((m.EnTemplate ?? "") + " " + (m.CleanText ?? "") + " " + (m.RawText ?? "")).ToLowerInvariant();
                 if (text.Trim().Length == 0) continue;
@@ -302,6 +303,7 @@ namespace Poe2AllInOne
                         if (text.IndexOf(rd.Patterns[p], StringComparison.Ordinal) >= 0) { hit = true; break; }
                     }
                     if (!hit) continue;
+                    m.DangerHits.Add(new Dictionary<string,object>{{"rule_id",rd.Id},{"severity",rd.Severity},{"label",rd.Label},{"text",m.CleanText??m.RawText??""}});
                     string tag = "[" + SeverityBannerText(rd.Severity) + "] " + rd.Label;
                     if (!warnings.Contains(tag)) warnings.Add(tag);
                     // P0-8：结构化命中规则（按 severity+label 去重，text 取首条命中词缀的中文原文）

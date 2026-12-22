@@ -1,0 +1,291 @@
+[
+  {
+    "label": "Heart of the Well Diamond",
+    "kind": "heart_of_the_well",
+    "clip": "Item Class: Jewels\nRarity: Unique\nHeart of the Well\nDiamond\n--------\nItem Level: 80\n--------\nGain 12% of Damage as Extra Chaos Damage\n",
+    "name": "Heart of the Well",
+    "base": "Diamond",
+    "find": [
+      "explicit.stat_3398787959"
+    ]
+  },
+  {
+    "label": "Grip of Kulemak Abyssal Signet",
+    "kind": "grip_of_kulemak",
+    "clip": "Item Class: Rings\nRarity: Unique\nGrip of Kulemak\nAbyssal Signet\n--------\nItem Level: 80\n--------\n+15% to Cold Resistance (desecrated)\n",
+    "name": "Grip of Kulemak",
+    "base": "Abyssal Signet",
+    "find": [
+      "desecrated."
+    ]
+  },
+  {
+    "label": "Widowhail Crude Bow",
+    "kind": "widowhail",
+    "clip": "Item Class: Bows\nRarity: Unique\nWidowhail\nCrude Bow\n--------\nSockets: S S\n--------\n250% increased bonuses gained from Equipped Quiver\n",
+    "name": "Widowhail",
+    "base": "Crude Bow",
+    "find": [
+      "rune_sockets",
+      "explicit.stat_1200678966"
+    ]
+  },
+  {
+    "label": "Widowhail Runeforged Crude Bow",
+    "kind": "widowhail",
+    "clip": "Item Class: Bows\nRarity: Unique\nWidowhail\nRuneforged Crude Bow\n--------\nSockets: S S\n--------\n250% increased bonuses gained from Equipped Quiver\n",
+    "name": "Widowhail",
+    "base": "Runeforged Crude Bow",
+    "find": [
+      "rune_sockets",
+      "explicit.stat_1200678966"
+    ]
+  },
+  {
+    "label": "Ingenuity Utility Belt",
+    "kind": "ingenuity",
+    "clip": "Item Class: Belts\nRarity: Unique\nIngenuity\nUtility Belt\n--------\nItem Level: 80\n--------\n25% increased bonuses gained from left Equipped Ring\n",
+    "name": "Ingenuity",
+    "base": "Utility Belt",
+    "find": [
+      "explicit.stat_513747733"
+    ]
+  },
+  {
+    "label": "Mageblood Utility Belt",
+    "kind": "mageblood",
+    "clip": "Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt\n--------\nItem Level: 80\n",
+    "name": "Mageblood",
+    "base": "Utility Belt",
+    "find": []
+  },
+  {
+    "label": "Headhunter Heavy Belt",
+    "kind": "headhunter",
+    "clip": "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 80\n--------\nWhen you kill a Rare monster, you gain its Modifiers for 60 seconds\n",
+    "name": "Headhunter",
+    "base": "Heavy Belt",
+    "find": [
+      "explicit.stat_2913235441"
+    ]
+  },
+  {
+    "label": "From Nothing Diamond",
+    "kind": "from_nothing",
+    "clip": "Item Class: Jewels\nRarity: Unique\nFrom Nothing\nDiamond\n--------\nItem Level: 80\n--------\nPassives in Radius of Avatar of Fire can be Allocated\nwithout being connected to your tree\n",
+    "name": "From Nothing",
+    "base": "Diamond",
+    "find": [
+      "explicit.stat_2422708892",
+      "\"option\":18684"
+    ]
+  },
+  {
+    "label": "Megalomaniac Diamond",
+    "kind": "megalomaniac",
+    "clip": "Item Class: Jewels\nRarity: Unique\nMegalomaniac\nDiamond\n--------\nItem Level: 80\n--------\nAllocates Barbaric Strength\n",
+    "name": "Megalomaniac",
+    "base": "Diamond",
+    "find": [
+      "explicit.stat_2954116742",
+      "\"option\":50562"
+    ]
+  },
+  {
+    "label": "Prism of Belief Diamond",
+    "kind": "prism_of_belief",
+    "clip": "Item Class: Jewels\nRarity: Unique\nPrism of Belief\nDiamond\n--------\nItem Level: 80\n--------\n+3 to Level of all Tornado Shot Skills\n",
+    "name": "Prism of Belief",
+    "base": "Diamond",
+    "find": [
+      "explicit.stat_448592698",
+      "\"option\":44",
+      "\"min\":3"
+    ]
+  },
+  {
+    "label": "Against the Darkness Time-Lost Diamond",
+    "kind": "against_the_darkness",
+    "clip": "Item Class: Jewels\nRarity: Unique\nAgainst the Darkness\nTime-Lost Diamond\n--------\nRadius: Medium\n--------\nSmall Passive Skills in Radius also grant 5% increased Elemental Damage\n",
+    "name": "Against the Darkness",
+    "base": "Time-Lost Diamond",
+    "find": [
+      "explicit.stat_3222402650"
+    ]
+  },
+  {
+    "label": "Time-Lost Emerald",
+    "kind": "time_lost_jewel",
+    "clip": "Item Class: Jewels\nRarity: Rare\nFierce Song\nTime-Lost Emerald\n--------\nRadius: Medium\n--------\nNotable Passive Skills in Radius also grant 3% increased Attack Speed\n",
+    "base": "Time-Lost Emerald",
+    "radius": "Medium",
+    "find": [
+      "explicit.stat_2822644689"
+    ]
+  },
+  {
+    "label": "Skill gem",
+    "kind": "gem",
+    "clip": "Item Class: Skill Gems\nRarity: Gem\nSpark\n--------\nLevel: 13\nQuality: +20%\nSockets: S S S\n--------\nCorrupted\n",
+    "find": [
+      "gem_level",
+      "gem_sockets",
+      "quality",
+      "corrupted"
+    ]
+  },
+  {
+    "label": "Waystone",
+    "kind": "waystone",
+    "clip": "Item Class: Waystones\nRarity: Normal\nWaystone (Tier 10)\n--------\nWaystone Tier: 10\n",
+    "find": [
+      "map_tier"
+    ]
+  },
+  {
+    "label": "Tablet",
+    "kind": "tablet",
+    "clip": "Item Class: Precursor Tablets\nRarity: Normal\nPrecursor Tablet\n--------\nArea Level: 80\n",
+    "find": [
+      "area_level"
+    ]
+  },
+  {
+    "label": "Logbook",
+    "kind": "expedition_logbook",
+    "clip": "Item Class: Expedition Logbooks\nRarity: Normal\nExpedition Logbook\n--------\nArea Level: 79\n",
+    "find": [
+      "area_level"
+    ]
+  },
+  {
+    "label": "exchange Orb of Alchemy",
+    "category": "Currency",
+    "market_name": "Orb of Alchemy",
+    "stack": 7
+  },
+  {
+    "label": "exchange Adept Rune",
+    "category": "Runes",
+    "market_name": "Adept Rune",
+    "stack": 7
+  },
+  {
+    "label": "exchange Atmohua's Soul Core of Retreat",
+    "category": "SoulCores",
+    "market_name": "Atmohua's Soul Core of Retreat",
+    "stack": 7
+  },
+  {
+    "label": "exchange Ancient Concentrated Liquid Isolation",
+    "category": "Delirium",
+    "market_name": "Ancient Concentrated Liquid Isolation",
+    "stack": 7
+  },
+  {
+    "label": "exchange Essence of Battle",
+    "category": "Essences",
+    "market_name": "Essence of Battle",
+    "stack": 7
+  },
+  {
+    "label": "exchange Ahn's Citadel",
+    "category": "LineageSupportGems",
+    "market_name": "Ahn's Citadel",
+    "stack": 7
+  },
+  {
+    "label": "exchange Omen of Abyssal Echoes",
+    "category": "Ritual",
+    "market_name": "Omen of Abyssal Echoes",
+    "stack": 7
+  },
+  {
+    "label": "exchange An Audience with the King",
+    "category": "Fragments",
+    "market_name": "An Audience with the King",
+    "stack": 7
+  },
+  {
+    "label": "exchange Adaptive Catalyst",
+    "category": "Breach",
+    "market_name": "Adaptive Catalyst",
+    "stack": 7
+  },
+  {
+    "label": "exchange Altered Collarbone",
+    "category": "Abyss",
+    "market_name": "Altered Collarbone",
+    "stack": 7
+  },
+  {
+    "label": "exchange Blazing Flux",
+    "category": "Expedition",
+    "market_name": "Blazing Flux",
+    "stack": 7
+  },
+  {
+    "label": "exchange Carved Cunning",
+    "category": "Idols",
+    "market_name": "Carved Cunning",
+    "stack": 7
+  },
+  {
+    "label": "exchange Uncut Skill Gem (Level 12)",
+    "category": "UncutGems",
+    "market_name": "Uncut Skill Gem (Level 12)",
+    "stack": 7
+  },
+  {
+    "label": "exchange Divine Orb",
+    "category": "Currency",
+    "market_name": "Divine Orb",
+    "stack": 7
+  },
+  {
+    "label": "exchange Exalted Orb",
+    "category": "Currency",
+    "market_name": "Exalted Orb",
+    "stack": 7
+  },
+  {
+    "label": "exchange Chaos Orb",
+    "category": "Currency",
+    "market_name": "Chaos Orb",
+    "stack": 7
+  },
+  {
+    "label": "Alias 独创",
+    "kind": "ingenuity",
+    "clip": "Item Class: Belts\nRarity: Unique\n独创\nUtility Belt\n--------\nItem Level: 80\n",
+    "base": "Utility Belt",
+    "name": "Ingenuity",
+    "find": []
+  },
+  {
+    "label": "Alias 对抗黑暗",
+    "kind": "against_the_darkness",
+    "clip": "Item Class: Jewels\nRarity: Unique\n对抗黑暗\nTime-Lost Diamond\n--------\nItem Level: 80\n",
+    "base": "Time-Lost Diamond",
+    "name": "Against the Darkness",
+    "find": []
+  },
+  {
+    "label": "Alias 信仰棱镜",
+    "kind": "prism_of_belief",
+    "clip": "Item Class: Jewels\nRarity: Unique\n信仰棱镜\nDiamond\n--------\nItem Level: 80\n",
+    "base": "Diamond",
+    "name": "Prism of Belief",
+    "find": []
+  },
+  {
+    "label": "Small radius with small passives",
+    "kind": "time_lost_jewel",
+    "clip": "Item Class: Jewels\nRarity: Rare\nFierce Song\nTime-Lost Ruby\n--------\nRadius: Small\n--------\nSmall Passive Skills in Radius also grant 4% increased Elemental Damage\n",
+    "base": "Time-Lost Ruby",
+    "radius": "Small",
+    "find": [
+      "explicit.stat_3222402650"
+    ]
+  }
+]

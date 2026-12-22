@@ -1243,8 +1243,8 @@ namespace ClientTests
                 List<double> nNeg;
                 string tNeg = TrilingualDict.NormalizeStatTemplate("减少 10% 移动速度", out nNeg);
                 Assert(tNeg.Length > 0 && nNeg.Count == 1 && Math.Abs(nNeg[0] - 10.0) < 0.01, "negative/reduced numeric normalization wrong");
-                Assert(ItemParser.ComputeMinThreshold(1, 0.85) >= 1.0, "small int threshold 1 collapsed to " + ItemParser.ComputeMinThreshold(1, 0.85));
-                Assert(ItemParser.ComputeMinThreshold(3, 0.85) == 3.0, "small int threshold 3 changed");
+                Assert(ItemParser.ComputeMinThreshold(1, 0.85) == .85, "continuous 1% must scale");
+                Assert(ItemParser.ComputeMinThreshold(3, 0.85) == 2.55 && ItemParser.ScaleBound(5,.85,false,true)==5, "continuous 3% vs discrete +5");
                 Assert(ItemParser.ComputeMinThreshold(100, 0.85) == 85.0, "large threshold not scaled");
                 Assert(ItemParser.ComputeMinThreshold(1.5, 0.85) >= 1.0, "fractional threshold collapsed");
 
@@ -3150,10 +3150,10 @@ console.log('NODE_OK hotkey');
                 Assert(legacyAt >= 0 && advAt > legacyAt, "legacy/advanced SearchAndFetchAsync markers missing (legacyAt=" + legacyAt + " advAt=" + advAt + ")");
                 string legacyBlock = rateCs39.Substring(legacyAt, advAt - legacyAt);
                 Assert(legacyBlock.IndexOf("BuildRelaxedTrade2Query(item, modOverrides, null, null, attempt, out reasonOld)", StringComparison.Ordinal) >= 0,
-                    "legacy SearchAndFetchAsync must reuse BuildRelaxedTrade2Query on HTTP 400 (D18-6)");
-                Assert(legacyBlock.IndexOf("attempt < 4", StringComparison.Ordinal) >= 0 && legacyBlock.IndexOf("\"relax_reason\"", StringComparison.Ordinal) >= 0 &&
+                    "legacy empty-result search still uses the shared relaxation builder");
+                Assert(legacyBlock.IndexOf("attempt < 3", StringComparison.Ordinal) >= 0 && legacyBlock.IndexOf("\"relax_reason\"", StringComparison.Ordinal) >= 0 &&
                        legacyBlock.IndexOf("\"query_error\"", StringComparison.Ordinal) >= 0,
-                    "legacy SearchAndFetchAsync must loop 4 attempts and expose query_error/relax_reason like the advanced path");
+                    "legacy loop must bound empty responses and expose diagnostic fields");
 
                 // ---------- G. 选项透传与浮窗开关（静态门禁） ----------
                 string progCs39 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
@@ -4203,8 +4203,8 @@ console.log('NODE_OK v34');
                     "CanReuseTradeSearch helper must live in TradeApiClient (testable)");
                 Assert(prog48.IndexOf("url = TradeApiClient.BuildSearchUrl(league, openCtx.SearchId);", StringComparison.Ordinal) >= 0,
                     "open_trade reuse branch must open existing search_id URL without SearchQueryOnlyAsync");
-                Assert(prog48.IndexOf("RememberTradeFetchContext(tradeRes, dictCap, defOpts.StatusOption, clip, leagueCap);", StringComparison.Ordinal) >= 0
-                    && prog48.IndexOf("RememberTradeFetchContext(tradeRes, d, opts.StatusOption, raw, league);", StringComparison.Ordinal) >= 0,
+                Assert(prog48.IndexOf("RememberTradeFetchContext(tradeRes, dictCap, defOpts.StatusOption, clip, leagueCap, defOpts,null,mktCap,capturedSeq);", StringComparison.Ordinal) >= 0
+                    && prog48.IndexOf("RememberTradeFetchContext(tradeRes, d, opts.StatusOption, raw, league,opts,ovs,mkt,seq);", StringComparison.Ordinal) >= 0,
                     "both price_check & requery_trade must remember raw/league snapshot");
 
                 // E. 高度生命周期与分页栏吸底：新物品重置手动高度锁；.pager sticky 保底；OverlayForm 钳制到工作区
@@ -4534,9 +4534,159 @@ console.log('NODE_OK relax49');
                 Console.WriteLine("       -> 泉井之心 3 核心: L1 available→L2 80%→L3 60%→L4 清空下限→L5 去装备筛选 全程保留3核心(不砍爆伤); L6 仅丢最低权重核心并警示; L7 仅大类; 传奇珠宝不发 fractured/split; " + nodeOut49.Trim());
             });
 
+            RunTest("50. Bare pseudo total excludes both rune spellings; equipped comparison is preserved", delegate {
+                const string start="Item Class: Boots\nRarity: Rare\nFoe Trail\nWrapped Sandals\n--------\nItem Level: 82\n--------\n+30% to Cold Resistance\n";
+                foreach(string line in new string[]{ "+20% to Fire Resistance (rune)", "[R]+20% to Fire Resistance" }) {
+                    ParsedItem i=ItemParser.Parse(start+line,dict);
+                    const string key="pseudo.pseudo_total_elemental_resistance";
+                    Assert(i.Valid && i.PseudoMods.ContainsKey(key) && i.PseudoMods[key]==30,"bare resist expected 30");
+                    Assert(i.Mods[1].Category=="rune" && !i.Mods[1].Selected && i.Mods[1].TradeStatId.StartsWith("rune."),"typed rune");
+                    var dto=i.ToDto(); Assert(dto.ContainsKey("pseudo_with_runes"),"equipped comparison missing");
+                    var inc=(List<Dictionary<string,object>>)dto["pseudo_with_runes"];Assert(inc.Exists(delegate(Dictionary<string,object> e){return (string)e["trade_stat_id"]==key && Convert.ToDouble(e["primary_value"])==50;}),"equipped resist expected 50");
+                }
+            });
+            RunTest("51. Price thresholds follow affix meaning: +5 levels stays; 2% attack speed relaxes",delegate {
+                var method=typeof(ItemParser).GetMethod("AppendModStatFilter",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+                var filters=new List<Dictionary<string,object>>(); var opts=new TradeSearchOptions();opts.ValueFactor=.8;
+                var a=new ParsedMod{TradeStatId="explicit.stat_3035140377",EnTemplate="# to Level of all Attack Skills",PrimaryValue=5,Category="explicit"};
+                var b=new ParsedMod{TradeStatId="explicit.stat_210067635",EnTemplate="#% increased Attack Speed (Local)",PrimaryValue=2,Category="explicit"};
+                foreach(ParsedMod m in new ParsedMod[]{a,b})method.Invoke(null,new object[]{filters,m,opts});
+                Assert(Convert.ToDouble(((Dictionary<string,object>)filters[0]["value"])["min"])==5,"+5 skill level fell");
+                Assert(Math.Abs(Convert.ToDouble(((Dictionary<string,object>)filters[1]["value"])["min"])-1.6)<.0001,"2% continuous frozen");
+            });
+            RunTest("52. Mock Trade2: first 400 stops and zero listings do not exhaust L1-L7",delegate {
+                foreach(int code in new int[]{400,200,429}){
+                    using(var client=new TradeApiClient(new AppSettings(repoRoot,null,null,Path.Combine(Path.GetTempPath(),"poe2_v342_fixture")))){
+                        var h=new PriceTestHandler(code);var http=new System.Net.Http.HttpClient(h);
+                        var t=typeof(TradeApiClient); var fl=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+                        t.GetField("_sharedHttp",fl).SetValue(client,http);
+                        t.GetField("_sharedProxySignature",fl).SetValue(client,t.GetMethod("CurrentProxySignature",fl).Invoke(client,null));
+                        var i=ItemParser.Parse("Item Class: Boots\nRarity: Rare\nFoe Trail\nWrapped Sandals\n--------\nItem Level: 82\n--------\n+30% to Cold Resistance\n",dict);
+                        var ret=client.SearchAndFetchAdvancedAsync("Fixture",i,null,null,new TradeSearchOptions(),dict,true).GetAwaiter().GetResult();
+                        Assert(code==200 ? (h.Count<=3 && ret.ContainsKey("next_relax_level")) : h.Count==1,"HTTP "+code+" count "+h.Count);
+                    }
+                }
+            });
+            RunTest("53. Single owner per page cursor; cancelled page cannot advance new context",delegate {
+                var t=typeof(TradeApiClient).Assembly.GetType("Poe2AllInOne.TradePageGate");Assert(t!=null,"no backend page owner");
+                var gate=Activator.CreateInstance(t,true);var begin=t.GetMethod("TryBegin");var end=t.GetMethod("Finish");var cancel=t.GetMethod("Cancel");
+                Assert((bool)begin.Invoke(gate,new object[]{0}),"initial claim");Assert(!(bool)begin.Invoke(gate,new object[]{0}),"duplicate cursor");
+                var token=(System.Threading.CancellationToken)t.GetProperty("Token").GetValue(gate,null);
+                cancel.Invoke(gate,null); Assert(token.IsCancellationRequested,"old page not cancelled");Assert(!(bool)end.Invoke(gate,new object[]{0,10}),"cancelled response advanced");
+            });
+            RunTest("54. Name-only Limited to 1 survives listing parse, empty category does not",delegate {
+                var ser=new JavaScriptSerializer();var input=ser.Deserialize<Dictionary<string,object>>("{\"properties\":[{\"name\":\"Limited to 1\",\"values\":[]},{\"name\":\"Belt\",\"values\":[]}]}");
+                var props=(List<Dictionary<string,object>>)TradeApiClient.ParseListingItem(input,dict)["props"];
+                Assert(props.Count==1 && (string)props[0]["n"]=="仅限" && (string)props[0]["v"]=="1 件","name-only jewel limit missing");
+            });
+
+            var contractSeed=new JavaScriptSerializer().Deserialize<List<Dictionary<string,object>>>(File.ReadAllText(Path.Combine(repoRoot,"tests","fixtures","pricing_backend","cases.json"),Encoding.UTF8));
+            var index342=new ExchangeIndex(repoRoot,null,"Conquerors of Wraeclast",false);int seq342=54;
+            foreach(var probe in contractSeed){var c=probe;
+                RunTest((++seq342)+". [pricing fixtures] "+PriceEngine.S(c,"label"),delegate{
+                    if(c.ContainsKey("market_name")){
+                        string name=PriceEngine.S(c,"market_name"),category;int stack=Convert.ToInt32(c["stack"]);
+                        var item=new ParsedItem{Rarity="Currency",NameEn=name,BaseTypeEn=name,StackSize=stack};
+                        var q=index342.Quote(item,"Conquerors of Wraeclast",out category);Assert(q!=null&&category==PriceEngine.S(c,"category"),"commodity missing or wrong category "+category);
+                        foreach(string k in new[]{"d","c","e"})Assert(Convert.ToDouble(q["unit_"+k])>0&&Math.Abs(Convert.ToDouble(q["total_"+k])-stack*Convert.ToDouble(q["unit_"+k]))<1e-6,"wrong stack "+k);
+                        Assert(q.ContainsKey("change_7d_pct") && DateTimeOffset.Parse((string)q["as_of_utc"])>DateTimeOffset.MinValue,"missing provenance");
+                        Assert(index342.Quote(item,"OtherLeague",out category)==null,"cross-league leak");return;
+                    }
+                    var i=ItemParser.Parse(PriceEngine.S(c,"clip"),dict);Assert(i.Valid,"invalid clipboard");var profile=SpecialPricing.Describe(i);
+                    Assert((string)profile["kind"]==PriceEngine.S(c,"kind"),"wrong profile "+profile["kind"]+" name="+i.NameEn+" class="+i.ItemClassEn+" base="+i.BaseTypeEn);
+                    var opts=new TradeSearchOptions();ItemParser.ApplyDefaultMetaFilters(i,opts);
+                    var query=ItemParser.BuildTrade2Query(i,null,opts,dict);var inner=(Dictionary<string,object>)query["query"];
+                    if(c.ContainsKey("name"))Assert(PriceEngine.S(inner,"name")==PriceEngine.S(c,"name"),"name lock "+i.NameEn);
+                    if(c.ContainsKey("base"))Assert(PriceEngine.S(inner,"type")==PriceEngine.S(c,"base"),"base lock "+PriceEngine.S(inner,"type"));
+                    if(c.ContainsKey("radius"))Assert(i.RadiusText==PriceEngine.S(c,"radius"),"lost radius");
+                    var sj=new JavaScriptSerializer().Serialize(query);foreach(object token in (System.Collections.IEnumerable)c["find"])Assert(sj.Contains(token.ToString()),"missing "+token+" in "+sj+"; mods "+ModsDbg(i));
+                });
+            }
+            RunTest("91. Comparable sample, p25/median/p75/modes and seller flags are one projection",delegate{
+                var now=new DateTimeOffset(2026,12,22,10,0,0,TimeSpan.Zero);var m=new LocalMarketIndex{DivineExalted=300,ChaosExalted=10};
+                var input=new List<Dictionary<string,object>>();int ix=0;
+                foreach(int x in new[]{1,2,2,4,8}){ix++;input.Add(new Dictionary<string,object>{{"id","i"+ix},{"currency","exalted"},{"amount",x},{"account",ix<=3?"same":"other"+ix},{"indexed",now.ToString("o")}});}
+                input.Add(input[1]);input.Add(new Dictionary<string,object>{{"id","ancient"},{"currency","exalted"},{"amount",.5},{"indexed",now.AddDays(-8).ToString("o")}});
+                input.Add(new Dictionary<string,object>{{"id","unknown"},{"currency","mirror"},{"amount",2},{"indexed",now.ToString("o")}});
+                var o=new TradeSearchOptions{IndexedWindow="7d"};var v=PriceEngine.View(input,o,m,now);var s=(Dictionary<string,object>)v["summary"];
+                Assert((int)s["display_count"]==6 && (int)s["priced_count"]==5 && (int)s["suspect_count"]==3,"population mismatch");
+                Assert((double)s["p25"]==2&&(double)s["median"]==2&&(double)s["p75"]==4&&(double)s["mode"]==2,"quartile/mode");
+                o.HideSuspects=true;o.CurrencyMode="exalted";s=(Dictionary<string,object>)PriceEngine.View(input,o,m,now)["summary"];Assert((int)s["display_count"]==2&&(double)s["median"]==6&&s["mode"]==null,"filtered stats or mode");
+                o.CurrencyMode="divine";s=(Dictionary<string,object>)PriceEngine.View(input,o,m,now)["summary"];Assert(s["p25"]==null&&(int)s["display_count"]==0,"empty must be null");
+            });
+            RunTest("92. Five permanent Spirit sources, conditional and rune excluded; dual resist and attributes",delegate{
+                var i=ItemParser.Parse("Item Class: Amulets\nRarity: Rare\nFoe Beads\nSolar Amulet\n--------\nItem Level: 81\n--------\n+10 to Spirit (implicit)\n+11 to Spirit\n+12 to Spirit (fractured)\n+13 to Spirit (desecrated)\n+14 to Spirit (crafted)\n+20 to Spirit (rune)\n+90 to Spirit per Socket filled\n+10% to Fire and Cold Resistances\n+15 to Strength and Dexterity",dict);
+                Assert(i.TotalSpirit==60, "spirit "+i.TotalSpirit+" "+ModsDbg(i));Assert(i.SpiritBySource.Count==5&&i.SpiritBySource["implicit"]==10&&i.SpiritBySource["crafted"]==14,"source split");
+                Assert(i.PseudoMods["pseudo.pseudo_total_elemental_resistance"]==20&&i.PseudoMods["pseudo.pseudo_total_attributes"]==30,"hybrids");
+                var o=new TradeSearchOptions{ValueFactor=1};string q=ItemParser.BuildTrade2QueryJson(i,null,o,dict);Assert(q.Contains("\"spirit\":{\"min\":60")&&!q.Contains("pseudo.pseudo_total_spirit"),"native Spirit "+q);
+                o.ResistMode="individual";q=ItemParser.BuildTrade2QueryJson(i,null,o,dict);Assert(q.Contains("pseudo.pseudo_total_fire_resistance")&&q.Contains("pseudo.pseudo_total_cold_resistance")&&!q.Contains("pseudo.pseudo_total_elemental_resistance"),"individual toggle");
+                o.ResistMode="all";q=ItemParser.BuildTrade2QueryJson(i,null,o,dict);Assert(q.Contains("pseudo.pseudo_total_resistance")&&!q.Contains("pseudo.pseudo_total_fire_resistance"),"all toggle");
+            });
+            RunTest("93. Q20/raw prices use actual physical/elemental DPS and fixed APS/crit; indexed/currency mapping",delegate{
+                var i=ItemParser.Parse("Item Class: Bows\nRarity: Rare\nFoe Branch\nCrude Bow\n--------\nQuality: +0%\nPhysical Damage: 10-20\nFire Damage: 30-50\nAttacks per Second: 2.00\nCritical Hit Chance: 8.00%\n",dict);
+                Assert(i.PhysDps==30&&i.PhysDps20==36&&i.EleDps20==80&&i.QualityDps20==116,"wrong quality math");
+                var o=new TradeSearchOptions{ValueFactor=1,MatchSpeedCrit=true,IndexedWindow="3d",CurrencyMode="chaos"};
+                string q=ItemParser.BuildTrade2QueryJson(i,null,o,dict);foreach(string token in new[]{"\"pdps\":{\"min\":36","\"dps\":{\"min\":116","\"aps\":{\"min\":2","\"crit\":{\"min\":8","\"indexed\":{\"option\":\"3days\"","\"price\":{\"option\":\"chaos\""})Assert(q.Contains(token),token+" "+q);
+                o.QualityMode="raw";q=ItemParser.BuildTrade2QueryJson(i,null,o,dict);Assert(q.Contains("\"dps\":{\"min\":110")&&q.Contains("\"pdps\":{\"min\":30"),"raw mode");
+                Assert(ItemParser.ScaleBound(-10,.8,false,false)==-12.5&&ItemParser.ScaleBound(-10,.8,true,false)==-8&&ItemParser.ScaleBound(10,.8,true,false)==12.5&&ItemParser.ScaleBound(10,.8,true,true)==10,"bound direction");
+            });
+            RunTest("94. Structural query identity and exactly one POST per explicit continuation",delegate{
+                const string a="{\"type\":\"and\",\"filters\":[{\"id\":\"x\",\"min\":1.0},{\"id\":\"y\"}]}";
+                const string b="{\"filters\":[{\"id\":\"y\"},{\"min\":1,\"id\":\"x\"}],\"type\":\"and\"}";
+                Assert(TradeQueryIdentity.Key(a)==TradeQueryIdentity.Key(b)&&TradeQueryIdentity.Key(a)!=TradeQueryIdentity.Key(b.Replace("\"min\":1","\"min\":2")),"canonical identity");
+                using(var client=new TradeApiClient(new AppSettings(repoRoot,null,null,Path.Combine(Path.GetTempPath(),"poe2_v342_fixture")))){
+                    var h=new PriceTestHandler(200);var fl=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;var t=typeof(TradeApiClient);t.GetField("_sharedHttp",fl).SetValue(client,new System.Net.Http.HttpClient(h));t.GetField("_sharedProxySignature",fl).SetValue(client,t.GetMethod("CurrentProxySignature",fl).Invoke(client,null));
+                    var i=ItemParser.Parse("Item Class: Boots\nRarity: Rare\nFoe Trail\nWrapped Sandals\n--------\nItem Level: 82\n--------\n+30% to Cold Resistance",dict);var o=new TradeSearchOptions();var first=client.SearchAndFetchAdvancedAsync("Fixture",i,null,null,o,dict,true).GetAwaiter().GetResult();
+                    int before=h.Count;int next=Convert.ToInt32(first["next_relax_level"]);var second=client.SearchAndFetchAdvancedAsync("Fixture",i,null,null,o,dict,true,System.Threading.CancellationToken.None,next).GetAwaiter().GetResult();Assert(h.Count==before+1&&Convert.ToInt32(second["relax_level"])==next,"continued request count or level");
+                }
+            });
+
+            RunTest("95. Positive penalty is a maximum; discrete switch and skillevel retain semantics",delegate{
+                var m=new ParsedMod{TradeStatId="explicit.test_penalty",Category="explicit",EnTemplate="#% increased Mana Cost",PrimaryValue=20};
+                var stat=new List<Dictionary<string,object>>();var o=new TradeSearchOptions{ValueFactor=.8};var method=typeof(ItemParser).GetMethod("AppendModStatFilter",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+                method.Invoke(null,new object[]{stat,m,o});var val=(Dictionary<string,object>)stat[0]["value"];Assert((double)val["max"]==25&&!val.ContainsKey("min")&&ItemParser.ThresholdKind(m)=="penalty_max","penalty treated as higher-is-better");
+                Assert(ItemParser.ThresholdKind(new ParsedMod{CleanText="Cannot be Frozen"})=="flag","boolean has bound");
+            });
+            RunTest("96. Same-league public commodity bypasses Trade2 and uses one source for rates and stack",delegate{
+                var qitem=new ParsedItem{Rarity="Currency",NameEn="Divine Orb",BaseTypeEn="Divine Orb",StackSize=4,Valid=true};
+                using(var api=new TradeApiClient(new AppSettings(repoRoot,null,null,Path.Combine(Path.GetTempPath(),"poe2_v342_fixture")))){
+                    var h=new PriceTestHandler(400);var fl=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;var t=typeof(TradeApiClient);t.GetField("_sharedHttp",fl).SetValue(api,new System.Net.Http.HttpClient(h));t.GetField("_sharedProxySignature",fl).SetValue(api,t.GetMethod("CurrentProxySignature",fl).Invoke(api,null));
+                    var back=new LocalMarketIndex{Exchange=index342,League="Conquerors of Wraeclast"};var q=api.SearchAndFetchAdvancedAsync(back.League,qitem,null,back,new TradeSearchOptions(),dict,false).GetAwaiter().GetResult();
+                    Assert((string)q["source"]=="exchange_cache"&&h.Count==0,"unnecessary trade POST");var quote=(Dictionary<string,object>)q["exchange_quote"];Assert(Convert.ToDouble(quote["total_e"])==Convert.ToDouble(q["local_total_exalted"])&&quote["as_of_utc"]!=null,"quote source mismatch");
+                }
+            });
+            RunTest("97. Current selection DTO matches resistance query; per-line danger metadata",delegate{
+                var i=ItemParser.Parse("Item Class: Boots\nRarity: Rare\nFoe Trail\nWrapped Sandals\n--------\nItem Level: 82\n--------\n+30% to Cold Resistance",dict);
+                var d=i.ToDto(new TradeSearchOptions{ResistMode="individual"});var rows=(List<Dictionary<string,object>>)d["pseudo_mods"];Assert(rows.Exists(delegate(Dictionary<string,object> r){return PriceEngine.S(r,"trade_stat_id")=="pseudo.pseudo_total_cold_resistance"&&(bool)r["selected"];}),"DTO did not track opts");
+                var w=ItemParser.Parse("Item Class: Waystones\nRarity: Rare\nFoe Trail\nWaystone (Tier 10)\n--------\nWaystone Tier: 10\n--------\nPlayers cannot Recover Life, Mana or Energy Shield\nPlayers have 50% reduced Recovery Rate of Life and Energy Shield",dict);
+                WaystoneRuleEvaluator.LoadDefault(repoRoot).EvaluateItem(w);int hits=0;foreach(var m in w.Mods)foreach(var h in m.DangerHits){hits++;Assert(h.ContainsKey("rule_id")&&h.ContainsKey("label")&&h.ContainsKey("severity"),"unaddressable rule");}Assert(hits>0,"no risk rule attached");
+            });
+
+            RunTest("98. Offline cache keeps timestamp, never displays a missing league as a zero price",delegate{
+                var i=new ParsedItem{Rarity="Currency",NameEn="Orb of Alchemy",StackSize=3};string c;
+                var stale=index342.QuoteAt(i,"Conquerors of Wraeclast",new DateTimeOffset(2080,1,1,0,0,0,TimeSpan.Zero),out c);Assert(stale!=null&&(bool)stale["stale"]&&Convert.ToDouble(stale["total_e"])>0,"stale price lost");
+                var legacy=TradeApiClient.ApplyExchangeQuote(new Dictionary<string,object>(),stale);Assert(PriceEngine.S(legacy,"source_label").Contains(PriceEngine.S(stale,"as_of_utc")),"legacy badge hides cache time");
+                var other=index342.ForLeague("No Such Test League");Assert(other.Quote(i,"No Such Test League",out c)==null&&c=="Currency","other league leaked");
+                var m=new LocalMarketIndex{Exchange=index342,League="Conquerors of Wraeclast"};
+                using(var api=new TradeApiClient(new AppSettings(repoRoot,null,null,Path.Combine(Path.GetTempPath(),"poe2_v342_fixture")))){
+                    var missing=api.SearchAndFetchAdvancedAsync("No Such Test League",i,null,m,new TradeSearchOptions(),dict,true).GetAwaiter().GetResult();
+                    Assert(PriceEngine.S(missing,"source")=="exchange_unavailable"&&!missing.ContainsKey("local_price_exalted")&&missing["exchange_quote"]==null,"missing became zero");
+                }
+            });
             Console.WriteLine("------------------------------------------------------------------------------");
             Console.WriteLine(string.Format("Client C# 5.0 Unit Tests Summary: {0}/{1} PASS, {2} FAIL", _passed, _passed + _failed, _failed));
             return _failed == 0 ? 0 : 1;
+        }
+
+        private sealed class PriceTestHandler : System.Net.Http.HttpMessageHandler
+        {
+            public int Count; readonly int Code; public PriceTestHandler(int code){Code=code;}
+            protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage req, System.Threading.CancellationToken ct){
+                ct.ThrowIfCancellationRequested();Count++;
+                var res=new System.Net.Http.HttpResponseMessage((HttpStatusCode)Code);res.RequestMessage=req;
+                res.Content=new System.Net.Http.StringContent(Code==200?"{\"id\":\"fixture\",\"total\":0,\"result\":[]}":"{\"error\":{\"code\":2,\"message\":\"fixture rejected\"}}");
+                return Task.FromResult(res);
+            }
         }
 
         // ===== helpers for Review Fix v2 tests =====

@@ -109,6 +109,9 @@ namespace Poe2AllInOne
             public string StatusOption;
             public TrilingualDict Dict;
             public string RawClipboard;
+            public TradePageGate Gate;
+            public TradeSearchOptions Options; public List<Dictionary<string,object>> Overrides,Rows;
+            public LocalMarketIndex Market;public int NextRelax,Epoch;
             public string QuerySnapshot;
             public string League;
         }
@@ -568,6 +571,7 @@ namespace Poe2AllInOne
         {
             if (o == null) o = new TradeSearchOptions();
             Dictionary<string, object> d = new Dictionary<string, object>();
+            d["quality_mode"]=o.QualityMode;d["resist_mode"]=o.ResistMode;d["currency_mode"]=o.CurrencyMode;d["indexed_window"]=o.IndexedWindow;d["hide_suspects"]=o.HideSuspects;d["match_speed_crit"]=o.MatchSpeedCrit;
             d["status_option"] = o.StatusOption ?? "securable";
             d["use_category"] = o.UseCategory;
             d["lock_base_type"] = o.LockBaseType;
@@ -587,7 +591,7 @@ namespace Poe2AllInOne
 
         /// <summary>记录本次搜索的 search_id / result_ids / 已消费偏移，供后续翻页按需 fetch 下一批 10 条；
         /// v3.4 边界加固：同时记录 raw 剪贴板 + 实际 query_json 快照 + 联赛，供「官网」按钮在条件未变时直接复用 search_id。</summary>
-        private void RememberTradeFetchContext(Dictionary<string, object> tradeRes, TrilingualDict dict, string fallbackStatus, string rawClipboard, string league)
+        private void RememberTradeFetchContext(Dictionary<string, object> tradeRes, TrilingualDict dict, string fallbackStatus, string rawClipboard, string league, TradeSearchOptions options, List<Dictionary<string,object>> overrides, LocalMarketIndex market, int epoch)
         {
             try
             {
@@ -618,7 +622,10 @@ namespace Poe2AllInOne
                 ctx.RawClipboard = rawClipboard ?? "";
                 ctx.League = league ?? "";
                 ctx.QuerySnapshot = (rawClipboard ?? "") + "\n" + qjson;
-                lock (_tradeFetchCtxLock) { _tradeFetchCtx = ctx; }
+                ctx.Options=options;ctx.Overrides=overrides;ctx.Market=market;ctx.Epoch=epoch;ctx.Gate=new TradePageGate(fetched);
+                object nr;ctx.NextRelax=tradeRes.TryGetValue("next_relax_level",out nr)?Convert.ToInt32(nr):0;
+                object rawList; ctx.Rows=PriceEngine.Rows(tradeRes.TryGetValue("_raw_listings",out rawList)?rawList:(tradeRes.TryGetValue("listings",out rawList)?rawList:null));tradeRes.Remove("_raw_listings");
+                lock (_tradeFetchCtxLock) {if(epoch!=_priceCheckSeq){ctx.Gate.Cancel();return;} if(_tradeFetchCtx!=null)_tradeFetchCtx.Gate.Cancel();_tradeFetchCtx=ctx;}
             }
             catch { }
         }
@@ -855,7 +862,7 @@ namespace Poe2AllInOne
                     TradeSearchOptions defOpts = BuildDefaultOverlayTradeOpts();
                     // v3.4：物品相关元属性（物等/插槽/品质/腐化/未破裂未分裂）按当前物品重新计算默认值，避免沿用上一件物品的过滤
                     ItemParser.ApplyDefaultMetaFilters(item, defOpts);
-                    lock (_tradeFetchCtxLock) { _tradeFetchCtx = null; }
+                    // Page context is retired by CancelPriceCheckCts().
                     Dictionary<string, object> rates1 = new Dictionary<string, object>();
                     rates1["divine_exalted"] = mkt.DivineExalted;
                     rates1["chaos_exalted"] = mkt.ChaosExalted;
@@ -869,8 +876,9 @@ namespace Poe2AllInOne
                     skelTrade["listings"] = new object[0];
                     skelTrade["trade_url"] = "https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league ?? "");
                     string lp0; string ls0;
-                    if (item.StackSize <= 0) { }
-                    if (mkt.TryLookupLocalPrice(item, out lp0, out ls0) && !string.IsNullOrEmpty(lp0))
+                    string exCat=null;var quick=mkt.Exchange==null?null:mkt.Exchange.ForLeague(league).Quote(item,league,out exCat);
+                    if(quick!=null){TradeApiClient.ApplyExchangeQuote(skelTrade,quick);rates1["divine_exalted"]=quick["divine_exalted"];rates1["chaos_exalted"]=quick["chaos_exalted"];rates1["ratios"]=skelTrade["currency_rates"];}
+                    else if (exCat==null && mkt.League==league && mkt.TryLookupLocalPrice(item, out lp0, out ls0) && !string.IsNullOrEmpty(lp0))
                     {
                         int stackN0 = item.StackSize > 0 ? item.StackSize : 1;
                         skelTrade["local_price"] = lp0;
@@ -887,7 +895,7 @@ namespace Poe2AllInOne
                         catch { }
                     }
                     Dictionary<string, object> payload = new Dictionary<string, object>();
-                    payload["item"] = item.ToDto();
+                    payload["item"] = item.ToDto(defOpts);
                     payload["trade"] = skelTrade;
                     payload["raw_clipboard"] = clip;
                     payload["rates"] = rates1;
@@ -926,7 +934,7 @@ namespace Poe2AllInOne
                             }
                             if (tradeRes == null || ct.IsCancellationRequested || capturedSeq != _priceCheckSeq) return;
                             if (tradeRes.ContainsKey("cancelled") && tradeRes["cancelled"] is bool && (bool)tradeRes["cancelled"]) return;
-                            RememberTradeFetchContext(tradeRes, dictCap, defOpts.StatusOption, clip, leagueCap);
+                            RememberTradeFetchContext(tradeRes, dictCap, defOpts.StatusOption, clip, leagueCap, defOpts,null,mktCap,capturedSeq);
                             try
                             {
                                 _mainForm.BeginInvoke(new Action(delegate()
@@ -954,6 +962,7 @@ namespace Poe2AllInOne
         /// <summary>P1-7：在 _priceCheckCtsLock 下摘除引用并 Cancel（与 Dispose 互斥，永不对已释放对象调用 Cancel）。</summary>
         private void CancelPriceCheckCts()
         {
+            lock(_tradeFetchCtxLock){if(_tradeFetchCtx!=null){_tradeFetchCtx.Gate.Cancel();_tradeFetchCtx=null;}}
             lock (_priceCheckCtsLock)
             {
                 CancellationTokenSource old = _priceCheckCts;
@@ -1069,30 +1078,43 @@ namespace Poe2AllInOne
                 }
                 else if (act == "fetch_more")
                 {
-                    TradeFetchContext ctx = null;
-                    lock (_tradeFetchCtxLock) { ctx = _tradeFetchCtx; }
-                    if (ctx == null || string.IsNullOrEmpty(ctx.SearchId)) return;
-                    int seqBefore = _priceCheckSeq;
-                    Dictionary<string, object> more = await _tradeClient.FetchMoreListingsAsync(ctx.SearchId, ctx.Ids, ctx.Offset, TradeRateLimiter.MaxFetchBatchSize, ctx.Dict, ctx.StatusOption, CancellationToken.None);
-                    if (seqBefore != _priceCheckSeq) return;
-                    int nextOff = ctx.Offset;
-                    if (more.ContainsKey("next_offset") && more["next_offset"] != null)
-                    {
-                        try { nextOff = Convert.ToInt32(more["next_offset"], CultureInfo.InvariantCulture); } catch { }
+                    TradeFetchContext ctx; int offset,seqBefore;
+                    lock(_tradeFetchCtxLock){
+                        ctx=_tradeFetchCtx;if(ctx==null||ctx.Offset>=ctx.Ids.Count||string.IsNullOrEmpty(ctx.SearchId))return;
+                        object sid, requested, epoch;if(msg.TryGetValue("request_seq",out epoch)&&Convert.ToString(epoch)!=ctx.Epoch.ToString(CultureInfo.InvariantCulture))return;
+                        if(msg.TryGetValue("search_id",out sid) && Convert.ToString(sid)!=ctx.SearchId)return;
+                        if(msg.TryGetValue("cursor",out requested) && Convert.ToString(requested)!=ctx.Offset.ToString(CultureInfo.InvariantCulture))return;
+                        offset=ctx.Offset;seqBefore=_priceCheckSeq;if(!ctx.Gate.TryBegin(offset))return;
                     }
-                    bool stillCurrent = false;
-                    lock (_tradeFetchCtxLock)
-                    {
-                        if (ReferenceEquals(_tradeFetchCtx, ctx)) { ctx.Offset = nextOff; stillCurrent = true; }
-                    }
-                    if (!stillCurrent || !_overlay.Visible) return;
-                    more["type"] = "trade_listings_more";
-                    _overlay.PostOverlayMessage(more);
+                    bool released=false;
+                    try {
+                        var more=await _tradeClient.FetchMoreListingsAsync(ctx.SearchId,ctx.Ids,offset,TradeRateLimiter.MaxFetchBatchSize,ctx.Dict,ctx.StatusOption,ctx.Gate.Token);
+                        int next=offset; object n;if(more.TryGetValue("next_offset",out n))int.TryParse(Convert.ToString(n,CultureInfo.InvariantCulture),out next);
+                        lock(_tradeFetchCtxLock){
+                            released=ctx.Gate.Finish(offset,next);
+                            if(!released || !ReferenceEquals(ctx,_tradeFetchCtx) || seqBefore!=_priceCheckSeq)return;
+                            ctx.Offset=next;
+                            var delta=PriceEngine.Rows(more["listings"]);ctx.Rows.AddRange(delta);
+                            var view=PriceEngine.View(ctx.Rows,ctx.Options,ctx.Market,DateTimeOffset.UtcNow,ctx.League);
+                            more["display_listings"]=view["listings"];more["summary"]=view["summary"];
+                            var visible=(List<Dictionary<string,object>>)view["listings"];var keys=new HashSet<string>(StringComparer.Ordinal);
+                            foreach(var row in delta)keys.Add(PriceEngine.Id(row));
+                            more["listings"]=visible.FindAll(delegate(Dictionary<string,object> row){return keys.Contains(PriceEngine.Id(row));});
+                            more["search_id"]=ctx.SearchId;more["request_seq"]=seqBefore;
+                        }
+                        if(!_overlay.Visible||ctx.Gate.Token.IsCancellationRequested)return;
+                        more["type"] = "trade_listings_more";_overlay.PostOverlayMessage(more);
+                    } finally { if(!released)ctx.Gate.Finish(offset,offset); }
                 }
-                else if (act == "requery_trade")
+                else if (act == "requery_trade" || act == "continue_relax")
                 {
                     string raw = msg.ContainsKey("raw_clipboard") && msg["raw_clipboard"] != null ? msg["raw_clipboard"].ToString() : "";
-                    lock (_tradeFetchCtxLock) { _tradeFetchCtx = null; }
+                    TradeFetchContext continuation=null;int startLevel=0;
+                    if(act=="continue_relax"){
+                        lock(_tradeFetchCtxLock){object ee;continuation=_tradeFetchCtx;
+                            if(continuation==null||continuation.NextRelax<=0||!msg.TryGetValue("request_seq",out ee)||Convert.ToString(ee)!=continuation.Epoch.ToString(CultureInfo.InvariantCulture))return;
+                            startLevel=continuation.NextRelax;continuation.NextRelax=0;raw=continuation.RawClipboard;}
+                    }
                     // P1-3：区分「未携带 mod_overrides」（null → 走默认勾选）与「显式空数组 []」（用户手动全不勾 → 保持空数组，不退回 null）
                     bool hasOvKey = msg.ContainsKey("mod_overrides") && msg["mod_overrides"] != null;
                     List<Dictionary<string, object>> ovs = hasOvKey ? new List<Dictionary<string, object>>() : null;
@@ -1106,6 +1128,7 @@ namespace Poe2AllInOne
                         }
                     }
                     TradeSearchOptions opts = ParseOptsFromMessage(msg);
+                    if(continuation!=null){opts=continuation.Options;ovs=continuation.Overrides;}
                     // v3.2.2：悬浮窗筛选开关（范围搜索/腐化/物等/品质/插槽等）持久化到 config.json
                     RememberOverlayTradeOpts(opts);
                     // P1-4：C# 侧 Interlocked 单调自增 seq（绝不信任前端回传的 request_seq，避免重复/回退/超时错配）
@@ -1125,7 +1148,7 @@ namespace Poe2AllInOne
                             Dictionary<string, object> tradeRes = null;
                             try
                             {
-                                tradeRes = await _tradeClient.SearchAndFetchAdvancedAsync(league, item, ovs, mkt, opts, d, true, rqCt);
+                                tradeRes = await _tradeClient.SearchAndFetchAdvancedAsync(league, item, ovs, mkt, opts, d, true, rqCt,startLevel);
                             }
                             catch (OperationCanceledException)
                             {
@@ -1135,11 +1158,11 @@ namespace Poe2AllInOne
                             if (rqCt.IsCancellationRequested || seq != _priceCheckSeq) return;
                             if (tradeRes == null) return;
                             if (tradeRes.ContainsKey("cancelled") && tradeRes["cancelled"] is bool && (bool)tradeRes["cancelled"]) return;
-                            RememberTradeFetchContext(tradeRes, d, opts.StatusOption, raw, league);
+                            RememberTradeFetchContext(tradeRes, d, opts.StatusOption, raw, league,opts,ovs,mkt,seq);
                             // 等待期间悬浮窗已关闭 → 放弃弹窗（不重新拉起已关闭的悬浮窗）
                             if (!_overlay.Visible) return;
                             Dictionary<string, object> payload = new Dictionary<string, object>();
-                            payload["item"] = item.ToDto();
+                            payload["item"] = item.ToDto(opts);
                             payload["trade"] = tradeRes;
                             payload["raw_clipboard"] = raw;
                             payload["mod_overrides"] = ovs;
@@ -1162,6 +1185,7 @@ namespace Poe2AllInOne
                             rates2["divine_exalted"] = mkt.DivineExalted;
                             rates2["chaos_exalted"] = mkt.ChaosExalted;
                             rates2["ratios"] = TradeApiClient.BuildCurrencyRatesDto(mkt);
+                            object qout;if(tradeRes.TryGetValue("exchange_quote",out qout)&&qout is Dictionary<string,object>){var eq=(Dictionary<string,object>)qout;rates2["divine_exalted"]=eq["divine_exalted"];rates2["chaos_exalted"]=eq["chaos_exalted"];rates2["ratios"]=tradeRes["currency_rates"];}
                             payload["rates"] = rates2;
                             // 保留窗口原位置与大小（不重排），仅原地刷新内容
                             await _overlay.ShowOverlayPayloadAsync("price_check", payload, null, true);

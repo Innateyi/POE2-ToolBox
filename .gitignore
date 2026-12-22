@@ -22,6 +22,8 @@ reports/*
 tests/fixtures/*
 !tests/fixtures/clipboard/
 !tests/fixtures/clipboard/**
+!tests/fixtures/pricing_backend/
+!tests/fixtures/pricing_backend/cases.json
 
 # Python 与临时文件
 __pycache__/
