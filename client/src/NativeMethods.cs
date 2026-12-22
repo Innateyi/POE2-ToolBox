@@ -50,9 +50,14 @@ namespace Poe2AllInOne
         public const int WM_KEYDOWN = 0x0100;
 
         public const int VK_LBUTTON = 0x01;
+        public const ushort VK_SHIFT = 0x10;
         public const ushort VK_CONTROL = 0x11;
         public const ushort VK_ESCAPE = 0x1B;
         public const ushort VK_MENU = 0x12; // Alt (generic)
+        public const ushort VK_LSHIFT = 0xA0;
+        public const ushort VK_RSHIFT = 0xA1;
+        public const ushort VK_LCONTROL = 0xA2;
+        public const ushort VK_RCONTROL = 0xA3;
         public const ushort VK_LMENU = 0xA4; // Left Alt
         public const ushort VK_RMENU = 0xA5; // Right Alt
         public const ushort VK_RETURN = 0x0D;
@@ -417,6 +422,26 @@ namespace Poe2AllInOne
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         public static extern IntPtr GetModuleHandle(string lpModuleName);
 
+        private static volatile string[] _gameProcessPrefixes = new string[] { "PathOfExile" };
+
+        public static void SetGameProcessPrefixes(string[] prefixes)
+        {
+            if (prefixes != null && prefixes.Length > 0) _gameProcessPrefixes = prefixes;
+            else _gameProcessPrefixes = new string[] { "PathOfExile" };
+        }
+
+        public static bool MatchesGameProcessName(string procName)
+        {
+            if (string.IsNullOrEmpty(procName)) return false;
+            string[] prefixes = _gameProcessPrefixes;
+            for (int i = 0; i < prefixes.Length; i++)
+            {
+                string p = prefixes[i];
+                if (!string.IsNullOrEmpty(p) && procName.StartsWith(p, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
         public static void TrimWorkingSet()
         {
             try
@@ -424,7 +449,10 @@ namespace Poe2AllInOne
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
-                SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1));
+                using (Process cur = Process.GetCurrentProcess())
+                {
+                    SetProcessWorkingSetSize(cur.Handle, (IntPtr)(-1), (IntPtr)(-1));
+                }
             }
             catch
             {
@@ -444,7 +472,7 @@ namespace Poe2AllInOne
                 using (Process p = Process.GetProcessById((int)pid))
                 {
                     procName = p.ProcessName ?? "";
-                    return procName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase);
+                    return MatchesGameProcessName(procName);
                 }
             }
             catch
@@ -465,7 +493,7 @@ namespace Poe2AllInOne
                     {
                         Process p = procs[i];
                         if (p == null) continue;
-                        if (p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase) && p.MainWindowHandle != IntPtr.Zero)
+                        if (p.ProcessName != null && MatchesGameProcessName(p.ProcessName) && p.MainWindowHandle != IntPtr.Zero)
                         {
                             RECT wr;
                             RECT cr;
@@ -584,7 +612,7 @@ namespace Poe2AllInOne
                     for (int i = 0; i < procs.Length; i++)
                     {
                         Process p = procs[i];
-                        if (p != null && p.ProcessName != null && p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase))
+                        if (p != null && p.ProcessName != null && MatchesGameProcessName(p.ProcessName))
                         {
                             running = true;
                             break;
@@ -607,20 +635,27 @@ namespace Poe2AllInOne
 
         public static void ReleaseAltKeyIfHeld()
         {
-            // P0-18：左右 Alt 都检查并按实际仍按下的那个释放（VK_MENU/GetAsyncKeyState 对右 Alt 不可靠）
-            INPUT[] ups = new INPUT[3];
+            // P0-18：释放触发热键时可能残留按下的 Alt / Shift / Ctrl（左右键分别检查，防止 Alt+Shift+E 等组合键污染后续 Ctrl+Alt+C / 聊天指令）
+            INPUT[] ups = new INPUT[9];
             int cnt = 0;
-            ushort[] alts = new ushort[] { VK_LMENU, VK_RMENU, VK_MENU };
-            bool leftDown = (GetAsyncKeyState(VK_LMENU) & 0x8000) != 0;
-            bool rightDown = (GetAsyncKeyState(VK_RMENU) & 0x8000) != 0;
-            for (int i = 0; i < alts.Length; i++)
+            ushort[][] groups = new ushort[][] {
+                new ushort[] { VK_LMENU, VK_RMENU, VK_MENU },
+                new ushort[] { VK_LSHIFT, VK_RSHIFT, VK_SHIFT },
+                new ushort[] { VK_LCONTROL, VK_RCONTROL, VK_CONTROL }
+            };
+            for (int g = 0; g < groups.Length; g++)
             {
-                if ((GetAsyncKeyState(alts[i]) & 0x8000) == 0) continue;
-                // VK_MENU 与左右 Alt 共享状态：若左右任一已按下则跳过 VK_MENU，避免重复键事件
-                if (alts[i] == VK_MENU && (leftDown || rightDown)) continue;
-                // P2-6：右 Alt 属于扩展键，发送 key-up 时必须带 KEYEVENTF_EXTENDEDKEY，否则会被当成左 Alt
-                bool isExt = alts[i] == VK_RMENU;
-                ups[cnt++] = MakeKey(alts[i], true, isExt);
+                ushort leftVk = groups[g][0];
+                ushort rightVk = groups[g][1];
+                ushort genVk = groups[g][2];
+                bool leftDown = (GetAsyncKeyState(leftVk) & 0x8000) != 0;
+                bool rightDown = (GetAsyncKeyState(rightVk) & 0x8000) != 0;
+                if (leftDown) ups[cnt++] = MakeKey(leftVk, true, false);
+                if (rightDown) ups[cnt++] = MakeKey(rightVk, true, rightVk == VK_RMENU || rightVk == VK_RCONTROL);
+                if (!leftDown && !rightDown && (GetAsyncKeyState(genVk) & 0x8000) != 0)
+                {
+                    ups[cnt++] = MakeKey(genVk, true, false);
+                }
             }
             if (cnt > 0)
             {

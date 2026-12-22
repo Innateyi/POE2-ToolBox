@@ -37,23 +37,23 @@
   }
   * { box-sizing: border-box; }
   /* 2K 屏可读性：正文 13.5~14px，辅助信息 ≥12px，价格数字 15~16px 加粗等宽 */
-  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; font-size: 14px; color: var(--text); }
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; font-size: 13px; color: var(--text); }
   .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--ov-bg); border: 1px solid rgba(234, 179, 8, 0.42); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
-  .titlebar { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 10px; background: linear-gradient(180deg, rgba(26, 28, 33, 0.96), rgba(18, 19, 22, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
+  .titlebar { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; min-height: 28px; background: linear-gradient(180deg, rgba(26, 28, 33, 0.96), rgba(18, 19, 22, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
   html[data-theme="light"] .titlebar { background: linear-gradient(180deg, #F3ECDD, #EDE4D2); }
-  .brand-logo { width: 18px; height: 18px; flex: 0 0 auto; }
-  .brand-title { font-weight: 800; color: var(--gold-bright); font-size: 14px; letter-spacing: .5px; white-space: nowrap; }
+  .brand-logo { width: 16px; height: 16px; flex: 0 0 auto; }
+  .brand-title { font-weight: 800; color: var(--gold-bright); font-size: 12px; letter-spacing: .3px; white-space: nowrap; }
   .spacer { flex: 1 1 auto; min-width: 4px; }
-  .league-chip { font-size: 12px; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(234, 179, 8, 0.45); color: var(--gold-bright); background: rgba(234, 179, 8, 0.10); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .league-chip { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(234, 179, 8, 0.45); color: var(--gold-bright); background: rgba(234, 179, 8, 0.10); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tb-btn { display: inline-flex; align-items: center; gap: 3px; height: 25px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap; }
   html[data-theme="light"] .tb-btn { background: rgba(0, 0, 0, 0.04); }
   .tb-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
   .tb-btn.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.16); }
-  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); cursor: pointer; font-size: 13px; line-height: 1; }
-  .icon-btn img { width: 14px; height: 14px; display: block; }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); cursor: pointer; font-size: 12px; line-height: 1; }
+  .icon-btn img { width: 13px; height: 13px; display: block; }
   .icon-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-  .icon-btn.active { border-color: var(--gold); background: rgba(234, 179, 8, 0.2); }
-  .scroll { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 9px 10px 14px; }
+  .icon-btn.active { border-color: var(--gold); background: rgba(234, 179, 8, 0.2); color: var(--gold-bright); }
+  .scroll { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 5px 8px 8px; }
   .icon-btn, .tb-btn { display: inline-flex; align-items: center; justify-content: center; }
   button:focus-visible, select:focus-visible, input:focus-visible, .pill:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
   .cs-row.star-row .banner-chip.core { box-shadow: 0 0 0 1px var(--gold); }
@@ -70,30 +70,44 @@
   #rzCorner { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
   #rzCorner::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid rgba(234, 179, 8, 0.75); border-bottom: 2px solid rgba(234, 179, 8, 0.75); border-radius: 0 0 2px 0; }
 
-  .rarity-banner { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-soft); margin-bottom: 8px; background: var(--bg-soft); }
+  /* 极简单行物品顶栏：名称按稀有度着色 + 紧凑胶囊（稀有度 / 腐化 / 工艺状态 / 评级） */
+  .rarity-banner { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line-soft); margin-bottom: 4px; background: var(--bg-soft); overflow: hidden; }
   .rarity-banner.rar-normal { border-color: #9aa1ad; }
   .rarity-banner.rar-magic { border-color: #6d8dff; background: rgba(109, 141, 255, 0.12); }
   .rarity-banner.rar-rare { border-color: #ffd24a; background: rgba(255, 210, 74, 0.10); }
   .rarity-banner.rar-unique { border-color: #f08a3c; background: rgba(240, 138, 60, 0.12); }
   .rarity-banner.rar-currency { border-color: #d9c58f; background: rgba(217, 197, 143, 0.10); }
   .rarity-banner.rar-gem { border-color: #4fd1c5; background: rgba(79, 209, 197, 0.10); }
-  .rarity-icon { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
-  .rarity-text { flex: 1 1 auto; min-width: 0; }
-  .rarity-name { font-size: 18px; font-weight: 800; color: var(--gold-bright); line-height: 1.25; word-break: break-word; }
+  .rarity-icon { width: 22px; height: 22px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+  .rarity-text { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; }
+  .rarity-name { font-size: 14px; font-weight: 800; color: var(--gold-bright); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
   .rarity-banner.rar-rare .rarity-name { color: #ffe07a; }
   .rarity-banner.rar-unique .rarity-name { color: #ffad5c; }
   .rarity-banner.rar-magic .rarity-name { color: #9fb6ff; }
-  .rarity-sub { font-size: 13px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rarity-tag { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .rarity-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
+  .rarity-caps { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+  .cap { display: inline-flex; align-items: center; height: 17px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--line-soft); background: rgba(255,255,255,0.04); font-size: 10px; font-weight: 700; color: var(--muted); white-space: nowrap; line-height: 1; }
+  html[data-theme="light"] .cap { background: rgba(0,0,0,0.04); }
+  .cap.rar { color: var(--gold-bright); border-color: rgba(234,179,8,.45); }
+  .cap.corr { color: #ff9c9c; border-color: rgba(255,107,107,.45); background: rgba(255,107,107,.10); }
+  .cap.uncorr { color: #9df0bd; border-color: rgba(95,224,139,.35); }
+  .cap.craft { color: #c3b0ff; border-color: rgba(195,176,255,.4); }
+  .cap.grade { color: var(--gold-bright); border-color: rgba(234,179,8,.45); }
 
-  .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
-  .stat-cell { padding: 5px 8px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); min-width: 0; }
-  .stat-cell .k { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .stat-cell .v { font-size: 14px; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 关键属性：单行横向紧凑条（避免占高，首屏留给挂单表） */
+  .stat-grid { display: flex; flex-wrap: nowrap; gap: 4px; margin-bottom: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .stat-grid::-webkit-scrollbar { display: none; }
+  .stat-cell { flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 4px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--bg-soft); border: 1px solid var(--line-soft); white-space: nowrap; }
+  .stat-grid.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; overflow: visible; flex-wrap: initial; }
+  .stat-grid.two-col .stat-cell { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 5px 8px; gap: 2px; min-width: 0; white-space: normal; }
+  .stat-grid.two-col .stat-cell .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .stat-cell .k { font-size: 11px; color: var(--muted); }
+  .stat-cell .v { font-size: 12px; font-weight: 700; }
 
-  .banner-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; }
+  .banner-chip { display: inline-flex; align-items: center; height: 15px; padding: 0 4px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; line-height: 1; }
   .banner-chip.core { color: #FACC15; border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.10); }
   .banner-chip.t1 { color: #ff9e5c; border-color: rgba(255, 158, 92, 0.55); background: rgba(255, 158, 92, 0.10); }
+  .banner-chip.eff { color: #8fd3a8; border-color: rgba(95, 224, 139, 0.40); background: rgba(95, 224, 139, 0.08); }
   .banner-chip.normal { color: var(--muted); }
   .banner-chip.low { color: #7f8aa3; border-color: rgba(127, 138, 163, 0.35); opacity: .85; }
   .grade-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.10); color: var(--gold-bright); font-size: 12px; font-weight: 700; margin-bottom: 8px; }
@@ -115,18 +129,25 @@
   html[data-theme="light"] .ws-summary .cell { background: rgba(0, 0, 0, 0.05); }
   .ws-summary .cell b { color: var(--gold-bright); }
 
-  .relax-bar { padding: 7px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.42); line-height: 1.45; }
-  .warn-box { padding: 7px 10px; border-radius: 8px; font-size: 13px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.35); margin-bottom: 8px; line-height: 1.45; }
-  .skel { padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: var(--bg-soft); margin-bottom: 8px; color: var(--muted); font-size: 13px; }
-  .skel .bar-s { height: 9px; border-radius: 5px; margin-top: 6px; background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.18), rgba(255,255,255,.06)); background-size: 200% 100%; animation: shim 1.2s infinite linear; }
+  .relax-bar { padding: 4px 8px; border-radius: 7px; margin-bottom: 4px; font-size: 11px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.42); line-height: 1.35; }
+  .warn-box { padding: 4px 8px; border-radius: 7px; font-size: 11px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.35); margin-bottom: 4px; line-height: 1.35; }
+  .skel { padding: 6px 8px; border-radius: 8px; border: 1px dashed var(--line); background: var(--bg-soft); margin-bottom: 4px; color: var(--muted); font-size: 11px; }
+  .skel .bar-s { height: 6px; border-radius: 4px; margin-top: 4px; background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.18), rgba(255,255,255,.06)); background-size: 200% 100%; animation: shim 1.2s infinite linear; }
   @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
+  /* 高级筛选折叠区（默认收起，首屏把高度留给挂单表） */
+  .adv-box { margin-bottom: 4px; }
+  .adv-box > summary { cursor: pointer; font-size: 11px; color: var(--muted); padding: 1px 2px; user-select: none; list-style: none; }
+  .adv-box > summary::-webkit-details-marker { display: none; }
+  .adv-box > summary::before { content: "▸ "; color: var(--gold); }
+  .adv-box[open] > summary::before { content: "▾ "; }
+
   /* top switch row */
-  .switch-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 8px; }
-  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 13px; cursor: pointer; user-select: none; color: var(--muted); }
+  .switch-row { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 3px 0 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 11px; cursor: pointer; user-select: none; color: var(--muted); line-height: 1.5; }
   .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.12); font-weight: 700; }
-  .pill input { width: 13px; height: 13px; margin: 0; accent-color: #EAB308; }
-  .opt-in { width: 52px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 13px; text-align: center; }
+  .pill input { width: 11px; height: 11px; margin: 0; accent-color: #EAB308; }
+  .opt-in { width: 44px; padding: 1px 3px; border-radius: 4px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 11px; text-align: center; }
   html[data-theme="light"] .opt-in { background: rgba(0, 0, 0, 0.05); }
 
   .price-hero { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 10px; background: linear-gradient(90deg, rgba(95, 224, 139, 0.16), rgba(95, 224, 139, 0.02)); border: 1px solid rgba(95, 224, 139, 0.35); margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; font: inherit; color: inherit; }
@@ -144,13 +165,23 @@
   .section-title .mini-btn { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
   .section-title .mini-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
 
-  /* 价格汇总（取代旧 6 桶柱状图）：单行大字「价格区间 | 均价 | 总数」 */
-  .price-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 11px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.35; }
-  .price-summary .ps-num { font-size: 16px; font-weight: 800; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
-  .price-summary .ps-avg { font-size: 15px; font-weight: 800; color: var(--ok); font-variant-numeric: tabular-nums; }
+  /* 价格汇总：嵌入控制条的单行紧凑文本「3 ~ 8 D (avg 6.6 D) · 96 条」 */
+  .price-summary { display: inline-flex; flex-wrap: nowrap; align-items: baseline; gap: 3px; padding: 0 2px; margin: 0; font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .price-summary .ps-num { font-size: 13px; font-weight: 800; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+  .price-summary .ps-avg { font-size: 12px; font-weight: 700; color: var(--ok); font-variant-numeric: tabular-nums; }
   .price-summary .ps-sep { color: var(--muted); }
-  .price-summary .ps-total { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .price-summary .ps-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .price-summary .ps-total { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .price-summary .ps-label { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  /* 筛选操作条：交易模式下拉 + 比例滑块 + 价格汇总 + 搜索/官网 */
+  .ctl-bar { display: flex; align-items: center; gap: 4px; height: 28px; margin: 4px 0 4px; padding: 0 4px; border-radius: 7px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
+  .ctl-sel { height: 22px; padding: 0 2px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 11px; flex: 0 0 auto; max-width: 86px; }
+  html[data-theme="light"] .ctl-sel { background: rgba(0,0,0,0.05); }
+  .ratio-wrap { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+  .ratio-slider { width: 46px; height: 14px; margin: 0; accent-color: #EAB308; cursor: pointer; }
+  .ratio-val { font-size: 10px; font-weight: 700; color: var(--gold-bright); min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+  .ctl-bar .price-summary { flex: 1 1 auto; min-width: 0; }
+  .ctl-bar .btn { flex: 0 0 auto; padding: 2px 7px; font-size: 11px; height: 22px; line-height: 1; border-radius: 5px; }
 
   /* sparkline */
   .spark-box { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-top: 6px; }
@@ -160,44 +191,39 @@
   .spark-box .chg.down { color: var(--danger); }
   .spark-box .meta { font-size: 12px; color: var(--muted); }
 
-  /* mods */
-  .mod-chip { border: 1px solid var(--line-soft); border-radius: 9px; padding: 6px 8px; margin-bottom: 5px; background: var(--bg-soft); transition: border-color .12s; }
+  /* mods：单行紧凑（高度 <= 32px），整行可点击切换勾选，选中态左侧 3px 金色竖条 */
+  .mod-chip { position: relative; display: flex; align-items: center; gap: 5px; height: 28px; max-height: 32px; border: 1px solid var(--line-soft); border-left: 3px solid transparent; border-radius: 6px; padding: 0 6px 0 6px; margin-bottom: 3px; background: var(--bg-soft); cursor: pointer; transition: border-color .12s, background .12s; overflow: hidden; }
   .mod-chip:hover { border-color: var(--line); }
+  .mod-chip.selected { border-left-color: var(--gold); background: rgba(234, 179, 8, 0.10); }
   .mod-chip.disabled { opacity: .55; }
-  .mod-chip.pseudo { border-left: 3px solid var(--blue); }
-  .mod-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .mod-top .txt { flex: 1 1 120px; min-width: 0; font-size: 13.5px; line-height: 1.45; word-break: break-word; }
-  .mod-top .txt .en-sub { display: block; font-size: 12px; color: var(--muted); }
-  .mod-inputs { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-  .mod-inputs label { font-size: 12px; color: var(--muted); }
-  /* P2-6：词缀复选框 + 文案包 <label> 热区，点击整段文字即可勾选/取消 */
-  .mod-top label.mod-head { display: flex; align-items: center; gap: 5px; flex: 1 1 120px; min-width: 0; cursor: pointer; }
-  .tier { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 11px; font-weight: 800; margin-right: 4px; vertical-align: 1px; }
+  .mod-chip.pseudo { border-left-color: rgba(111, 176, 255, 0.55); }
+  .mod-chip.pseudo.selected { border-left-color: var(--blue); background: rgba(111, 176, 255, 0.10); }
+  .mod-chip input.mod-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; margin: 0; }
+  .mod-top { display: flex; align-items: center; gap: 5px; flex: 1 1 auto; min-width: 0; height: 100%; }
+  .mod-top .txt { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-top .txt .en-sub { display: none; }
+  .mod-roll { flex: 0 0 auto; font-size: 10px; color: var(--muted); opacity: .78; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mod-inputs { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+  .mod-inputs .tilde { font-size: 11px; color: var(--muted); }
+  .num-in { width: 40px; height: 20px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .num-in:focus { border-bottom-color: var(--gold); outline: none; }
+  .num-in::placeholder { color: var(--muted); opacity: .55; }
+  .num-in:focus-visible, .cs-in:focus-visible, .opt-in:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
+  .tier { display: inline-block; padding: 0 4px; border-radius: 3px; font-size: 10px; font-weight: 800; margin-right: 3px; vertical-align: 1px; line-height: 15px; }
   .tier-1 { background: #ffd24a; color: #3a2600; }
   .tier-2 { background: #e0702a; color: #2a1000; }
   .tier-3 { background: #7aa7ff; color: #071a3a; }
   .tier-n { background: rgba(255,255,255,0.14); color: var(--muted); }
   html[data-theme="light"] .tier-n { background: rgba(0,0,0,0.12); }
-  .num-in { width: 56px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
-  html[data-theme="light"] .num-in { background: rgba(0,0,0,0.05); }
-  .num-in:focus { border-color: var(--gold); }
-  .num-in:focus-visible, .cs-in:focus-visible, .opt-in:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
   /* P1-16：原生 select/option 显式深色背景与文字色（避免 Windows 白底下拉在暗色悬浮窗刺眼） */
   select, option { background-color: #1A1C21; color: #E8EAED; }
   html[data-theme="light"] select, html[data-theme="light"] option { background-color: #FBF8F2; color: #1F2328; }
   /* P1-16：价格 / DPS / 三防 / Roll% / 倒计时 / 表格列统一等宽数字 */
-  .price-hero .big, .stat-cell .v, .listing .price, .ltable .c-price, .price-summary, .rollbar .pct, .spark-box .chg, .ws-summary .cell, .cs-row, .num-in, .opt-in, .big, .countdown { font-variant-numeric: tabular-nums; }
+  .price-hero .big, .stat-cell .v, .listing .price, .ltable .c-price, .price-summary, .mod-roll, .spark-box .chg, .ws-summary .cell, .cs-row, .num-in, .opt-in, .big, .countdown { font-variant-numeric: tabular-nums; }
   .rx-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; min-height: 16px; }
   .rx-count { font-variant-numeric: tabular-nums; color: var(--muted); }
   .rx-count.over { color: var(--warn); font-weight: 700; }
   .rx-omitted { color: var(--warn); font-size: 12px; }
-  .rollbar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
-  .rollbar .track { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); position: relative; overflow: visible; }
-  html[data-theme="light"] .rollbar .track { background: rgba(0,0,0,0.12); }
-  .rollbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7aa7ff, #ffd24a 70%, #ff7a45); }
-  .rollbar .knob { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.6); transform: translateX(-1.5px); }
-  .rollbar .pct { font-size: 12px; font-weight: 700; min-width: 96px; text-align: right; color: var(--gold-bright); white-space: nowrap; }
-  .rollbar .range { font-size: 12px; color: var(--muted); width: 84px; text-align: right; }
 
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .btn { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-soft); cursor: pointer; background: var(--bg-soft); color: var(--text); font-size: 13px; line-height: 1.2; }
@@ -206,31 +232,43 @@
   .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
   .btn-sm { padding: 3px 8px; font-size: 12px; }
 
-  /* 挂单单行表格：价格 | 物等/品质 | 卖家 | 上架时间 | 属性/密语 */
-  .ltable { display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 9px; overflow: hidden; background: var(--bg-soft); }
-  .ltable .lhead, .ltable .lrow { display: grid; grid-template-columns: 80px 70px minmax(0, 1fr) 62px 118px; align-items: center; gap: 4px 5px; padding: 5px 7px; }
-  .ltable .lhead { font-size: 12px; font-weight: 700; color: var(--gold); letter-spacing: .4px; background: rgba(0, 0, 0, 0.18); border-bottom: 1px solid var(--line-soft); }
+  /* 挂单单行表格：价格 | 物等/品质 | 卖家 | 上架时间 | 操作（行高 <= 28px，首屏 8~10 条） */
+  .ltable { display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 7px; overflow: hidden; background: var(--bg-soft); margin-top: 4px; }
+  .ltable .lhead, .ltable .lrow { display: grid; grid-template-columns: 82px 56px minmax(0, 1fr) 48px 96px; align-items: center; gap: 2px 4px; padding: 2px 5px; }
+  .ltable .lhead { height: 18px; font-size: 10px; font-weight: 700; color: var(--gold); letter-spacing: .2px; background: rgba(0, 0, 0, 0.18); border-bottom: 1px solid var(--line-soft); }
   html[data-theme="light"] .ltable .lhead { background: rgba(0, 0, 0, 0.04); }
-  .ltable .lrow { border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+  .ltable .lrow { min-height: 26px; max-height: 28px; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; line-height: 1.2; }
   .ltable .lrow:last-of-type { border-bottom: 0; }
   .ltable .lrow.extra { background: rgba(111, 176, 255, 0.05); }
-  .ltable .c-price { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 800; color: var(--gold-bright); white-space: nowrap; }
-  .ltable .c-price img { width: 17px; height: 17px; flex: 0 0 auto; }
-  .ltable .c-price .ab { font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 1px; }
-  .ltable .c-ilvl { font-size: 13px; color: var(--text); white-space: nowrap; }
+  .ltable .c-price { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ltable .c-price img { width: 13px; height: 13px; flex: 0 0 auto; }
+  .ltable .c-price .ab { font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 0; }
+  .ltable .c-ilvl { font-size: 11px; color: var(--text); white-space: nowrap; }
   .ltable .c-ilvl .q { color: var(--muted); }
-  .ltable .c-seller { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; }
+  .ltable .c-seller { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; }
   .ltable .c-seller .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ltable .c-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .ltable .c-act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
-  .ltable .listing-preview { margin: 0 8px 6px 8px; border-radius: 7px; }
-  .sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: #6b7280; }
+  .ltable .c-time { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ltable .c-act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+  .ltable .listing-preview { margin: 0 6px 5px 6px; border-radius: 6px; }
+  .ltable .btn-sm { padding: 1px 5px; font-size: 10.5px; line-height: 1.3; border-radius: 4px; }
+  .ltable .fold-badge { font-size: 9.5px; padding: 0 4px; line-height: 1.35; margin-left: 1px; }
+  .mini-link { background: transparent; border: 0; color: var(--muted); font-size: 10px; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
+  .mini-link:hover { color: var(--gold-bright); }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 8px; height: 22px; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+  .pager .pg-btn { width: 20px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--text); font-size: 11px; line-height: 1; cursor: pointer; }
+  .pager .pg-btn:hover:not([disabled]) { border-color: var(--gold); color: var(--gold-bright); }
+  .pager .pg-btn[disabled] { opacity: .35; cursor: default; }
+  .pager .pg-info { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; background: #6b7280; }
   .sdot.on { background: var(--ok); box-shadow: 0 0 0 2px rgba(95, 224, 139, 0.18); }
+  .sdot.instant { background: var(--gold-bright); box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.18); }
   .sdot.afk { background: var(--warn); }
   .sdot.off { background: #6b7280; }
-  .st { font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+  .st { font-size: 10px; color: var(--muted); flex: 0 0 auto; }
   .st.off { color: #8a93a3; }
   .st.afk { color: var(--warn); }
+  .st.instant { color: var(--gold-bright); font-weight: 700; }
+  .instant-badge { display: inline-flex; align-items: center; gap: 2px; height: 18px; padding: 0 4px; border-radius: 4px; border: 1px solid rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.10); color: var(--gold-bright); font-size: 10px; font-weight: 700; white-space: nowrap; }
 
   .listing { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--line-soft); }
   .listing:last-child { border-bottom: 0; }
@@ -291,15 +329,15 @@
 <body>
 <div class="panel" id="rootPanel">
   <div class="titlebar" id="titlebar" title="按住拖动悬浮窗；拖动右/下/右下角可缩放">
-    <img class="brand-logo" width="18" height="18" src="https://icons.poe2helper.local/brand/logo-64.png" alt="" onerror="this.style.visibility='hidden'" />
+    <img class="brand-logo" width="16" height="16" src="https://icons.poe2helper.local/brand/logo-64.png" alt="" onerror="this.style.visibility='hidden'" />
     <span class="brand-title">POE2 全能助手</span>
     <span class="league-chip" id="leagueChip" style="display:none;"></span>
     <span class="spacer"></span>
-    <button class="tb-btn" data-interactive data-act="posmode" id="btnPosMode" title="切换记忆位置 / 跟随鼠标">记忆位置</button>
-    <button class="tb-btn" data-interactive data-act="resetpos" id="btnResetPos" title="复位悬浮窗位置">复位</button>
-    <button class="icon-btn" data-interactive data-act="reload" id="btnReload" title="刷新 / 按当前勾选重新查价" aria-label="重新查价"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
-    <button class="icon-btn" id="btnPin" data-interactive data-act="pin" title="图钉锁定（禁止自动隐藏）" aria-label="图钉锁定" aria-pressed="false"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 5 3.5 3.5-4.5 1.5-1 8-1-8-4.5-1.5L9 8 9 3Z"/></svg></button>
-    <button class="icon-btn" data-interactive data-act="close" title="关闭 (ESC)" aria-label="关闭悬浮窗"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="icon-btn" id="btnPin" data-interactive data-act="pin" title="图钉锁定（禁止自动隐藏）" aria-label="图钉锁定" aria-pressed="false"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 5 3.5 3.5-4.5 1.5-1 8-1-8-4.5-1.5L9 8 9 3Z"/></svg></button>
+    <button class="icon-btn" data-interactive data-act="posmode" id="btnPosMode" title="当前：记忆位置（点击切换为跟随鼠标）" aria-label="记忆位置" aria-pressed="false"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <button class="icon-btn" data-interactive data-act="resetpos" id="btnResetPos" title="复位悬浮窗位置" aria-label="复位悬浮窗位置"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v9h14v-9"/></svg></button>
+    <button class="icon-btn" data-interactive data-act="reload" id="btnReload" title="刷新 / 按当前勾选重新查价" aria-label="重新查价"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <button class="icon-btn" data-interactive data-act="close" title="关闭 (ESC)" aria-label="关闭悬浮窗"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="scroll" id="content"><div class="muted">等待触发…</div></div>
   <div class="rz-edge" id="rzRight" data-interactive title="拖动缩放宽度"></div>
@@ -328,7 +366,9 @@
   var requeryTimer = null;
   var expandedAccounts = {};
   var expandedPreviews = {};   // 挂单属性预览展开状态：key = account|indexed|amount|currency
-  var foldAccounts = true;
+  var foldAccounts = false;    // 默认平铺全部挂单，保证首屏直接展示 8~10 条；可在表头切换同账号折叠
+  var listingPage = 0;         // 挂单分页（每页 10 条，首屏含底部分页栏）
+  var advOpen = false;         // 高级筛选折叠区展开状态
   var cheatTab = "rewards";
 
   function $(id) { return document.getElementById(id); }
@@ -357,6 +397,7 @@
   function leagueZh(name) {
     var raw = String(name || "").trim();
     var map = {
+      "conquerors of wraeclast": "瓦尔克拉斯征服者",
       "rise of the abyssal": "深渊崛起",
       "dawn of the hunt": "猎手黎明",
       "secrets of the atlas": "异界秘辛",
@@ -513,6 +554,12 @@
   titlebar.addEventListener("pointercancel", endDrag);
 
   // ---------- resize (right / bottom / corner) with pointer capture ----------
+  var activeResizeEnders = [];
+  function endAllResizes() {
+    for (var i = 0; i < activeResizeEnders.length; i++) {
+      try { activeResizeEnders[i](); } catch (e) {}
+    }
+  }
   function bindResize(el, mode) {
     if (!el) return;
     var resizing = false, pid = null, startW = 0, startH = 0, sx = 0, sy = 0;
@@ -541,8 +588,10 @@
       if (!resizing) return;
       resizing = false;
       if (pid !== null && el.releasePointerCapture) { try { el.releasePointerCapture(pid); } catch (err) {} }
+      pid = null;
       send({ action: "overlay_resize_end" });
     }
+    activeResizeEnders.push(end);
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
   }
@@ -550,7 +599,7 @@
   bindResize($("rzBottom"), "bottom");
   bindResize($("rzCorner"), "corner");
 
-  window.addEventListener("blur", function () { endDrag(); resetInteractive(false); });
+  window.addEventListener("blur", function () { endDrag(); endAllResizes(); resetInteractive(false); });
 
   function updatePinUi() {
     var b = $("btnPin");
@@ -562,7 +611,8 @@
   function updatePosModeUi() {
     var b = $("btnPosMode");
     if (!b) return;
-    b.textContent = positionMode === "cursor" ? "跟随鼠标" : "记忆位置";
+    if (positionMode === "cursor") { b.classList.add("active"); b.setAttribute("aria-pressed", "true"); }
+    else { b.classList.remove("active"); b.setAttribute("aria-pressed", "false"); }
     b.title = positionMode === "cursor" ? "当前：跟随鼠标弹出（点击切换为记忆位置）" : "当前：记忆位置（点击切换为跟随鼠标）";
   }
 
@@ -803,12 +853,15 @@
   }
   // P0-14：统一 "数值 + 中文名(英文简写)" 展示；按 1D/1C 阈值平滑切换 神圣石(D)/混沌石(C)/崇高石(E)/点金石
   function fmtShortNum(v) {
-    if (v >= 100) return String(Math.round(v));
+    v = Number(v);
+    if (!isFinite(v)) return "0";
+    if (Math.abs(v) >= 100) return String(Math.round(v));
     return String(Math.round(v * 100) / 100);
   }
   function priceUnitFor(ex) {
+    ex = Number(ex);
     var d = lastRates.divine_exalted, c = lastRates.chaos_exalted;
-    if (!(ex > 0)) return { unit: "exalted", amount: 0 };
+    if (!isFinite(ex) || !(ex > 0)) return { unit: "exalted", amount: 0 };
     if (d > 0 && ex >= d) return { unit: "divine", amount: ex / d };
     if (c > 0 && ex >= c) return { unit: "chaos", amount: ex / c };
     if (ex >= 0.05 || !(c > 0)) return { unit: "exalted", amount: Math.max(0.01, ex) };
@@ -894,19 +947,21 @@
     if (sec < 86400) return Math.floor(sec / 3600) + "小时前";
     return Math.floor(sec / 86400) + "天前";
   }
-  // P1-8：秒买 / 在线 / 暂离 / 勿扰 / 离线 五态严格区分（account_status 由 C# 从 Trade2 原始状态透传）
+  // P1-8：即刻 / 在线 / 暂离 / 勿扰 / 离线 严格区分（account_status 由 C# 从 Trade2 原始状态透传）
   function statusZh(l) {
+    if (listingIsInstant(l)) return "即刻";
     var st = String(l.account_status || "").toLowerCase();
     if (st === "offline" || st === "离线") return "离线";
     if (st === "afk" || st === "暂离") return "暂离";
     if (st === "dnd" || st === "do not disturb" || st === "勿扰") return "勿扰";
-    if (st === "online" || st === "在线") return (tradeStatus === "securable" && !l.afk) ? "秒买" : "在线";
+    if (st === "online" || st === "在线") return "在线";
     if (l.online && l.afk) return "暂离";
-    if (l.online) return tradeStatus === "securable" ? "秒买" : "在线";
+    if (l.online) return "在线";
     return "离线";
   }
 
   // ---------- fold listings by account ----------
+  function sortKeyEx(ex) { return (isFinite(ex) && ex > 0) ? ex : Infinity; }
   function foldListings(listings) {
     var map = {};
     var order = [];
@@ -914,10 +969,10 @@
       var l = listings[i];
       var acct = String(l.account || ("匿名#" + i));
       var ex = toExalted(l.amount, l.currency);
-      if (!map[acct]) { map[acct] = { account: acct, min: ex, rows: [] }; order.push(acct); }
+      if (!map[acct]) { map[acct] = { account: acct, min: sortKeyEx(ex), rows: [] }; order.push(acct); }
       var g = map[acct];
       g.rows.push(l);
-      if (ex > 0 && (g.min <= 0 || ex < g.min)) g.min = ex;
+      if (ex > 0 && ex < g.min) g.min = ex;
     }
     var groups = order.map(function (a) { return map[a]; });
     groups.sort(function (a, b) { return a.min - b.min; });
@@ -925,7 +980,7 @@
     var allVals = [];
     for (var g2 = 0; g2 < groups.length; g2++) {
       var grp = groups[g2];
-      grp.rows.sort(function (a, b) { return toExalted(a.amount, a.currency) - toExalted(b.amount, b.currency); });
+      grp.rows.sort(function (a, b) { return sortKeyEx(toExalted(a.amount, a.currency)) - sortKeyEx(toExalted(b.amount, b.currency)); });
       folded.push(grp);
       for (var r = 0; r < grp.rows.length; r++) {
         var v = toExalted(grp.rows[r].amount, grp.rows[r].currency);
@@ -947,9 +1002,11 @@
     return { unit: "exalted", abbr: "E", rate: 1 };
   }
   function fmtCompactEx(ex, u) {
-    if (!(ex > 0)) return "0";
+    ex = Number(ex);
+    if (!isFinite(ex) || !(ex > 0)) return "0";
     var rate = u && u.rate > 0 ? u.rate : 1;
     var amt = ex / rate;
+    if (!isFinite(amt)) return "0";
     if (u && u.unit === "alch") return String(Math.max(1, Math.round(amt)));
     return fmtShortNum(amt);
   }
@@ -984,7 +1041,7 @@
       '<span class="ps-num" title="最低 ~ 最高挂单价格">' + esc(rangeTxt) + '</span>' +
       '<span class="ps-avg" title="已拉取挂单均价">(avg ' + esc(fmtCompactEx(avg, u) + " " + u.abbr) + ')</span>' +
       '<span class="ps-sep">·</span>' +
-      '<span class="ps-total">共 ' + esc(totalN) + ' 条</span>' +
+      '<span class="ps-total" title="挂单总数">' + esc(totalN) + ' 条</span>' +
       '</div>';
   }
 
@@ -1043,7 +1100,7 @@
       '<div class="meta">当前 ' + esc(lastTxt) + ' · ' + vals.length + ' 个历史点' + esc(unitNote) + '</div></div></div>';
   }
 
-  // ---------- roll bar ----------
+  // ---------- roll meta（单行极小淡色数字 + hover tooltip，不再占用第二行进度条）----------
   function renderRollBar(m) {
     if (m.roll_min === null || m.roll_min === undefined || m.roll_max === null || m.roll_max === undefined) return "";
     if (m.primary_value === null || m.primary_value === undefined) return "";
@@ -1052,8 +1109,7 @@
     // P0-17：支持负区间（如 -10 ~ 10）与跨零区间，去掉对负数无意义的 Math.abs 分支
     var pct = ((v - min) / (max - min)) * 100;
     pct = Math.max(0, Math.min(100, pct));
-    // 真机反馈「或因腐化原因」：腐化/变异数值会超出原词缀区间（如 266 超过上限 250），
-    // 不能只钳成 Roll 100% 让人以为算错；超范围时明确标注超上限/低于下限的差值。
+    // 腐化/变异数值会超出原词缀区间（如 266 超过上限 250）：tooltip 与徽标明确标注超上限/低于下限
     var overNote = "", pctTitle = "";
     if (v > max) {
       overNote = " 超上限+" + fmtShortNum(v - max);
@@ -1062,9 +1118,8 @@
       overNote = " 低于下限-" + fmtShortNum(min - v);
       pctTitle = "实际 " + v + " 低于常规下限 " + min + "（腐化/变异词缀可低于区间）";
     }
-    return '<div class="rollbar"><span class="range">' + min + ' ~ ' + max + '</span>' +
-      '<div class="track"><div class="fill" style="width:' + pct.toFixed(1) + '%"></div><div class="knob" style="left:' + pct.toFixed(1) + '%"></div></div>' +
-      '<span class="pct"' + (pctTitle ? ' title="' + esc(pctTitle) + '"' : '') + '>Roll ' + pct.toFixed(0) + '%' + (overNote ? '<span style="color:var(--warn);">' + esc(overNote) + '</span>' : '') + '</span></div>';
+    var tip = "区间 " + min + " ~ " + max + " · 当前 " + v + " · Roll " + pct.toFixed(0) + "%" + (overNote || "") + (pctTitle ? "（" + pctTitle + "）" : "");
+    return '<span class="mod-roll' + (overNote ? " over" : "") + '" title="' + esc(tip) + '">' + pct.toFixed(0) + '%' + (overNote ? '<span style="color:var(--warn);">' + esc(overNote) + '</span>' : '') + '</span>';
   }
 
   // ---------- waystone danger banner ----------
@@ -1369,9 +1424,13 @@
     function val(sel, def) { var el = box.querySelector(sel); var v = el ? parseInt(el.value, 10) : NaN; return isFinite(v) ? v : (def || 0); }
     var corrEl = box.querySelector('select[data-opt="corrupted_filter"]');
     var corrVal = corrEl && corrEl.value ? corrEl.value : "auto";
+    var ratioEl = box.querySelector('input[data-opt="value_factor"]');
+    var ratioPct = ratioEl ? parseInt(ratioEl.value, 10) : 100;
+    if (!isFinite(ratioPct) || ratioPct < 50 || ratioPct > 100) ratioPct = 100;
     // P0-5：未手动选择时保持 auto（已腐化物品自动带 corrupted:true），只有显式选"不限"才是 any
     return {
       status_option: tradeStatus,
+      value_factor: Math.round(ratioPct) / 100,
       use_category: chk('input[data-opt="use_category"]'),
       lock_base_type: chk('input[data-opt="lock_base_type"]'),
       lock_item_level: chk('input[data-opt="lock_item_level"]'),
@@ -1444,6 +1503,15 @@
     var mods = Array.isArray(it.mods) ? it.mods : [];
     return props.length > 0 || mods.length > 0 || !!it.corrupted;
   }
+  // 即刻交易/一口价挂单判定（与 C# ParseListingRow 的 instant/hideout/has_fee 字段对应）
+  function listingIsInstant(l) {
+    if (!l) return false;
+    if (l.instant === true) return true;
+    if (l.hideout && String(l.hideout).length > 0) return true;
+    if (l.has_fee === true) return true;
+    if (String(l.account_status || "").toLowerCase() === "instant") return true;
+    return false;
+  }
   function listingActionsHtml(l) {
     var h = '<span class="listing-actions">';
     if (listingHasPreview(l)) {
@@ -1451,7 +1519,13 @@
       var open = !!expandedPreviews[key];
       h += '<button type="button" class="btn btn-sm lp-btn' + (open ? " open" : "") + '" data-interactive data-lp="' + esc(key) + '" aria-expanded="' + (open ? "true" : "false") + '" title="展开/收起该挂单的物品属性">属性' + (open ? " ▲" : " ▼") + '</button>';
     }
-    h += '<button type="button" class="btn btn-sm" data-interactive data-wh="' + esc(l && l.whisper || "") + '">复制密语</button></span>';
+    if (listingIsInstant(l)) {
+      // 即刻交易挂单无需密语：不渲染「复制密语」，仅显示藏身处直购图标
+      h += '<span class="instant-badge" title="即刻交易 · 藏身处直购（无需密语）">↗ 🏠</span>';
+    } else {
+      h += '<button type="button" class="btn btn-sm" data-interactive data-wh="' + esc(l && l.whisper || "") + '">复制密语</button>';
+    }
+    h += '</span>';
     return h;
   }
   function listingPreviewHtml(l) {
@@ -1497,10 +1571,21 @@
   // 挂单单行表格单元：价格（图标 + 数字 + 单位简写，去掉重复 ≈ 副行）
   function fmtPriceCell(amount, currency) {
     var rel = inlineCurrencyIcon(currency);
-    var amt = (typeof amount === "number") ? (Math.round(amount * 100) / 100) : amount;
+    var amt = (typeof amount === "number") ? (isFinite(amount) ? (Math.round(amount * 100) / 100) : "—") : (amount === undefined || amount === null || amount === "" ? "—" : amount);
     var ab = currencyAbbr(currency);
     return '<img width="17" height="17" src="' + icon(rel) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
       '<span>' + esc(amt) + '</span><span class="ab">' + esc(ab) + '</span>';
+  }
+  function scaleStatMin(rawVal, factor) {
+    var v = Number(rawVal);
+    if (!isFinite(v) || v === 0) return "";
+    var f = Number(factor);
+    if (!isFinite(f) || f >= 0.9999) return String(Math.round(v * 100) / 100);
+    if (v < 0) return String(Math.round((v / Math.max(0.3, f)) * 100) / 100);
+    if (v >= 1 && v <= 4 && Math.abs(v - Math.floor(v)) < 1e-9) return String(v);
+    var m = v * f;
+    if (v >= 1 && m < 1) m = 1;
+    return String(Math.round(m * 100) / 100);
   }
   function listingQualityText(it) {
     var props = Array.isArray(it && it.props) ? it.props : [];
@@ -1519,13 +1604,15 @@
     return '<span class="c-ilvl" title="物品等级 / 品质">' + esc(ilvl) + ' <span class="q">/ ' + esc(q || "—") + '</span></span>';
   }
   function listingSellerHtml(l) {
+    var instant = listingIsInstant(l);
     var st = String(l && l.account_status || "").toLowerCase();
-    var off = st === "offline" || st === "离线" || (!(l && l.online) && st === "");
-    var afk = !off && (st === "afk" || st === "暂离" || !!(l && l.afk));
-    var cls = off ? "off" : (afk ? "afk" : "on");
-    var label = off ? "离线" : (afk ? "暂离" : "");
+    var off = !instant && (st === "offline" || st === "离线" || (!(l && l.online) && st === ""));
+    var afk = !instant && !off && (st === "afk" || st === "暂离" || !!(l && l.afk));
+    var cls = instant ? "instant" : (off ? "off" : (afk ? "afk" : "on"));
+    var label = instant ? "即刻" : (off ? "离线" : (afk ? "暂离" : ""));
     var acct = String(l && l.account || "");
-    return '<span class="c-seller" title="' + esc(acct + (label ? " · " + label : " · 在线")) + '"><i class="sdot ' + cls + '"></i><span class="nm">' + esc(acct) + '</span>' + (label ? '<span class="st ' + cls + '">' + label + '</span>' : '') + '</span>';
+    var title = acct + " · " + (instant ? "即刻交易（藏身处直购，无需卖家在线）" : (label || "在线"));
+    return '<span class="c-seller" title="' + esc(title) + '"><i class="sdot ' + cls + '"></i><span class="nm">' + esc(acct) + '</span>' + (label ? '<span class="st ' + cls + '">' + label + '</span>' : '') + '</span>';
   }
   function listingRowHtml(l, foldCount, expanded, extra) {
     var amount = l && l.amount !== undefined ? l.amount : "";
@@ -1553,7 +1640,7 @@
     var sameView = p.skeleton !== true;
     var prevScroll = sameView ? box.scrollTop : 0;
     var focusSnap = sameView ? captureEditableFocus(box) : null;
-    if (!sameView) expandedPreviews = {};
+    if (!sameView) { expandedPreviews = {}; listingPage = 0; }
     // P2-6：preserveEdits 时以当前 DOM 为准覆盖未提交的词缀勾选/选项（含 450ms 防抖期内的改动），
     // 避免流式帧/折叠重绘携带的旧 mod_overrides 把用户刚改的勾选冲掉
     var prevMods = preserveEdits ? collectModOverrides(box) : null;
@@ -1566,36 +1653,38 @@
     if (league) { leagueChip.textContent = leagueZh(league); leagueChip.title = league; leagueChip.style.display = ""; } else leagueChip.style.display = "none";
 
     var html = "";
-    // 1) rarity banner —— 官方简体中文译名：标题只显示简中物品名、副标题只显示简中基底名，
-    //    剥离游戏双语剪贴板自带的 `(Widowhail)` / `(Crude Bow)` 英文括号，不混入繁中/英文。
+    // 1) 极简单行物品顶栏 —— 官方简体中文译名 + 按稀有度着色 + 紧凑胶囊（稀有度 / 未腐化·已腐化 / 工艺状态 / 综合评级）
     var bannerSrc = resolveOverlayArtUrl(it);
     var curIcon = currencyIconFor(it);
     var bannerFallback = icon(curIcon || rarityIcon(it.rarity));
     var mainName = cnClean(it.name_cn || it.base_type_cn || it.name_raw || it.name_en || it.base_type_en || "未知物品");
     var subName = cnClean(it.base_type_cn || it.base_type_raw || "");
     if (subName === mainName) subName = "";
-    if (!subName && it.base_type_en && cnClean(it.base_type_en) !== mainName) subName = cnClean(it.base_type_en);
-    html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
-      '<img class="rarity-icon" width="40" height="40" src="' + esc(bannerSrc) + '" onerror="this.onerror=null;this.src=\'' + esc(bannerFallback) + '\'" alt="" />' +
-      '<div class="rarity-text"><div class="rarity-name">' + esc(mainName) + '</div>' +
-      '<div class="rarity-sub">' + esc(subName) + '</div></div>' +
-      '<span class="rarity-tag">' + esc(rarityLabel(it.rarity)) + '</span></div>';
-
-    // 2) grade & advice
+    var caps = [];
+    caps.push('<span class="cap rar">' + esc(rarityLabel(it.rarity)) + '</span>');
+    caps.push(it.corrupted ? '<span class="cap corr">已腐化</span>' : '<span class="cap uncorr">未腐化</span>');
+    if (it.fractured) caps.push('<span class="cap craft">破裂</span>');
+    if (it.sanctified) caps.push('<span class="cap craft">圣化</span>');
+    if (it.mirrored) caps.push('<span class="cap craft">已复制</span>');
+    if (it.unidentified) caps.push('<span class="cap craft">未鉴定</span>');
     if (it.equipment_grade || num(it.equipment_score) > 0) {
-      html += '<div class="grade-chip">' + svgIcon("star", 14) + ' 综合评级 ' + esc(it.equipment_grade || "-") + ' · ' + esc(it.equipment_score || 0) + ' 分' +
-        (it.equipment_advice ? '<span style="font-weight:400;color:var(--text);">｜' + esc(it.equipment_advice) + '</span>' : '') + '</div>';
+      caps.push('<span class="cap grade" title="' + esc(it.equipment_advice || "综合评级") + '">评级 ' + esc(it.equipment_grade || "-") + ' · ' + esc(it.equipment_score || 0) + '</span>');
     }
+    html += '<div class="rarity-banner ' + rarityClass(it.rarity) + '">' +
+      '<img class="rarity-icon" width="22" height="22" src="' + esc(bannerSrc) + '" onerror="this.onerror=null;this.src=\'' + esc(bannerFallback) + '\'" alt="" />' +
+      '<div class="rarity-text"><span class="rarity-name">' + esc(mainName) + '</span>' +
+      (subName ? '<span class="rarity-sub">' + esc(subName) + '</span>' : '') + '</div>' +
+      '<span class="rarity-caps">' + caps.join("") + '</span></div>';
 
-    // 3) waystone danger banner
+    // 2) waystone danger banner
     html += renderWaystoneBanner(it);
 
-    // 4) relax warning bar
+    // 3) relax warning bar
     var relax = p.relax_reason || tr.relax_reason || tr.relaxation_reason || "";
     if (!relax && Array.isArray(tr.relaxations) && tr.relaxations.length) relax = tr.relaxations.join("；");
-    if (relax) html += '<div class="relax-bar">' + svgIcon("warn", 14) + ' 已自动放宽条件：' + esc(relax) + '</div>';
+    if (relax) html += '<div class="relax-bar">' + svgIcon("warn", 12) + ' 已自动放宽条件：' + esc(relax) + '</div>';
 
-    // 5) key stats
+    // 4) key stats（单行横向紧凑条，不占首屏高度）
     var stats = [];
     if (num(it.total_dps) > 0) stats.push(["总 DPS", it.total_dps + (num(it.quality_dps_20q) > 0 ? " / 20Q " + it.quality_dps_20q : "")]);
     if (num(it.phys_dps) > 0) stats.push(["物理 DPS", it.phys_dps]);
@@ -1624,27 +1713,134 @@
       if (cLow.indexOf("jewel") >= 0 || cLow.indexOf("珠宝") >= 0) { maxPre = Math.min(maxPre, 2); maxSuf = Math.min(maxSuf, 2); }
       stats.push(["空前后缀", "前缀 " + Math.max(0, maxPre - num(it.prefix_count)) + "/" + maxPre + " · 后缀 " + Math.max(0, maxSuf - num(it.suffix_count)) + "/" + maxSuf]);
     }
-    if (it.corrupted) stats.push(["状态", "已腐化"]);
-    if (it.fractured) stats.push(["状态", "破裂"]);
-    if (it.unidentified) stats.push(["状态", "未鉴定"]);
     if (stats.length > 0) {
       html += '<div class="stat-grid">';
-      stats.slice(0, 12).forEach(function (s) {
-        html += '<div class="stat-cell"><div class="k">' + esc(s[0]) + '</div><div class="v" title="' + esc(s[1]) + '">' + esc(s[1]) + '</div></div>';
+      stats.slice(0, 14).forEach(function (s) {
+        html += '<div class="stat-cell"><span class="k">' + esc(s[0]) + '</span><span class="v" title="' + esc(s[1]) + '">' + esc(s[1]) + '</span></div>';
       });
       html += '</div>';
     }
 
-    // 6) trade status pills + top switches —— 对齐竞品：默认「即刻交易」(securable)，另有「在线」(online) 与「全部」(any)
-    if (tradeStatus !== "securable" && tradeStatus !== "online" && tradeStatus !== "any") tradeStatus = "securable";
-    html += '<div class="switch-row">';
-    var statusDefs = [["securable", "即刻交易"], ["online", "在线"], ["any", "全部"]];
-    statusDefs.forEach(function (sd) {
-      html += '<button type="button" class="pill' + (tradeStatus === sd[0] ? " on" : "") + '" data-interactive data-status="' + sd[0] + '" aria-pressed="' + (tradeStatus === sd[0] ? "true" : "false") + '">' + sd[1] + '</button>';
-    });
-    html += '</div>';
+    // 5) 词缀筛选（单行紧凑：整行可点击切换勾选，选中态 3px 金色竖条；右侧 [Min] ~ [Max] 下划线输入）
+    var listings = tr.listings || [];
+    var isLoadingLive = awaitingStreamTrade || p.skeleton === true;
+    var folded = foldListings(listings);
+    var firstPriceEx = 0;
+    if (tr.local_price) firstPriceEx = parseLocalToExalted(tr.local_price);
+    else if (folded.groups.length > 0) {
+      for (var fi = 0; fi < folded.groups.length; fi++) {
+        var fRow = folded.groups[fi].rows[0];
+        var fEx = fRow ? toExalted(fRow.amount, fRow.currency) : 0;
+        if (fEx > 0) { firstPriceEx = fEx; break; }
+      }
+    }
     var opt = p.opts || {};
-    html += '<div class="switch-row">' +
+    var vfRaw = (opt.value_factor !== undefined && opt.value_factor !== null) ? Number(opt.value_factor) : 1;
+    if (!isFinite(vfRaw) || vfRaw < 0.5 || vfRaw > 1) vfRaw = 1;
+    var vfPct = Math.round(vfRaw * 100);
+    var mods = it.mods || [];
+    var pseudo = it.pseudo_mods || [];
+    var ovList = Array.isArray(p.mod_overrides) ? p.mod_overrides : null;
+    // P0-4：按 id 归位伪词缀覆写、按 index 归位显性词缀覆写（两类混排在同一个数组里，不能再按下标硬取）
+    var pseudoOvMap = {}, modOvMap = {};
+    if (ovList) {
+      ovList.forEach(function (ov) {
+        if (!ov || typeof ov !== "object") return;
+        var oid = String(ov.id || "");
+        if (ov.is_pseudo === true || oid.indexOf("pseudo.") === 0) pseudoOvMap[oid] = ov;
+        else if (typeof ov.index === "number") modOvMap[ov.index] = ov;
+      });
+    }
+    if (pseudo.length > 0) {
+      pseudo.forEach(function (pm, pidx) {
+        var psid = String(pm.trade_stat_id || "");
+        var pov = pseudoOvMap[psid] || null;
+        var pcheck = pov ? pov.enabled !== false : pm.selected !== false;
+        var pRaw = num(pm.primary_value, 0);
+        var pmin = pRaw !== 0 ? scaleStatMin(pRaw, vfRaw) : "";
+        if (pov && pov.min !== undefined && pov.min !== null) pmin = String(pov.min);
+        var ptxt = pm.clean_text || pm.en_template || pm.name || "";
+        html += '<div class="mod-chip pseudo' + (pcheck ? " selected" : " disabled") + '">' +
+          '<input type="checkbox" class="mod-toggle" data-interactive data-pseudo="' + pidx + '" data-sid="' + esc(psid) + '" aria-label="启用伪词缀 ' + esc(ptxt) + '" ' + (pcheck ? "checked" : "") + ' />' +
+          '<span class="mod-top"><span class="txt" title="' + esc(ptxt) + '"><span class="tier tier-n">伪</span>' + esc(ptxt) + '</span>' +
+          '<span class="mod-inputs"><input class="num-in" data-interactive data-pmin="' + pidx + '" data-raw="' + esc(pRaw) + '" aria-label="伪词缀最低值 ' + esc(ptxt) + '" value="' + esc(pmin) + '" title="最低数值（默认 100% 原值）" /></span></span>' +
+          '</div>';
+      });
+    }
+    if (mods.length > 0) {
+      mods.forEach(function (m, idx) {
+        var ov = modOvMap[idx] || null;
+        var isChecked = ov && typeof ov.enabled === "boolean" ? ov.enabled : (m.selected !== false);
+        var locked = !!m.min_locked;
+        // 官方简中展示文本（C# 已用词典 zh_cn 模板填值并剥离 (rune)/英文括号；此处再兜底清洗一次）
+        var dispText = cnClean(m.display_text || m.clean_text || "");
+        var rawPv = num(m.primary_value, 0);
+        var baseMinVal = m.invert_value ? Math.abs(rawPv) : rawPv;
+        var defMin = "";
+        if (vfRaw < 0.9999 && baseMinVal !== 0) {
+          defMin = scaleStatMin(baseMinVal, vfRaw);
+        } else if (m.default_min !== undefined && m.default_min !== null && String(m.default_min) !== "") {
+          defMin = String(m.default_min);
+        } else if (baseMinVal !== 0) {
+          // 默认 100% 原值（绝不自动打折 / 向下取整降档）
+          defMin = String(Math.round(baseMinVal * 100) / 100);
+        }
+        // 清空 Min 时 ov.min === "" 也要保留（不回弹默认值），仅当从未编辑过（undefined/null）才用 C# 默认
+        var minVal = ov && ov.min !== undefined && ov.min !== null ? String(ov.min) : defMin;
+        var maxVal = ov && ov.max !== undefined && ov.max !== null ? String(ov.max) : "";
+        var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
+        var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
+        var runeBadge = String(m.category || "").toLowerCase() === "rune" ? '<span class="tier tier-n">符文</span>' : '';
+        var vl = String(m.value_label || "");
+        var vCls = "normal";
+        if (vl.indexOf("核心") >= 0) vCls = "core";
+        else if (vl.indexOf("T1") >= 0 || vl.indexOf("高阶") >= 0) vCls = "t1";
+        else if (vl.indexOf("有效") >= 0) vCls = "eff";
+        else if (vl.indexOf("低") >= 0) vCls = "low";
+        var vBadge = vl ? '<span class="banner-chip ' + vCls + '">' + esc(vl) + '</span>' : '';
+        var invNote = m.invert_value ? '<span class="muted" style="font-size:10px;">（负向词缀，按 ≤-Min 搜索）</span>' : "";
+        var minTitle = locked ? "超上限/核心高 Roll 词缀：默认锁定为实际数值（100% 原值），拖动比例滑块可按比例下调" : "最低数值（默认 100% 原值；滚轮 ±1，Shift ±5）";
+        html += '<div class="mod-chip' + (isChecked ? " selected" : " disabled") + '" data-chip="' + idx + '">' +
+          '<input type="checkbox" class="mod-toggle" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" data-invert="' + (m.invert_value ? "1" : "0") + '" data-locked="' + (locked ? "1" : "0") + '" aria-label="启用词缀 ' + esc(dispText || m.trade_stat_id || "") + '" ' + (isChecked ? "checked" : "") + ' />' +
+          '<span class="mod-top"><span class="txt" title="' + esc(dispText) + '">' + tierBadge + runeBadge + vBadge + ' ' + esc(dispText) + invNote + '</span>' +
+          renderRollBar(m) +
+          '<span class="mod-inputs"><input class="num-in" data-interactive data-min="' + idx + '" data-raw="' + esc(baseMinVal) + '" aria-label="词缀最低值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(minVal) + '" title="' + esc(minTitle) + '" /><span class="tilde">~</span><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" placeholder="∞" title="最高数值（留空不限；滚轮 ±1，Shift ±5）" /></span></span>' +
+          '</div>';
+      });
+    }
+
+    // 6) 合并筛选操作条 + 价格摘要：交易模式下拉 + 比例滑块（默认 100%）+ 价格汇总 + 搜索/官网
+    if (tradeStatus === "online") tradeStatus = "onlineleague";
+    else if (tradeStatus === "any") tradeStatus = "available";
+    if (tradeStatus !== "securable" && tradeStatus !== "available" && tradeStatus !== "onlineleague") tradeStatus = "securable";
+    var statusDefs = [["securable", "即刻交易"], ["available", "即刻+在线"], ["onlineleague", "仅在线"]];
+    html += '<div class="ctl-bar">';
+    html += '<select class="ctl-sel" data-interactive data-status="' + esc(tradeStatus) + '" aria-label="交易模式" title="交易模式（默认即刻交易）">';
+    statusDefs.forEach(function (sd) {
+      html += '<option value="' + sd[0] + '"' + (tradeStatus === sd[0] ? " selected" : "") + '>' + sd[1] + '</option>';
+    });
+    html += '</select>';
+    html += '<span class="ratio-wrap" title="数值下限比例：默认 100% 严格按当前数值查询；向左拖动可同步下调词缀最低值"><input type="range" class="ratio-slider" data-interactive data-opt="value_factor" min="50" max="100" step="5" value="' + vfPct + '" aria-label="数值比例" /><span class="ratio-val" id="ratioVal">' + vfPct + '%</span></span>';
+    html += renderPriceSummary(listings, tr.total, tr.local_price, isLoadingLive);
+    html += '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">搜索</button>';
+    html += '<button class="btn btn-sm" data-interactive id="btnOpenTrade" title="官网精确搜索 (Alt+Q)">官网</button>';
+    if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<button class="btn btn-sm" data-interactive id="btnRegexToggle" title="仓库正则生成器">正则</button>';
+    html += '</div>';
+
+    // 6.1) 高级筛选（默认收起，保留全部原有选项；若存在非默认过滤则展示计数提示）
+    var advActive = 0;
+    if (opt.lock_base_type) advActive++;
+    if (opt.lock_item_level) advActive++;
+    if (opt.search_stat_range) advActive++;
+    if (opt.use_category === false) advActive++;
+    if (opt.use_equipment_filters === false) advActive++;
+    if (opt.use_pseudo === false) advActive++;
+    if (num(opt.min_item_level, 0) > 0) advActive++;
+    if (num(opt.min_quality, 0) > 0) advActive++;
+    if (num(opt.min_rune_sockets, 0) > 0) advActive++;
+    var cfNormAdv = String(opt.corrupted_filter || "auto").toLowerCase();
+    if (cfNormAdv !== "auto" && cfNormAdv !== "") advActive++;
+    html += '<details class="adv-box"' + (advOpen ? " open" : "") + '><summary>高级筛选' + (advActive > 0 ? ' <span class="banner-chip core">已改 ' + advActive + ' 项</span>' : '') + '</summary><div class="switch-row">' +
       '<label class="pill' + (opt.use_category !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_category" ' + (opt.use_category !== false ? "checked" : "") + ' />大类查询</label>' +
       '<label class="pill' + (opt.lock_base_type ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_base_type" ' + (opt.lock_base_type ? "checked" : "") + ' />锁定底材</label>' +
       '<label class="pill' + (opt.use_equipment_filters !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_equipment_filters" ' + (opt.use_equipment_filters !== false ? "checked" : "") + ' />DPS/三防</label>' +
@@ -1668,140 +1864,53 @@
           '<option value="yes"' + (cf === "yes" ? " selected" : "") + '>已腐化</option>' +
           '<option value="no"' + (cf === "no" ? " selected" : "") + '>未腐化</option></select>';
       })() +
-      '</div>';
+      '</div></details>';
 
-    // 7) price hero + skeleton
-    var listings = tr.listings || [];
-    var isLoadingLive = awaitingStreamTrade || p.skeleton === true;
-    var folded = foldListings(listings);
-    var firstPriceEx = 0;
-    if (tr.local_price) {
-      html += '<button type="button" class="price-hero" data-interactive id="heroLocal" title="点击复制标价到剪贴板">' +
-        '<span><span class="big" style="display:flex;">' + fmtLocalPriceHtml(tr.local_price) + '</span>' +
-        '<span class="src" style="display:block;">本地实时估价 · ' + esc(tr.source_label || tr.local_price_source || "") +
-        (num(tr.local_total_exalted) > 0 && num(tr.stack_size) > 1 ? ' · 堆叠 ' + tr.stack_size + ' 总价 ' + esc(fmtExaltedValue(num(tr.local_total_exalted))) : '') + '</span></span>' +
-        '<span class="hint">点击复制标价</span></button>';
-      firstPriceEx = parseLocalToExalted(tr.local_price);
-    } else if (folded.groups.length > 0) {
-      var best = folded.groups[0].rows[0];
-      firstPriceEx = toExalted(best.amount, best.currency);
-      html += '<button type="button" class="price-hero" data-interactive id="heroLocal" title="点击复制标价到剪贴板">' +
-        '<span><span class="big" style="display:flex;">' + fmtPriceHtml(best.amount, best.currency) + '</span>' +
-        '<span class="src" style="display:block;">' + esc(tr.source_label || "官网 Trade2 实时挂单") + ' · 共 ' + esc(tr.total != null ? tr.total : listings.length) + ' 条</span></span>' +
-        '<span class="hint">点击复制标价</span></button>';
-    } else if (!isLoadingLive) {
-      html += '<div class="price-hero"><div><div class="big" style="font-size:15px;">暂无估价</div>' +
-        '<div class="src">' + esc(tr.source_label || "未命中本地行情，可按当前条件重新查价或 Alt+Q 官网精确搜索") + '</div></div></div>';
-    }
+    // 7) skeleton / 告警
     if (isLoadingLive) {
       html += '<div class="skel" id="liveSkeleton" role="status" aria-live="polite">正在异步拉取官网 Trade2 实时挂单…（本地估价立即可用，实时结果将原地流式刷新）' +
-        '<div class="bar-s" style="width:88%"></div><div class="bar-s" style="width:64%"></div><div class="bar-s" style="width:76%"></div></div>';
+        '<div class="bar-s" style="width:88%"></div><div class="bar-s" style="width:64%"></div></div>';
     }
-    if (tr.warning) html += '<div class="warn-box">' + svgIcon("warn", 14) + ' ' + esc(tr.warning) + '</div>';
+    if (tr.warning) html += '<div class="warn-box">' + svgIcon("warn", 12) + ' ' + esc(tr.warning) + '</div>';
     if (tr.proxy_warning) html += '<div class="warn-box">' + esc(tr.proxy_warning) + '</div>';
 
-    // 8) 价格汇总（单行大字：价格区间 | 均价 | 总数；已彻底移除 6 桶柱状图）
-    html += '<div class="section-title"><span class="bar"></span>实时价格汇总' +
-      '<span class="spacer"></span><button class="mini-btn" data-interactive data-act="foldtoggle">' + (foldAccounts ? "同账号折叠：开" : "同账号折叠：关") + '</button></div>';
-    html += renderPriceSummary(listings, tr.total, tr.local_price, isLoadingLive);
-
-    // 9) sparkline
+    // 8) sparkline（如有）
     var histData = tr.price_history || (it.price_history || null);
     if (histData) html += renderSparkline(histData);
 
-    // 10) mod chips
-    var mods = it.mods || [];
-    var pseudo = it.pseudo_mods || [];
-    var ovList = Array.isArray(p.mod_overrides) ? p.mod_overrides : null;
-    // P0-4：按 id 归位伪词缀覆写、按 index 归位显性词缀覆写（两类混排在同一个数组里，不能再按下标硬取）
-    var pseudoOvMap = {}, modOvMap = {};
-    if (ovList) {
-      ovList.forEach(function (ov) {
-        if (!ov || typeof ov !== "object") return;
-        var oid = String(ov.id || "");
-        if (ov.is_pseudo === true || oid.indexOf("pseudo.") === 0) pseudoOvMap[oid] = ov;
-        else if (typeof ov.index === "number") modOvMap[ov.index] = ov;
-      });
-    }
-    if (pseudo.length > 0) {
-      html += '<div class="section-title"><span class="bar"></span>自动聚合伪词缀（' + pseudo.length + '）</div>';
-      pseudo.forEach(function (pm, pidx) {
-        var psid = String(pm.trade_stat_id || "");
-        var pov = pseudoOvMap[psid] || null;
-        var pcheck = pov ? pov.enabled !== false : pm.selected !== false;
-        var pmin = num(pm.primary_value) > 0 ? String(Math.floor(num(pm.primary_value) * 0.85)) : "";
-        if (pov && pov.min !== undefined && pov.min !== null) pmin = String(pov.min);
-        html += '<div class="mod-chip pseudo' + (pcheck ? "" : " disabled") + '"><div class="mod-top">' +
-          '<label class="mod-head"><input type="checkbox" data-interactive data-pseudo="' + pidx + '" data-sid="' + esc(psid) + '" aria-label="启用伪词缀 ' + esc(pm.clean_text || pm.trade_stat_id || "") + '" ' + (pcheck ? "checked" : "") + ' />' +
-          '<span class="txt"><span class="tier tier-n">伪</span>' + esc(pm.clean_text || pm.en_template || pm.name || "") + '</span></label>' +
-          '<span class="mod-inputs"><label>Min</label><input class="num-in" data-interactive data-pmin="' + pidx + '" aria-label="伪词缀最低值 ' + esc(pm.clean_text || pm.trade_stat_id || "") + '" value="' + esc(pmin) + '" /></span>' +
-          '</div></div>';
-      });
-    }
-    if (mods.length > 0) {
-      html += '<div class="section-title"><span class="bar"></span>词缀筛选（' + mods.length + '）</div>';
-      mods.forEach(function (m, idx) {
-        var ov = modOvMap[idx] || null;
-        var isChecked = ov && typeof ov.enabled === "boolean" ? ov.enabled : (m.selected !== false);
-        var locked = !!m.min_locked;
-        // 官方简中展示文本（C# 已用词典 zh_cn 模板填值并剥离 (rune)/英文括号；此处再兜底清洗一次）
-        var dispText = cnClean(m.display_text || m.clean_text || "");
-        var defMin = "";
-        if (m.default_min !== undefined && m.default_min !== null && String(m.default_min) !== "") {
-          defMin = String(m.default_min);
-        } else if (num(m.primary_value) > 0) {
-          var pv = num(m.primary_value);
-          defMin = (pv >= 1 && pv <= 4) ? String(Math.floor(pv)) : String(Math.max(1, Math.floor(pv * 0.85)));
-        }
-        // 清空 Min 时 ov.min === "" 也要保留（不回弹默认值），仅当从未编辑过（undefined/null）才用 C# 默认
-        var minVal = ov && ov.min !== undefined && ov.min !== null ? String(ov.min) : defMin;
-        var maxVal = ov && ov.max !== undefined && ov.max !== null ? String(ov.max) : "";
-        var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
-        var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
-        var runeBadge = String(m.category || "").toLowerCase() === "rune" ? '<span class="tier tier-n">符文</span>' : '';
-        var vl = String(m.value_label || "");
-        var vCls = "normal";
-        if (vl.indexOf("核心") >= 0) vCls = "core";
-        else if (vl.indexOf("T1") >= 0 || vl.indexOf("高阶") >= 0) vCls = "t1";
-        else if (vl.indexOf("低") >= 0) vCls = "low";
-        var vBadge = vl ? '<span class="banner-chip ' + vCls + '">' + esc(vl) + '</span>' : '';
-        var invNote = m.invert_value ? '<span class="muted" style="font-size:12px;">（负向词缀，按 ≤-Min 搜索）</span>' : "";
-        var minTitle = locked ? "超上限/核心高 Roll 词缀：默认锁定为实际数值，不再 ×0.85 放宽" : "最低数值（滚轮 ±1，Shift ±5）";
-        html += '<div class="mod-chip' + (!isChecked ? " disabled" : "") + '" data-chip="' + idx + '">' +
-          '<div class="mod-top">' +
-            '<label class="mod-head"><input type="checkbox" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" data-invert="' + (m.invert_value ? "1" : "0") + '" data-locked="' + (locked ? "1" : "0") + '" aria-label="启用词缀 ' + esc(dispText || m.trade_stat_id || "") + '" ' + (isChecked ? "checked" : "") + ' />' +
-            '<span class="txt">' + tierBadge + runeBadge + vBadge + ' ' + esc(dispText) + invNote + '</span></label>' +
-            '<span class="mod-inputs"><label>Min</label><input class="num-in" data-interactive data-min="' + idx + '" aria-label="词缀最低值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(minVal) + '" title="' + esc(minTitle) + '" />' +
-            '<label>Max</label><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" title="最高数值（滚轮 ±1，Shift ±5）" /></span>' +
-          '</div>' + renderRollBar(m) + '</div>';
-      });
-      html += '<div class="row" style="margin-top:8px;">' +
-        '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">按勾选词缀重新查价</button>' +
-        '<button class="btn btn-sm" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button>' +
-        (num(it.waystone_tier, 0) > 0 || it.is_tablet ? '<button class="btn btn-sm" data-interactive id="btnRegexToggle">仓库正则生成器</button>' : '') +
-        '</div>';
-      if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<div id="priceRegexWrap" style="display:none;margin-top:8px;">' + renderRegexBuilderHtml("pr", true) + '</div>';
-    } else {
-      html += '<div class="row" style="margin-top:10px;">' +
-        '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">重新查价</button>' +
-        '<button class="btn btn-sm" data-interactive id="btnOpenTrade">官网精确搜索 (Alt+Q)</button></div>';
-    }
+    // 9) regex builder (conditional)
+    if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<div id="priceRegexWrap" style="display:none;margin-top:4px;">' + renderRegexBuilderHtml("pr", true) + '</div>';
 
-    // 11) live listings: 紧凑单行表格（价格 | 物等/品质 | 卖家 | 上架时间 | 属性/密语），删除重复 ≈ 副行
+    // 10) live listings: 单行紧凑表格（行高 <= 28px）+ 分页栏（每页 10 条，首屏完整展示 8~10 条）
     if (listings.length > 0) {
-      html += '<div class="section-title"><span class="bar"></span>实时挂单（' + listings.length + ' 条 / ' + folded.groups.length + ' 个账号）</div>';
-      html += '<div class="ltable"><div class="lhead"><span>价格</span><span>物等 / 品质</span><span>卖家</span><span>上架</span><span style="text-align:right;">属性 / 密语</span></div>';
-      folded.groups.forEach(function (grp) {
-        var head = grp.rows[0];
-        var expanded = !!expandedAccounts[grp.account];
-        html += listingRowHtml(head, grp.rows.length, expanded, false);
-        if (expanded && grp.rows.length > 1) {
-          for (var r = 1; r < grp.rows.length; r++) html += listingRowHtml(grp.rows[r], 0, false, true);
-        }
-      });
+      var pageSize = 10;
+      var rowModels = [];
+      if (foldAccounts) {
+        folded.groups.forEach(function (grp) {
+          var expanded = !!expandedAccounts[grp.account];
+          rowModels.push({ l: grp.rows[0], foldCount: grp.rows.length, expanded: expanded, extra: false });
+          if (expanded && grp.rows.length > 1) {
+            for (var r = 1; r < grp.rows.length; r++) rowModels.push({ l: grp.rows[r], foldCount: 0, expanded: false, extra: true });
+          }
+        });
+      } else {
+        for (var li = 0; li < listings.length; li++) rowModels.push({ l: listings[li], foldCount: 0, expanded: false, extra: false });
+        rowModels.sort(function (a, b) { return sortKeyEx(toExalted(a.l.amount, a.l.currency)) - sortKeyEx(toExalted(b.l.amount, b.l.currency)); });
+      }
+      var totalRows = rowModels.length;
+      var pageCount = Math.max(1, Math.ceil(totalRows / pageSize));
+      if (listingPage >= pageCount) listingPage = pageCount - 1;
+      if (listingPage < 0) listingPage = 0;
+      var startIdx = listingPage * pageSize;
+      var pageRows = rowModels.slice(startIdx, startIdx + pageSize);
+      html += '<div class="ltable"><div class="lhead"><span>价格</span><span>物等 / 品质</span><span>卖家 <button type="button" class="mini-link" data-interactive data-act="foldtoggle" title="切换同账号折叠 / 平铺">' + (foldAccounts ? "折叠" : "平铺") + '</button></span><span>上架</span><span style="text-align:right;">操作</span></div>';
+      pageRows.forEach(function (rm) { html += listingRowHtml(rm.l, rm.foldCount, rm.expanded, rm.extra); });
       html += '</div>';
+      html += '<div class="pager"><button type="button" class="pg-btn" data-interactive data-page="prev" title="上一页"' + (listingPage <= 0 ? " disabled" : "") + '>‹</button>' +
+        '<span class="pg-info">第 ' + (startIdx + 1) + '-' + Math.min(startIdx + pageSize, totalRows) + ' 条 / 共 ' + totalRows + ' 条 · ' + (listingPage + 1) + '/' + pageCount + ' 页</span>' +
+        '<button type="button" class="pg-btn" data-interactive data-page="next" title="下一页"' + (listingPage >= pageCount - 1 ? " disabled" : "") + '>›</button></div>';
     } else if (!isLoadingLive) {
-      html += '<div class="muted" style="margin-top:8px;">暂无官网实时挂单（可尝试切换顶部交易状态或放宽词缀）。</div>';
+      html += '<div class="muted" style="margin-top:4px;">暂无官网实时挂单（可尝试切换交易模式或拖动比例滑块放宽）。</div>';
     }
 
     box.innerHTML = html;
@@ -1857,16 +1966,55 @@
         }
       });
     }
-    var statusPills = box.querySelectorAll("[data-status]");
-    for (var sp = 0; sp < statusPills.length; sp++) {
-      statusPills[sp].addEventListener("click", function () {
-        tradeStatus = this.getAttribute("data-status") || "securable";
-        var all = box.querySelectorAll("[data-status]");
-        for (var q = 0; q < all.length; q++) {
-          if (all[q] === this) { all[q].classList.add("on"); all[q].setAttribute("aria-pressed", "true"); }
-          else { all[q].classList.remove("on"); all[q].setAttribute("aria-pressed", "false"); }
+    var statusSel = box.querySelector("select[data-status]");
+    if (statusSel) statusSel.addEventListener("change", function () {
+      tradeStatus = this.value || "securable";
+      scheduleRequery(60);
+    });
+    var pageBtns = box.querySelectorAll("button[data-page]");
+    for (var pb = 0; pb < pageBtns.length; pb++) {
+      pageBtns[pb].addEventListener("click", function () {
+        if (this.disabled) return;
+        var dir = this.getAttribute("data-page") === "next" ? 1 : -1;
+        listingPage = Math.max(0, listingPage + dir);
+        renderPriceCheck(lastPayload, true);
+      });
+    }
+    var advBox = box.querySelector("details.adv-box");
+    if (advBox) advBox.addEventListener("toggle", function () { advOpen = !!this.open; });
+    // 整行点击切换词缀勾选（无传统复选框外观；保留隐藏 input 供 collectModOverrides / 单测门禁读取）
+    var chipRows = box.querySelectorAll(".mod-chip");
+    for (var cr = 0; cr < chipRows.length; cr++) {
+      chipRows[cr].addEventListener("click", function (e) {
+        if (e.target && e.target.closest && e.target.closest("input,select,button,a,textarea")) return;
+        var cb = this.querySelector('input[type="checkbox"]');
+        if (!cb) return;
+        cb.checked = !cb.checked;
+        try { cb.dispatchEvent(new Event("change", { bubbles: true })); }
+        catch (e2) {
+          var ev = document.createEvent("HTMLEvents");
+          ev.initEvent("change", true, false);
+          cb.dispatchEvent(ev);
         }
-        scheduleRequery(60);
+      });
+    }
+    var ratioEl = box.querySelector('input[data-opt="value_factor"]');
+    function applyRatioToModInputs(pct) {
+      var f = Math.max(50, Math.min(100, pct || 100)) / 100;
+      var lbl = $("ratioVal");
+      if (lbl) lbl.textContent = String(Math.round(f * 100)) + "%";
+      var minEls = box.querySelectorAll("input[data-min],input[data-pmin]");
+      for (var mi = 0; mi < minEls.length; mi++) {
+        var mel = minEls[mi];
+        if (mel.dataset && mel.dataset.userEdited === "1") continue;
+        var rawV = Number(mel.getAttribute("data-raw"));
+        if (!isFinite(rawV) || rawV === 0) continue;
+        mel.value = scaleStatMin(rawV, f);
+      }
+    }
+    if (ratioEl) {
+      ratioEl.addEventListener("input", function () {
+        applyRatioToModInputs(parseInt(this.value, 10) || 100);
       });
     }
     var folds = box.querySelectorAll("[data-fold]");
@@ -1895,7 +2043,10 @@
     for (var c = 0; c < chips.length; c++) {
       chips[c].addEventListener("change", function () {
         var chip = this.closest(".mod-chip");
-        if (chip) { if (this.checked) chip.classList.remove("disabled"); else chip.classList.add("disabled"); }
+        if (chip) {
+          if (this.checked) { chip.classList.remove("disabled"); chip.classList.add("selected"); }
+          else { chip.classList.add("disabled"); chip.classList.remove("selected"); }
+        }
         scheduleRequery(450);
       });
     }
@@ -1903,6 +2054,12 @@
     for (var n = 0; n < nums.length; n++) {
       nums[n].addEventListener("change", function () {
         var optName = this.getAttribute("data-opt");
+        if (optName === "value_factor") {
+          applyRatioToModInputs(parseInt(this.value, 10) || 100);
+        }
+        if (this.hasAttribute("data-min") || this.hasAttribute("data-pmin")) {
+          if (this.dataset) this.dataset.userEdited = "1";
+        }
         // 互斥大类查询 / 锁定底材：二选一，开启一个自动关闭另一个并同步 pill 高亮
         if (optName === "use_category" || optName === "lock_base_type") {
           var otherName = optName === "use_category" ? "lock_base_type" : "use_category";
@@ -1914,10 +2071,10 @@
           }
         }
         if (this.type === "checkbox" && this.hasAttribute("data-pseudo")) {
-          // P0-3：伪词缀复选框位于 <div class="mod-chip pseudo"><div class="mod-top"> 内，没有 <label> 祖先，
-          // 必须直接切换 .mod-chip 的 .disabled 灰显态（旧代码并入 closest("label") 分支导致该分支永不执行）
+          // P0-3：伪词缀复选框位于 .mod-chip.pseudo 内，没有 <label> 祖先，
+          // 必须直接切换 .mod-chip 的 .disabled / .selected 状态（旧代码并入 closest("label") 分支导致该分支永不执行）
           var pchip = this.closest(".mod-chip");
-          if (pchip) { if (this.checked) pchip.classList.remove("disabled"); else pchip.classList.add("disabled"); }
+          if (pchip) { if (this.checked) { pchip.classList.remove("disabled"); pchip.classList.add("selected"); } else { pchip.classList.add("disabled"); pchip.classList.remove("selected"); } }
         } else if (this.type === "checkbox" && optName) {
           var lbl = this.closest("label");
           if (lbl) { if (this.checked) lbl.classList.add("on"); else lbl.classList.remove("on"); }
@@ -1927,17 +2084,23 @@
       nums[n].addEventListener("wheel", function (e) {
         if (this.tagName === "SELECT") return;
         var isChk = this.type === "checkbox";
-        if (isChk) return;
+        if (isChk || this.type === "range") return;
         e.preventDefault();
-        var step = (e.shiftKey ? 5 : 1) * (e.deltaY < 0 ? 1 : -1);
-        var cur = parseInt(this.value, 10);
+        var optAttr = this.getAttribute("data-opt");
+        var isIntOpt = optAttr === "min_item_level" || optAttr === "min_quality" || optAttr === "min_rune_sockets";
+        var rawStr = String(this.value || "").trim();
+        var hasDec = !isIntOpt && rawStr.indexOf(".") >= 0;
+        var baseStep = hasDec ? 0.1 : 1;
+        var step = (e.shiftKey ? baseStep * 5 : baseStep) * (e.deltaY < 0 ? 1 : -1);
+        var cur = isIntOpt ? parseInt(rawStr, 10) : parseFloat(rawStr);
         if (!isFinite(cur)) cur = 0;
         var nv = cur + step;
-        if (this.getAttribute("data-opt") === "min_item_level") nv = Math.max(0, Math.min(100, nv));
-        else if (this.getAttribute("data-opt") === "min_quality") nv = Math.max(0, Math.min(30, nv));
-        else if (this.getAttribute("data-opt") === "min_rune_sockets") nv = Math.max(0, Math.min(5, nv));
-        else nv = Math.max(-9999, Math.min(99999, nv));
+        if (optAttr === "min_item_level") nv = Math.max(0, Math.min(100, Math.round(nv)));
+        else if (optAttr === "min_quality") nv = Math.max(0, Math.min(30, Math.round(nv)));
+        else if (optAttr === "min_rune_sockets") nv = Math.max(0, Math.min(5, Math.round(nv)));
+        else nv = Math.round(Math.max(-9999, Math.min(99999, nv)) * 100) / 100;
         this.value = String(nv);
+        if (this.dataset && (this.hasAttribute("data-min") || this.hasAttribute("data-pmin"))) this.dataset.userEdited = "1";
         scheduleRequery(450);
       }, { passive: false });
     }
@@ -1952,7 +2115,7 @@
       '<div class="rarity-banner rar-currency"><img class="rarity-icon" width="40" height="40" src="' + icon("game/poe2-exalted.webp") + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
       '<div class="rarity-text"><div class="rarity-name">交易密语 · ' + esc(w.player) + '</div>' +
       '<div class="rarity-sub">' + esc(w.timestamp || "") + '</div></div><span class="rarity-tag">密语</span></div>' +
-      '<div class="stat-grid" style="grid-template-columns:1fr 1fr;">' +
+      '<div class="stat-grid two-col">' +
       '<div class="stat-cell"><div class="k">物品</div><div class="v">' + esc(w.item) + '</div></div>' +
       '<div class="stat-cell"><div class="k">标价</div><div class="v">' + esc(w.price) + '</div></div></div>' +
       '<div class="row">' +
@@ -2021,7 +2184,7 @@
     // tab 6 farm
     var fs = p.farm_stats || {};
     html += '<div class="cs-panel' + (cheatTab === "farm" ? " on" : "") + '" id="cs_farm">' +
-      '<div class="stat-grid" style="grid-template-columns:1fr 1fr;">' +
+      '<div class="stat-grid two-col">' +
       '<div class="stat-cell"><div class="k">本轮耗时</div><div class="v">' + esc(fs.elapsed_label || "0分") + '</div></div>' +
       '<div class="stat-cell"><div class="k">记录物品</div><div class="v">' + esc(fs.total_items || 0) + ' 项</div></div>' +
       '<div class="stat-cell"><div class="k">本轮总收益</div><div class="v">' + esc(fmtExaltedValue(num(fs.total_exalted, 0))) + '</div></div>' +
@@ -2152,8 +2315,8 @@
       var h = "", cnt = 0;
       for (var i = 0; i < all.length; i++) {
         var itm = all[i].o;
-        var nm = String(itm.zh_cn || itm.name_cn || itm.name || itm.en || "");
-        var en = String(itm.en || itm.en_name || itm.en_us || "");
+        var nm = String(itm.zh_cn || itm.name_cn || itm.name || itm.en || itm.name_en || "");
+        var en = String(itm.en || itm.name_en || itm.en_name || itm.en_us || "");
         if (q && nm.toLowerCase().indexOf(q) < 0 && en.toLowerCase().indexOf(q) < 0) continue;
         var grp = String(itm.cat || itm.group || itm.category || "");
         // P2-6：分类徽章优先显示中文（涂油/符文/工艺…），不再露出 "oils"/"runes" 这类生英文键
@@ -2190,9 +2353,12 @@
     if (mode === "cheat_sheet") { renderCheatSheet(p); return; }
     if (mode === "ledger") {
       $("leagueChip").style.display = "none";
+      var totEx = num(p.total_exalted, 0);
+      var totFmt = fmtExaltedValue(totEx);
+      var totSub = (totFmt.indexOf("(D)") < 0 && num(p.total_divine, 0) > 0) ? ('（' + esc(p.total_divine) + ' D）') : '';
       var lhtml = '<div class="rarity-banner rar-currency"><img class="rarity-icon" width="40" height="40" src="' + icon("game/poe2-divine.webp") + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
         '<div class="rarity-text"><div class="rarity-name">连扫记账板</div>' +
-        '<div class="rarity-sub">' + (p.total_items || 0) + ' 项 · 总值 ' + fmtExaltedValue(num(p.total_exalted, 0)) + '（' + (p.total_divine || 0) + ' D）</div></div></div>';
+        '<div class="rarity-sub">' + esc(p.total_items || 0) + ' 项 · 总值 ' + esc(totFmt) + totSub + '</div></div></div>';
       var ents = (p.entries || []).slice(0, 40);
       if (ents.length > 0) {
         lhtml += '<div class="section-title"><span class="bar"></span>已记录明细（前 ' + ents.length + ' 项）</div>';
@@ -2230,14 +2396,14 @@
     var btn = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
     if (!btn) return;
     var act = btn.getAttribute("data-act");
-    if (act === "close") { resetInteractive(false); send({ action: "close_overlay" }); }
+    if (act === "close") { if (requeryTimer) { clearTimeout(requeryTimer); requeryTimer = null; } resetInteractive(false); send({ action: "close_overlay" }); }
     else if (act === "pin") { /* handled above */ }
     else if (act === "reload") {
       if (lastMode === "price_check" && lastPayload) doRequery(true);
     }
   });
   window.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { resetInteractive(false); send({ action: "close_overlay" }); }
+    if (e.key === "Escape") { if (requeryTimer) { clearTimeout(requeryTimer); requeryTimer = null; } resetInteractive(false); send({ action: "close_overlay" }); }
   });
 
   // ---------- host messages ----------
@@ -2274,6 +2440,7 @@
         }
         if (msg.request_seq !== undefined && msg.request_seq !== null && activeRequestSeq >= 0 && msg.request_seq !== activeRequestSeq) return;
         awaitingStreamTrade = false;
+        listingPage = 0;
         lastPayload.trade = msg.trade || lastPayload.trade;
         lastPayload.skeleton = false;
         delete lastPayload.relax_reason;
@@ -2286,6 +2453,7 @@
         return;
       }
       if (msg.type !== "overlay_render") return;
+      if (requeryTimer) { clearTimeout(requeryTimer); requeryTimer = null; }
       lastEnvelope = msg;
       applyTheme(msg.theme);
       if (msg.position_mode) { positionMode = msg.position_mode; updatePosModeUi(); }

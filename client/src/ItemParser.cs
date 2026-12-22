@@ -332,14 +332,14 @@ namespace Poe2AllInOne
 
     internal sealed class TradeSearchOptions
     {
-        public string StatusOption = "securable"; // securable | available | online | any
+        public string StatusOption = "securable"; // securable(即刻交易) | available(即刻+在线) | onlineleague(仅在线) | online | any（兼容旧配置）
         public bool UseCategory = true;           // 黄/蓝装按大类查询
         public bool LockBaseType = false;         // 高价值底材一键锁定开关
         public bool LockItemLevel = false;        // 默认不锁 ilvl
         public bool UseEquipmentFilters = true;   // 武器 DPS / 护甲三防
         public bool UsePseudo = true;             // 自动聚合伪词缀并优先预选
         public bool IncludeLowValueMods = false;  // 低价值垃圾词缀默认不勾
-        public double ValueFactor = 0.85;         // 数值下限系数（85%）
+        public double ValueFactor = 1.0;          // 数值下限系数（默认 100% 原值；仅用户主动拖动比例滑块才下调）
         public bool SearchStatRange = false;      // EE2 searchStatRange：词缀带 (min-max) 档位范围时提交 {min:RollMin, max:RollMax} 做同档比价
         // P0-7：悬浮窗顶部 4 个筛选控件（由 Program.ParseOptsFromMessage 透传）
         public int MinItemLevel = 0;              // ≥物等（0 = 不启用）
@@ -523,7 +523,7 @@ namespace Poe2AllInOne
                         isPropSec = true;
                         continue;
                     }
-                    if (TryExtractKv(ln, new string[] { "Quality", "品质", "品質" }, out val))
+                    if (TryExtractQuality(ln, out val))
                     {
                         item.Quality = ParseFirstInt(val);
                         isPropSec = true;
@@ -602,7 +602,12 @@ namespace Poe2AllInOne
                         isPropSec = true;
                         continue;
                     }
-                    if (TryExtractKv(ln, new string[] { "Elemental Damage", "元素伤害", "元素傷害" }, out val))
+                    if (TryExtractKv(ln, new string[] {
+                        "Elemental Damage", "元素伤害", "元素傷害",
+                        "Fire Damage", "火焰伤害", "火焰傷害",
+                        "Cold Damage", "冰霜伤害", "冰霜傷害", "冰冷伤害", "冰冷傷害",
+                        "Lightning Damage", "闪电伤害", "閃電傷害"
+                    }, out val))
                     {
                         MatchCollection mc = ReDmgPair.Matches(val);
                         for (int m = 0; m < mc.Count; m++)
@@ -627,13 +632,13 @@ namespace Poe2AllInOne
                         isPropSec = true;
                         continue;
                     }
-                    if (TryExtractKv(ln, new string[] { "Critical Hit Chance", "Critical Strike Chance", "暴击几率", "暴擊率" }, out val))
+                    if (TryExtractKv(ln, new string[] { "Critical Hit Chance", "Critical Strike Chance", "暴击几率", "暴击率", "暴擊率", "暴擊機率" }, out val))
                     {
                         item.CritChance = ParseFirstDouble(val);
                         isPropSec = true;
                         continue;
                     }
-                    if (TryExtractKv(ln, new string[] { "Armour", "护甲", "護甲" }, out val))
+                    if (TryExtractKv(ln, new string[] { "Armour", "护甲值", "护甲", "護甲值", "護甲" }, out val))
                     {
                         item.Armour = ParseFirstInt(val);
                         isPropSec = true;
@@ -651,7 +656,7 @@ namespace Poe2AllInOne
                         isPropSec = true;
                         continue;
                     }
-                    if (TryExtractKv(ln, new string[] { "Block chance", "Chance to Block", "格挡几率", "格擋率" }, out val))
+                    if (TryExtractKv(ln, new string[] { "Block chance", "Chance to Block", "格挡几率", "格挡率", "格擋率", "格擋機率" }, out val))
                     {
                         item.BlockChance = ParseFirstInt(val);
                         isPropSec = true;
@@ -705,6 +710,15 @@ namespace Poe2AllInOne
                 if (secIdx < lastPropSectionIdx && item.Rarity != "Currency" && item.Rarity != "Gem") continue;
                 List<string> lines = NonEmptyLines(sections[secIdx]);
                 ParseModSection(lines, item, dict);
+            }
+
+            // 同步由词缀类别隐含的物品状态标记（破裂 / 亵渎 / 圣化）
+            for (int i = 0; i < item.Mods.Count; i++)
+            {
+                string mc = item.Mods[i].Category ?? "";
+                if (mc == "fractured") item.Fractured = true;
+                else if (mc == "desecrated") item.Desecrated = true;
+                else if (mc == "sanctified") item.Sanctified = true;
             }
 
             // Detect special item flags
@@ -951,7 +965,7 @@ namespace Poe2AllInOne
         }
 
         private static readonly Regex ReHeaderBrace = new Regex(@"^\{.*\}$", RegexOptions.Compiled);
-        private static readonly Regex ReRangeWords = new Regex(@"\d+(?:\.\d+)?\s*(?:to|至|[-–—])\s*\d+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex ReRangeWords = new Regex(@"\d+(?:\.\d+)?\s*(?:to|至|到|[-–—~])\s*\d+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static string DetectInlineCategory(string ln, string fallback)
         {
@@ -969,26 +983,19 @@ namespace Poe2AllInOne
 
         private static bool ShouldPreselectMod(ParsedMod m)
         {
+            if (m == null) return false;
             if (m.Tier.HasValue && m.Tier.Value <= 2) return true;
-            string en = (m.EnTemplate ?? "").ToLowerInvariant();
-            string cn = (m.CleanText ?? "").ToLowerInvariant();
-            string tx = en + " " + cn;
-            string[] lowHints = new string[] {
-                "light radius", "照明", "thorns", "荆棘", "stun threshold", "眩晕", "stun recovery",
-                "reduced attribute requirements", "属性需求", "life regeneration", "生命回复", "生命回復",
-                "mana regeneration", "魔力回复", "魔力回復", "gold", "金币"
-            };
-            for (int i = 0; i < lowHints.Length; i++) if (tx.IndexOf(lowHints[i], StringComparison.Ordinal) >= 0) return false;
-            string[] highHints = new string[] {
-                "movement speed", "移动速度", "移動速度", "attack speed", "攻击速度", "攻擊速度", "cast speed", "施法速度",
-                "level of all", "技能等级", "技能等級", "spirit", "精魂", "critical", "暴击", "暴擊", "rarity", "稀有度",
-                "resistance", "抗性", "maximum life", "最大生命", "maximum energy shield", "能量护盾", "能量護盾",
-                "to strength", "力量", "to dexterity", "敏捷", "to intelligence", "智慧", "added", "附加",
-                "increased damage", "伤害提高", "傷害提高", "physical damage", "物理伤害", "物理傷害",
-                "elemental damage", "元素伤害", "元素傷害", "charm slot", "咒符栏", "咒符欄", "rune", "符文", "sockets", "插槽"
-            };
-            for (int i = 0; i < highHints.Length; i++) if (tx.IndexOf(highHints[i], StringComparison.Ordinal) >= 0) return true;
-            return false;
+            // v3.3.0：仅按精确 stat.id 权重预选（禁止宽松中文子串匹配，避免「生命」误命中击杀回血）
+            try
+            {
+                string sid = !string.IsNullOrEmpty(m.StatIdBase) ? m.StatIdBase : m.TradeStatId;
+                ModWeightEvaluator ev = ModWeightEvaluator.GetDefault();
+                return ev.GetStatScore(sid) >= ev.AutoMinScore;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static ParsedMod BuildParsedMod(string text, string cat, int? tier, string modName, string affixKind, ParsedItem item, TrilingualDict dict)
@@ -1086,56 +1093,54 @@ namespace Poe2AllInOne
             return m.PrimaryValue > m.RollMax.Value + 1e-9;
         }
 
-        /// <summary>核心高 Roll 词缀判定（仅传奇）：核心加价标签 / T1~T2 / 价值分 ≥ 70，且 Roll 位于区间顶部 15% 或超上限。</summary>
+        /// <summary>
+        /// 核心词缀判定（仅传奇）：精确 stat.id 权重达到核心阈值（默认 88）或命中随机词缀传奇核心词缀表。
+        /// 新需求：命中高价值核心词缀无论 Roll 高低都优先默认勾选（不再要求 Roll 顶部 15%）。
+        /// </summary>
         public static bool IsCoreHighRollMod(ParsedMod m)
         {
             if (m == null || string.IsNullOrEmpty(m.TradeStatId)) return false;
-            bool core = (m.ValueLabel ?? "").IndexOf("核心", StringComparison.Ordinal) >= 0
-                || (m.Tier.HasValue && m.Tier.Value >= 1 && m.Tier.Value <= 2)
-                || m.ValueScore >= 70.0;
-            if (!core) return false;
-            if (IsSuperRoll(m)) return true;
-            if (!m.RollMin.HasValue || !m.RollMax.HasValue || !(m.RollMax.Value > m.RollMin.Value)) return false;
-            double span = m.RollMax.Value - m.RollMin.Value;
-            double ratio = (Math.Abs(m.PrimaryValue) - m.RollMin.Value) / span;
-            return ratio >= 0.85;
+            return (m.ValueLabel ?? "").IndexOf("核心", StringComparison.Ordinal) >= 0 || m.ValueScore >= 88.0;
         }
 
-        /// <summary>Parse 末尾（价值评估之后）：传奇词缀自动勾选 + 锁死 Min。符文词缀恒不勾选。</summary>
+        /// <summary>
+        /// Parse 末尾（价值评估之后）分层自动勾选：
+        ///  - 传奇：核心词缀（精确 stat.id 权重 >= 88 / 传奇核心词缀表）无论 Roll 高低 + 超上限词缀自动勾选并锁死 Min；符文恒不勾选；
+        ///  - 黄装/魔法装/珠宝：按精确权重挑选最有价值的 2~3 条词缀（珠宝 2 条，其余 3 条）。
+        /// </summary>
         private static void ApplyUniqueAutoSelection(ParsedItem item)
         {
             if (item == null || item.Mods == null) return;
-            bool isUnique = item.Rarity == "Unique";
             for (int i = 0; i < item.Mods.Count; i++)
             {
                 ParsedMod m = item.Mods[i];
-                if (m == null) continue;
-                m.SuperRoll = IsSuperRoll(m);
-                bool isRune = string.Equals(m.Category, "rune", StringComparison.OrdinalIgnoreCase);
-                if (isUnique)
-                {
-                    bool autoPick = !isRune && !string.IsNullOrEmpty(m.TradeStatId) && (m.SuperRoll || IsCoreHighRollMod(m));
-                    m.Selected = autoPick;
-                    m.MinLocked = autoPick && m.PrimaryValue != 0;
-                }
-                else if (isRune)
-                {
-                    m.Selected = false;
-                    m.MinLocked = false;
-                }
-                m.DefaultMinText = ComputeDefaultMinText(m);
+                if (m != null) m.SuperRoll = IsSuperRoll(m);
+            }
+            try
+            {
+                ModWeightEvaluator.GetDefault().ApplyAutoSelection(item);
+            }
+            catch (Exception)
+            {
+            }
+            for (int i = 0; i < item.Mods.Count; i++)
+            {
+                ParsedMod m = item.Mods[i];
+                if (m != null) m.DefaultMinText = ComputeDefaultMinText(m);
             }
         }
 
-        /// <summary>前端 Min 默认值：锁死词缀直接取实际 value（如 266，绝不 ×0.85 → 226）；其余沿用旧口径。</summary>
+        /// <summary>
+        /// 前端 Min 默认值（v3.3.0）：默认 100% 严格按当前数值查，禁止自动 ×0.85 打折，
+        /// 也禁止对低整数/小数词缀（技能等级、精魂、暴击率、1%~2% 类）向下取整降档。
+        /// 例：12% 额外混沌伤 → 12；11% 爆伤 → 11；1.5% → 1.5；266 → 266。
+        /// </summary>
         public static string ComputeDefaultMinText(ParsedMod m)
         {
             if (m == null) return "";
             double pv = m.PrimaryValue;
-            if (m.MinLocked && pv != 0) return FormatStatNumber(Math.Abs(pv));
-            if (!(pv > 0)) return "";
-            if (pv >= 1 && pv <= 4) return FormatStatNumber(Math.Floor(pv));
-            return FormatStatNumber(Math.Max(1, Math.Floor(pv * 0.85)));
+            if (pv == 0) return "";
+            return FormatStatNumber(m.InvertValue ? Math.Abs(pv) : pv);
         }
 
         public static string FormatStatNumber(double v)
@@ -1341,6 +1346,18 @@ namespace Poe2AllInOne
             return ComputePrimaryValue(nums, null);
         }
 
+        private static bool IsExcludedFromPseudo(string tpl)
+        {
+            if (string.IsNullOrEmpty(tpl)) return false;
+            return HasAnySubstring(tpl, new string[] {
+                "penetrate", "penetration", "ignore", "exposure",
+                "minion", "allies", "ally", "enemies", "enemy",
+                "in your presence", "in radius", "conquered", "totem",
+                "穿透", "无视", "無視", "曝露", "暴露", "召唤生物", "召喚物",
+                "友军", "友軍", "敌人", "敵人", "范围内", "範圍內", "图腾", "圖騰"
+            });
+        }
+
         private static void ComputePseudoMods(ParsedItem item)
         {
             double fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
@@ -1352,7 +1369,8 @@ namespace Poe2AllInOne
                 ParsedMod m = item.Mods[i];
                 string tpl = (m.EnTemplate ?? "").ToLowerInvariant();
                 if (string.IsNullOrEmpty(tpl)) tpl = (m.CleanText ?? "").ToLowerInvariant();
-                double v = m.PrimaryValue;
+                if (IsExcludedFromPseudo(tpl)) continue;
+                double v = m.InvertValue ? -Math.Abs(m.PrimaryValue) : m.PrimaryValue;
                 if (v == 0) continue;
 
                 // P2-4：抗性上限类词缀（maximum Fire/Cold/Lightning Resistance / 抗性上限 / 最大抗性）不计入普通抗性伪词缀
@@ -1419,13 +1437,27 @@ namespace Poe2AllInOne
 
         public static double ComputeMinThreshold(double value, double factor)
         {
-            if (value <= 0) return 0;
-            // 小整数（1 <= val <= 4）下限保持原值，绝不向下取整成 0
+            if (value == 0) return 0;
+            // v3.3.0：默认 100% 严格取当前值原值，不取整、不降档（12% → 12，11% → 11，1.5% → 1.5）
+            if (factor >= 0.9999) return value;
+            // 负值非反转词缀（例如 -10% 抗性）：放宽比例时下限向下放松（-10 -> -11.76），不误清零
+            if (value < 0)
+            {
+                double fSafe = factor < 0.3 ? 0.3 : factor;
+                return Math.Round(value / fSafe, 2);
+            }
+            // 仅用户主动拖动比例滑块（factor < 1）才按比例下调；低整数 1~4（技能等级等）严禁降档
             if (value >= 1.0 && value <= 4.0 && Math.Abs(value - Math.Floor(value)) < 1e-9) return value;
-            double m = Math.Floor(value * factor);
-            if (m < 1.0 && value >= 1.0) m = 1.0;
-            if (m <= 0) return Math.Floor(value * factor * 100.0) / 100.0;
-            return m;
+            double m = value * factor;
+            if (value >= 1.0 && m < 1.0) m = 1.0;
+            return Math.Round(m, 2);
+        }
+
+        private static double ScaleDpsFilter(double value, double factor)
+        {
+            if (value <= 0) return 0;
+            if (factor >= 0.9999) return value;
+            return Math.Floor(value * factor);
         }
 
         private static Dictionary<string, object> MakeOptionValue(string option)
@@ -1506,6 +1538,7 @@ namespace Poe2AllInOne
         internal static bool IsModCoveredByPseudo(ParsedMod m, HashSet<string> sel)
         {
             string tpl = ((m.EnTemplate ?? "") + " " + (m.CleanText ?? "")).ToLowerInvariant();
+            if (IsExcludedFromPseudo(tpl)) return false;
             bool isPct = tpl.IndexOf("%") >= 0;
             bool isMaxRes = tpl.IndexOf("maximum") >= 0 || tpl.IndexOf("上限") >= 0 || (tpl.IndexOf("最大") >= 0 && tpl.IndexOf("抗性") >= 0);
             // P2-4：百分比词缀（抗性词缀本身带 %，不在此列）与「每点/每 10 点」堆叠词缀不计入基础显性覆盖
@@ -1681,12 +1714,12 @@ namespace Poe2AllInOne
             {
                 if (item.QualityDps20 > 0)
                 {
-                    eqInner["dps"] = MakeMinOnly(Math.Floor(item.QualityDps20 * opts.ValueFactor));
+                    eqInner["dps"] = MakeMinOnly(ScaleDpsFilter(item.QualityDps20, opts.ValueFactor));
                     hasDpsFilter = true;
                     // P1-5：武器同时发送 pdps / edps（元素点伤不随品质折算）
-                    if (item.PhysDps20 > 0) eqInner["pdps"] = MakeMinOnly(Math.Floor(item.PhysDps20 * opts.ValueFactor));
+                    if (item.PhysDps20 > 0) eqInner["pdps"] = MakeMinOnly(ScaleDpsFilter(item.PhysDps20, opts.ValueFactor));
                     // P1-8：仅当 EleDps20 占总 DPS ≥ 15% 且 ≥ 20 时才附带 edps.min，避免纯物理武器因 2 点副元素伤被锁死
-                    if (item.EleDps20 >= 20.0 && item.EleDps20 >= 0.15 * item.QualityDps20) eqInner["edps"] = MakeMinOnly(Math.Floor(item.EleDps20 * opts.ValueFactor));
+                    if (item.EleDps20 >= 20.0 && item.EleDps20 >= 0.15 * item.QualityDps20) eqInner["edps"] = MakeMinOnly(ScaleDpsFilter(item.EleDps20, opts.ValueFactor));
                 }
                 if (item.Armour20 > 0)
                 {
@@ -1761,12 +1794,15 @@ namespace Poe2AllInOne
                 Dictionary<string, object> twice = new Dictionary<string, object>();
                 twice["option"] = item.TwiceCorrupted ? "true" : "false";
                 miscInner["twice_corrupted"] = twice;
-                if (!item.Sanctified)
-                {
-                    Dictionary<string, object> sanc = new Dictionary<string, object>();
-                    sanc["option"] = "false";
-                    miscInner["sanctified"] = sanc;
-                }
+                Dictionary<string, object> sanc = new Dictionary<string, object>();
+                sanc["option"] = item.Sanctified ? "true" : "false";
+                miscInner["sanctified"] = sanc;
+            }
+            else if (item.Sanctified && !isCurrency)
+            {
+                Dictionary<string, object> sanc = new Dictionary<string, object>();
+                sanc["option"] = "true";
+                miscInner["sanctified"] = sanc;
             }
             // 参考 EE2：普通/魔法/稀有装备默认排除「镜像」复制品（镜像装备不可再改，且价格口径不同）
             if (!item.Mirrored && (item.Rarity == "Normal" || item.Rarity == "Magic" || item.Rarity == "Rare"))
@@ -1939,10 +1975,11 @@ namespace Poe2AllInOne
                 {
                     ParsedMod m = item.Mods[i];
                     if (string.IsNullOrEmpty(m.TradeStatId)) continue;
-                    // D18-4/5：T1/T2 恒启用；工艺（crafted）/亵渎（desecrated）等特殊类别非 T1/T2 默认禁用（要搜只能走 modOverrides 手动勾选）
+                    // D18-4/5：工艺（crafted）/亵渎（desecrated）等特殊类别非 T1/T2 默认禁用（要搜只能走 modOverrides 手动勾选）
                     bool highTier = IsHighTierMod(m);
                     if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
-                    if (!m.Selected && !opts.IncludeLowValueMods && !highTier) continue;
+                    // v3.3.0：默认只按自动勾选的高价值 2~3 条词缀查询（不再把未勾选的 T1/T2 全量塞进查询）
+                    if (!m.Selected && !opts.IncludeLowValueMods) continue;
                     // 自动取消勾选被已选高汇总伪词缀覆盖的单条基础抗性/生命/护盾/属性显性词缀，杜绝重复 AND 锁死
                     if (selectedPseudo.Count > 0 && IsModCoveredByPseudo(m, selectedPseudo)) continue;
                     // equipment_filters（DPS / 护甲 / 闪避 / 护盾）生效时抑制对应本地词缀避免双重叠加
@@ -2009,9 +2046,9 @@ namespace Poe2AllInOne
             }
             f["id"] = baseId;
             f["disabled"] = false;
-            // 锁死词缀（传奇超上限 / 核心高 Roll）：默认 min 直接取实际 value（如 266），禁止 ×0.85 放宽到 226，
-            // 也不走档位范围（266 已超出 150~250）。仅当调用方显式放宽（ValueFactor < 0.8，如 0 命中 L2 放宽 70%）才缩放。
-            bool lockToValue = m.MinLocked && m.PrimaryValue != 0 && (opts == null || opts.ValueFactor >= 0.8);
+            // 锁死词缀（传奇超上限 / 核心高 Roll）：默认（比例 100%）min 直接取实际 value（如 266 / 12），禁止自动 ×0.85 放宽，
+            // 也不走档位范围（266 已超出 150~250）。仅当用户主动拖动比例滑块（ValueFactor < 100%）或 0 命中阶梯放宽时才按比例缩放。
+            bool lockToValue = m.MinLocked && m.PrimaryValue != 0 && (opts == null || opts.ValueFactor >= 0.9999);
             if (!string.IsNullOrEmpty(optVal))
             {
                 f["value"] = MakeOptionValue(optVal);
@@ -2023,7 +2060,9 @@ namespace Poe2AllInOne
                 else lv["min"] = m.PrimaryValue;
                 f["value"] = lv;
             }
-            else if (opts != null && opts.SearchStatRange && m.RollMin.HasValue && m.RollMax.HasValue && m.RollMax.Value > m.RollMin.Value)
+            // 边界修复：MinLocked 词缀在 ValueFactor < 100% 且开启范围搜索时，也必须走下方按比例缩放分支，
+            // 绝不能被 RollMin~RollMax 档位范围覆盖（例如 266 在 70% 时应为 186.2，而不是退回 150~250）。
+            else if (opts != null && opts.SearchStatRange && !m.MinLocked && m.RollMin.HasValue && m.RollMax.HasValue && m.RollMax.Value > m.RollMin.Value)
             {
                 Dictionary<string, object> rv = new Dictionary<string, object>();
                 if (m.InvertValue)
@@ -2041,7 +2080,7 @@ namespace Poe2AllInOne
             else if (m.PrimaryValue != 0)
             {
                 Dictionary<string, object> v = new Dictionary<string, object>();
-                double vf = opts != null ? opts.ValueFactor : 0.85;
+                double vf = opts != null ? opts.ValueFactor : 1.0;
                 if (m.InvertValue)
                 {
                     v["max"] = -ComputeMinThreshold(Math.Abs(m.PrimaryValue), vf);
@@ -2061,8 +2100,8 @@ namespace Poe2AllInOne
 
         /// <summary>
         /// 0 命中自动阶梯放宽：
-        ///   level 1: securable -> available -> online
-        ///   level 2: 数值下限 85% -> 70%、移除装备筛选并减少 1 条价值最低的词缀
+        ///   level 1: securable(即刻交易) -> available(即刻+在线) -> onlineleague(仅在线)
+        ///   level 2: 数值下限 100% -> 70%、移除装备筛选并减少 1 条价值最低的词缀
         ///   level 3: any 状态 + 50% 下限 + 取消伪词缀/全部冗余条件
         /// </summary>
         public static Dictionary<string, object> BuildRelaxedTrade2Query(ParsedItem item, List<Dictionary<string, object>> modOverrides, TradeSearchOptions opts, TrilingualDict dict, int relaxLevel, out string reason)
@@ -2088,26 +2127,27 @@ namespace Poe2AllInOne
             List<Dictionary<string, object>> ov = modOverrides;
             if (relaxLevel <= 1)
             {
-                // P1-4：只在 securable → available → online 单调放宽，绝不把 any 缩窄为 available
+                // 单调放宽交易状态：securable(仅即刻) / onlineleague(仅在线) → available(即刻+在线)；绝不把 available 反向缩窄回 onlineleague
                 if (string.Equals(ro.StatusOption, "securable", StringComparison.OrdinalIgnoreCase))
                 {
                     ro.StatusOption = "available";
-                    reason = "交易状态由「仅秒买」放宽为「秒买+在线」";
+                    reason = "交易状态由「即刻交易」放宽为「即刻+在线」";
                 }
-                else if (string.Equals(ro.StatusOption, "available", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(ro.StatusOption, "onlineleague", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(ro.StatusOption, "online", StringComparison.OrdinalIgnoreCase))
                 {
-                    ro.StatusOption = "online";
-                    reason = "交易状态放宽为「仅在线」";
+                    ro.StatusOption = "available";
+                    reason = "交易状态由「仅在线」放宽为「即刻+在线」";
                 }
                 else
                 {
-                    reason = "交易状态已是「仅在线/全部」，保持不变";
+                    reason = "交易状态已是「即刻+在线/全部」，保持不变";
                 }
             }
             else if (relaxLevel == 2)
             {
                 if (string.Equals(ro.StatusOption, "securable", StringComparison.OrdinalIgnoreCase)) ro.StatusOption = "available";
-                double oldFactor = opts != null && opts.ValueFactor > 0 ? opts.ValueFactor : 0.85;
+                double oldFactor = opts != null && opts.ValueFactor > 0 ? opts.ValueFactor : 1.0;
                 ro.ValueFactor = 0.70;
                 ro.UseEquipmentFilters = false;
                 // P1-4：初始查询 modOverrides == null 时，按词缀权重构造覆盖列表并丢弃 1 条最低分非核心词缀
@@ -2173,11 +2213,10 @@ namespace Poe2AllInOne
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
             if (item == null) return list;
-            // P1-3：Relax L2 只面向稀装/魔法装 —— Unique/Normal 等原本 0 词缀的查询若被塞入 pseudo.*，
-            // 会「越放宽越严格」（暗金护甲/戒指、白底戒指带抗性/生命基底词缀时 L2 反而多出伪词缀条件）。
-            if (item.Rarity != "Rare" && item.Rarity != "Magic") return list;
+            bool isUnique = item.Rarity == "Unique";
+            if (!isUnique && item.Rarity != "Rare" && item.Rarity != "Magic") return list;
             HashSet<string> selectedPseudo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (opts.UsePseudo && item.PseudoMods != null)
+            if (!isUnique && opts.UsePseudo && item.PseudoMods != null)
             {
                 foreach (KeyValuePair<string, double> pk in item.PseudoMods)
                 {
@@ -2197,11 +2236,26 @@ namespace Poe2AllInOne
             {
                 ParsedMod m = item.Mods[i];
                 if (string.IsNullOrEmpty(m.TradeStatId)) continue;
-                // D18-4/5：与主查询同口径 —— T1/T2 恒启用；工艺/亵渎等特殊类别非 T1/T2 默认禁用
-                bool highTier = IsHighTierMod(m);
-                if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
-                if (!m.Selected && !opts.IncludeLowValueMods && !highTier) continue;
-                if (selectedPseudo.Count > 0 && IsModCoveredByPseudo(m, selectedPseudo)) continue;
+                if (isUnique)
+                {
+                    if (item.Unidentified)
+                    {
+                        if (!string.Equals(m.Category, "implicit", StringComparison.OrdinalIgnoreCase)) continue;
+                    }
+                    else
+                    {
+                        if (!m.Selected) continue;
+                        if (string.Equals(m.Category, "rune", StringComparison.OrdinalIgnoreCase)) continue;
+                    }
+                }
+                else
+                {
+                    // D18-4/5：与主查询同口径 —— 工艺/亵渎等特殊类别非 T1/T2 默认禁用；只按已勾选词缀构造
+                    bool highTier = IsHighTierMod(m);
+                    if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
+                    if (!m.Selected && !opts.IncludeLowValueMods) continue;
+                    if (selectedPseudo.Count > 0 && IsModCoveredByPseudo(m, selectedPseudo)) continue;
+                }
                 Dictionary<string, object> e = new Dictionary<string, object>();
                 string baseId = string.IsNullOrEmpty(m.StatIdBase) ? m.TradeStatId : m.StatIdBase;
                 int bar = baseId.IndexOf('|');
@@ -2476,6 +2530,35 @@ namespace Poe2AllInOne
             return int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out level);
         }
 
+        private static bool TryExtractQuality(string line, out string value)
+        {
+            if (TryExtractKv(line, new string[] { "Quality", "品质", "品質" }, out value)) return true;
+            // 支持催化剂饰品品质格式：`Quality (Life and Mana Modifiers): +20%` / `品质（生命与魔力词缀）: +20%`
+            string trimmed = (line ?? "").TrimStart();
+            string[] prefixes = new string[] { "Quality", "品质", "品質" };
+            for (int i = 0; i < prefixes.Length; i++)
+            {
+                if (!trimmed.StartsWith(prefixes[i], StringComparison.OrdinalIgnoreCase)) continue;
+                string rest = trimmed.Substring(prefixes[i].Length).TrimStart();
+                if (rest.StartsWith("(") || rest.StartsWith("（"))
+                {
+                    int closeIdx = rest.IndexOf(')');
+                    if (closeIdx < 0) closeIdx = rest.IndexOf('）');
+                    if (closeIdx > 0)
+                    {
+                        string after = rest.Substring(closeIdx + 1).TrimStart();
+                        if (after.StartsWith(":") || after.StartsWith("："))
+                        {
+                            value = after.Substring(1).Trim();
+                            return true;
+                        }
+                    }
+                }
+            }
+            value = "";
+            return false;
+        }
+
         private static bool TryExtractKv(string line, string[] keys, out string value)
         {
             value = "";
@@ -2528,8 +2611,8 @@ namespace Poe2AllInOne
                 return true;
             }
             if (IsAnyOf(lone, "Mirrored", "已镜像", "被镜像", "已鏡像", "被鏡像", "已複製", "被複製", "已复制", "被复制")) { item.Mirrored = true; return true; }
-            if (IsAnyOf(lone, "Split", "已分裂", "被分裂", "已分化")) { item.IsSplit = true; return true; }
-            if (IsAnyOf(lone, "Fractured", "破裂", "已破裂", "被破裂")) { item.Fractured = true; return true; }
+            if (IsAnyOf(lone, "Split", "已分裂", "被分裂", "已分化", "分裂物品")) { item.IsSplit = true; return true; }
+            if (IsAnyOf(lone, "Fractured", "Fractured Item", "破裂", "已破裂", "被破裂", "破裂物品")) { item.Fractured = true; return true; }
             if (IsAnyOf(lone, "Desecrated", "亵渎", "褻瀆", "已亵渎", "被亵渎", "已褻瀆", "被褻瀆")) { item.Desecrated = true; return true; }
             if (IsAnyOf(lone, "Sanctified", "圣化", "聖化", "已圣化", "被圣化", "已聖化", "被聖化")) { item.Sanctified = true; return true; }
             return false;
@@ -2602,7 +2685,7 @@ namespace Poe2AllInOne
             if (opts.ContainsKey("status_option") && opts["status_option"] != null)
             {
                 string st = opts["status_option"].ToString();
-                if (st == "securable" || st == "available" || st == "online" || st == "any") o.StatusOption = st;
+                if (st == "securable" || st == "available" || st == "onlineleague" || st == "online" || st == "any") o.StatusOption = st;
             }
             if (opts.ContainsKey("use_category")) o.UseCategory = Bool(opts["use_category"], o.UseCategory);
             if (opts.ContainsKey("lock_base_type")) o.LockBaseType = Bool(opts["lock_base_type"], o.LockBaseType);
@@ -2613,9 +2696,21 @@ namespace Poe2AllInOne
             if (opts.ContainsKey("search_stat_range")) o.SearchStatRange = Bool(opts["search_stat_range"], o.SearchStatRange);
             if (opts.ContainsKey("value_factor") && opts["value_factor"] != null)
             {
-                // P1-3：固定 InvariantCulture，避免非英文系统区域把 "0.85" 解析失败或把 "0,85" 误读
-                double vf;
-                if (double.TryParse(opts["value_factor"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out vf) && vf >= 0.3 && vf <= 1.2) o.ValueFactor = vf;
+                // P1-3：先直接处理装箱数值再按 InvariantCulture 解析字符串，避免逗号小数区域把 0.85 误读为 85
+                object vfObj = opts["value_factor"];
+                double vf = 0;
+                bool vfOk = false;
+                if (vfObj is double || vfObj is float || vfObj is decimal || vfObj is int || vfObj is long)
+                {
+                    try { vf = Convert.ToDouble(vfObj, CultureInfo.InvariantCulture); vfOk = true; } catch { vfOk = false; }
+                }
+                else
+                {
+                    vfOk = double.TryParse(vfObj.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out vf);
+                }
+                // 边界修复：与前端比例滑块范围 [50%, 100%] 对齐，拒绝 0.3~0.49 与 >1.0 的越界值（越界回落默认 1.0），
+                // 避免后端接受了界面无法表示的比例（例如 0.3 会让浮窗按 100% 显示但查询实际按 30% 执行）。
+                if (vfOk && vf >= 0.5 && vf <= 1.0) o.ValueFactor = vf;
             }
             int iv;
             if (opts.ContainsKey("min_item_level") && opts["min_item_level"] != null && int.TryParse(opts["min_item_level"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iv) && iv >= 0 && iv <= 100) o.MinItemLevel = iv;

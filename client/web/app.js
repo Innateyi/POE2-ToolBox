@@ -1198,7 +1198,7 @@
       alertBanner.textContent = g.patch_status_reason || "游戏未安装汉化补丁，或已被游戏更新覆盖，可前往「汉化与物价」一键安装。";
       alertBanner.style.display = "block";
     }
-    document.getElementById("cardFontState").textContent = "字体：" + (g.active_font_variant === "original" ? "游戏原版" : (g.active_font_variant === "sarasa" ? "未来荧黑（GlowSansSC-Normal）" : "未知"));
+    document.getElementById("cardFontState").textContent = "字体：" + (g.active_font_variant === "original" ? "游戏原版" : (g.active_font_variant === "sarasa" ? "狮尾珍珠完全体（Shiwei Pearl SC）" : "未知"));
     // v3.2.3：系统字体版本与内置字体不一致时警示并提供「修复系统字体」入口（兼容深/浅双色板 banner）
     var sf = d.system_font || {};
     var sfBanner = document.getElementById("systemFontBanner");
@@ -1206,7 +1206,7 @@
     if (sfBanner && sfWarnText) {
       if (sf.bundle_match === false) {
         var misFiles = (sf.mismatched_files || []).map(function (f) { return escapeHtml(f); }).join("、");
-        sfWarnText.textContent = "检测到系统字体与内置字体版本不一致" + (misFiles ? "（" + misFiles + "）" : "") + "（当前底板使用兼容槽位文件名 SarasaUiSC-*.ttf），可能导致时钟/字形显示异常，请点击右侧修复；若一键修复失败，请从系统托盘彻底退出工具箱后重试。";
+        sfWarnText.textContent = "检测到系统字体与内置字体版本不一致" + (misFiles ? "（" + misFiles + "）" : "") + "（当前底板使用字体文件名 ShiweiPearlSC-*.ttf），可能导致时钟/字形显示异常，请点击右侧修复；若一键修复失败，请从系统托盘彻底退出工具箱后重试。";
         sfBanner.style.display = "block";
       } else {
         sfWarnText.textContent = "";
@@ -1716,7 +1716,7 @@
     var chipU = document.getElementById("chipUpdateAvail");
     if (!box || !chk) return;
     state.lastUpdateCheck = chk;
-    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.2.6";
+    var lv = (chk.local_version && chk.local_version.toolbox_version) || "3.3.0";
     var rv = (chk.remote_version && chk.remote_version.toolbox_version) || lv;
     var hasCode = !!chk.code_update_available;
     var hasBins = !!chk.patch_bins_update_available;

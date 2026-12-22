@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
-  "updated_at": "2026-12-20",
-  "description": "POE2 智能词缀价值权重表：结合 Tier(T1/T2/T3)、Roll 百分比、20% 满品质 DPS/三防折算、空前后缀数量与高价值核心词缀，为每条词缀打价值标签（核心加价 / 高阶T1 / 一般 / 低价值）并输出综合装备评级与留/卖/工艺建议。",
+  "schema_version": 2,
+  "updated_at": "2026-12-22",
+  "description": "POE2 词缀价值权重表 v2：完全基于精确 trade stat.id 权重评分（禁止宽松中文子串匹配），并内置随机词缀传奇核心词缀表、装备部位加成与 2~3 条自动勾选策略。",
   "override_file": "mod_weights.json",
   "tier_base_scores": {
     "T1": 100,
@@ -9,46 +9,1284 @@
     "T3": 45,
     "T4": 25,
     "T5": 12,
-    "unknown": 50
+    "unknown": 45
   },
   "roll_weight": 0.35,
   "labels": {
-    "core": { "label": "核心加价", "min_score": 88, "color": "rgb(255,122,69)" },
-    "high_tier": { "label": "高阶T1", "min_score": 70, "color": "rgb(250,204,21)" },
-    "normal": { "label": "一般", "min_score": 42, "color": "rgb(148,163,184)" },
-    "low": { "label": "低价值", "min_score": 0, "color": "rgb(100,116,139)" }
+    "core": {
+      "label": "核心",
+      "min_score": 88,
+      "color": "rgb(234,179,8)"
+    },
+    "high_tier": {
+      "label": "有效",
+      "min_score": 68,
+      "color": "rgb(111,176,255)"
+    },
+    "normal": {
+      "label": "普通",
+      "min_score": 40,
+      "color": "rgb(154,163,175)"
+    },
+    "low": {
+      "label": "低价值",
+      "min_score": 0,
+      "color": "rgb(100,116,139)"
+    }
+  },
+  "auto_select": {
+    "max_mods_gear": 3,
+    "max_mods_jewel": 2,
+    "min_score": 45,
+    "unique_core_min_score": 88,
+    "note": "黄装/魔法装/珠宝默认只勾选权重最高的 2~3 条词缀；随机词缀传奇命中的核心词缀（权重 >= unique_core_min_score）无论 Roll 高低都自动勾选"
+  },
+  "stat_weights": {
+    "stat_3398787959": {
+      "score": 98,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "获得等同于 X% 伤害的额外混沌伤害"
+    },
+    "stat_3015669065": {
+      "score": 96,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "获得相当于伤害 X% 的额外火焰伤害"
+    },
+    "stat_2505884597": {
+      "score": 96,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "获得相当于伤害 X% 的额外冰霜伤害"
+    },
+    "stat_3278136794": {
+      "score": 96,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "获得相当于伤害 X% 的额外闪电伤害"
+    },
+    "stat_1049080093": {
+      "score": 95,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "攻击获得等同于 X% 伤害的额外火焰伤害"
+    },
+    "stat_1484500028": {
+      "score": 95,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "攻击获得等同于 X% 伤害的额外冰霜伤害"
+    },
+    "stat_261503687": {
+      "score": 96,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "攻击获得等同于 X% 物理伤害的额外混沌伤害"
+    },
+    "stat_555706343": {
+      "score": 95,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "法术获得等同于 X% 伤害的额外混沌伤害"
+    },
+    "stat_1321054058": {
+      "score": 94,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "法术获得等同于 X% 伤害的额外火焰伤害"
+    },
+    "stat_1936645603": {
+      "score": 94,
+      "label": "核心",
+      "group": "extra_damage",
+      "note": "获得等同于 X% 物理伤害的额外火焰伤害"
+    },
+    "stat_2466011626": {
+      "score": 95,
+      "label": "核心",
+      "group": "lucky",
+      "note": "有 X% 的几率使击中闪电伤害幸运"
+    },
+    "stat_3587689189": {
+      "score": 94,
+      "label": "核心",
+      "group": "lucky",
+      "note": "击中造成的物理伤害为幸运"
+    },
+    "stat_1133346493": {
+      "score": 90,
+      "label": "核心",
+      "group": "lucky",
+      "note": "法术暴击击中伤害幸运几率"
+    },
+    "stat_2957287092": {
+      "score": 86,
+      "label": "有效",
+      "group": "lucky",
+      "note": "格挡伤害几率特别幸运"
+    },
+    "stat_3556824919": {
+      "score": 93,
+      "label": "核心",
+      "group": "crit",
+      "note": "暴击伤害加成提高 X%"
+    },
+    "stat_2694482655": {
+      "score": 93,
+      "label": "核心",
+      "group": "crit",
+      "note": "X% 暴击伤害加成"
+    },
+    "stat_274716455": {
+      "score": 90,
+      "label": "核心",
+      "group": "crit",
+      "note": "法术暴击伤害加成提高 X%"
+    },
+    "stat_3714003708": {
+      "score": 84,
+      "label": "有效",
+      "group": "crit",
+      "note": "攻击伤害暴击伤害加成"
+    },
+    "stat_587431675": {
+      "score": 86,
+      "label": "有效",
+      "group": "crit",
+      "note": "暴击率提高 X%"
+    },
+    "stat_2375316951": {
+      "score": 86,
+      "label": "有效",
+      "group": "crit",
+      "note": "暴击率提高 X%"
+    },
+    "stat_737908626": {
+      "score": 86,
+      "label": "有效",
+      "group": "crit",
+      "note": "法术暴击率提高 X%"
+    },
+    "stat_2194114101": {
+      "score": 86,
+      "label": "有效",
+      "group": "crit",
+      "note": "攻击暴击率提高 X%"
+    },
+    "stat_2635559734": {
+      "score": 92,
+      "label": "核心",
+      "group": "crit",
+      "note": "基础暴击率"
+    },
+    "stat_4283407333": {
+      "score": 99,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有技能等级 +X"
+    },
+    "stat_124131830": {
+      "score": 96,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有法术技能等级 +X"
+    },
+    "stat_1202301673": {
+      "score": 94,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有投射物技能等级 +X"
+    },
+    "stat_2162097452": {
+      "score": 94,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有召唤生物技能等级 +X"
+    },
+    "stat_9187492": {
+      "score": 92,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有近战技能等级 +X"
+    },
+    "stat_1545858329": {
+      "score": 90,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有闪电法术技能等级 +X"
+    },
+    "stat_591105508": {
+      "score": 90,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有火焰法术技能等级 +X"
+    },
+    "stat_2254480358": {
+      "score": 90,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有冰霜法术技能等级 +X"
+    },
+    "stat_4226189338": {
+      "score": 90,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有混沌法术技能等级 +X"
+    },
+    "stat_3981240776": {
+      "score": 96,
+      "label": "核心",
+      "group": "spirit",
+      "note": "X 精魂"
+    },
+    "stat_3984865854": {
+      "score": 92,
+      "label": "核心",
+      "group": "spirit",
+      "note": "该装备精魂提高 X%"
+    },
+    "stat_1416406066": {
+      "score": 92,
+      "label": "核心",
+      "group": "spirit",
+      "note": "该装备精魂提高 X%"
+    },
+    "stat_4163415912": {
+      "score": 90,
+      "label": "核心",
+      "group": "spirit",
+      "note": "每个镶嵌插槽使精魂 +X"
+    },
+    "stat_53386210": {
+      "score": 84,
+      "label": "有效",
+      "group": "spirit",
+      "note": "技能精魂保留效能提高 X%"
+    },
+    "stat_2250533757": {
+      "score": 95,
+      "label": "核心",
+      "group": "movement",
+      "note": "移动速度提高 X%"
+    },
+    "stat_3393547195": {
+      "score": 72,
+      "label": "有效",
+      "group": "movement",
+      "note": "满血时移动速度提高 X%"
+    },
+    "stat_210067635": {
+      "score": 92,
+      "label": "核心",
+      "group": "speed",
+      "note": "攻击速度提高 X%（本地）"
+    },
+    "stat_681332047": {
+      "score": 90,
+      "label": "核心",
+      "group": "speed",
+      "note": "攻击速度提高 X%"
+    },
+    "stat_2672805335": {
+      "score": 93,
+      "label": "核心",
+      "group": "speed",
+      "note": "攻击与施法速度提高 X%"
+    },
+    "stat_2891184298": {
+      "score": 88,
+      "label": "核心",
+      "group": "speed",
+      "note": "施法速度提高 X%"
+    },
+    "stat_3759735052": {
+      "score": 86,
+      "label": "有效",
+      "group": "speed",
+      "note": "弓类攻击速度提高 X%"
+    },
+    "stat_1135928777": {
+      "score": 86,
+      "label": "有效",
+      "group": "speed",
+      "note": "战弩攻击速度提高 X%"
+    },
+    "stat_3283482523": {
+      "score": 84,
+      "label": "有效",
+      "group": "speed",
+      "note": "节杖攻击速度提高 X%"
+    },
+    "stat_3299347043": {
+      "score": 88,
+      "label": "核心",
+      "group": "life",
+      "note": "X 生命上限"
+    },
+    "stat_983749596": {
+      "score": 86,
+      "label": "有效",
+      "group": "life",
+      "note": "生命上限提高 X%"
+    },
+    "stat_3489782002": {
+      "score": 86,
+      "label": "有效",
+      "group": "es",
+      "note": "X 能量护盾上限"
+    },
+    "stat_4052037485": {
+      "score": 88,
+      "label": "核心",
+      "group": "es",
+      "note": "X 能量护盾上限（本地）"
+    },
+    "stat_2482852589": {
+      "score": 86,
+      "label": "有效",
+      "group": "es",
+      "note": "能量护盾上限提高 X%"
+    },
+    "stat_4015621042": {
+      "score": 78,
+      "label": "有效",
+      "group": "es",
+      "note": "能量护盾提高 X%"
+    },
+    "stat_2901986750": {
+      "score": 90,
+      "label": "核心",
+      "group": "res",
+      "note": "所有元素抗性 +X%"
+    },
+    "stat_2923486259": {
+      "score": 88,
+      "label": "核心",
+      "group": "res",
+      "note": "混沌抗性 +X%"
+    },
+    "stat_3465022881": {
+      "score": 84,
+      "label": "有效",
+      "group": "res",
+      "note": "闪电与混沌抗性 +X%"
+    },
+    "stat_378817135": {
+      "score": 84,
+      "label": "有效",
+      "group": "res",
+      "note": "火焰与混沌抗性 +X%"
+    },
+    "stat_3393628375": {
+      "score": 84,
+      "label": "有效",
+      "group": "res",
+      "note": "冰霜与混沌抗性 +X%"
+    },
+    "stat_3372524247": {
+      "score": 68,
+      "label": "有效",
+      "group": "res",
+      "note": "火焰抗性 +X%"
+    },
+    "stat_4220027924": {
+      "score": 68,
+      "label": "有效",
+      "group": "res",
+      "note": "冰霜抗性 +X%"
+    },
+    "stat_1671376347": {
+      "score": 68,
+      "label": "有效",
+      "group": "res",
+      "note": "闪电抗性 +X%"
+    },
+    "stat_4095671657": {
+      "score": 92,
+      "label": "核心",
+      "group": "res",
+      "note": "火焰抗性上限 +X%"
+    },
+    "stat_3676141501": {
+      "score": 92,
+      "label": "核心",
+      "group": "res",
+      "note": "冰霜抗性上限 +X%"
+    },
+    "stat_1011760251": {
+      "score": 92,
+      "label": "核心",
+      "group": "res",
+      "note": "闪电抗性上限 +X%"
+    },
+    "stat_1301765461": {
+      "score": 92,
+      "label": "核心",
+      "group": "res",
+      "note": "混沌抗性上限 +X%"
+    },
+    "stat_1509134228": {
+      "score": 78,
+      "label": "有效",
+      "group": "damage",
+      "note": "物理伤害提高 X%"
+    },
+    "stat_2974417149": {
+      "score": 80,
+      "label": "有效",
+      "group": "damage",
+      "note": "法术伤害提高 X%"
+    },
+    "stat_2843214518": {
+      "score": 80,
+      "label": "有效",
+      "group": "damage",
+      "note": "攻击伤害提高 X%"
+    },
+    "stat_3962278098": {
+      "score": 76,
+      "label": "有效",
+      "group": "damage",
+      "note": "火焰伤害提高 X%"
+    },
+    "stat_3291658075": {
+      "score": 76,
+      "label": "有效",
+      "group": "damage",
+      "note": "冰霜伤害提高 X%"
+    },
+    "stat_2231156303": {
+      "score": 76,
+      "label": "有效",
+      "group": "damage",
+      "note": "闪电伤害提高 X%"
+    },
+    "stat_3032590688": {
+      "score": 88,
+      "label": "核心",
+      "group": "added",
+      "note": "攻击附加 X - X 物理伤害"
+    },
+    "stat_1754445556": {
+      "score": 88,
+      "label": "核心",
+      "group": "added",
+      "note": "攻击附加 X - X 基础闪电伤害"
+    },
+    "stat_4067062424": {
+      "score": 88,
+      "label": "核心",
+      "group": "added",
+      "note": "攻击附加 X - X 基础冰霜伤害"
+    },
+    "stat_1573130764": {
+      "score": 88,
+      "label": "核心",
+      "group": "added",
+      "note": "攻击附加 X - X 基础火焰伤害"
+    },
+    "stat_1940865751": {
+      "score": 85,
+      "label": "有效",
+      "group": "added",
+      "note": "附加 X - X 物理伤害"
+    },
+    "stat_3336890334": {
+      "score": 85,
+      "label": "有效",
+      "group": "added",
+      "note": "附加 X - X 闪电伤害"
+    },
+    "stat_1037193709": {
+      "score": 85,
+      "label": "有效",
+      "group": "added",
+      "note": "附加 X - X 冰霜伤害"
+    },
+    "stat_709508406": {
+      "score": 85,
+      "label": "有效",
+      "group": "added",
+      "note": "附加 X - X 火焰伤害"
+    },
+    "stat_3917489142": {
+      "score": 82,
+      "label": "有效",
+      "group": "utility",
+      "note": "物品稀有度提高 X%"
+    },
+    "stat_2390685262": {
+      "score": 90,
+      "label": "核心",
+      "group": "utility",
+      "note": "地图内获取物品数量提高 X%"
+    },
+    "stat_2777224821": {
+      "score": 88,
+      "label": "核心",
+      "group": "utility",
+      "note": "地图内引路石数量提高 X%"
+    },
+    "stat_1200678966": {
+      "score": 92,
+      "label": "核心",
+      "group": "unique",
+      "note": "装备箭袋获得的加成提高 X%"
+    },
+    "stat_2704225257": {
+      "score": 95,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有攻击技能等级 +X"
+    },
+    "stat_3035140377": {
+      "score": 94,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有法术技能等级 +X（额外槽位）"
+    },
+    "stat_518292764": {
+      "score": 92,
+      "label": "核心",
+      "group": "crit",
+      "note": "基础暴击率 +X%（局部）"
+    },
+    "stat_387439868": {
+      "score": 90,
+      "label": "核心",
+      "group": "damage",
+      "note": "攻击元素伤害提高 X%"
+    },
+    "stat_1600707273": {
+      "score": 92,
+      "label": "核心",
+      "group": "skill_level",
+      "note": "所有物理法术技能等级 +X"
+    },
+    "stat_4019237939": {
+      "score": 94,
+      "label": "核心",
+      "group": "speed",
+      "note": "冷却回复速度提高 X%"
+    },
+    "stat_1050105434": {
+      "score": 72,
+      "label": "有效",
+      "group": "mana",
+      "note": "X 魔力上限"
+    },
+    "stat_2748665614": {
+      "score": 62,
+      "label": "普通",
+      "group": "mana",
+      "note": "魔力上限提高 X%"
+    },
+    "stat_1379411836": {
+      "score": 72,
+      "label": "有效",
+      "group": "attr",
+      "note": "X 全属性"
+    },
+    "stat_2897413282": {
+      "score": 72,
+      "label": "有效",
+      "group": "attr",
+      "note": "X 全属性"
+    },
+    "stat_4080418644": {
+      "score": 66,
+      "label": "普通",
+      "group": "attr",
+      "note": "X 力量"
+    },
+    "stat_3261801346": {
+      "score": 66,
+      "label": "普通",
+      "group": "attr",
+      "note": "X 敏捷"
+    },
+    "stat_328541901": {
+      "score": 66,
+      "label": "普通",
+      "group": "attr",
+      "note": "X 智慧"
+    },
+    "stat_538848803": {
+      "score": 70,
+      "label": "有效",
+      "group": "attr",
+      "note": "X 力量和敏捷"
+    },
+    "stat_1535626285": {
+      "score": 70,
+      "label": "有效",
+      "group": "attr",
+      "note": "X 力量和智慧"
+    },
+    "stat_2300185227": {
+      "score": 70,
+      "label": "有效",
+      "group": "attr",
+      "note": "X 敏捷和智慧"
+    },
+    "stat_803737631": {
+      "score": 55,
+      "label": "普通",
+      "group": "accuracy",
+      "note": "X 命中值"
+    },
+    "stat_691932474": {
+      "score": 55,
+      "label": "普通",
+      "group": "accuracy",
+      "note": "X 命中值（本地）"
+    },
+    "stat_624954515": {
+      "score": 55,
+      "label": "普通",
+      "group": "accuracy",
+      "note": "命中值提高 X%"
+    },
+    "stat_915769802": {
+      "score": 35,
+      "label": "低价值",
+      "group": "low",
+      "note": "X 眩晕阈值"
+    },
+    "stat_680068163": {
+      "score": 35,
+      "label": "低价值",
+      "group": "low",
+      "note": "眩晕阈值提高 X%"
+    },
+    "stat_2023107756": {
+      "score": 15,
+      "label": "低价值",
+      "group": "low",
+      "note": "生命在击败敌人时恢复 X%（非核心加价）"
+    },
+    "stat_1030153674": {
+      "score": 12,
+      "label": "低价值",
+      "group": "low",
+      "note": "魔力在击败敌人时恢复 X%"
+    },
+    "stat_1604736568": {
+      "score": 12,
+      "label": "低价值",
+      "group": "low",
+      "note": "魔力在击败敌人时恢复 X%（珠宝）"
+    },
+    "stat_3325883026": {
+      "score": 25,
+      "label": "低价值",
+      "group": "low",
+      "note": "生命每秒再生 X"
+    },
+    "stat_44972811": {
+      "score": 25,
+      "label": "低价值",
+      "group": "low",
+      "note": "生命再生率提高 X%"
+    },
+    "stat_789117908": {
+      "score": 20,
+      "label": "低价值",
+      "group": "low",
+      "note": "魔力再生率提高 X%"
+    },
+    "stat_1263695895": {
+      "score": 10,
+      "label": "低价值",
+      "group": "low",
+      "note": "照亮范围提高 X%"
+    },
+    "stat_1315743832": {
+      "score": 10,
+      "label": "低价值",
+      "group": "low",
+      "note": "荆棘伤害提高 X%"
+    },
+    "stat_2881298780": {
+      "score": 10,
+      "label": "低价值",
+      "group": "low",
+      "note": "物理荆棘伤害"
+    },
+    "stat_3639275092": {
+      "score": 8,
+      "label": "低价值",
+      "group": "low",
+      "note": "属性需求提高 X%"
+    }
+  },
+  "unique_core_mods": {
+    "Heart of the Well": {
+      "zh_cn": "泉井之心",
+      "core_stat_ids": [
+        "stat_3398787959",
+        "stat_2466011626",
+        "stat_3556824919",
+        "stat_3981240776",
+        "stat_681332047",
+        "stat_2672805335",
+        "stat_2891184298"
+      ],
+      "low_stat_ids": [
+        "stat_2023107756",
+        "stat_1030153674"
+      ]
+    },
+    "Megalomaniac": {
+      "zh_cn": "妄想症",
+      "core_stat_ids": [
+        "stat_4283407333",
+        "stat_124131830",
+        "stat_3981240776",
+        "stat_3299347043",
+        "stat_2250533757",
+        "stat_2901986750",
+        "stat_2923486259"
+      ],
+      "low_stat_ids": [
+        "stat_2023107756",
+        "stat_1263695895",
+        "stat_1315743832"
+      ]
+    },
+    "Reverse the Order": {
+      "zh_cn": "逆向之仪",
+      "core_stat_ids": [
+        "stat_3398787959",
+        "stat_3015669065",
+        "stat_2505884597",
+        "stat_3278136794",
+        "stat_3556824919"
+      ],
+      "low_stat_ids": [
+        "stat_2023107756",
+        "stat_789117908"
+      ]
+    },
+    "Reliquary of Time": {
+      "zh_cn": "时空之物",
+      "core_stat_ids": [
+        "stat_2250533757",
+        "stat_2891184298",
+        "stat_681332047",
+        "stat_4283407333"
+      ],
+      "low_stat_ids": [
+        "stat_2023107756"
+      ]
+    },
+    "Duality": {
+      "zh_cn": "二元一体",
+      "core_stat_ids": [
+        "stat_3398787959",
+        "stat_3015669065",
+        "stat_2505884597",
+        "stat_3278136794",
+        "stat_3556824919",
+        "stat_2466011626"
+      ],
+      "low_stat_ids": [
+        "stat_2023107756"
+      ]
+    }
+  },
+  "slot_bonus": {
+    "boots": {
+      "stat_2250533757": 8,
+      "stat_3299347043": 4,
+      "stat_2901986750": 4
+    },
+    "body armours": {
+      "stat_3299347043": 6,
+      "stat_3489782002": 5,
+      "stat_4052037485": 6,
+      "stat_2901986750": 4,
+      "stat_2923486259": 4
+    },
+    "helmets": {
+      "stat_3299347043": 5,
+      "stat_3489782002": 5,
+      "stat_4052037485": 6,
+      "stat_2901986750": 4
+    },
+    "gloves": {
+      "stat_681332047": 6,
+      "stat_3299347043": 5,
+      "stat_3032590688": 5
+    },
+    "shields": {
+      "stat_3299347043": 5,
+      "stat_2901986750": 5,
+      "stat_4052037485": 5
+    },
+    "foci": {
+      "stat_3981240776": 6,
+      "stat_2482852589": 5,
+      "stat_2891184298": 4
+    },
+    "amulets": {
+      "stat_4283407333": 8,
+      "stat_124131830": 6,
+      "stat_3981240776": 6,
+      "stat_3556824919": 5,
+      "stat_3917489142": 5
+    },
+    "rings": {
+      "stat_3398787959": 5,
+      "stat_3981240776": 5,
+      "stat_2901986750": 4,
+      "stat_2923486259": 4
+    },
+    "belts": {
+      "stat_3299347043": 5,
+      "stat_3981240776": 5,
+      "stat_2901986750": 4
+    },
+    "bows": {
+      "stat_3032590688": 8,
+      "stat_1754445556": 8,
+      "stat_4067062424": 8,
+      "stat_1573130764": 8,
+      "stat_1940865751": 8,
+      "stat_3336890334": 8,
+      "stat_1037193709": 8,
+      "stat_709508406": 8,
+      "stat_210067635": 8,
+      "stat_2635559734": 6
+    },
+    "crossbows": {
+      "stat_3032590688": 8,
+      "stat_1940865751": 8,
+      "stat_3336890334": 8,
+      "stat_1037193709": 8,
+      "stat_709508406": 8,
+      "stat_210067635": 8,
+      "stat_2635559734": 6
+    },
+    "quarterstaves": {
+      "stat_3032590688": 8,
+      "stat_1940865751": 8,
+      "stat_3336890334": 8,
+      "stat_1037193709": 8,
+      "stat_709508406": 8,
+      "stat_210067635": 8,
+      "stat_2635559734": 6
+    },
+    "spears": {
+      "stat_3032590688": 8,
+      "stat_1940865751": 8,
+      "stat_3336890334": 8,
+      "stat_1037193709": 8,
+      "stat_709508406": 8,
+      "stat_210067635": 8
+    },
+    "wands": {
+      "stat_2974417149": 6,
+      "stat_2891184298": 6,
+      "stat_124131830": 8,
+      "stat_3981240776": 6
+    },
+    "sceptres": {
+      "stat_3981240776": 8,
+      "stat_2482852589": 5,
+      "stat_124131830": 6
+    },
+    "staves": {
+      "stat_2974417149": 6,
+      "stat_124131830": 8,
+      "stat_2891184298": 5
+    },
+    "jewels": {
+      "stat_3299347043": 5,
+      "stat_3489782002": 5,
+      "stat_3556824919": 5,
+      "stat_587431675": 4,
+      "stat_2672805335": 4
+    }
   },
   "core_mods": [
-    { "id": "spirit_flat", "label": "精魂上限", "base_score": 96, "patterns": ["精魂上限", "最大精魂", "to maximum Spirit", "maximum Spirit"] },
-    { "id": "spirit_percent", "label": "精魂提高", "base_score": 90, "patterns": ["精魂", "Spirit"] },
-    { "id": "all_elemental_res", "label": "全元素抗性", "base_score": 92, "patterns": ["所有元素抗性", "全元素抗性", "to all Elemental Resistances", "All Elemental Resistances"] },
-    { "id": "chaos_res", "label": "混沌抗性", "base_score": 86, "patterns": ["混沌抗性", "Chaos Resistance"] },
-    { "id": "movement_speed", "label": "移动速度", "base_score": 95, "patterns": ["移动速度", "Movement Speed"] },
-    { "id": "attack_speed", "label": "攻击速度", "base_score": 88, "patterns": ["攻击速度", "Attack Speed"] },
-    { "id": "cast_speed", "label": "施法速度", "base_score": 86, "patterns": ["施法速度", "Cast Speed"] },
-    { "id": "life_flat", "label": "生命上限", "base_score": 88, "patterns": ["最大生命", "生命上限", "to maximum Life", "maximum Life"] },
-    { "id": "life_percent", "label": "生命提高", "base_score": 84, "patterns": ["生命提高", "increased maximum Life", "increased Life"] },
-    { "id": "energy_shield", "label": "能量护盾", "base_score": 86, "patterns": ["能量护盾", "Energy Shield"] },
-    { "id": "mana", "label": "魔力", "base_score": 80, "patterns": ["最大魔力", "maximum Mana"] },
-    { "id": "skill_levels", "label": "技能等级 +", "base_score": 94, "patterns": ["技能等级", "Level of all", "Skill Levels", "等级 +"] },
-    { "id": "critical_chance", "label": "暴击率", "base_score": 86, "patterns": ["暴击率", "Critical Hit Chance", "Critical Chance"] },
-    { "id": "critical_damage", "label": "暴击伤害", "base_score": 86, "patterns": ["暴击伤害", "Critical Damage Bonus", "Critical Strike Multiplier"] },
-    { "id": "added_damage", "label": "附加伤害", "base_score": 85, "patterns": ["附加", "Adds", "extra Damage", "额外伤害"] },
-    { "id": "increased_damage", "label": "伤害提高", "base_score": 78, "patterns": ["伤害提高", "increased Damage", "Damage"] },
-    { "id": "physical_damage_percent", "label": "物理伤害提高", "base_score": 82, "patterns": ["物理伤害", "Physical Damage"] },
-    { "id": "elemental_damage_percent", "label": "元素伤害提高", "base_score": 82, "patterns": ["元素伤害", "Elemental Damage"] },
-    { "id": "item_rarity", "label": "物品稀有度", "base_score": 80, "patterns": ["物品稀有度", "Rarity"] },
-    { "id": "item_quantity", "label": "物品数量", "base_score": 90, "patterns": ["物品数量", "Quantity"] },
-    { "id": "flask_charges", "label": "药剂充能", "base_score": 70, "patterns": ["药剂充能", "Flask Charges"] },
-    { "id": "rune_sockets", "label": "符文插槽", "base_score": 84, "patterns": ["插槽", "Sockets"] },
-    { "id": "resistance_generic", "label": "抗性", "base_score": 76, "patterns": ["火焰抗性", "冰霜抗性", "闪电抗性", "Resistance"] },
-    { "id": "attributes", "label": "属性点", "base_score": 68, "patterns": ["力量", "敏捷", "智慧", "Strength", "Dexterity", "Intelligence"] },
-    { "id": "stun_threshold", "label": "眩晕门槛", "base_score": 55, "patterns": ["眩晕阈值", "眩晕门槛", "Stun Threshold"] },
-    { "id": "accuracy", "label": "命中", "base_score": 60, "patterns": ["命中", "Accuracy"] }
+    {
+      "id": "extra_chaos",
+      "label": "额外混沌伤害",
+      "base_score": 98,
+      "stat_ids": [
+        "stat_3398787959",
+        "stat_261503687",
+        "stat_555706343"
+      ]
+    },
+    {
+      "id": "extra_elemental",
+      "label": "额外元素伤害",
+      "base_score": 96,
+      "stat_ids": [
+        "stat_3015669065",
+        "stat_2505884597",
+        "stat_3278136794",
+        "stat_1049080093",
+        "stat_1484500028"
+      ]
+    },
+    {
+      "id": "lucky_lightning",
+      "label": "闪电伤害幸运",
+      "base_score": 95,
+      "stat_ids": [
+        "stat_2466011626"
+      ]
+    },
+    {
+      "id": "lucky_physical",
+      "label": "物理伤害幸运",
+      "base_score": 94,
+      "stat_ids": [
+        "stat_3587689189"
+      ]
+    },
+    {
+      "id": "crit_damage",
+      "label": "暴击伤害加成",
+      "base_score": 93,
+      "stat_ids": [
+        "stat_3556824919",
+        "stat_2694482655",
+        "stat_274716455"
+      ]
+    },
+    {
+      "id": "all_skill_levels",
+      "label": "所有技能等级",
+      "base_score": 99,
+      "stat_ids": [
+        "stat_4283407333"
+      ]
+    },
+    {
+      "id": "spell_skill_levels",
+      "label": "法术技能等级",
+      "base_score": 96,
+      "stat_ids": [
+        "stat_124131830",
+        "stat_1545858329",
+        "stat_591105508",
+        "stat_2254480358",
+        "stat_4226189338"
+      ]
+    },
+    {
+      "id": "projectile_skill_levels",
+      "label": "投射物技能等级",
+      "base_score": 94,
+      "stat_ids": [
+        "stat_1202301673"
+      ]
+    },
+    {
+      "id": "minion_skill_levels",
+      "label": "召唤技能等级",
+      "base_score": 94,
+      "stat_ids": [
+        "stat_2162097452"
+      ]
+    },
+    {
+      "id": "melee_skill_levels",
+      "label": "近战技能等级",
+      "base_score": 92,
+      "stat_ids": [
+        "stat_9187492"
+      ]
+    },
+    {
+      "id": "spirit_flat",
+      "label": "精魂上限",
+      "base_score": 96,
+      "stat_ids": [
+        "stat_3981240776"
+      ]
+    },
+    {
+      "id": "spirit_percent",
+      "label": "精魂提高",
+      "base_score": 92,
+      "stat_ids": [
+        "stat_3984865854",
+        "stat_1416406066"
+      ]
+    },
+    {
+      "id": "movement_speed",
+      "label": "移动速度",
+      "base_score": 95,
+      "stat_ids": [
+        "stat_2250533757"
+      ]
+    },
+    {
+      "id": "attack_speed",
+      "label": "攻击速度",
+      "base_score": 92,
+      "stat_ids": [
+        "stat_210067635",
+        "stat_681332047",
+        "stat_2672805335"
+      ]
+    },
+    {
+      "id": "cast_speed",
+      "label": "施法速度",
+      "base_score": 88,
+      "stat_ids": [
+        "stat_2891184298"
+      ]
+    },
+    {
+      "id": "life_flat",
+      "label": "生命上限",
+      "base_score": 88,
+      "stat_ids": [
+        "stat_3299347043"
+      ]
+    },
+    {
+      "id": "life_percent",
+      "label": "生命提高",
+      "base_score": 86,
+      "stat_ids": [
+        "stat_983749596"
+      ]
+    },
+    {
+      "id": "es_flat",
+      "label": "能量护盾上限",
+      "base_score": 88,
+      "stat_ids": [
+        "stat_3489782002",
+        "stat_4052037485"
+      ]
+    },
+    {
+      "id": "es_percent",
+      "label": "能量护盾提高",
+      "base_score": 86,
+      "stat_ids": [
+        "stat_2482852589",
+        "stat_4015621042"
+      ]
+    },
+    {
+      "id": "all_elemental_res",
+      "label": "全元素抗性",
+      "base_score": 90,
+      "stat_ids": [
+        "stat_2901986750"
+      ]
+    },
+    {
+      "id": "chaos_res",
+      "label": "混沌抗性",
+      "base_score": 88,
+      "stat_ids": [
+        "stat_2923486259"
+      ]
+    },
+    {
+      "id": "max_resistance",
+      "label": "最大抗性上限",
+      "base_score": 92,
+      "stat_ids": [
+        "stat_4095671657",
+        "stat_3676141501",
+        "stat_1011760251",
+        "stat_1301765461"
+      ]
+    },
+    {
+      "id": "elemental_res",
+      "label": "单元素抗性",
+      "base_score": 68,
+      "stat_ids": [
+        "stat_3372524247",
+        "stat_4220027924",
+        "stat_1671376347"
+      ]
+    },
+    {
+      "id": "critical_chance",
+      "label": "暴击率",
+      "base_score": 86,
+      "stat_ids": [
+        "stat_587431675",
+        "stat_2375316951",
+        "stat_737908626",
+        "stat_2194114101"
+      ]
+    },
+    {
+      "id": "base_critical",
+      "label": "基础暴击率",
+      "base_score": 92,
+      "stat_ids": [
+        "stat_2635559734"
+      ]
+    },
+    {
+      "id": "added_attack_damage",
+      "label": "攻击附加点伤",
+      "base_score": 88,
+      "stat_ids": [
+        "stat_3032590688",
+        "stat_1754445556",
+        "stat_4067062424",
+        "stat_1573130764"
+      ]
+    },
+    {
+      "id": "added_spell_damage",
+      "label": "附加点伤",
+      "base_score": 85,
+      "stat_ids": [
+        "stat_1940865751",
+        "stat_3336890334",
+        "stat_1037193709",
+        "stat_709508406"
+      ]
+    },
+    {
+      "id": "increased_damage",
+      "label": "伤害提高",
+      "base_score": 80,
+      "stat_ids": [
+        "stat_1509134228",
+        "stat_2974417149",
+        "stat_2843214518",
+        "stat_3962278098",
+        "stat_3291658075",
+        "stat_2231156303"
+      ]
+    },
+    {
+      "id": "item_rarity",
+      "label": "物品稀有度",
+      "base_score": 82,
+      "stat_ids": [
+        "stat_3917489142"
+      ]
+    },
+    {
+      "id": "item_quantity",
+      "label": "地图物品数量",
+      "base_score": 90,
+      "stat_ids": [
+        "stat_2390685262",
+        "stat_2777224821"
+      ]
+    },
+    {
+      "id": "attributes",
+      "label": "属性点",
+      "base_score": 70,
+      "stat_ids": [
+        "stat_1379411836",
+        "stat_2897413282",
+        "stat_4080418644",
+        "stat_3261801346",
+        "stat_328541901",
+        "stat_538848803",
+        "stat_1535626285",
+        "stat_2300185227"
+      ]
+    },
+    {
+      "id": "accuracy",
+      "label": "命中",
+      "base_score": 55,
+      "stat_ids": [
+        "stat_803737631",
+        "stat_691932474",
+        "stat_624954515"
+      ]
+    },
+    {
+      "id": "stun_threshold",
+      "label": "眩晕阈值",
+      "base_score": 35,
+      "stat_ids": [
+        "stat_915769802",
+        "stat_680068163"
+      ]
+    },
+    {
+      "id": "life_on_kill",
+      "label": "击杀回复生命",
+      "base_score": 15,
+      "stat_ids": [
+        "stat_2023107756"
+      ]
+    },
+    {
+      "id": "mana_on_kill",
+      "label": "击杀回复魔力",
+      "base_score": 12,
+      "stat_ids": [
+        "stat_1030153674",
+        "stat_1604736568"
+      ]
+    },
+    {
+      "id": "life_regen",
+      "label": "生命再生",
+      "base_score": 25,
+      "stat_ids": [
+        "stat_3325883026",
+        "stat_44972811"
+      ]
+    },
+    {
+      "id": "light_radius",
+      "label": "照亮范围",
+      "base_score": 10,
+      "stat_ids": [
+        "stat_1263695895"
+      ]
+    },
+    {
+      "id": "thorns",
+      "label": "荆棘",
+      "base_score": 10,
+      "stat_ids": [
+        "stat_1315743832",
+        "stat_2881298780"
+      ]
+    },
+    {
+      "id": "attribute_requirements",
+      "label": "属性需求",
+      "base_score": 8,
+      "stat_ids": [
+        "stat_3639275092"
+      ]
+    }
   ],
   "low_value_patterns": [
-    "照明", "Light Radius", "减少属性需求", "Reduced Attribute Requirements", "法力回复",
-    "Mana Regeneration", "生命回复", "Life Regeneration", "Thorns", "荆棘"
+    "stat_2023107756",
+    "stat_1030153674",
+    "stat_1604736568",
+    "stat_3325883026",
+    "stat_44972811",
+    "stat_789117908",
+    "stat_1263695895",
+    "stat_1315743832",
+    "stat_2881298780",
+    "stat_3639275092",
+    "stat_915769802",
+    "stat_680068163"
   ],
   "defense_weights": {
     "armour": 0.9,
@@ -61,20 +1299,59 @@
     "note": "20% 满品质折算：DPS 与三防按 quality/100 的乘区线性折算后再与同部位基准比较"
   },
   "empty_slot_bonuses": {
-    "open_prefix": { "1": 6, "2": 14, "3": 24 },
-    "open_suffix": { "1": 6, "2": 14, "3": 24 }
+    "open_prefix": {
+      "1": 6,
+      "2": 14,
+      "3": 24
+    },
+    "open_suffix": {
+      "1": 6,
+      "2": 14,
+      "3": 24
+    }
   },
   "grades": {
-    "S": { "min_score": 85, "label": "极品", "advice": "高价值成品：建议直接摆价出售或重铸冲极品" },
-    "A": { "min_score": 68, "label": "优质", "advice": "优质可用：建议标价出售，或用崇高石加工空余词缀" },
-    "B": { "min_score": 45, "label": "过渡", "advice": "过渡可用：自用或低价速出" },
-    "C": { "min_score": 0, "label": "低价值", "advice": "低价值：建议分解 / 重铸 / 忽略" }
+    "S": {
+      "min_score": 85,
+      "label": "极品",
+      "advice": "高价值成品：建议直接摆价出售或重铸冲极品"
+    },
+    "A": {
+      "min_score": 68,
+      "label": "优质",
+      "advice": "优质可用：建议标价出售，或用崇高石加工空余词缀"
+    },
+    "B": {
+      "min_score": 45,
+      "label": "过渡",
+      "advice": "过渡可用：自用或低价速出"
+    },
+    "C": {
+      "min_score": 0,
+      "label": "低价值",
+      "advice": "低价值：建议分解 / 重铸 / 忽略"
+    }
   },
   "advice_rules": [
-    { "when": "open_suffix_ge_1_and_grade_in_AB", "advice": "有空余后缀，可用崇高石搏一条核心词缀" },
-    { "when": "open_prefix_ge_1_and_grade_in_AB", "advice": "有空余前缀，可用崇高石搏生命/精魂/伤害核心词缀" },
-    { "when": "grade_S", "advice": "极品装备：建议直接上架高价或收藏" },
-    { "when": "grade_B", "advice": "过渡装备：可自用或低价速出，空余词缀可用崇高石补强" },
-    { "when": "grade_C", "advice": "低价值：分解或重铸" }
+    {
+      "when": "open_suffix_ge_1_and_grade_in_AB",
+      "advice": "有空余后缀，可用崇高石搏一条核心词缀"
+    },
+    {
+      "when": "open_prefix_ge_1_and_grade_in_AB",
+      "advice": "有空余前缀，可用崇高石搏生命/精魂/伤害核心词缀"
+    },
+    {
+      "when": "grade_S",
+      "advice": "极品装备：建议直接上架高价或收藏"
+    },
+    {
+      "when": "grade_B",
+      "advice": "过渡装备：可自用或低价速出，空余词缀可用崇高石补强"
+    },
+    {
+      "when": "grade_C",
+      "advice": "低价值：分解或重铸"
+    }
   ]
 }

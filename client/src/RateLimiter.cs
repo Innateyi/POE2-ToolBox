@@ -87,15 +87,28 @@ namespace Poe2AllInOne
             {
                 DateTime now = UtcNow();
                 string retryAfter;
+                bool appliedRetryAfter = false;
                 if (TryGetHeader(headers, "Retry-After", out retryAfter))
                 {
+                    string raTrim = (retryAfter ?? "").Trim();
                     int sec;
-                    if (int.TryParse(retryAfter.Trim(), out sec) && sec > 0)
+                    DateTimeOffset raDate;
+                    if (int.TryParse(raTrim, NumberStyles.Integer, CultureInfo.InvariantCulture, out sec) && sec > 0)
                     {
                         RaiseBucketBlocked(endpoint, now.AddSeconds(sec));
+                        appliedRetryAfter = true;
+                    }
+                    else if (DateTimeOffset.TryParse(raTrim, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out raDate))
+                    {
+                        DateTime untilUtc = raDate.UtcDateTime;
+                        if (untilUtc > now)
+                        {
+                            RaiseBucketBlocked(endpoint, untilUtc);
+                            appliedRetryAfter = true;
+                        }
                     }
                 }
-                else if (statusCode == 429)
+                if (statusCode == 429 && !appliedRetryAfter)
                 {
                     RaiseBucketBlocked(endpoint, now.AddSeconds(5));
                 }
@@ -1099,18 +1112,50 @@ namespace Poe2AllInOne
             }
         }
 
-        public static Dictionary<string, object> ParseListingRow(Dictionary<string, object> entry, TrilingualDict dict = null)
+        private static bool IsTruthyFee(object feeObj)
+        {
+            if (feeObj == null) return false;
+            if (feeObj is bool) return (bool)feeObj;
+            if (feeObj is int) return (int)feeObj > 0;
+            if (feeObj is long) return (long)feeObj > 0;
+            if (feeObj is double) return (double)feeObj > 0;
+            if (feeObj is decimal) return (decimal)feeObj > 0;
+            if (feeObj is string)
+            {
+                string fs = ((string)feeObj).Trim();
+                if (fs.Length == 0 || fs == "0" || string.Equals(fs, "false", StringComparison.OrdinalIgnoreCase)) return false;
+                return true;
+            }
+            return true;
+        }
+
+        public static Dictionary<string, object> ParseListingRow(Dictionary<string, object> entry, TrilingualDict dict = null, string statusOption = null)
         {
             if (entry == null) return null;
             Dictionary<string, object> lst = entry.ContainsKey("listing") ? entry["listing"] as Dictionary<string, object> : null;
             if (lst == null) return null;
             Dictionary<string, object> pr = lst.ContainsKey("price") ? lst["price"] as Dictionary<string, object> : null;
             Dictionary<string, object> acc = lst.ContainsKey("account") ? lst["account"] as Dictionary<string, object> : null;
+            // 即刻交易/一口价判定：securable 查询结果，或挂单自带 hideout_token / fee 等一口价字段。
+            // 即刻挂单不依赖卖家在线，绝不能仅凭 account.online == null 误标为离线。
+            string hideoutToken = "";
+            if (lst.ContainsKey("hideout_token") && lst["hideout_token"] != null) hideoutToken = lst["hideout_token"].ToString();
+            else if (entry.ContainsKey("hideout_token") && entry["hideout_token"] != null) hideoutToken = entry["hideout_token"].ToString();
+            bool hasFee = (lst.ContainsKey("fee") && IsTruthyFee(lst["fee"])) || (entry.ContainsKey("fee") && IsTruthyFee(entry["fee"]));
+            bool querySecurable = string.Equals(statusOption, "securable", StringComparison.OrdinalIgnoreCase);
+            bool isInstant = !string.IsNullOrEmpty(hideoutToken) || hasFee || querySecurable;
             object onlineRaw = acc != null && acc.ContainsKey("online") ? acc["online"] : null;
-            bool isOnline = onlineRaw != null;
-            bool isAfk = false;
-            string accountStatus = "offline";
             Dictionary<string, object> onlineDict = onlineRaw as Dictionary<string, object>;
+            bool isOnline = false;
+            if (onlineDict != null) isOnline = true;
+            else if (onlineRaw is bool) isOnline = (bool)onlineRaw;
+            else if (onlineRaw != null)
+            {
+                string os = onlineRaw.ToString().Trim();
+                if (os.Length > 0 && !string.Equals(os, "false", StringComparison.OrdinalIgnoreCase) && os != "0") isOnline = true;
+            }
+            bool isAfk = false;
+            string accountStatus = isInstant ? "instant" : "offline";
             if (isOnline)
             {
                 accountStatus = "online";
@@ -1131,12 +1176,45 @@ namespace Poe2AllInOne
             row["account"] = acc != null && acc.ContainsKey("name") ? acc["name"] : "";
             row["online"] = isOnline;
             row["afk"] = isAfk;
-            row["account_status"] = accountStatus; // 秒买/在线/暂离/勿扰/离线 五态区分（P1-8）
+            row["instant"] = isInstant; // 支持即刻交易（藏身处直购），无需卖家在线/密语
+            row["hideout"] = hideoutToken;
+            row["has_fee"] = hasFee;
+            row["trade_mode"] = isInstant ? "instant" : "whisper";
+            row["account_status"] = accountStatus; // 即刻 / 在线 / 暂离 / 勿扰 / 离线 区分（P1-8）
             // 挂单属性预览（参考 PoE Overlay 2）：把 /fetch 返回的 item 精简为 props + mods 供悬浮窗展开查看
             Dictionary<string, object> itemSrc = entry.ContainsKey("item") ? entry["item"] as Dictionary<string, object> : null;
             Dictionary<string, object> itemDto = ParseListingItem(itemSrc, dict);
             if (itemDto != null) row["item"] = itemDto;
             return row;
+        }
+
+        internal static string ExtractQueryStatusOption(Dictionary<string, object> queryObj, string fallback)
+        {
+            try
+            {
+                Dictionary<string, object> q = queryObj != null && queryObj.ContainsKey("query") ? queryObj["query"] as Dictionary<string, object> : null;
+                Dictionary<string, object> st = q != null && q.ContainsKey("status") ? q["status"] as Dictionary<string, object> : null;
+                if (st != null && st.ContainsKey("option") && st["option"] != null)
+                {
+                    string opt = st["option"].ToString();
+                    if (!string.IsNullOrEmpty(opt)) return opt;
+                }
+            }
+            catch { }
+            return fallback;
+        }
+
+        internal static string ExtractStatusOptionFromJson(string queryJson, string fallback)
+        {
+            if (string.IsNullOrEmpty(queryJson)) return fallback;
+            try
+            {
+                JavaScriptSerializer ser = new JavaScriptSerializer();
+                ser.MaxJsonLength = 16 * 1024 * 1024;
+                Dictionary<string, object> obj = ser.Deserialize<Dictionary<string, object>>(queryJson);
+                return ExtractQueryStatusOption(obj, fallback);
+            }
+            catch { return fallback; }
         }
 
         internal static string StripTradeMarkup(string s)
@@ -1273,7 +1351,7 @@ namespace Poe2AllInOne
             d["props"] = props;
 
             List<Dictionary<string, object>> mods = new List<Dictionary<string, object>>();
-            string[] modKeys = new string[] { "implicitMods", "runeMods", "enchantMods", "explicitMods", "desecratedMods", "fracturedMods" };
+            string[] modKeys = new string[] { "implicitMods", "runeMods", "enchantMods", "explicitMods", "craftedMods", "desecratedMods", "fracturedMods" };
             for (int k = 0; k < modKeys.Length && mods.Count < 12; k++)
             {
                 List<object> arr = TradeItemArray(it.ContainsKey(modKeys[k]) ? it[modKeys[k]] : null);
@@ -1285,6 +1363,7 @@ namespace Poe2AllInOne
                     if (kind == "implicitMods") kind = "implicit";
                     else if (kind == "enchantMods") kind = "enchant";
                     else if (kind == "explicitMods") kind = "explicit";
+                    else if (kind == "craftedMods") kind = "crafted";
                     else if (kind == "desecratedMods") kind = "desecrated";
                     else if (kind == "fracturedMods") kind = "fractured";
                     else if (kind == "runeMods") kind = "rune";
@@ -1302,7 +1381,7 @@ namespace Poe2AllInOne
                     Dictionary<string, object> md = new Dictionary<string, object>();
                     md["en"] = en;
                     md["kind"] = kind;
-                    string cn = TranslateTradeMod(dict, hash, en);
+                    string cn = TranslateTradeMod(dict, hash, en, kind);
                     if (cn.Length > 0) md["cn"] = cn;
                     mods.Add(md);
                 }
@@ -1320,29 +1399,74 @@ namespace Poe2AllInOne
             return Regex.Replace(n, @"\s+", " ").Trim().ToLowerInvariant();
         }
 
-        /// <summary>用三语词典把 Trade2 英文词缀描述翻成简中模板（仅在模板结构一致时替换数值，命中失败返回空串走英文回退）。</summary>
+        /// <summary>用三语词典把 Trade2 英文词缀描述翻成简中模板（优先按 hash 查表，无 hash 时按规范化文本回退匹配）。</summary>
         internal static string TranslateTradeMod(TrilingualDict dict, string hash, string enDesc)
         {
-            if (dict == null || string.IsNullOrEmpty(hash) || string.IsNullOrEmpty(enDesc)) return "";
-            string id = hash.StartsWith("stat.", StringComparison.OrdinalIgnoreCase) ? hash.Substring(5) : hash;
-            TradeStatEntry st;
-            if (!dict.StatById.TryGetValue(id, out st) || st == null) return "";
-            string tpl = st.ZhCn;
+            return TranslateTradeMod(dict, hash, enDesc, "explicit");
+        }
+
+        internal static string TranslateTradeMod(TrilingualDict dict, string hash, string enDesc, string kind)
+        {
+            if (dict == null || string.IsNullOrEmpty(enDesc)) return "";
+            TradeStatEntry st = null;
+            bool matchedByHash = false;
+            if (!string.IsNullOrEmpty(hash))
+            {
+                string id = hash.StartsWith("stat.", StringComparison.OrdinalIgnoreCase) ? hash.Substring(5) : hash;
+                if (dict.StatById.TryGetValue(id, out st) && st != null && !string.IsNullOrEmpty(st.ZhCn) && NormTradeTemplate(st.En) == NormTradeTemplate(enDesc))
+                {
+                    matchedByHash = true;
+                }
+                else
+                {
+                    st = null;
+                }
+            }
+            List<double> matchedNums = null;
+            if (st == null)
+            {
+                st = dict.FindBestStatMatch(enDesc, string.IsNullOrEmpty(kind) ? "explicit" : kind, null, out matchedNums);
+                if (st == null || string.IsNullOrEmpty(st.ZhCn)) return "";
+            }
+            string tpl = TrilingualDict.CleanDisplayText(st.ZhCn);
             if (string.IsNullOrEmpty(tpl)) return "";
-            if (NormTradeTemplate(st.En) != NormTradeTemplate(enDesc)) return "";
-            MatchCollection nums = ReTradeModNum.Matches(enDesc);
             int ph = 0;
             for (int i = 0; i < tpl.Length; i++) if (tpl[i] == '#') ph++;
             if (ph == 0) return tpl;
-            if (nums.Count != ph) return "";
-            StringBuilder sb = new StringBuilder(tpl.Length + 16);
-            int ni = 0;
+            if (matchedByHash)
+            {
+                MatchCollection nums = ReTradeModNum.Matches(enDesc);
+                if (nums.Count != ph) return "";
+                StringBuilder sb = new StringBuilder(tpl.Length + 16);
+                int ni = 0;
+                for (int i = 0; i < tpl.Length; i++)
+                {
+                    if (tpl[i] == '#') sb.Append(nums[ni++].Value);
+                    else sb.Append(tpl[i]);
+                }
+                return sb.ToString();
+            }
+            if (matchedNums == null || matchedNums.Count != ph)
+            {
+                MatchCollection nums2 = ReTradeModNum.Matches(enDesc);
+                if (nums2.Count != ph) return "";
+                StringBuilder sb2 = new StringBuilder(tpl.Length + 16);
+                int ni2 = 0;
+                for (int i = 0; i < tpl.Length; i++)
+                {
+                    if (tpl[i] == '#') sb2.Append(nums2[ni2++].Value);
+                    else sb2.Append(tpl[i]);
+                }
+                return sb2.ToString();
+            }
+            StringBuilder sb3 = new StringBuilder(tpl.Length + 16);
+            int ni3 = 0;
             for (int i = 0; i < tpl.Length; i++)
             {
-                if (tpl[i] == '#') sb.Append(nums[ni++].Value);
-                else sb.Append(tpl[i]);
+                if (tpl[i] == '#') sb3.Append(ItemParser.FormatStatNumber(matchedNums[ni3++]));
+                else sb3.Append(tpl[i]);
             }
-            return sb.ToString();
+            return sb3.ToString();
         }
 
         public bool HasSessionCookie
@@ -1638,6 +1762,8 @@ namespace Poe2AllInOne
                 string relaxReasonOld = "";
                 string apiErrorOld = "";
                 bool anySearchOkOld = false;
+                string effectiveStatusOld = ExtractStatusOptionFromJson(queryJson, "securable");
+                result["status_option"] = effectiveStatusOld;
                 for (int attempt = 0; attempt < 4; attempt++)
                 {
                     if (attempt > 0)
@@ -1651,6 +1777,8 @@ namespace Poe2AllInOne
                         if (nextJson == curQueryJson) continue;
                         curQueryJson = nextJson;
                         relaxReasonOld = string.IsNullOrEmpty(relaxReasonOld) ? reasonOld : (relaxReasonOld + "；" + reasonOld);
+                        effectiveStatusOld = ExtractQueryStatusOption(relaxedOld, effectiveStatusOld);
+                        result["status_option"] = effectiveStatusOld;
                         result["query_json"] = curQueryJson;
                         result["relax_level"] = attempt;
                     }
@@ -1737,7 +1865,7 @@ namespace Poe2AllInOne
                             {
                                 for (int i = 0; i < resArr.Count; i++)
                                 {
-                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>);
+                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>, null, effectiveStatusOld);
                                     if (row != null) listings.Add(row);
                                 }
                             }
@@ -1844,6 +1972,8 @@ namespace Poe2AllInOne
 
             string curQueryJson = queryJson;
             string relaxReason = "";
+            string effectiveStatus = ExtractStatusOptionFromJson(queryJson, opts.StatusOption ?? "securable");
+            result["status_option"] = effectiveStatus;
             // P1-4：30 秒 LRU 缓存（adv 前缀避免与旧 SearchAndFetchAsync 串味；查询条件完全相同直接秒回）
             string cacheKey = "adv|" + league + "|" + queryJson;
             string cachedAdv = RateLimiter.TryGetCached(cacheKey);
@@ -1885,10 +2015,19 @@ namespace Poe2AllInOne
                         if (nextJson == curQueryJson) continue;
                         curQueryJson = nextJson;
                         relaxReason = string.IsNullOrEmpty(relaxReason) ? reason : (relaxReason + "；" + reason);
+                        effectiveStatus = ExtractQueryStatusOption(relaxed, effectiveStatus);
+                        result["status_option"] = effectiveStatus;
                         result["query_json"] = curQueryJson;
                         result["relax_level"] = attempt;
                     }
                     TimeSpan delay = RateLimiter.ComputeRequiredDelay("search");
+                    if (delay > TimeSpan.FromSeconds(5))
+                    {
+                        int waitSec = (int)Math.Ceiling(delay.TotalSeconds);
+                        apiErrorMsg = "触发官网限流冷却，需等待约 " + waitSec + " 秒";
+                        anyHttpError = true;
+                        break;
+                    }
                     if (delay > TimeSpan.Zero) await Task.Delay(delay, ct);
                     ids = new List<string>();
                     searchId = "";
@@ -1912,11 +2051,25 @@ namespace Poe2AllInOne
                                 if (attempt == 0) result["query_error"] = apiErrorMsg;
                                 continue;
                             }
+                            if (httpCode == 429)
+                            {
+                                TimeSpan cd = RateLimiter.ComputeRequiredDelay("search");
+                                int cdSec = (int)Math.Ceiling(cd.TotalSeconds);
+                                apiErrorMsg = "触发官网请求限流 (HTTP 429" + (cdSec > 0 ? "，请等待约 " + cdSec + " 秒" : "") + ")";
+                            }
+                            else if (httpCode == 403)
+                            {
+                                apiErrorMsg = "官网拒绝访问 (HTTP 403，请检查代理或登录状态)";
+                            }
+                            else
+                            {
+                                apiErrorMsg = "HTTP " + httpCode + (shortErr.Length > 0 ? "：" + shortErr : "");
+                            }
                             if (attempt == 0 && !localHit)
                             {
-                                return BuildDegradedResult(result, item, localIndex, "官网接口返回 HTTP " + httpCode + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                                return BuildDegradedResult(result, item, localIndex, "官网接口返回 " + apiErrorMsg + "，已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
                             }
-                            result["warning"] = "官网接口返回 HTTP " + httpCode + "，仅显示本地估价。";
+                            result["warning"] = "官网接口返回 " + apiErrorMsg + "，仅显示本地估价。";
                             break;
                         }
                         string body = await resp.Content.ReadAsStringAsync();
@@ -1942,8 +2095,11 @@ namespace Poe2AllInOne
                 if (!anySearchOk)
                 {
                     string errText = string.IsNullOrEmpty(apiErrorMsg) ? "HTTP 错误" : apiErrorMsg;
-                    if (!localHit) return BuildDegradedResult(result, item, localIndex, "官网接口拒绝了查询（" + errText + "），已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
-                    result["warning"] = "官网接口拒绝了查询（" + errText + "），仅显示本地估价。";
+                    if (!localHit) return BuildDegradedResult(result, item, localIndex, "官网实时查价不可用（" + errText + "），已降级为本地估价；可按 Alt+Q 在浏览器精确查看。");
+                    if (!result.ContainsKey("warning") || string.IsNullOrEmpty(result["warning"] as string))
+                    {
+                        result["warning"] = "官网实时查价不可用（" + errText + "），仅显示本地估价。";
+                    }
                     result["source"] = "local_fast_path";
                     result["source_label"] = localSrc;
                     result["listings"] = new object[0];
@@ -1956,34 +2112,48 @@ namespace Poe2AllInOne
                 List<string> batch = TradeRateLimiter.ClampFetchBatch(ids);
                 List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
                 bool fetchHttpOk = true;
+                int fetchHttpCode = 0;
+                string fetchWarnDetail = "";
                 bool fetchAttempted = batch.Count > 0 && !string.IsNullOrEmpty(searchId);
                 if (fetchAttempted)
                 {
                     TimeSpan d2 = RateLimiter.ComputeRequiredDelay("fetch");
-                    if (d2 > TimeSpan.Zero) await Task.Delay(d2, ct);
-                    string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
-                    using (HttpResponseMessage fResp = await http.GetAsync(fetchUrl, ct))
+                    if (d2 > TimeSpan.FromSeconds(5))
                     {
-                        UpdateLimiterFromResponse(fResp);
-                        if (fResp.IsSuccessStatusCode)
+                        fetchHttpOk = false;
+                        fetchWarnDetail = "挂单详情接口限流冷却中（约 " + (int)Math.Ceiling(d2.TotalSeconds) + " 秒），当前列表不完整。";
+                    }
+                    else
+                    {
+                        if (d2 > TimeSpan.Zero) await Task.Delay(d2, ct);
+                        string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
+                        using (HttpResponseMessage fResp = await http.GetAsync(fetchUrl, ct))
                         {
-                            string fBody = await fResp.Content.ReadAsStringAsync();
-                            JavaScriptSerializer serF = new JavaScriptSerializer();
-                            serF.MaxJsonLength = 16 * 1024 * 1024;
-                            Dictionary<string, object> fObj = serF.Deserialize<Dictionary<string, object>>(fBody);
-                            System.Collections.ArrayList resArr = fObj != null && fObj.ContainsKey("result") ? fObj["result"] as System.Collections.ArrayList : null;
-                            if (resArr != null)
+                            UpdateLimiterFromResponse(fResp);
+                            if (fResp.IsSuccessStatusCode)
                             {
-                                for (int i = 0; i < resArr.Count; i++)
+                                string fBody = await fResp.Content.ReadAsStringAsync();
+                                JavaScriptSerializer serF = new JavaScriptSerializer();
+                                serF.MaxJsonLength = 16 * 1024 * 1024;
+                                Dictionary<string, object> fObj = serF.Deserialize<Dictionary<string, object>>(fBody);
+                                System.Collections.ArrayList resArr = fObj != null && fObj.ContainsKey("result") ? fObj["result"] as System.Collections.ArrayList : null;
+                                if (resArr != null)
                                 {
-                                    Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>, dict);
-                                    if (row != null) listings.Add(row);
+                                    for (int i = 0; i < resArr.Count; i++)
+                                    {
+                                        Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>, dict, effectiveStatus);
+                                        if (row != null) listings.Add(row);
+                                    }
                                 }
                             }
-                        }
-                        else
-                        {
-                            fetchHttpOk = false;
+                            else
+                            {
+                                fetchHttpOk = false;
+                                fetchHttpCode = (int)fResp.StatusCode;
+                                fetchWarnDetail = fetchHttpCode == 429
+                                    ? "挂单详情接口触发限流 (HTTP 429)，请稍后重试。"
+                                    : ("挂单详情接口返回 HTTP " + fetchHttpCode + "，当前列表不完整。");
+                            }
                         }
                     }
                 }
@@ -1996,7 +2166,7 @@ namespace Poe2AllInOne
                     if (histLive != null) result["price_history"] = histLive;
                 }
                 if (localIndex != null) result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
-                if (fetchAttempted && !fetchHttpOk) result["warning"] = "挂单详情接口返回异常，当前列表不完整。";
+                if (fetchAttempted && !fetchHttpOk) result["warning"] = !string.IsNullOrEmpty(fetchWarnDetail) ? fetchWarnDetail : "挂单详情接口返回异常，当前列表不完整。";
                 result["logged_in"] = HasSessionCookie;
                 result["ok"] = true;
                 // P1-3：仅当 /search 与 /fetch 均成功、无 HTTP 错误/降级告警且 fetch 非空时才写 30 秒缓存（绝不缓存 429/500/空 fetch）
@@ -2016,13 +2186,29 @@ namespace Poe2AllInOne
             }
             catch (OperationCanceledException)
             {
-                // 已取消的旧请求：静默返回 cancelled 标记，绝不当成网络错误，绝不弹窗
-                Dictionary<string, object> cancelled = new Dictionary<string, object>();
-                cancelled["ok"] = false;
-                cancelled["cancelled"] = true;
-                cancelled["source"] = "cancelled";
-                cancelled["listings"] = new object[0];
-                return cancelled;
+                if (ct.IsCancellationRequested)
+                {
+                    // 已取消的旧请求：静默返回 cancelled 标记，绝不当成网络错误，绝不弹窗
+                    Dictionary<string, object> cancelled = new Dictionary<string, object>();
+                    cancelled["ok"] = false;
+                    cancelled["cancelled"] = true;
+                    cancelled["source"] = "cancelled";
+                    cancelled["listings"] = new object[0];
+                    return cancelled;
+                }
+                // HttpClient 12 秒超时也会抛出 TaskCanceledException(OperationCanceledException)，此时 ct 未取消，必须明确提示超时而非静默卡死
+                string timeoutMsg = "请求官网超时（12 秒），已降级为本地估价；请检查网络/代理或按 Alt+Q 在浏览器查看。";
+                if (!localHit)
+                {
+                    return BuildDegradedResult(result, item, localIndex, timeoutMsg);
+                }
+                result["source"] = "local_fast_path";
+                result["source_label"] = localSrc;
+                result["listings"] = new object[0];
+                result["warning"] = timeoutMsg;
+                result["ok"] = true;
+                if (localIndex != null) result["currency_rates"] = BuildCurrencyRatesDto(localIndex);
+                return result;
             }
             catch (Exception ex)
             {

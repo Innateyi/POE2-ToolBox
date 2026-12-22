@@ -44,6 +44,7 @@ namespace Poe2AllInOne
         private bool _pendingHiddenDispose;
         private DateTime _hiddenDisposeUtc = DateTime.MaxValue;
         private string _pendingJsonMessage;
+        private string _pendingTradeResultJson;
         private bool _preWarmed;
         /// <summary>仅冒烟测试用：覆盖“游戏正在运行”判定，用于验证热备复用而无需真的启动 POE2。</summary>
         internal static bool? ForceGameRunningForTests;
@@ -199,11 +200,14 @@ namespace Poe2AllInOne
             await EnsureWebViewAsync();
             if (_webReady && _webView != null && _webView.CoreWebView2 != null)
             {
+                _pendingTradeResultJson = null;
+                ApplyOverlayZoom(_webView);
                 _webView.CoreWebView2.PostWebMessageAsJson(json);
             }
             else
             {
                 _pendingJsonMessage = json;
+                _pendingTradeResultJson = null;
             }
         }
 
@@ -226,7 +230,6 @@ namespace Poe2AllInOne
         /// </summary>
         public void UpdateTradeResultAsync(int requestSeq, Dictionary<string, object> trade)
         {
-            if (!_webReady || _webView == null || _webView.CoreWebView2 == null) return;
             try
             {
                 Dictionary<string, object> msg = new Dictionary<string, object>();
@@ -235,11 +238,29 @@ namespace Poe2AllInOne
                 msg["trade"] = trade;
                 JavaScriptSerializer ser = new JavaScriptSerializer();
                 ser.MaxJsonLength = 16 * 1024 * 1024;
-                _webView.CoreWebView2.PostWebMessageAsJson(ser.Serialize(msg));
+                string json = ser.Serialize(msg);
+                if (!_webReady || _webView == null || _webView.CoreWebView2 == null)
+                {
+                    _pendingTradeResultJson = json;
+                    return;
+                }
+                _pendingTradeResultJson = null;
+                _webView.CoreWebView2.PostWebMessageAsJson(json);
             }
             catch
             {
             }
+        }
+
+        private void ApplyOverlayZoom(WebView2 wv)
+        {
+            if (wv == null || _settings == null) return;
+            try
+            {
+                double scale = AppSettings.ClampDouble(_settings.OverlayScale, 0.75, 1.5);
+                if (Math.Abs(wv.ZoomFactor - scale) > 0.005) wv.ZoomFactor = scale;
+            }
+            catch { }
         }
 
         /// <summary>向浮窗推送任意控制消息（如 warning_changed / theme_changed / toast）。</summary>
@@ -326,7 +347,8 @@ namespace Poe2AllInOne
             if (_settings == null || this.IsDisposed) return;
             try
             {
-                int dpi = DpiHelper.GetDpiForPoint(this.Location);
+                Point center = new Point(this.Left + this.Width / 2, this.Top + this.Height / 2);
+                int dpi = DpiHelper.GetDpiForPoint(center);
                 _settings.OverlayX = this.Left;
                 _settings.OverlayY = this.Top;
                 _settings.OverlayPosSaved = true;
@@ -466,23 +488,39 @@ namespace Poe2AllInOne
                 }
 
                 TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
-                wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+                CoreWebView2 coreRef = wv.CoreWebView2;
+                WebView2 wvRef = wv;
+                ApplyOverlayZoom(wvRef);
+                coreRef.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
                 {
                     if (epoch != _disposeEpoch || this.IsDisposed) return;
                     _webReady = args.IsSuccess;
                     _preWarmed = args.IsSuccess;
                     tcs.TrySetResult(args.IsSuccess);
-                    if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage) && wv.CoreWebView2 != null)
+                    if (_webReady && coreRef != null)
                     {
-                        try
+                        ApplyOverlayZoom(wvRef);
+                        if (!string.IsNullOrEmpty(_pendingJsonMessage))
                         {
-                            wv.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
-                            _pendingJsonMessage = null;
+                            try
+                            {
+                                coreRef.PostWebMessageAsJson(_pendingJsonMessage);
+                                _pendingJsonMessage = null;
+                            }
+                            catch { }
                         }
-                        catch { }
+                        if (!string.IsNullOrEmpty(_pendingTradeResultJson))
+                        {
+                            try
+                            {
+                                coreRef.PostWebMessageAsJson(_pendingTradeResultJson);
+                                _pendingTradeResultJson = null;
+                            }
+                            catch { }
+                        }
                     }
                 };
-                wv.CoreWebView2.Navigate("https://overlay.poe2helper.local/overlay.html");
+                coreRef.Navigate("https://overlay.poe2helper.local/overlay.html");
                 await Task.WhenAny(tcs.Task, Task.Delay(5000));
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
@@ -497,10 +535,18 @@ namespace Poe2AllInOne
                 }
                 wv = null;
 
-                if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage) && _webView != null && _webView.CoreWebView2 != null)
+                if (_webReady && _webView != null && _webView.CoreWebView2 != null)
                 {
-                    _webView.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
-                    _pendingJsonMessage = null;
+                    if (!string.IsNullOrEmpty(_pendingJsonMessage))
+                    {
+                        _webView.CoreWebView2.PostWebMessageAsJson(_pendingJsonMessage);
+                        _pendingJsonMessage = null;
+                    }
+                    if (!string.IsNullOrEmpty(_pendingTradeResultJson))
+                    {
+                        _webView.CoreWebView2.PostWebMessageAsJson(_pendingTradeResultJson);
+                        _pendingTradeResultJson = null;
+                    }
                 }
             }
             catch (Exception ex)
@@ -606,7 +652,8 @@ namespace Poe2AllInOne
                         int wantW = ToInt(msg.ContainsKey("width") ? msg["width"] : null, 0);
                         int wantH = ToInt(msg.ContainsKey("height") ? msg["height"] : null, 0);
                         Rectangle wa = Screen.FromRectangle(this.Bounds).WorkingArea;
-                        int dpi = DpiHelper.GetDpiForPoint(this.Location);
+                        Point center = new Point(this.Left + this.Width / 2, this.Top + this.Height / 2);
+                        int dpi = DpiHelper.GetDpiForPoint(center);
                         double dpiFactor = dpi >= 96 && dpi <= 384 ? (dpi / 96.0) : 1.0;
                         // width/height from the page are CSS logical pixels；拖拽增量 _resizeStartSize 本身已是物理像素，绝不再乘一次 dpiFactor
                         int pxW;
@@ -781,9 +828,10 @@ namespace Poe2AllInOne
 
             // Fallback outside-click detection (works even if the low-level hook is unavailable)
             bool down = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
-            if (!down && _dragging)
+            if (!down && (_dragging || _resizing))
             {
                 _dragging = false;
+                _resizing = false;
                 ScheduleSaveBounds();
             }
             if (down)

@@ -81,6 +81,7 @@ namespace Poe2AllInOne
         public bool FirstRunCompleted;
 
         private Dictionary<string, object> _rawMap;
+        private readonly object _ioLock = new object();
 
         public AppSettings(string repoRoot, string cacheRootOverride, string configPathOverride)
             : this(repoRoot, cacheRootOverride, configPathOverride, null)
@@ -126,8 +127,14 @@ namespace Poe2AllInOne
 
         public void ReloadFromDisk()
         {
-            ApplyDefaults();
-            Load();
+            lock (_ioLock)
+            {
+                if (!File.Exists(ConfigPath)) return;
+                Dictionary<string, object> map = ReadConfigMapWithRetry(false);
+                if (map == null) return;
+                ApplyDefaults();
+                ApplyLoadedMap(map);
+            }
         }
 
         private void ApplyDefaults()
@@ -229,191 +236,270 @@ namespace Poe2AllInOne
 
         public void Load()
         {
-            if (!File.Exists(ConfigPath)) return;
+            lock (_ioLock)
+            {
+                if (!File.Exists(ConfigPath)) return;
+                Dictionary<string, object> map = ReadConfigMapWithRetry(true);
+                if (map == null) return;
+                ApplyLoadedMap(map);
+            }
+        }
+
+        private Dictionary<string, object> ReadConfigMapWithRetry(bool backupOnCorrupt)
+        {
+            string json = null;
+            Exception lastIo = null;
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                try
+                {
+                    json = File.ReadAllText(ConfigPath, Encoding.UTF8);
+                    lastIo = null;
+                    break;
+                }
+                catch (IOException ex)
+                {
+                    lastIo = ex;
+                    System.Threading.Thread.Sleep(25 * (attempt + 1));
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    lastIo = ex;
+                    System.Threading.Thread.Sleep(25 * (attempt + 1));
+                }
+            }
+            if (lastIo != null || json == null)
+            {
+                if (lastIo != null) CrashLogger.Write("AppSettings.ReadConfigMapWithRetry(IO)", lastIo);
+                return null;
+            }
             try
             {
-                string json = File.ReadAllText(ConfigPath, Encoding.UTF8);
                 JavaScriptSerializer ser = new JavaScriptSerializer();
                 ser.MaxJsonLength = 32 * 1024 * 1024;
                 Dictionary<string, object> map = ser.Deserialize<Dictionary<string, object>>(json);
-                if (map == null) return;
-                _rawMap = new Dictionary<string, object>(map, StringComparer.OrdinalIgnoreCase);
-
-                GameDir = GetStr(map, "game_dir", GameDir);
-                FilterDir = GetStr(map, "filter_dir", FilterDir);
-                FontVariant = GetStr(map, "font_variant", FontVariant);
-                PricePatchCurrency = GetBool(map, "price_patch_currency", PricePatchCurrency);
-                PricePatchUniques = GetBool(map, "price_patch_uniques", PricePatchUniques);
-                PricePatchTablets = GetBool(map, "price_patch_tablets", PricePatchTablets);
-                PricePatchIslandRumours = GetBool(map, "price_patch_island_rumours", PricePatchIslandRumours);
-                UniqueMinListingCount = GetInt(map, "unique_min_listing_count", UniqueMinListingCount);
-                UniqueLowConfidenceMode = GetStr(map, "unique_low_confidence_mode", UniqueLowConfidenceMode);
-                FilterAutoSync = GetBool(map, "filter_auto_sync", FilterAutoSync);
-                FilterPalette = GetStr(map, "filter_palette", FilterPalette);
-                if (FilterPalette != "neversink" && FilterPalette != "vivid" && FilterPalette != "velvet") FilterPalette = "neversink";
-                ExtensionSites = GetStr(map, "extension_sites", ExtensionSites);
-                ProxyMode = GetStr(map, "proxy_mode", ProxyMode);
-                CustomProxy = GetStr(map, "custom_proxy", CustomProxy);
-                Theme = GetStr(map, "theme", Theme);
-                OverlayOpacity = GetDouble(map, "overlay_opacity", OverlayOpacity);
-                OverlayScale = GetDouble(map, "overlay_scale", OverlayScale);
-                OverlayIdleDisposeSec = GetInt(map, "overlay_idle_dispose_sec", OverlayIdleDisposeSec);
-                OverlayEnabled = GetBool(map, "overlay_enabled", OverlayEnabled);
-                OverlayTradeOpts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-                object otoObj;
-                if (map.TryGetValue("overlay_trade_opts", out otoObj) && otoObj is Dictionary<string, object>)
+                return map;
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.Write("AppSettings.ReadConfigMapWithRetry(Parse)", ex);
+                if (backupOnCorrupt)
                 {
-                    foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)otoObj)
+                    try
                     {
-                        if (kv.Key != null) OverlayTradeOpts[kv.Key] = kv.Value;
+                        string bak = ConfigPath + ".corrupt." + DateTime.Now.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".bak";
+                        File.Copy(ConfigPath, bak, true);
                     }
+                    catch { }
                 }
-                GameProcessNames = GetStr(map, "game_process_names", GameProcessNames);
-                if (string.IsNullOrEmpty(GameProcessNames) || GameProcessNames.Trim().Length == 0) GameProcessNames = "PathOfExile";
-                OverlayTheme = GetStr(map, "overlay_theme", OverlayTheme);
-                if (string.IsNullOrEmpty(OverlayTheme)) OverlayTheme = "dark";
-                OverlayPositionMode = GetStr(map, "overlay_position_mode", OverlayPositionMode);
-                if (string.IsNullOrEmpty(OverlayPositionMode)) OverlayPositionMode = "remember";
-                OverlayX = GetInt(map, "overlay_x", OverlayX);
-                OverlayY = GetInt(map, "overlay_y", OverlayY);
-                // P2-3：哨兵统一 int.MinValue；仅 <= -32000（旧 -99999 脏值）归一为未保存，-1 是合法副屏负坐标
-                if (OverlayX <= -32000) OverlayX = int.MinValue;
-                if (OverlayY <= -32000) OverlayY = int.MinValue;
-                // P2-1：Load() 必须读回持久化键 overlay_pos_saved（原实现只写不读，GetBool 默认 true 再与坐标哨兵相与）
-                OverlayPosSaved = GetBool(map, "overlay_pos_saved", true) && OverlayX != int.MinValue && OverlayY != int.MinValue;
-                OverlayWidth = GetInt(map, "overlay_width", OverlayWidth);
-                OverlayHeight = GetInt(map, "overlay_height", OverlayHeight);
-                if (OverlayWidth < 320) OverlayWidth = 520;
-                if (OverlayHeight < 240) OverlayHeight = 680;
-                // P2-3：WhisperBarX/Y 同样使用 int.MinValue 哨兵，保留真实 -1 负坐标
-                WhisperBarX = GetInt(map, "whisper_bar_x", WhisperBarX);
-                WhisperBarY = GetInt(map, "whisper_bar_y", WhisperBarY);
-                if (WhisperBarX <= -32000) WhisperBarX = int.MinValue;
-                if (WhisperBarY <= -32000) WhisperBarY = int.MinValue;
-                WhisperBarWidth = GetInt(map, "whisper_bar_width", WhisperBarWidth);
-                WhisperBarHeight = GetInt(map, "whisper_bar_height", WhisperBarHeight);
-                if (WhisperBarWidth < 280) WhisperBarWidth = 430;
-                if (WhisperBarHeight < 180) WhisperBarHeight = 320;
-                StashCellSize = GetStr(map, "stash_cell_size", StashCellSize);
-                if (StashCellSize != "12" && StashCellSize != "24") StashCellSize = "12";
-                StashGridLeft = GetDouble(map, "stash_grid_left", StashGridLeft);
-                StashGridTop = GetDouble(map, "stash_grid_top", StashGridTop);
-                StashGridRight = GetDouble(map, "stash_grid_right", StashGridRight);
-                StashGridBottom = GetDouble(map, "stash_grid_bottom", StashGridBottom);
-                WhisperSoundVolume = ClampInt(GetInt(map, "whisper_sound_volume", WhisperSoundVolume), 0, 100);
-                WhisperSoundMuted = GetBool(map, "whisper_sound_muted", WhisperSoundMuted);
-                PriceUnitStyle = GetStr(map, "price_unit_style", PriceUnitStyle);
-                if (PriceUnitStyle != "abbr" && PriceUnitStyle != "cn") PriceUnitStyle = "abbr";
-                ActRewardProgress = GetStr(map, "act_reward_progress", ActRewardProgress);
-                DndCommand = GetStr(map, "dnd_command", DndCommand);
-                RemainingCommand = GetStr(map, "remaining_command", RemainingCommand);
-                KickCommand = GetStr(map, "kick_command", KickCommand);
-                ClipboardSampleCapture = GetBool(map, "clipboard_sample_capture", ClipboardSampleCapture);
-                AutoStart = GetBool(map, "auto_start", AutoStart);
-                StashWheelEnabled = GetBool(map, "stash_wheel_enabled", StashWheelEnabled);
-                ThankYouMessage = GetStr(map, "thank_you_message", ThankYouMessage);
-                HotkeyPreset = GetStr(map, "hotkey_preset", HotkeyPreset);
-                LastKnownLeague = GetStr(map, "last_known_league", LastKnownLeague);
-                FirstRunCompleted = GetBool(map, "first_run_completed", FirstRunCompleted);
+                return null;
+            }
+        }
 
-                object hkObj;
-                if (map.TryGetValue("hotkeys", out hkObj) && hkObj is Dictionary<string, object>)
+        private void ApplyLoadedMap(Dictionary<string, object> raw)
+        {
+            Dictionary<string, object> map = new Dictionary<string, object>(raw, StringComparer.OrdinalIgnoreCase);
+            _rawMap = map;
+
+            GameDir = GetStr(map, "game_dir", GameDir);
+            FilterDir = GetStr(map, "filter_dir", FilterDir);
+            FontVariant = GetStr(map, "font_variant", FontVariant);
+            PricePatchCurrency = GetBool(map, "price_patch_currency", PricePatchCurrency);
+            PricePatchUniques = GetBool(map, "price_patch_uniques", PricePatchUniques);
+            PricePatchTablets = GetBool(map, "price_patch_tablets", PricePatchTablets);
+            PricePatchIslandRumours = GetBool(map, "price_patch_island_rumours", PricePatchIslandRumours);
+            UniqueMinListingCount = Math.Max(1, GetInt(map, "unique_min_listing_count", UniqueMinListingCount));
+            UniqueLowConfidenceMode = GetStr(map, "unique_low_confidence_mode", UniqueLowConfidenceMode);
+            FilterAutoSync = GetBool(map, "filter_auto_sync", FilterAutoSync);
+            FilterPalette = GetStr(map, "filter_palette", FilterPalette);
+            if (FilterPalette != "neversink" && FilterPalette != "vivid" && FilterPalette != "velvet") FilterPalette = "neversink";
+            ExtensionSites = GetStr(map, "extension_sites", ExtensionSites);
+            ProxyMode = GetStr(map, "proxy_mode", ProxyMode);
+            CustomProxy = GetStr(map, "custom_proxy", CustomProxy);
+            Theme = GetStr(map, "theme", Theme);
+            OverlayOpacity = ClampDouble(GetDouble(map, "overlay_opacity", OverlayOpacity), 0.35, 1.0);
+            OverlayScale = ClampDouble(GetDouble(map, "overlay_scale", OverlayScale), 0.75, 1.5);
+            OverlayIdleDisposeSec = ClampInt(GetInt(map, "overlay_idle_dispose_sec", OverlayIdleDisposeSec), 0, 3600);
+            OverlayEnabled = GetBool(map, "overlay_enabled", OverlayEnabled);
+            OverlayTradeOpts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            object otoObj;
+            if (map.TryGetValue("overlay_trade_opts", out otoObj) && otoObj is Dictionary<string, object>)
+            {
+                foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)otoObj)
                 {
-                    Dictionary<string, object> hkMap = (Dictionary<string, object>)hkObj;
-                    foreach (KeyValuePair<string, object> kv in hkMap)
-                    {
-                        Hotkeys[kv.Key] = kv.Value != null ? kv.Value.ToString() : "";
-                    }
+                    if (kv.Key != null) OverlayTradeOpts[kv.Key] = kv.Value;
                 }
             }
-            catch
+            GameProcessNames = GetStr(map, "game_process_names", GameProcessNames);
+            if (string.IsNullOrEmpty(GameProcessNames) || GameProcessNames.Trim().Length == 0) GameProcessNames = "PathOfExile";
+            OverlayTheme = GetStr(map, "overlay_theme", OverlayTheme);
+            if (string.IsNullOrEmpty(OverlayTheme)) OverlayTheme = "dark";
+            OverlayPositionMode = GetStr(map, "overlay_position_mode", OverlayPositionMode);
+            if (string.IsNullOrEmpty(OverlayPositionMode)) OverlayPositionMode = "remember";
+            OverlayX = GetInt(map, "overlay_x", OverlayX);
+            OverlayY = GetInt(map, "overlay_y", OverlayY);
+            // P2-3：哨兵统一 int.MinValue；仅 <= -32000（旧 -99999 脏值）归一为未保存，-1 是合法副屏负坐标
+            if (OverlayX <= -32000) OverlayX = int.MinValue;
+            if (OverlayY <= -32000) OverlayY = int.MinValue;
+            // P2-1：Load() 必须读回持久化键 overlay_pos_saved（原实现只写不读，GetBool 默认 true 再与坐标哨兵相与）
+            OverlayPosSaved = GetBool(map, "overlay_pos_saved", true) && OverlayX != int.MinValue && OverlayY != int.MinValue;
+            OverlayWidth = GetInt(map, "overlay_width", OverlayWidth);
+            OverlayHeight = GetInt(map, "overlay_height", OverlayHeight);
+            if (OverlayWidth < 320) OverlayWidth = 520;
+            if (OverlayHeight < 240) OverlayHeight = 680;
+            // P2-3：WhisperBarX/Y 同样使用 int.MinValue 哨兵，保留真实 -1 负坐标
+            WhisperBarX = GetInt(map, "whisper_bar_x", WhisperBarX);
+            WhisperBarY = GetInt(map, "whisper_bar_y", WhisperBarY);
+            if (WhisperBarX <= -32000) WhisperBarX = int.MinValue;
+            if (WhisperBarY <= -32000) WhisperBarY = int.MinValue;
+            WhisperBarWidth = GetInt(map, "whisper_bar_width", WhisperBarWidth);
+            WhisperBarHeight = GetInt(map, "whisper_bar_height", WhisperBarHeight);
+            if (WhisperBarWidth < 280) WhisperBarWidth = 430;
+            if (WhisperBarHeight < 180) WhisperBarHeight = 320;
+            StashCellSize = GetStr(map, "stash_cell_size", StashCellSize);
+            if (StashCellSize != "12" && StashCellSize != "24") StashCellSize = "12";
+            StashGridLeft = ClampDouble(GetDouble(map, "stash_grid_left", StashGridLeft), 0.0, 0.95);
+            StashGridTop = ClampDouble(GetDouble(map, "stash_grid_top", StashGridTop), 0.0, 0.95);
+            StashGridRight = ClampDouble(GetDouble(map, "stash_grid_right", StashGridRight), 0.05, 1.0);
+            StashGridBottom = ClampDouble(GetDouble(map, "stash_grid_bottom", StashGridBottom), 0.05, 1.0);
+            WhisperSoundVolume = ClampInt(GetInt(map, "whisper_sound_volume", WhisperSoundVolume), 0, 100);
+            WhisperSoundMuted = GetBool(map, "whisper_sound_muted", WhisperSoundMuted);
+            PriceUnitStyle = GetStr(map, "price_unit_style", PriceUnitStyle);
+            if (PriceUnitStyle != "abbr" && PriceUnitStyle != "cn") PriceUnitStyle = "abbr";
+            ActRewardProgress = GetStr(map, "act_reward_progress", ActRewardProgress);
+            DndCommand = GetStr(map, "dnd_command", DndCommand);
+            RemainingCommand = GetStr(map, "remaining_command", RemainingCommand);
+            KickCommand = GetStr(map, "kick_command", KickCommand);
+            ClipboardSampleCapture = GetBool(map, "clipboard_sample_capture", ClipboardSampleCapture);
+            AutoStart = GetBool(map, "auto_start", AutoStart);
+            StashWheelEnabled = GetBool(map, "stash_wheel_enabled", StashWheelEnabled);
+            ThankYouMessage = GetStr(map, "thank_you_message", ThankYouMessage);
+            HotkeyPreset = GetStr(map, "hotkey_preset", HotkeyPreset);
+            LastKnownLeague = GetStr(map, "last_known_league", LastKnownLeague);
+            FirstRunCompleted = GetBool(map, "first_run_completed", FirstRunCompleted);
+
+            object hkObj;
+            if (map.TryGetValue("hotkeys", out hkObj) && hkObj is Dictionary<string, object>)
             {
+                Dictionary<string, object> hkMap = (Dictionary<string, object>)hkObj;
+                foreach (KeyValuePair<string, object> kv in hkMap)
+                {
+                    Hotkeys[kv.Key] = kv.Value != null ? kv.Value.ToString() : "";
+                }
             }
         }
 
         public void Save()
         {
-            try
+            lock (_ioLock)
             {
-                string dir = Path.GetDirectoryName(ConfigPath);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                string tmp = null;
+                try
                 {
-                    Directory.CreateDirectory(dir);
-                }
-                Dictionary<string, object> outMap = new Dictionary<string, object>(_rawMap, StringComparer.OrdinalIgnoreCase);
-                if (!string.IsNullOrEmpty(GameDir)) outMap["game_dir"] = GameDir;
-                else outMap.Remove("game_dir");
-                if (!string.IsNullOrEmpty(FilterDir)) outMap["filter_dir"] = FilterDir;
-                else outMap.Remove("filter_dir");
-                outMap["font_variant"] = FontVariant;
-                outMap["price_patch_currency"] = PricePatchCurrency;
-                outMap["price_patch_uniques"] = PricePatchUniques;
-                outMap["price_patch_tablets"] = PricePatchTablets;
-                outMap["price_patch_island_rumours"] = PricePatchIslandRumours;
-                outMap["unique_min_listing_count"] = UniqueMinListingCount;
-                outMap["unique_low_confidence_mode"] = UniqueLowConfidenceMode;
-                outMap["filter_auto_sync"] = FilterAutoSync;
-                outMap["filter_palette"] = FilterPalette;
-                outMap["extension_sites"] = ExtensionSites;
-                outMap["proxy_mode"] = ProxyMode;
-                outMap["custom_proxy"] = CustomProxy;
-                outMap["theme"] = Theme;
-                outMap["overlay_opacity"] = OverlayOpacity;
-                outMap["overlay_scale"] = OverlayScale;
-                outMap["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
-                outMap["overlay_enabled"] = OverlayEnabled;
-                if (OverlayTradeOpts != null && OverlayTradeOpts.Count > 0) outMap["overlay_trade_opts"] = OverlayTradeOpts;
-                else outMap.Remove("overlay_trade_opts");
-                outMap["game_process_names"] = GameProcessNames;
-                outMap["overlay_theme"] = OverlayTheme;
-                outMap["overlay_position_mode"] = OverlayPositionMode;
-                outMap["overlay_x"] = OverlayX;
-                outMap["overlay_y"] = OverlayY;
-                outMap["overlay_pos_saved"] = OverlayPosSaved;
-                outMap["overlay_width"] = OverlayWidth;
-                outMap["overlay_height"] = OverlayHeight;
-                outMap["whisper_bar_x"] = WhisperBarX;
-                outMap["whisper_bar_y"] = WhisperBarY;
-                outMap["whisper_bar_width"] = WhisperBarWidth;
-                outMap["whisper_bar_height"] = WhisperBarHeight;
-                outMap["stash_cell_size"] = StashCellSize;
-                outMap["stash_grid_left"] = StashGridLeft;
-                outMap["stash_grid_top"] = StashGridTop;
-                outMap["stash_grid_right"] = StashGridRight;
-                outMap["stash_grid_bottom"] = StashGridBottom;
-                outMap["whisper_sound_volume"] = WhisperSoundVolume;
-                outMap["whisper_sound_muted"] = WhisperSoundMuted;
-                outMap.Remove("filter_sound_volume_scale");
-                outMap["price_unit_style"] = PriceUnitStyle;
-                outMap["act_reward_progress"] = ActRewardProgress;
-                outMap["dnd_command"] = DndCommand;
-                outMap["remaining_command"] = RemainingCommand;
-                outMap["kick_command"] = KickCommand;
-                outMap["clipboard_sample_capture"] = ClipboardSampleCapture;
-                outMap["auto_start"] = AutoStart;
-                outMap["stash_wheel_enabled"] = StashWheelEnabled;
-                outMap["thank_you_message"] = ThankYouMessage;
-                outMap["hotkey_preset"] = HotkeyPreset;
-                outMap["hotkeys"] = Hotkeys;
-                outMap["last_known_league"] = LastKnownLeague;
-                outMap["first_run_completed"] = FirstRunCompleted;
+                    string dir = Path.GetDirectoryName(ConfigPath);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+                    Dictionary<string, object> outMap = new Dictionary<string, object>(_rawMap, StringComparer.OrdinalIgnoreCase);
+                    if (!string.IsNullOrEmpty(GameDir)) outMap["game_dir"] = GameDir;
+                    else outMap.Remove("game_dir");
+                    if (!string.IsNullOrEmpty(FilterDir)) outMap["filter_dir"] = FilterDir;
+                    else outMap.Remove("filter_dir");
+                    outMap["font_variant"] = FontVariant;
+                    outMap["price_patch_currency"] = PricePatchCurrency;
+                    outMap["price_patch_uniques"] = PricePatchUniques;
+                    outMap["price_patch_tablets"] = PricePatchTablets;
+                    outMap["price_patch_island_rumours"] = PricePatchIslandRumours;
+                    outMap["unique_min_listing_count"] = UniqueMinListingCount;
+                    outMap["unique_low_confidence_mode"] = UniqueLowConfidenceMode;
+                    outMap["filter_auto_sync"] = FilterAutoSync;
+                    outMap["filter_palette"] = FilterPalette;
+                    outMap["extension_sites"] = ExtensionSites;
+                    outMap["proxy_mode"] = ProxyMode;
+                    outMap["custom_proxy"] = CustomProxy;
+                    outMap["theme"] = Theme;
+                    outMap["overlay_opacity"] = ClampDouble(OverlayOpacity, 0.35, 1.0);
+                    outMap["overlay_scale"] = ClampDouble(OverlayScale, 0.75, 1.5);
+                    outMap["overlay_idle_dispose_sec"] = OverlayIdleDisposeSec;
+                    outMap["overlay_enabled"] = OverlayEnabled;
+                    if (OverlayTradeOpts != null && OverlayTradeOpts.Count > 0) outMap["overlay_trade_opts"] = OverlayTradeOpts;
+                    else outMap.Remove("overlay_trade_opts");
+                    outMap["game_process_names"] = GameProcessNames;
+                    outMap["overlay_theme"] = OverlayTheme;
+                    outMap["overlay_position_mode"] = OverlayPositionMode;
+                    outMap["overlay_x"] = OverlayX;
+                    outMap["overlay_y"] = OverlayY;
+                    outMap["overlay_pos_saved"] = OverlayPosSaved;
+                    outMap["overlay_width"] = OverlayWidth;
+                    outMap["overlay_height"] = OverlayHeight;
+                    outMap["whisper_bar_x"] = WhisperBarX;
+                    outMap["whisper_bar_y"] = WhisperBarY;
+                    outMap["whisper_bar_width"] = WhisperBarWidth;
+                    outMap["whisper_bar_height"] = WhisperBarHeight;
+                    outMap["stash_cell_size"] = StashCellSize;
+                    outMap["stash_grid_left"] = StashGridLeft;
+                    outMap["stash_grid_top"] = StashGridTop;
+                    outMap["stash_grid_right"] = StashGridRight;
+                    outMap["stash_grid_bottom"] = StashGridBottom;
+                    outMap["whisper_sound_volume"] = WhisperSoundVolume;
+                    outMap["whisper_sound_muted"] = WhisperSoundMuted;
+                    outMap.Remove("filter_sound_volume_scale");
+                    outMap["price_unit_style"] = PriceUnitStyle;
+                    outMap["act_reward_progress"] = ActRewardProgress;
+                    outMap["dnd_command"] = DndCommand;
+                    outMap["remaining_command"] = RemainingCommand;
+                    outMap["kick_command"] = KickCommand;
+                    outMap["clipboard_sample_capture"] = ClipboardSampleCapture;
+                    outMap["auto_start"] = AutoStart;
+                    outMap["stash_wheel_enabled"] = StashWheelEnabled;
+                    outMap["thank_you_message"] = ThankYouMessage;
+                    outMap["hotkey_preset"] = HotkeyPreset;
+                    outMap["hotkeys"] = Hotkeys;
+                    outMap["last_known_league"] = LastKnownLeague;
+                    outMap["first_run_completed"] = FirstRunCompleted;
 
-                JavaScriptSerializer ser = new JavaScriptSerializer();
-                string json = ser.Serialize(outMap);
-                string tmp = ConfigPath + ".tmp";
-                File.WriteAllText(tmp, json, new UTF8Encoding(false));
-                if (File.Exists(ConfigPath))
-                {
-                    File.Replace(tmp, ConfigPath, null);
+                    JavaScriptSerializer ser = new JavaScriptSerializer();
+                    ser.MaxJsonLength = 32 * 1024 * 1024;
+                    string json = ser.Serialize(outMap);
+                    tmp = ConfigPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    File.WriteAllText(tmp, json, new UTF8Encoding(false));
+
+                    Exception lastReplace = null;
+                    for (int attempt = 0; attempt < 5; attempt++)
+                    {
+                        try
+                        {
+                            if (File.Exists(ConfigPath)) File.Replace(tmp, ConfigPath, null);
+                            else File.Move(tmp, ConfigPath);
+                            lastReplace = null;
+                            break;
+                        }
+                        catch (IOException ex)
+                        {
+                            lastReplace = ex;
+                            System.Threading.Thread.Sleep(30 * (attempt + 1));
+                        }
+                        catch (UnauthorizedAccessException ex)
+                        {
+                            lastReplace = ex;
+                            System.Threading.Thread.Sleep(30 * (attempt + 1));
+                        }
+                    }
+                    if (lastReplace != null) throw lastReplace;
+                    _rawMap = outMap;
                 }
-                else
+                catch (Exception ex)
                 {
-                    File.Move(tmp, ConfigPath);
+                    CrashLogger.Write("AppSettings.Save", ex);
                 }
-                _rawMap = outMap;
-            }
-            catch
-            {
+                finally
+                {
+                    if (!string.IsNullOrEmpty(tmp))
+                    {
+                        try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    }
+                }
             }
         }
 
@@ -676,8 +762,15 @@ namespace Poe2AllInOne
             object v;
             if (m.TryGetValue(k, out v) && v != null)
             {
+                if (v is int) return (int)v;
+                if (v is long) return (int)(long)v;
+                if (v is double || v is float || v is decimal || v is short || v is byte)
+                {
+                    try { return Convert.ToInt32(v, System.Globalization.CultureInfo.InvariantCulture); }
+                    catch { return def; }
+                }
                 int n;
-                if (int.TryParse(v.ToString(), out n)) return n;
+                if (int.TryParse(v.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out n)) return n;
             }
             return def;
         }
@@ -687,8 +780,14 @@ namespace Poe2AllInOne
             object v;
             if (m.TryGetValue(k, out v) && v != null)
             {
+                if (v is double) return (double)v;
+                if (v is decimal || v is float || v is int || v is long || v is short || v is byte)
+                {
+                    try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); }
+                    catch { return def; }
+                }
                 double d;
-                if (double.TryParse(v.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out d)) return d;
+                if (double.TryParse(v.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) return d;
             }
             return def;
         }

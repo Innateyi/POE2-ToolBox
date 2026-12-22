@@ -99,6 +99,7 @@ namespace Poe2AllInOne
         // P1-7：CTS 引用交接/取消/释放统一在 _priceCheckCtsLock 下进行（Cancel 与 Dispose 永不竞态）
         private readonly object _priceCheckCtsLock = new object();
         private CancellationTokenSource _priceCheckCts;
+        private bool _exiting;
 
         public TrayAppContext(AppSettings settings, bool startMinimized)
         {
@@ -133,7 +134,9 @@ namespace Poe2AllInOne
 
             // 「仅游戏中显示」前台监控：复用 HotkeyManager 既有的 EVENT_SYSTEM_FOREGROUND 单一钩子（见 docs/decisions.md D7 / D8）
             _fgMonitor = new ForegroundWindowMonitor();
-            _fgMonitor.SetGameProcessPrefixes(ForegroundWindowMonitor.ParsePrefixes(_settings.GameProcessNames));
+            string[] gamePrefixes = ForegroundWindowMonitor.ParsePrefixes(_settings.GameProcessNames);
+            _fgMonitor.SetGameProcessPrefixes(gamePrefixes);
+            NativeMethods.SetGameProcessPrefixes(gamePrefixes);
             _fgMonitor.RegisterWhitelistHandle(ovHandle);
             _fgMonitor.RegisterWhitelistHandle(whHandle);
             try { _fgMonitor.RegisterWhitelistHandle(_stashHighlight.Handle); } catch { }
@@ -522,7 +525,7 @@ namespace Poe2AllInOne
             PrewarmDictAndMarketAsync();
         }
 
-        /// <summary>P0-11：ESC 吞键门控。仅当查价悬浮窗可见、未置顶、未打开模态校准窗，且前台是 POE2 或 OverlayForm 时才吞 ESC。</summary>
+        /// <summary>P0-11：ESC 吞键门控。仅当查价悬浮窗可见、未置顶、未打开模态校准窗，且前台是 POE2 或 OverlayForm 时才吞 ESC（零进程表枚举，避免阻塞低级键盘钩子）。</summary>
         private bool ComputeEscGate()
         {
             if (_calibrationOpen) return false;
@@ -530,13 +533,8 @@ namespace Poe2AllInOne
             IntPtr fg = IntPtr.Zero;
             try { fg = NativeMethods.GetForegroundWindow(); } catch { fg = IntPtr.Zero; }
             if (fg == IntPtr.Zero) return false;
-            try
-            {
-                IntPtr poeHwnd;
-                string poeProc;
-                if (NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc)) return true;
-            }
-            catch { }
+            if (_hotkeys != null && _hotkeys.IsPoeForegroundCached) return true;
+            if (_fgMonitor != null && _fgMonitor.IsActive) return true;
             try
             {
                 IntPtr ovHwnd = _overlay.Handle;
@@ -933,8 +931,9 @@ namespace Poe2AllInOne
                 if (act == "whisper_cmd")
                 {
                     string cmd = msg.ContainsKey("command") && msg["command"] != null ? msg["command"].ToString() : "";
+                    string targetId = msg.ContainsKey("id") && msg["id"] != null ? msg["id"].ToString() : "";
                     await HotkeyManager.SendSingleChatCommandAsync(_mainForm, cmd);
-                    UpdateWhisperStatusFromCommand(cmd);
+                    UpdateWhisperStatusFromCommand(cmd, targetId);
                 }
                 else if (act == "copy_whisper")
                 {
@@ -1038,6 +1037,10 @@ namespace Poe2AllInOne
                 _hotkeys.SetEscSwallowEnabled(_overlay.Visible);
                 // P1-13：全局鼠标钩子仅在查价悬浮窗可见时开启（密语条可见不触发全屏点击监视）
                 _hotkeys.ExternalClickWatchEnabled = _overlay.Visible;
+                if (!_overlay.Visible)
+                {
+                    CancelPriceCheckCts();
+                }
             }
             catch { }
         }
@@ -1084,7 +1087,14 @@ namespace Poe2AllInOne
             }
             // 「仅游戏上下文显示」：不在游戏前台时只更新队列数据，不把置顶密语窗弹到浏览器/微信上（见 docs/decisions.md D7）
             if (show && _fgMonitor != null && !_fgMonitor.IsActive) show = false;
-            if (show) { Task qt = _whisperOverlay.ShowQueueAsync(dtos, st); if (qt == null) { } }
+            if (show)
+            {
+                Task qt = _whisperOverlay.ShowQueueAsync(dtos, st);
+                if (qt != null)
+                {
+                    qt.ContinueWith(delegate(Task t) { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                }
+            }
             else _whisperOverlay.PushQueue(dtos, st);
         }
 
@@ -1173,7 +1183,7 @@ namespace Poe2AllInOne
             PushWhisperQueue(true);
         }
 
-        private void UpdateWhisperStatusFromCommand(string cmd)
+        private void UpdateWhisperStatusFromCommand(string cmd, string targetId)
         {
             if (string.IsNullOrEmpty(cmd)) return;
             string low = cmd.ToLowerInvariant();
@@ -1181,10 +1191,11 @@ namespace Poe2AllInOne
             lock (_whisperLock)
             {
                 if (_whisperQueue.Count == 0) return;
+                string wantId = !string.IsNullOrEmpty(targetId) ? targetId : _whisperActiveId;
                 WhisperQueueItem active = _whisperQueue[0];
                 for (int i = 0; i < _whisperQueue.Count; i++)
                 {
-                    if (_whisperQueue[i].Id == _whisperActiveId) { active = _whisperQueue[i]; break; }
+                    if (_whisperQueue[i].Id == wantId) { active = _whisperQueue[i]; break; }
                 }
                 if (low.StartsWith("/invite"))
                 {
@@ -1215,16 +1226,33 @@ namespace Poe2AllInOne
                     PushWhisperQueue(false);
                     return;
                 }
+                if (act == "whisper_select")
+                {
+                    string selId = msg.ContainsKey("id") && msg["id"] != null ? msg["id"].ToString() : "";
+                    if (!string.IsNullOrEmpty(selId))
+                    {
+                        lock (_whisperLock)
+                        {
+                            for (int i = 0; i < _whisperQueue.Count; i++)
+                            {
+                                if (_whisperQueue[i].Id == selId) { _whisperActiveId = selId; break; }
+                            }
+                        }
+                    }
+                    return;
+                }
                 if (act == "whisper_cmd")
                 {
                     string cmd = msg.ContainsKey("command") && msg["command"] != null ? msg["command"].ToString() : "";
+                    string targetId = msg.ContainsKey("id") && msg["id"] != null ? msg["id"].ToString() : "";
                     Action run = delegate()
                     {
                         try
                         {
                             HotkeyManager.SendSingleChatCommandAsync(_mainForm, cmd).ContinueWith(delegate(Task t)
                             {
-                                try { _mainForm.BeginInvoke(new Action(delegate() { UpdateWhisperStatusFromCommand(cmd); })); } catch { }
+                                var ignored = t.Exception;
+                                try { _mainForm.BeginInvoke(new Action(delegate() { UpdateWhisperStatusFromCommand(cmd, targetId); })); } catch { }
                             });
                         }
                         catch { }
@@ -1255,7 +1283,8 @@ namespace Poe2AllInOne
                 }
                 if (act == "whisper_calibrate")
                 {
-                    // P0-16：通过 _mainForm.BeginInvoke 异步打开校准窗，并暂停 ESC 吞键钩子
+                    if (_calibrationOpen) return;
+                    // P0-16：通过 _mainForm.BeginInvoke 异步打开校准窗，并暂停 ESC 吞键钩子；将校准窗加入白名单防止前台监控误隐藏密语条
                     int cellSize = 12;
                     if (msg.ContainsKey("size") && msg["size"] != null)
                     {
@@ -1268,11 +1297,18 @@ namespace Poe2AllInOne
                     {
                         _mainForm.BeginInvoke(new Action(delegate()
                         {
+                            IntPtr calHandle = IntPtr.Zero;
                             try
                             {
                                 using (StashCalibrationForm cal = new StashCalibrationForm(_settings, cellSize))
                                 {
-                                    cal.ShowDialog(_mainForm);
+                                    calHandle = cal.Handle;
+                                    if (calHandle != IntPtr.Zero)
+                                    {
+                                        _fgMonitor.RegisterWhitelistHandle(calHandle);
+                                        _hotkeys.AddOverlayHandle(calHandle);
+                                    }
+                                    cal.ShowDialog();
                                     if (cal.Saved)
                                     {
                                         _settings.StashCellSize = cal.CellSize == 24 ? "24" : "12";
@@ -1284,6 +1320,11 @@ namespace Poe2AllInOne
                             catch { }
                             finally
                             {
+                                if (calHandle != IntPtr.Zero)
+                                {
+                                    try { _fgMonitor.UnregisterWhitelistHandle(calHandle); } catch { }
+                                    try { _hotkeys.RemoveOverlayHandle(calHandle); } catch { }
+                                }
                                 _calibrationOpen = false;
                                 try { _hotkeys.SetEscSwallowEnabled(_overlay.Visible); } catch { }
                             }
@@ -1554,6 +1595,8 @@ namespace Poe2AllInOne
 
         private void ExitAll()
         {
+            if (_exiting) return;
+            _exiting = true;
             try { _stateTimer.Stop(); _stateTimer.Dispose(); } catch { }
             // P1-7：退出时在锁内同步 Cancel + Dispose 当前 CTS（与拥有者任务的 finally Dispose 互斥）
             try

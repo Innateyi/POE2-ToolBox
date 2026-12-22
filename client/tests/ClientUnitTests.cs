@@ -41,6 +41,10 @@ namespace ClientTests
         {
             Console.OutputEncoding = Encoding.UTF8;
             string repoRoot = args.Length > 0 ? args[0] : Directory.GetCurrentDirectory();
+            // RuleFiles.Resolve 依赖 AppDomain.BaseDirectory / CurrentDirectory 向上查找 assets/rules/*.json；
+            // 单测可执行文件位于临时目录，这里切到仓库根目录以还原生产部署布局（POE2全能助手.exe 就在仓库根）。
+            try { Environment.CurrentDirectory = repoRoot; } catch { }
+            ModWeightEvaluator.ResetDefault();
             string dictPath = Path.Combine(repoRoot, "assets", "i18n", "poe2_trilingual_dict.json");
             string fixturesRoot = Path.Combine(repoRoot, "tests", "fixtures", "clipboard");
 
@@ -1557,9 +1561,9 @@ namespace ClientTests
                 Dictionary<string, object> aq85 = ItemParser.BuildTrade2Query(ar, null, defOpts, dict);
                 List<Dictionary<string, object>> sf85 = StatFiltersOf(aq85);
                 Assert(sf85.Count == 2, "rare armour query should preselect exactly 2 pseudo stats, got " + sf85.Count);
-                Assert(StatIdValueMin(sf85, "pseudo.pseudo_total_elemental_resistance") == ItemParser.ComputeMinThreshold(120.0, 0.85),
-                    "pseudo ele res 85% min wrong");
-                Assert(StatIdValueMin(sf85, "pseudo.pseudo_total_life") == ItemParser.ComputeMinThreshold(110.0, 0.85), "pseudo life 85% min wrong");
+                Assert(StatIdValueMin(sf85, "pseudo.pseudo_total_elemental_resistance") == ItemParser.ComputeMinThreshold(120.0, defOpts.ValueFactor),
+                    "pseudo ele res 100% min wrong: " + StatIdValueMin(sf85, "pseudo.pseudo_total_elemental_resistance"));
+                Assert(StatIdValueMin(sf85, "pseudo.pseudo_total_life") == ItemParser.ComputeMinThreshold(110.0, defOpts.ValueFactor), "pseudo life 100% min wrong");
                 Assert(!StatIdValueMinPresent(sf85, "explicit.stat_3372524247") && !StatIdValueMinPresent(sf85, "explicit.stat_4220027924") && !StatIdValueMinPresent(sf85, "explicit.stat_1671376347") && !StatIdValueMinPresent(sf85, "explicit.stat_3299347043"),
                     "explicit res/life mods covered by pseudo must be suppressed");
 
@@ -2255,7 +2259,15 @@ namespace ClientTests
                 for (int i = 0; i < sfUniq.Count; i++)
                     Assert(!sfUniq[i]["id"].ToString().StartsWith("pseudo.", StringComparison.OrdinalIgnoreCase),
                         "Relax L2 on Unique must not inject pseudo.*: " + sfUniq[i]["id"] + " (reason=" + rsUniq + ")");
-                Assert(sfUniq.Count == 0, "Relax L2 on Unique must stay 0 stat filters (no pseudo injected), got " + sfUniq.Count + " reason=" + rsUniq);
+                // v3.3.0：已鉴定传奇会按核心/超上限词缀自动勾选并进入查询；L2 只要求绝不注入 pseudo.* 且保留的是显性已选词缀
+                Assert(sfUniq.Count <= uniqL2.Mods.Count, "Relax L2 on Unique must not invent extra stat filters, got " + sfUniq.Count + " reason=" + rsUniq);
+                for (int i = 0; i < sfUniq.Count; i++)
+                {
+                    string sidL2 = sfUniq[i]["id"].ToString();
+                    Assert(!sidL2.StartsWith("pseudo.", StringComparison.OrdinalIgnoreCase), "Relax L2 on Unique must not inject pseudo.*: " + sidL2);
+                    Assert(sidL2.StartsWith("explicit.", StringComparison.OrdinalIgnoreCase) || sidL2.StartsWith("implicit.", StringComparison.OrdinalIgnoreCase),
+                        "Relax L2 on Unique kept unexpected stat filter: " + sidL2 + " reason=" + rsUniq);
+                }
 
                 string normTxt = "物品类别: 项链\n稀 有 度: 普通\n星辉项链\n--------\n物品等级: 80\n--------\n所有元素抗性 12% (implicit)\n+30 最大生命 (implicit)\n";
                 ParsedItem normL2 = ItemParser.Parse(normTxt, dict);
@@ -2979,8 +2991,8 @@ console.log('NODE_OK hotkey');
                 Assert(StatFilterWithMinMax(sfRangeOn, 42, 45) != null, "searchStatRange=on must send {min:42,max:45} for +42% (42-45) fire res");
                 Assert(StatFilterWithMinMax(sfRangeOff, 100, 119) == null, "searchStatRange=off must NOT send roll-range max");
                 Assert(StatFilterWithMaxOnly(sfRangeOff) == 0, "searchStatRange=off must not emit max for positive mods");
-                Assert(Math.Abs(StatIdValueMin(sfRangeOff, rg.Mods[lifeIdx].StatIdBase) - Math.Floor(110 * 0.85)) < 0.01,
-                    "searchStatRange=off must keep min = floor(110*0.85) = 93, got " + StatIdValueMin(sfRangeOff, rg.Mods[lifeIdx].StatIdBase));
+                Assert(Math.Abs(StatIdValueMin(sfRangeOff, rg.Mods[lifeIdx].StatIdBase) - 110) < 0.01,
+                    "searchStatRange=off must keep min = 110 (100% 原值), got " + StatIdValueMin(sfRangeOff, rg.Mods[lifeIdx].StatIdBase));
 
                 // 手动重查路径：override.index 回指 item.Mods，开启范围搜索时忽略手填 min 改用档位范围
                 List<Dictionary<string, object>> ovRange = new List<Dictionary<string, object>>();
@@ -3021,8 +3033,8 @@ console.log('NODE_OK hotkey');
                 List<Dictionary<string, object>> sfNegOff = StatFiltersOf(ItemParser.BuildTrade2Query(negItem, null, oRangeOff, dict));
                 Dictionary<string, object> negValOff = null;
                 for (int i = 0; i < sfNegOff.Count; i++) if (sfNegOff[i] != null && sfNegOff[i].ContainsKey("value")) negValOff = sfNegOff[i]["value"] as Dictionary<string, object>;
-                Assert(negValOff != null && negValOff.ContainsKey("max") && !negValOff.ContainsKey("min") && Math.Abs(Convert.ToDouble(negValOff["max"], CultureInfo.InvariantCulture) + Math.Floor(15 * 0.85)) < 0.01,
-                    "inverted mod with searchStatRange=off must stay {max:-floor(15*0.85)}");
+                Assert(negValOff != null && negValOff.ContainsKey("max") && !negValOff.ContainsKey("min") && Math.Abs(Convert.ToDouble(negValOff["max"], CultureInfo.InvariantCulture) + 15) < 0.01,
+                    "inverted mod with searchStatRange=off must stay {max:-15} (100% 原值)");
 
                 // ---------- B. corrupted.exact：auto 双向精确（未腐化 false / 已腐化 true + twice_corrupted/sanctified） ----------
                 Dictionary<string, object> qAutoClean = ItemParser.BuildTrade2Query(rg, null, oRangeOff, dict);
@@ -3052,7 +3064,7 @@ console.log('NODE_OK hotkey');
                 Assert(DictStr(FilterObjOf(qUnid, "type_filters", "rarity"), "option") == "unique", "unidentified unique must send rarity:unique");
                 Assert(DictStr(FilterObjOf(qUnid, "misc_filters", "identified"), "option") == "false", "unidentified unique must send identified:false");
                 List<Dictionary<string, object>> sfUnid = StatFiltersOf(qUnid);
-                Assert(sfUnid.Count == 1 && StatIdValueMin(sfUnid, unid.Mods[0].StatIdBase) == Math.Floor(30 * 0.85),
+                Assert(sfUnid.Count == 1 && StatIdValueMin(sfUnid, unid.Mods[0].StatIdBase) == 30,
                     "unidentified unique must search implicit mods only (count=" + sfUnid.Count + ", mods=" + ModsDbg(unid) + ")");
 
                 string idTxt = unidTxt.Replace("\n--------\nUnidentified", "").Replace("Rarity: Unique\nSapphire Ring", "Rarity: Unique\nDoom Loop\nSapphire Ring");
@@ -3256,6 +3268,27 @@ console.log('NODE_OK hotkey');
                     Assert(roBad.MinQuality == 0, "out-of-range min_quality must be ignored, got " + roBad.MinQuality);
                     Assert(roBad.StatusOption == "securable", "invalid status_option must be ignored, got " + roBad.StatusOption);
 
+                    // 比例滑块边界：仅接受前端可表示的 [0.5, 1.0]，越界值（0.3/0.49/1.2/负数/NaN）回落默认 1.0
+                    Dictionary<string, object> vfOkDict = new Dictionary<string, object>();
+                    vfOkDict["value_factor"] = 0.5;
+                    Assert(Math.Abs(TradeOptsParser.FromOptsDictionary(vfOkDict).ValueFactor - 0.5) < 1e-9, "value_factor 0.5 must be accepted");
+                    vfOkDict["value_factor"] = 1.0;
+                    Assert(Math.Abs(TradeOptsParser.FromOptsDictionary(vfOkDict).ValueFactor - 1.0) < 1e-9, "value_factor 1.0 must be accepted");
+                    vfOkDict["value_factor"] = "0.85";
+                    Assert(Math.Abs(TradeOptsParser.FromOptsDictionary(vfOkDict).ValueFactor - 0.85) < 1e-9, "string value_factor 0.85 must be accepted");
+                    double[] vfBadVals = new double[] { 0.3, 0.49, 1.01, 1.2, -0.5, double.NaN };
+                    for (int vfi = 0; vfi < vfBadVals.Length; vfi++)
+                    {
+                        Dictionary<string, object> vfBadDict = new Dictionary<string, object>();
+                        vfBadDict["value_factor"] = vfBadVals[vfi];
+                        Assert(Math.Abs(TradeOptsParser.FromOptsDictionary(vfBadDict).ValueFactor - 1.0) < 1e-9,
+                            "out-of-range value_factor " + vfBadVals[vfi] + " must fall back to 1.0, got " + TradeOptsParser.FromOptsDictionary(vfBadDict).ValueFactor);
+                    }
+                    Dictionary<string, object> vfCommaDict = new Dictionary<string, object>();
+                    vfCommaDict["value_factor"] = "0,85";
+                    Assert(Math.Abs(TradeOptsParser.FromOptsDictionary(vfCommaDict).ValueFactor - 1.0) < 1e-9,
+                        "comma decimal '0,85' must not be misparsed as 85/0.85");
+
                     string appCfg41 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "AppConfig.cs"), Encoding.UTF8);
                     string prog41 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
                     string overlay41 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
@@ -3282,7 +3315,7 @@ console.log('NODE_OK hotkey');
                     string verJson41 = File.ReadAllText(Path.Combine(repoRoot, "version.json"), Encoding.UTF8);
                     Assert(index41.IndexOf("v3.1.0", StringComparison.Ordinal) < 0, "index.html still has stale v3.1.0 literal");
                     Assert(appJs41.IndexOf("|| \"3.1.0\"", StringComparison.Ordinal) < 0, "app.js still has stale 3.1.0 fallback");
-                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.2.6\"", StringComparison.Ordinal) >= 0, "version.json must be 3.2.6");
+                    Assert(verJson41.IndexOf("\"toolbox_version\": \"3.3.0\"", StringComparison.Ordinal) >= 0, "version.json must be 3.3.0");
 
                     Console.WriteLine("       -> overlay_trade_opts round-trip (12 keys) + dirty fallback, Program wiring, tray anchor DPI, browser exe/url whitelist, v3.2.2 literals verified");
                 }
@@ -3426,9 +3459,11 @@ console.log('FMT_PRICE_UNIT_OK');
                     "styles.css body must use Windows system UI font stack");
                 Assert(overlay44.IndexOf("Sarasa UI SC", StringComparison.Ordinal) < 0, "overlay.html must not reference Sarasa UI SC");
                 Assert(indexHtml44.IndexOf("更纱黑体", StringComparison.Ordinal) < 0, "index.html must not show outdated 更纱黑体 copy");
-                Assert(indexHtml44.IndexOf("未来荧黑（GlowSansSC-Normal）", StringComparison.Ordinal) >= 0, "index.html font variant must display 未来荧黑（GlowSansSC-Normal）");
+                Assert(indexHtml44.IndexOf("未来荧黑", StringComparison.Ordinal) < 0, "index.html must not show outdated 未来荧黑 copy");
+                Assert(indexHtml44.IndexOf("狮尾珍珠完全体（Shiwei Pearl SC）", StringComparison.Ordinal) >= 0, "index.html font variant must display 狮尾珍珠完全体（Shiwei Pearl SC）");
                 Assert(appJs44.IndexOf("更纱黑体", StringComparison.Ordinal) < 0, "app.js must not show outdated 更纱黑体 copy");
-                Assert(appJs44.IndexOf("SarasaUiSC-*.ttf", StringComparison.Ordinal) >= 0, "system font warning must mention compatibility slot filenames SarasaUiSC-*.ttf");
+                Assert(appJs44.IndexOf("ShiweiPearlSC-*.ttf", StringComparison.Ordinal) >= 0, "system font warning must mention new font filenames ShiweiPearlSC-*.ttf");
+                Assert(appJs44.IndexOf("狮尾珍珠完全体（Shiwei Pearl SC）", StringComparison.Ordinal) >= 0, "app.js font state must display 狮尾珍珠完全体（Shiwei Pearl SC）");
 
                 // B. 概览排版：游戏路径防断词 + title；热门通货防遮挡；行情速览可滚动
                 string cardGamePathLine44 = "";
@@ -3594,6 +3629,28 @@ console.log('V324_PRICE_OK');
                 }
                 Assert(found45b, "override query must include explicit.stat_1200678966; json=" + json45b);
 
+                // D2. 边界：locked 词缀 + 比例滑块 70% + SearchStatRange=true（无 override）必须按比例缩放为 186.2，不得被档位范围 150~250 覆盖
+                string json45c = ItemParser.BuildTrade2QueryJson(it45, null, new TradeSearchOptions { SearchStatRange = true, ValueFactor = 0.70 }, dict);
+                Dictionary<string, object> root45c = (Dictionary<string, object>)ser45.DeserializeObject(json45c);
+                Dictionary<string, object> query45c = (Dictionary<string, object>)root45c["query"];
+                object[] statFilters45c = (object[])((Dictionary<string, object>)((object[])query45c["stats"])[0])["filters"];
+                bool found45c = false;
+                for (int i = 0; i < statFilters45c.Length; i++)
+                {
+                    Dictionary<string, object> sf = (Dictionary<string, object>)statFilters45c[i];
+                    string sid = sf.ContainsKey("id") ? (string)sf["id"] : "";
+                    if (sid == "explicit.stat_1200678966")
+                    {
+                        found45c = true;
+                        Dictionary<string, object> val = (Dictionary<string, object>)sf["value"];
+                        double exp45c = ItemParser.ComputeMinThreshold(266.0, 0.70);
+                        Assert(val.ContainsKey("min") && Math.Abs(Convert.ToDouble(val["min"], CultureInfo.InvariantCulture) - exp45c) < 0.001,
+                            "locked mod with slider 70% + SearchStatRange must scale to " + exp45c + " (not 150~250 range), json=" + json45c);
+                        Assert(!val.ContainsKey("max"), "locked mod with slider 70% must stay min-only, json=" + json45c);
+                    }
+                }
+                Assert(found45c, "slider+range query must include explicit.stat_1200678966; json=" + json45c);
+
                 // E. overlay.html：去柱状图 + 单行价格汇总 + 单行挂单表格 + 展示层 cnClean
                 string overlay45 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
                 Assert(overlay45.IndexOf("renderHistogram", StringComparison.Ordinal) < 0, "renderHistogram must be removed");
@@ -3608,6 +3665,200 @@ console.log('V324_PRICE_OK');
                     "status pill must offer 即刻交易 (securable)");
                 Assert(overlay45.IndexOf("font-variant-numeric: tabular-nums", StringComparison.Ordinal) >= 0, "price numerals must use tabular-nums");
                 Console.WriteLine("       -> NameCn=遗孀之雹 / BaseCn=粗制弓 / DisplayCn=装备箭袋获得的加成提高 266% / min=266 locked / rune off / corrupted=true / status=securable; overlay summary+table gates OK");
+            });
+
+            RunTest("46. [v3.3.0] 泉井之心模拟查价：核心词缀自动勾选(12/18/11 原值) + 击杀回血不勾 + 未腐化 securable + 即刻挂单不标离线/无密语 + 首屏 8~10 条高度", delegate()
+            {
+                // A. 泉井之心（Heart of the Well）模拟剪贴板：额外混沌 12% / 闪电幸运 18% / 击杀回血 1% / 爆伤 11%（未腐化）
+                string clip46 = "物品类别: 珠宝\r\n稀 有 度: 传奇\r\n泉井之心\r\n宝钻\r\n--------\r\n物品等级: 80\r\n--------\r\n{ 后缀词缀 \"Unique\" (阶位: 1) }\r\n获得等同于 12% 伤害的额外混沌伤害\r\n有 18% 的几率使击中闪电伤害幸运\r\n生命在击败敌人时恢复 1%\r\n暴击伤害加成提高 11%\r\n";
+                ParsedItem it46 = ItemParser.Parse(clip46, dict);
+                Assert(it46.Valid, "Heart of the Well clip must parse; mods=" + ModsDbg(it46));
+                Assert(it46.Rarity == "Unique", "rarity must be Unique, got " + it46.Rarity);
+                Assert(it46.NameCn == "泉井之心", "NameCn must be 泉井之心, got " + it46.NameCn);
+                Assert(it46.NameEn == "Heart of the Well", "NameEn must be Heart of the Well, got " + it46.NameEn);
+                Assert(!it46.Corrupted, "fresh unique jewel must be uncorrupted");
+
+                ParsedMod mCh46 = null, mLuck46 = null, mCrit46 = null, mKill46 = null;
+                for (int i = 0; i < it46.Mods.Count; i++)
+                {
+                    ParsedMod m = it46.Mods[i];
+                    if (m.TradeStatId == "explicit.stat_3398787959") mCh46 = m;
+                    else if (m.TradeStatId == "explicit.stat_2466011626") mLuck46 = m;
+                    else if (m.TradeStatId == "explicit.stat_3556824919") mCrit46 = m;
+                    else if (m.TradeStatId == "explicit.stat_2023107756") mKill46 = m;
+                }
+                Assert(mCh46 != null && mLuck46 != null && mCrit46 != null && mKill46 != null,
+                    "missing one of the 4 unique jewel stats; mods=" + ModsDbg(it46));
+
+                // B. 分层自动勾选：三条高价值核心全部自动勾选且 Min 锁死为 100% 原值；击杀回血（低价值）不勾选、不锁 Min
+                Assert(mCh46.Selected && mCh46.MinLocked, "额外混沌 12% must be auto-selected + MinLocked, label=" + mCh46.ValueLabel + " score=" + mCh46.ValueScore);
+                Assert(mLuck46.Selected && mLuck46.MinLocked, "闪电幸运 18% must be auto-selected + MinLocked, label=" + mLuck46.ValueLabel + " score=" + mLuck46.ValueScore);
+                Assert(mCrit46.Selected && mCrit46.MinLocked, "爆伤 11% must be auto-selected + MinLocked, label=" + mCrit46.ValueLabel + " score=" + mCrit46.ValueScore);
+                Assert(mCh46.DefaultMinText == "12", "额外混沌 DefaultMinText must be 12 (100% raw, not 10), got " + mCh46.DefaultMinText);
+                Assert(mLuck46.DefaultMinText == "18", "闪电幸运 DefaultMinText must be 18 (100% raw, not 15), got " + mLuck46.DefaultMinText);
+                Assert(mCrit46.DefaultMinText == "11", "爆伤 DefaultMinText must be 11 (100% raw, not 9), got " + mCrit46.DefaultMinText);
+                Assert(mCh46.ValueLabel.IndexOf("核心", StringComparison.Ordinal) >= 0, "额外混沌 label must be 核心, got " + mCh46.ValueLabel);
+                Assert(mLuck46.ValueLabel.IndexOf("核心", StringComparison.Ordinal) >= 0, "闪电幸运 label must be 核心, got " + mLuck46.ValueLabel);
+                Assert(mCrit46.ValueLabel.IndexOf("核心", StringComparison.Ordinal) >= 0, "爆伤 label must be 核心, got " + mCrit46.ValueLabel);
+                Assert(!mKill46.Selected, "击杀回血 1% must NOT be auto-selected (low value), label=" + mKill46.ValueLabel + " score=" + mKill46.ValueScore);
+                Assert(mKill46.ValueLabel.IndexOf("核心", StringComparison.Ordinal) < 0, "击杀回血 must not be labeled 核心 (fuzzy 生命 substring bug), got " + mKill46.ValueLabel);
+                Assert(!mKill46.MinLocked, "击杀回血 must not lock min");
+
+                // C. 默认查询请求：status=securable、未腐化 corrupted=false、三条核心词缀 min 为 12/18/11 原值、不含击杀回血
+                string json46 = ItemParser.BuildTrade2QueryJson(it46, null, new TradeSearchOptions(), dict);
+                Assert(json46.IndexOf("\"option\":\"securable\"", StringComparison.Ordinal) >= 0 || json46.IndexOf("\"option\": \"securable\"", StringComparison.Ordinal) >= 0,
+                    "default query JSON must carry status.option=securable; json=" + json46);
+                Assert(json46.IndexOf("stat_2023107756", StringComparison.Ordinal) < 0, "击杀回血 must not appear in query JSON; json=" + json46);
+                Dictionary<string, object> root46 = ItemParser.BuildTrade2Query(it46, null, new TradeSearchOptions(), dict);
+                Dictionary<string, object> q46 = QueryOf(root46);
+                Assert(q46 != null, "query missing; json=" + json46);
+                Assert(DictStr(DictAt(q46, "status"), "option") == "securable", "default status.option must be securable, got " + DictStr(DictAt(q46, "status"), "option"));
+                Dictionary<string, object> filters46 = DictAt(q46, "filters");
+                Dictionary<string, object> miscWrap46 = DictAt(filters46, "misc_filters");
+                Dictionary<string, object> misc46 = miscWrap46 != null ? DictAt(miscWrap46, "filters") : null;
+                Assert(misc46 != null && DictStr(DictAt(misc46, "corrupted"), "option") == "false", "uncorrupted item must send corrupted.option=false");
+                List<Dictionary<string, object>> sfs46 = StatFiltersOf(root46);
+                Assert(StatIdValueMin(sfs46, "explicit.stat_3398787959") == 12.0, "额外混沌 min must be 12, got " + StatIdValueMin(sfs46, "explicit.stat_3398787959"));
+                Assert(StatIdValueMin(sfs46, "explicit.stat_2466011626") == 18.0, "闪电幸运 min must be 18, got " + StatIdValueMin(sfs46, "explicit.stat_2466011626"));
+                Assert(StatIdValueMin(sfs46, "explicit.stat_3556824919") == 11.0, "爆伤 min must be 11, got " + StatIdValueMin(sfs46, "explicit.stat_3556824919"));
+                Assert(!StatIdValueMinPresent(sfs46, "explicit.stat_2023107756"), "击杀回血 must not be sent as stat filter; json=" + json46);
+
+                // D. 仅当用户主动拖动比例滑块才按比例下调 Min（默认 100% 原值不动）
+                Dictionary<string, object> root46b = ItemParser.BuildTrade2Query(it46, null, new TradeSearchOptions { ValueFactor = 0.85 }, dict);
+                List<Dictionary<string, object>> sfs46b = StatFiltersOf(root46b);
+                double expCh46 = ItemParser.ComputeMinThreshold(12.0, 0.85);
+                double expLuck46 = ItemParser.ComputeMinThreshold(18.0, 0.85);
+                double expCrit46 = ItemParser.ComputeMinThreshold(11.0, 0.85);
+                Assert(expCh46 < 12.0 && Math.Abs(StatIdValueMin(sfs46b, "explicit.stat_3398787959") - expCh46) < 0.001, "slider 85% must scale 额外混沌 min to " + expCh46 + ", got " + StatIdValueMin(sfs46b, "explicit.stat_3398787959"));
+                Assert(Math.Abs(StatIdValueMin(sfs46b, "explicit.stat_2466011626") - expLuck46) < 0.001, "slider 85% must scale 闪电幸运 min to " + expLuck46 + ", got " + StatIdValueMin(sfs46b, "explicit.stat_2466011626"));
+                Assert(Math.Abs(StatIdValueMin(sfs46b, "explicit.stat_3556824919") - expCrit46) < 0.001, "slider 85% must scale 爆伤 min to " + expCrit46 + ", got " + StatIdValueMin(sfs46b, "explicit.stat_3556824919"));
+                // 100% 显式传入时仍为原值
+                List<Dictionary<string, object>> sfs46c = StatFiltersOf(ItemParser.BuildTrade2Query(it46, null, new TradeSearchOptions { ValueFactor = 1.0 }, dict));
+                Assert(StatIdValueMin(sfs46c, "explicit.stat_3398787959") == 12.0 && StatIdValueMin(sfs46c, "explicit.stat_3556824919") == 11.0, "ValueFactor=1.0 must keep raw mins 12/11");
+
+                // E. 即刻挂单解析：securable 查询结果或带 hideout_token/fee 的挂单 → instant=true、account_status=instant（绝非 offline）
+                Dictionary<string, object> acc46 = new Dictionary<string, object>();
+                acc46["name"] = "InstantSeller";
+                Dictionary<string, object> lst46 = new Dictionary<string, object>();
+                lst46["account"] = acc46;
+                lst46["indexed"] = "2026-12-20T03:41:20Z";
+                lst46["whisper"] = "w";
+                Dictionary<string, object> price46 = new Dictionary<string, object>();
+                price46["amount"] = 3; price46["currency"] = "divine";
+                lst46["price"] = price46;
+                lst46["hideout_token"] = "token-abc";
+                Dictionary<string, object> e46 = new Dictionary<string, object>();
+                e46["listing"] = lst46;
+                Dictionary<string, object> r46 = TradeApiClient.ParseListingRow(e46, null, "securable");
+                Assert((bool)r46["instant"] == true, "securable listing must be instant=true");
+                Assert((string)r46["account_status"] == "instant", "instant listing account_status must be instant (not offline), got " + r46["account_status"]);
+                Assert((string)r46["trade_mode"] == "instant" && (string)r46["hideout"] == "token-abc", "instant listing trade_mode/hideout wrong");
+                Assert((bool)r46["online"] == false && (bool)r46["afk"] == false, "legacy online/afk flags must stay false when account.online is absent");
+                // 非 securable 查询且无 hideout/fee、无 online → 才是真正的离线死号
+                Dictionary<string, object> lst46off = new Dictionary<string, object>();
+                lst46off["account"] = acc46;
+                lst46off["price"] = price46;
+                Dictionary<string, object> e46off = new Dictionary<string, object>();
+                e46off["listing"] = lst46off;
+                Dictionary<string, object> r46off = TradeApiClient.ParseListingRow(e46off, null, "onlineleague");
+                Assert((bool)r46off["instant"] == false && (string)r46off["account_status"] == "offline", "onlineleague listing without online/hideout must be offline");
+                // 带 fee 字段的一口价挂单（即使 onlineleague 查询）也视为即刻
+                Dictionary<string, object> lst46fee = new Dictionary<string, object>();
+                lst46fee["account"] = acc46;
+                lst46fee["price"] = price46;
+                lst46fee["fee"] = new Dictionary<string, object>();
+                Dictionary<string, object> e46fee = new Dictionary<string, object>();
+                e46fee["listing"] = lst46fee;
+                Dictionary<string, object> r46fee = TradeApiClient.ParseListingRow(e46fee, null, "onlineleague");
+                Assert((bool)r46fee["instant"] == true && (string)r46fee["account_status"] == "instant", "listing with fee must be instant even under onlineleague");
+
+                // F. overlay.html：即刻挂单不渲染「复制密语」/data-wh、显示 ↗ 🏠、卖家列标「即刻」不标「离线」；非即刻在线单仍显示「复制密语」
+                string nodeScript46 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const stCode = grab(ov, '// P1-8：即刻 / 在线 / 暂离 / 勿扰 / 离线 严格区分', '// ---------- fold listings by account ----------');
+const listCode = grab(ov, 'var LISTING_PROP_ZH = {', '// ---------- price check render ----------');
+const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); };
+const num = function (v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); };
+const api = new Function('esc', 'num', 'expandedPreviews', stCode + listCode + '; return { listingActionsHtml: listingActionsHtml, listingSellerHtml: listingSellerHtml, listingIsInstant: listingIsInstant, statusZh: statusZh }; ')(esc, num, {});
+const inst = { account: 'InstantSeller', account_status: 'instant', instant: true, hideout: 'tok', has_fee: false, amount: 3, currency: 'divine', indexed: '2026-12-20T03:41:20Z', whisper: 'w', online: false, item: { name: '泉井之心', type: '宝钻', ilvl: 80, props: [{ n: 'Quality', v: '+20%' }], mods: [{ kind: 'explicit', cn: '获得等同于 12% 伤害的额外混沌伤害' }] } };
+must(api.listingIsInstant(inst) === true, 'instant flag not recognized');
+const actInst = api.listingActionsHtml(inst);
+must(actInst.indexOf('复制密语') < 0 && actInst.indexOf('data-wh=') < 0, 'instant listing must NOT render 复制密语/data-wh: ' + actInst);
+must(actInst.indexOf('↗ 🏠') >= 0, 'instant listing must show ↗ 🏠 badge: ' + actInst);
+must(actInst.indexOf('data-lp=') >= 0 && actInst.indexOf('aria-expanded=') >= 0, 'instant listing must keep 属性 ▼ preview toggle: ' + actInst);
+const sellInst = api.listingSellerHtml(inst);
+must(sellInst.indexOf('离线') < 0 && sellInst.indexOf('>即刻<') >= 0, 'instant seller must show 即刻 and never 离线: ' + sellInst);
+must(api.statusZh(inst) === '即刻', 'statusZh(instant) must be 即刻, got ' + api.statusZh(inst));
+const online = { account: 'OnlineSeller', account_status: 'online', online: true, amount: 4, currency: 'divine', indexed: '2026-12-20T03:41:20Z', whisper: 'w2', item: { name: '泉井之心', type: '宝钻', ilvl: 80, props: [], mods: [] } };
+must(api.listingIsInstant(online) === false, 'online whisper listing must not be instant');
+const actOn = api.listingActionsHtml(online);
+must(actOn.indexOf('复制密语') >= 0 && actOn.indexOf('data-wh=') >= 0 && actOn.indexOf('↗ 🏠') < 0, 'online listing must render 复制密语: ' + actOn);
+const sellOn = api.listingSellerHtml(online);
+must(sellOn.indexOf('离线') < 0, 'online seller must not be 离线: ' + sellOn);
+const dead = { account: 'DeadSeller', account_status: 'offline', online: false, amount: 5, currency: 'divine', indexed: '2026-12-20T03:41:20Z', whisper: 'w3', item: { name: '泉井之心', type: '宝钻', ilvl: 80, props: [], mods: [] } };
+must(api.listingSellerHtml(dead).indexOf('离线') >= 0, 'offline whisper-only seller must still show 离线');
+console.log('NODE_OK instant');
+";
+                string nodeOut46, nodeErr46;
+                int nodeRc46 = RunNodeScript(repoRoot, nodeScript46, out nodeOut46, out nodeErr46);
+                Assert(nodeRc46 == 0 && nodeOut46.IndexOf("NODE_OK", StringComparison.Ordinal) >= 0,
+                    "Node instant-listing gate failed (rc=" + nodeRc46 + "): out=" + nodeOut46.Trim() + " err=" + nodeErr46.Trim());
+
+                // F2. 比例滑块 scaleStatMin 与 data-locked 前端门禁：locked 词缀默认原值、滑块按比例缩放、1~4 整数不降档、负值放宽
+                string nodeScript46b = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const scCode = grab(ov, 'function scaleStatMin(rawVal, factor) {', 'function listingQualityText');
+const scaleStatMin = new Function(scCode + '; return scaleStatMin;')();
+must(scaleStatMin(266, 1.0) === '266', 'locked 266 at 100% must stay 266');
+must(scaleStatMin(266, 0.70) === '186.2', 'locked 266 at 70% must scale to 186.2, got ' + scaleStatMin(266, 0.70));
+must(scaleStatMin(12, 0.85) === '10.2', '12 at 85% must scale to 10.2, got ' + scaleStatMin(12, 0.85));
+must(scaleStatMin(2, 0.50) === '2', 'small int 1~4 must not drop tier');
+must(scaleStatMin(1.5, 0.50) === '1', 'positive >=1 scaled below 1 must clamp to 1, got ' + scaleStatMin(1.5, 0.50));
+must(scaleStatMin(-10, 0.85) === '-11.76', 'negative -10 at 85% must relax to -11.76, got ' + scaleStatMin(-10, 0.85));
+must(scaleStatMin(0, 0.85) === '', 'zero must stay empty');
+must(ov.indexOf('data-locked=') >= 0 && ov.indexOf('locked: cbs[i].getAttribute(""data-locked"") === ""1""') >= 0, 'overlay must forward data-locked into mod_overrides.locked');
+must(ov.indexOf('if (mel.dataset && mel.dataset.userEdited === ""1"") continue;') >= 0, 'slider must skip user-edited min inputs');
+console.log('NODE_OK slider');
+";
+                string nodeOut46b, nodeErr46b;
+                int nodeRc46b = RunNodeScript(repoRoot, nodeScript46b, out nodeOut46b, out nodeErr46b);
+                Assert(nodeRc46b == 0 && nodeOut46b.IndexOf("NODE_OK slider", StringComparison.Ordinal) >= 0,
+                    "Node slider/data-locked gate failed (rc=" + nodeRc46b + "): out=" + nodeOut46b.Trim() + " err=" + nodeErr46b.Trim());
+
+                // G. 首屏免滚动：单行词缀 <= 32px、挂单行 <= 28px、每页 10 条、控制条/分页栏存在；520x680 DIP 下 4~6 条词缀可完整显示 10 条挂单
+                string ov46 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(ov46.IndexOf("height: 28px; max-height: 32px;", StringComparison.Ordinal) >= 0, "mod-chip single-line height (<=32px) gate missing");
+                Assert(ov46.IndexOf("border-left: 3px solid transparent", StringComparison.Ordinal) >= 0 && ov46.IndexOf(".mod-chip.selected { border-left-color: var(--gold);", StringComparison.Ordinal) >= 0,
+                    "mod-chip selected 3px gold bar gate missing");
+                Assert(ov46.IndexOf("min-height: 26px; max-height: 28px;", StringComparison.Ordinal) >= 0, "listing row <=28px gate missing");
+                Assert(ov46.IndexOf("var pageSize = 10;", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"pager\"", StringComparison.Ordinal) >= 0, "10-row pager gate missing");
+                Assert(ov46.IndexOf("data-opt=\"value_factor\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"ctl-sel\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("data-status=\"", StringComparison.Ordinal) >= 0,
+                    "ctl-bar slider/status select gate missing");
+                Assert(ov46.IndexOf("[\"available\", \"即刻+在线\"]", StringComparison.Ordinal) >= 0 && ov46.IndexOf("[\"onlineleague\", \"仅在线\"]", StringComparison.Ordinal) >= 0,
+                    "trade-mode dropdown must offer 即刻交易 / 即刻+在线 / 仅在线");
+                Assert(ov46.IndexOf("class=\"ctl-bar\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("id=\"btnRequery\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("id=\"btnOpenTrade\"", StringComparison.Ordinal) >= 0,
+                    "merged control bar (搜索/官网) gate missing");
+                Assert(ov46.IndexOf("data-min=", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"num-in\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"tilde\">~</span>", StringComparison.Ordinal) >= 0,
+                    "inline Min ~ Max underline inputs gate missing");
+                Assert(ov46.IndexOf("renderRollBar(m)", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"mod-roll", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"rollbar", StringComparison.Ordinal) < 0,
+                    "roll bar second line must be replaced by tiny tooltip badge");
+                // 高度预算（DIP）：标题栏 28 + 滚动区上边距 5 + 稀有度顶栏 30+4 + 属性条 22+4 + 词缀 6*(28+3) + 控制条 28+8 + 表头 18 + 挂单 10*28 + 分页 22+3 + 底部留白 8 = 566 <= 680
+                int budget46 = 28 + 5 + (30 + 4) + (22 + 4) + 6 * (28 + 3) + (28 + 8) + 18 + 10 * 28 + (22 + 3) + 8;
+                Assert(budget46 <= 680, "first-screen height budget must fit 520x680 without scrolling, got " + budget46);
+                int budget4 = 28 + 5 + (30 + 4) + (22 + 4) + 4 * (28 + 3) + (28 + 8) + 18 + 10 * 28 + (22 + 3) + 8;
+                Assert(budget4 <= 680 && budget4 > 0, "4-mod budget must fit too, got " + budget4);
+
+                Console.WriteLine("       -> 泉井之心: 额外混沌12/幸运18/爆伤11 自动勾选+锁死原值, 击杀回血1% 不勾; securable+corrupted=false; 85% 滑块缩放; instant 挂单 instant/即刻/无密语(↗ 🏠) " + nodeOut46.Trim() + "; 首屏预算 " + budget4 + "~" + budget46 + " DIP <= 680");
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

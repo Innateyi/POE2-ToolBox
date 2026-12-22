@@ -13,11 +13,13 @@ namespace Poe2AllInOne
         // P0-11：低级钩子回调绝不直接调用 WinForms/隐藏窗口 API，统一 PostMessage 回 UI 线程异步执行
         public const int WM_APP_ESCAPE_SWALLOWED = 0x8001;
         public const int WM_APP_MOUSE_DOWN = 0x8002;
+        public const int WM_APP_STASH_WHEEL = 0x8003;
 
         public event Action<int> HotkeyPressed;
         public event Action ShowMainRequested;
         public event Action EscapeDispatch;
         public event Action<int, int> MouseDownDispatch;
+        public event Action<int> StashWheelDispatch;
 
         private readonly object _mouseLock = new object();
         private int _pendingMouseX;
@@ -49,6 +51,12 @@ namespace Poe2AllInOne
             try { NativeMethods.PostMessage(Handle, (uint)WM_APP_MOUSE_DOWN, IntPtr.Zero, IntPtr.Zero); } catch { }
         }
 
+        public void PostStashWheelAsync(int delta)
+        {
+            if (Handle == IntPtr.Zero || delta == 0) return;
+            try { NativeMethods.PostMessage(Handle, (uint)WM_APP_STASH_WHEEL, new IntPtr(delta > 0 ? 1 : -1), IntPtr.Zero); } catch { }
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == NativeMethods.WM_HOTKEY)
@@ -76,6 +84,12 @@ namespace Poe2AllInOne
                     if (_hasPendingMouse) { x = _pendingMouseX; y = _pendingMouseY; has = true; _hasPendingMouse = false; }
                 }
                 if (has && MouseDownDispatch != null) { try { MouseDownDispatch(x, y); } catch { } }
+                return;
+            }
+            if (m.Msg == WM_APP_STASH_WHEEL)
+            {
+                int dir = m.WParam.ToInt32();
+                if (dir != 0 && StashWheelDispatch != null) { try { StashWheelDispatch(dir); } catch { } }
                 return;
             }
             base.WndProc(ref m);
@@ -108,6 +122,9 @@ namespace Poe2AllInOne
         private bool _registered;
         private bool _poeForeground;
         private bool _priceCheckHotkeysEnabled = true;
+        private static readonly SemaphoreSlim _clipInputGate = new SemaphoreSlim(1, 1);
+
+        public bool IsPoeForegroundCached { get { return _poeForeground; } }
         private const int GlobalHotkeyId = 1;
         private bool _globalRegistered;
         private string _globalConflict = "";
@@ -139,6 +156,17 @@ namespace Poe2AllInOne
             {
                 if (EscapeSwallowed != null) { try { EscapeSwallowed(); } catch { } }
             };
+            _sink.StashWheelDispatch += delegate(int dir)
+            {
+                try
+                {
+                    if (_poeForeground && _settings.StashWheelEnabled)
+                    {
+                        NativeMethods.SendSingleKey(dir > 0 ? NativeMethods.VK_LEFT : NativeMethods.VK_RIGHT);
+                    }
+                }
+                catch { }
+            };
             _sink.MouseDownDispatch += delegate(int gx, int gy)
             {
                 if (GlobalMouseDown != null) { try { GlobalMouseDown(gx, gy); } catch { } }
@@ -169,6 +197,7 @@ namespace Poe2AllInOne
 
         public void RemoveOverlayHandle(IntPtr handle)
         {
+            if (handle == IntPtr.Zero) return;
             _overlayHandles.Remove(handle);
         }
 
@@ -357,9 +386,14 @@ namespace Poe2AllInOne
                 }
             }
 
+            // Persist probed conflicts so CurrentConflicts stays accurate immediately after probe
+            _conflicts.Clear();
+            foreach (KeyValuePair<string, string> ckv in res) _conflicts[ckv.Key] = ckv.Value;
+
             // Restore live registrations (global toggle_main + game-only hotkeys when PoE2 is foreground)
             RegisterGlobalToggle();
             EvaluateForegroundNow();
+            if (ConflictsChanged != null) ConflictsChanged(CurrentConflicts);
             return res;
         }
 
@@ -496,23 +530,30 @@ namespace Poe2AllInOne
 
         private void UpdateMouseWheelHook()
         {
-            bool needMouseHook = _settings.StashWheelEnabled || _externalClickWatchEnabled;
-            if (needMouseHook && _mouseHook == IntPtr.Zero)
+            try
             {
-                using (Process cur = Process.GetCurrentProcess())
-                using (ProcessModule mod = cur.MainModule)
+                bool needMouseHook = _settings.StashWheelEnabled || _externalClickWatchEnabled;
+                if (needMouseHook && _mouseHook == IntPtr.Zero)
                 {
-                    _mouseHook = NativeMethods.SetWindowsHookEx(
-                        NativeMethods.WH_MOUSE_LL,
-                        _mouseDelegate,
-                        NativeMethods.GetModuleHandle(mod.ModuleName),
-                        0);
+                    using (Process cur = Process.GetCurrentProcess())
+                    using (ProcessModule mod = cur.MainModule)
+                    {
+                        _mouseHook = NativeMethods.SetWindowsHookEx(
+                            NativeMethods.WH_MOUSE_LL,
+                            _mouseDelegate,
+                            NativeMethods.GetModuleHandle(mod.ModuleName),
+                            0);
+                    }
+                }
+                else if (!needMouseHook && _mouseHook != IntPtr.Zero)
+                {
+                    NativeMethods.UnhookWindowsHookEx(_mouseHook);
+                    _mouseHook = IntPtr.Zero;
                 }
             }
-            else if (!needMouseHook && _mouseHook != IntPtr.Zero)
+            catch (Exception ex)
             {
-                NativeMethods.UnhookWindowsHookEx(_mouseHook);
-                _mouseHook = IntPtr.Zero;
+                CrashLogger.Write("HotkeyManager.UpdateMouseWheelHook", ex);
             }
         }
 
@@ -570,11 +611,19 @@ namespace Poe2AllInOne
                 bool ctrlDown = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) & 0x8000) != 0;
                 if (ctrlDown)
                 {
-                    NativeMethods.MSLLHOOKSTRUCT info = (NativeMethods.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(NativeMethods.MSLLHOOKSTRUCT));
-                    short delta = (short)((info.mouseData >> 16) & 0xFFFF);
-                    // Strictly 1 scroll detent = 1 single Left/Right arrow key (GGG 1-action compliant)
-                    NativeMethods.SendSingleKey(delta > 0 ? NativeMethods.VK_LEFT : NativeMethods.VK_RIGHT);
-                    return new IntPtr(1);
+                    IntPtr fg = IntPtr.Zero;
+                    try { fg = NativeMethods.GetForegroundWindow(); } catch { fg = IntPtr.Zero; }
+                    if (fg == IntPtr.Zero || !IsOverlayContextHandle(fg))
+                    {
+                        NativeMethods.MSLLHOOKSTRUCT info = (NativeMethods.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(NativeMethods.MSLLHOOKSTRUCT));
+                        short delta = (short)((info.mouseData >> 16) & 0xFFFF);
+                        if (delta != 0)
+                        {
+                            // Strictly 1 scroll detent = 1 single Left/Right arrow key (dispatched async on UI thread, never SendInput inside LL hook)
+                            _sink.PostStashWheelAsync(delta);
+                            return new IntPtr(1);
+                        }
+                    }
                 }
             }
             return NativeMethods.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
@@ -766,38 +815,45 @@ namespace Poe2AllInOne
                 error = "快捷键为空";
                 return false;
             }
-            // 允许 "Alt + E" 这种带空格的写法；主键为 OEM 标点时按最后一个 '+' 拆分（避免 "Ctrl++" 之类歧义）
-            string s = spec.Trim();
-            string[] parts = s.Split('+');
-            string mainKey = "";
-            int mainCount = 0;
-            for (int i = 0; i < parts.Length; i++)
+            // 从左向右剥离修饰键前缀（Alt+/Ctrl+/Shift+/Win+），避免把主键 "Num+" 或 "Ctrl++" 中的 '+' 误切碎
+            string rem = spec.Trim();
+            while (rem.Length > 0)
             {
-                string p = parts[i].Trim();
-                if (p.Length == 0) continue;
-                if (string.Equals(p, "Alt", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_ALT;
-                else if (string.Equals(p, "Ctrl", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Control", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Ctl", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_CONTROL;
-                else if (string.Equals(p, "Shift", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_SHIFT;
-                else if (string.Equals(p, "Win", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Windows", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Super", StringComparison.OrdinalIgnoreCase) || string.Equals(p, "Meta", StringComparison.OrdinalIgnoreCase)) modifiers |= NativeMethods.MOD_WIN;
-                else
-                {
-                    mainKey = p;
-                    mainCount++;
-                }
+                int plusIdx = rem.IndexOf('+');
+                if (plusIdx <= 0) break;
+                string head = rem.Substring(0, plusIdx).Trim();
+                uint modBit = 0;
+                if (string.Equals(head, "Alt", StringComparison.OrdinalIgnoreCase)) modBit = NativeMethods.MOD_ALT;
+                else if (string.Equals(head, "Ctrl", StringComparison.OrdinalIgnoreCase) || string.Equals(head, "Control", StringComparison.OrdinalIgnoreCase) || string.Equals(head, "Ctl", StringComparison.OrdinalIgnoreCase)) modBit = NativeMethods.MOD_CONTROL;
+                else if (string.Equals(head, "Shift", StringComparison.OrdinalIgnoreCase)) modBit = NativeMethods.MOD_SHIFT;
+                else if (string.Equals(head, "Win", StringComparison.OrdinalIgnoreCase) || string.Equals(head, "Windows", StringComparison.OrdinalIgnoreCase) || string.Equals(head, "Super", StringComparison.OrdinalIgnoreCase) || string.Equals(head, "Meta", StringComparison.OrdinalIgnoreCase)) modBit = NativeMethods.MOD_WIN;
+                else break;
+                modifiers |= modBit;
+                rem = rem.Substring(plusIdx + 1).Trim();
             }
-            if (mainCount == 0 || string.IsNullOrEmpty(mainKey))
+            string mainKey = rem.Trim();
+            if (string.IsNullOrEmpty(mainKey)
+                || string.Equals(mainKey, "Alt", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Ctrl", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Control", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Ctl", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Shift", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Win", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Windows", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Super", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(mainKey, "Meta", StringComparison.OrdinalIgnoreCase))
             {
                 error = "缺少主按键（不能只用修饰键，例如请写成 Alt+E）";
-                return false;
-            }
-            if (mainCount > 1)
-            {
-                error = "只能包含一个主按键：" + spec.Trim();
                 return false;
             }
             Keys key;
             if (!TryResolveMainKey(mainKey, out key))
             {
+                if (mainKey.IndexOf('+') >= 0)
+                {
+                    error = "只能包含一个主按键：" + spec.Trim();
+                    return false;
+                }
                 error = "无法识别的按键：" + mainKey;
                 return false;
             }
@@ -1000,49 +1056,64 @@ namespace Poe2AllInOne
 
         public static async Task<string> CaptureItemClipboardAsync(Control uiInvoker)
         {
-            ClipboardBackup backup = new ClipboardBackup();
-            string sentinel = "__POE2_HELPER_CLIP_PROBE_" + Guid.NewGuid().ToString("N") + "__";
-
-            if (!SafeUiInvoke(uiInvoker, delegate()
+            await _clipInputGate.WaitAsync();
+            try
             {
-                backup = ClipboardBackup.Capture();
-                try
+                ClipboardBackup backup = new ClipboardBackup();
+                string sentinel = "__POE2_HELPER_CLIP_PROBE_" + Guid.NewGuid().ToString("N") + "__";
+
+                if (!SafeUiInvoke(uiInvoker, delegate()
                 {
-                    Clipboard.SetText(sentinel);
-                }
-                catch { }
-            })) return "";
+                    backup = ClipboardBackup.Capture();
+                    try
+                    {
+                        Clipboard.SetText(sentinel);
+                    }
+                    catch { }
+                })) return "";
 
-            // If triggered from whisper-bar button (overlay had focus), return foreground focus to PoE2 first.
-            IntPtr poeHwnd;
-            string poeProc;
-            if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
-            {
-                if (NativeMethods.FocusPoe2Window())
+                // If triggered from whisper-bar button (overlay had focus), return foreground focus to PoE2 first.
+                IntPtr poeHwnd;
+                string poeProc;
+                if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
                 {
-                    await Task.Delay(20);
+                    if (!NativeMethods.FocusPoe2Window())
+                    {
+                        SafeUiInvoke(uiInvoker, delegate() { backup.Restore(); });
+                        return "";
+                    }
+                    await Task.Delay(25);
+                    if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
+                    {
+                        SafeUiInvoke(uiInvoker, delegate() { backup.Restore(); });
+                        return "";
+                    }
                 }
+                NativeMethods.ReleaseAltKeyIfHeld();
+                await Task.Delay(AltReleaseDelayMs);
+                // Primary: Ctrl+Alt+C (advanced mod descriptions)
+                NativeMethods.SendKeyChord(true, true, NativeMethods.VK_C);
+
+                string captured = await PollClipboardChangedAsync(uiInvoker, sentinel, AdvancedClipboardTimeoutMs);
+                if (string.IsNullOrEmpty(captured))
+                {
+                    // Single fallback: Ctrl+C
+                    NativeMethods.SendKeyChord(true, false, NativeMethods.VK_C);
+                    captured = await PollClipboardChangedAsync(uiInvoker, sentinel, FallbackClipboardTimeoutMs);
+                }
+
+                // Restore the user's prior clipboard payload (text OR image/files) cleanly
+                SafeUiInvoke(uiInvoker, delegate()
+                {
+                    backup.Restore();
+                });
+
+                return captured ?? "";
             }
-            NativeMethods.ReleaseAltKeyIfHeld();
-            await Task.Delay(AltReleaseDelayMs);
-            // Primary: Ctrl+Alt+C (advanced mod descriptions)
-            NativeMethods.SendKeyChord(true, true, NativeMethods.VK_C);
-
-            string captured = await PollClipboardChangedAsync(uiInvoker, sentinel, AdvancedClipboardTimeoutMs);
-            if (string.IsNullOrEmpty(captured))
+            finally
             {
-                // Single fallback: Ctrl+C
-                NativeMethods.SendKeyChord(true, false, NativeMethods.VK_C);
-                captured = await PollClipboardChangedAsync(uiInvoker, sentinel, FallbackClipboardTimeoutMs);
+                try { _clipInputGate.Release(); } catch { }
             }
-
-            // Restore the user's prior clipboard payload (text OR image/files) cleanly
-            SafeUiInvoke(uiInvoker, delegate()
-            {
-                backup.Restore();
-            });
-
-            return captured ?? "";
         }
 
         // 秒弹性能关键时序常量（模块 1.4）
@@ -1063,7 +1134,7 @@ namespace Poe2AllInOne
                 {
                     try { if (Clipboard.ContainsText()) cur = Clipboard.GetText(); } catch { }
                 });
-                if (!string.IsNullOrEmpty(cur) && cur != sentinel)
+                if (!string.IsNullOrEmpty(cur) && cur != sentinel && !cur.StartsWith("__POE2_HELPER_CLIP_PROBE_", StringComparison.Ordinal))
                 {
                     return cur;
                 }
@@ -1080,51 +1151,59 @@ namespace Poe2AllInOne
             // P0-18：强制剔除 CR/LF，杜绝聊天注入 / 单键多指令
             string clean = command.Replace("\r", "").Replace("\n", "").Trim();
             if (clean.Length == 0) return;
-            ClipboardBackup backup = new ClipboardBackup();
-            if (!SafeUiInvoke(uiInvoker, delegate()
+            await _clipInputGate.WaitAsync();
+            try
             {
-                backup = ClipboardBackup.Capture();
-                try
+                ClipboardBackup backup = new ClipboardBackup();
+                if (!SafeUiInvoke(uiInvoker, delegate()
                 {
-                    Clipboard.SetText(clean);
-                }
-                catch { }
-            })) return;
-            // If triggered from whisper-bar button (overlay had focus), return foreground focus to PoE2 first.
-            IntPtr poeHwnd;
-            string poeProc;
-            if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
-            {
-                if (!NativeMethods.FocusPoe2Window())
-                {
-                    // P0-18：切回 POE2 失败必须立即中止，绝不向其他程序盲发回车/粘贴/指令
-                    SafeUiInvoke(uiInvoker, delegate()
+                    backup = ClipboardBackup.Capture();
+                    try
                     {
-                        try { backup.Restore(); } catch { }
-                    });
-                    return;
-                }
-                await Task.Delay(45);
+                        Clipboard.SetText(clean);
+                    }
+                    catch { }
+                })) return;
+                // If triggered from whisper-bar button (overlay had focus), return foreground focus to PoE2 first.
+                IntPtr poeHwnd;
+                string poeProc;
                 if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
                 {
-                    SafeUiInvoke(uiInvoker, delegate()
+                    if (!NativeMethods.FocusPoe2Window())
                     {
-                        try { backup.Restore(); } catch { }
-                    });
-                    return;
+                        // P0-18：切回 POE2 失败必须立即中止，绝不向其他程序盲发回车/粘贴/指令
+                        SafeUiInvoke(uiInvoker, delegate()
+                        {
+                            try { backup.Restore(); } catch { }
+                        });
+                        return;
+                    }
+                    await Task.Delay(45);
+                    if (!NativeMethods.IsPoe2Foreground(out poeHwnd, out poeProc))
+                    {
+                        SafeUiInvoke(uiInvoker, delegate()
+                        {
+                            try { backup.Restore(); } catch { }
+                        });
+                        return;
+                    }
                 }
+                NativeMethods.ReleaseAltKeyIfHeld();
+                NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
+                await Task.Delay(45);
+                NativeMethods.SendKeyChord(true, false, NativeMethods.VK_V);
+                await Task.Delay(35);
+                NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
+                await Task.Delay(50);
+                SafeUiInvoke(uiInvoker, delegate()
+                {
+                    backup.Restore();
+                });
             }
-            NativeMethods.ReleaseAltKeyIfHeld();
-            NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
-            await Task.Delay(45);
-            NativeMethods.SendKeyChord(true, false, NativeMethods.VK_V);
-            await Task.Delay(35);
-            NativeMethods.SendSingleKey(NativeMethods.VK_RETURN);
-            await Task.Delay(50);
-            SafeUiInvoke(uiInvoker, delegate()
+            finally
             {
-                backup.Restore();
-            });
+                try { _clipInputGate.Release(); } catch { }
+            }
         }
 
         public void Dispose()

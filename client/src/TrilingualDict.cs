@@ -239,8 +239,20 @@ namespace Poe2AllInOne
         {
             extractedNumbers = new List<double>();
             if (string.IsNullOrEmpty(text)) return "";
-            string s = StripToolboxAnnotations(text);
-            // Strip trailing stat qualifiers like (implicit), (enchant), (rune), (Local), (Global), (sanctified), (mutated), (bonded), (部分), (全域) ...
+            string s = text.Trim();
+            // 先剥离末尾 (implicit)/(rune)/(enchant)/(Local) 等词缀限定后缀，避免它们挡住前面的双语英文括号
+            for (int q = 0; q < 3; q++)
+            {
+                string nextQ = ReStatQualifierSuffix.Replace(s, "");
+                if (nextQ == s) break;
+                s = nextQ;
+            }
+            // 若词缀行本身是中文开头且末尾带双语英文对照括号（即使括号内含数字，如 `(Adds 13 - 16 Fire Damage)`），先剥离对照括号
+            if (Regex.IsMatch(s, @"[\u4e00-\u9fff]"))
+            {
+                s = StripTrailingEnglishParen(s);
+            }
+            s = StripToolboxAnnotations(s);
             for (int q = 0; q < 3; q++)
             {
                 string nextQ = ReStatQualifierSuffix.Replace(s, "");
@@ -294,7 +306,7 @@ namespace Poe2AllInOne
                 if (cl.IndexOf(globalFirst[i], StringComparison.Ordinal) >= 0) return false;
             }
             // P1-7：移除残留的 quiver/箭袋（箭袋词缀按 global 处理，见 PreferredScopeFor isQuiver → global）
-            string[] localFirst = new string[] { "bow", "crossbow", "dagger", "wand", "sword", "axe", "mace", "quarterstaff", "staff", "sceptre", "spear", "flail", "shield", "helmet", "body armour", "boot", "focus", "弓", "弩", "匕首", "法杖", "剑", "斧", "锤", "杖", "矛", "盾", "头盔", "胸甲", "鞋", "法器" };
+            string[] localFirst = new string[] { "bow", "crossbow", "dagger", "wand", "sword", "axe", "mace", "quarterstaff", "quarterstaves", "staff", "staves", "sceptre", "spear", "flail", "shield", "buckler", "targe", "helmet", "body armour", "boot", "focus", "foci", "弓", "弩", "匕首", "法杖", "剑", "斧", "锤", "杖", "矛", "盾", "头盔", "胸甲", "鞋", "法器" };
             for (int i = 0; i < localFirst.Length; i++)
             {
                 if (cl.IndexOf(localFirst[i], StringComparison.Ordinal) >= 0) return true;
@@ -309,6 +321,9 @@ namespace Poe2AllInOne
             if (ClassToTradeCategory.TryGetValue(itemClassEn, out cat)) return cat;
             string en;
             if (ClassToEn.TryGetValue(itemClassEn, out en) && ClassToTradeCategory.TryGetValue(en, out cat)) return cat;
+            string low = itemClassEn.Trim().ToLowerInvariant();
+            if (low == "tower shields" || low == "crest shields" || low == "targes" || low == "bucklers") return "armour.shield";
+            if (low == "tablets") return "map.tablet";
             return "";
         }
 
@@ -547,6 +562,9 @@ namespace Poe2AllInOne
                 new string[] { "Gloves", "手套", "手套" },
                 new string[] { "Boots", "鞋子", "鞋子" },
                 new string[] { "Shields", "盾牌", "盾牌" },
+                new string[] { "Tower Shields", "塔盾", "塔盾" },
+                new string[] { "Crest Shields", "纹章盾", "紋章盾" },
+                new string[] { "Targes", "圆盾", "圓盾" },
                 new string[] { "Foci", "法器", "法器" },
                 new string[] { "Quivers", "箭袋", "箭袋" },
                 new string[] { "Rings", "戒指", "戒指" },
@@ -765,8 +783,8 @@ namespace Poe2AllInOne
             bool isFlask = HasAnyToken(c, new string[] { "flask", "药剂", "藥劑" });
             bool isAccessory = HasAnyToken(c, new string[] { "ring", "amulet", "belt", "戒指", "项链", "項鍊", "腰带", "腰帶" });
             bool isGlove = HasAnyToken(c, new string[] { "glove", "手套" });
-            bool isArmourSlot = HasAnyToken(c, new string[] { "helmet", "body armour", "body armor", "boot", "shield", "focus", "buckler", "头盔", "頭部", "头部", "胸甲", "鞋子", "盾", "法器" });
-            bool isWeapon = HasAnyToken(c, new string[] { "bow", "crossbow", "dagger", "wand", "sword", "axe", "mace", "quarterstaff", "staff", "sceptre", "spear", "flail", "claw", "talisman", "弓", "弩", "匕首", "法杖", "剑", "劍", "斧", "锤", "錘", "长杖", "長杖", "细杖", "細杖", "短杖", "长矛", "長鋒", "连枷", "連枷", "爪" });
+            bool isArmourSlot = HasAnyToken(c, new string[] { "helmet", "body armour", "body armor", "boot", "shield", "focus", "foci", "buckler", "targe", "头盔", "頭部", "头部", "胸甲", "鞋子", "盾", "法器" });
+            bool isWeapon = HasAnyToken(c, new string[] { "bow", "crossbow", "dagger", "wand", "sword", "axe", "mace", "quarterstaff", "quarterstaves", "staff", "staves", "sceptre", "spear", "flail", "claw", "talisman", "弓", "弩", "匕首", "法杖", "剑", "劍", "斧", "锤", "錘", "长杖", "長杖", "细杖", "細杖", "节杖", "短杖", "长矛", "战矛", "長鋒", "连枷", "連枷", "爪" });
 
             if (isQuiver) return "global";
             if (isAccessory) return "global";

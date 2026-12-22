@@ -108,20 +108,28 @@ namespace Poe2AllInOne
         private Rectangle ResolveWhisperBounds()
         {
             Rectangle primary = Screen.PrimaryScreen.WorkingArea;
-            int w = _settings.WhisperBarWidth >= 320 ? _settings.WhisperBarWidth : 430;
-            int h = _settings.WhisperBarHeight >= 180 ? _settings.WhisperBarHeight : 320;
-            // P2-3：哨兵统一为 int.MinValue，精确 -1 是合法副屏负坐标
+            int dipW = _settings.WhisperBarWidth >= 280 ? _settings.WhisperBarWidth : 430;
+            int dipH = _settings.WhisperBarHeight >= 180 ? _settings.WhisperBarHeight : 320;
+            // P2-3：哨兵统一为 int.MinValue，精确 -1 是合法副屏负坐标；尺寸按 96-DPI 逻辑 DIP 持久化，显示时按所在屏 DPI 换算
             if (_settings.WhisperBarX != int.MinValue && _settings.WhisperBarY != int.MinValue && _settings.WhisperBarX > -32000 && _settings.WhisperBarY > -32000)
             {
                 Point saved = new Point(_settings.WhisperBarX, _settings.WhisperBarY);
                 Rectangle mon = Screen.FromPoint(saved).WorkingArea;
-                if (w > mon.Width - 8) w = Math.Max(280, mon.Width - 8);
-                if (h > mon.Height - 8) h = Math.Max(160, mon.Height - 8);
+                int savedDpi = DpiHelper.GetDpiForPoint(saved);
+                Size spx = OverlayGeometry.DipToPx(dipW, dipH, savedDpi);
+                int sw = spx.Width;
+                int sh = spx.Height;
+                if (sw > mon.Width - 8) sw = Math.Max(280, mon.Width - 8);
+                if (sh > mon.Height - 8) sh = Math.Max(160, mon.Height - 8);
                 int x = saved.X;
                 int y = saved.Y;
-                AppSettings.ClampToWorkingArea(ref x, ref y, w, h, mon.Left, mon.Top, mon.Right, mon.Bottom);
-                return new Rectangle(x, y, w, h);
+                AppSettings.ClampToWorkingArea(ref x, ref y, sw, sh, mon.Left, mon.Top, mon.Right, mon.Bottom);
+                return new Rectangle(x, y, sw, sh);
             }
+            int primaryDpi = DpiHelper.GetDpiForPoint(new Point(primary.Left + 24, primary.Top + 24));
+            Size ppx = OverlayGeometry.DipToPx(dipW, dipH, primaryDpi);
+            int w = ppx.Width;
+            int h = ppx.Height;
             if (w > primary.Width - 8) w = Math.Max(280, primary.Width - 8);
             if (h > primary.Height - 8) h = Math.Max(160, primary.Height - 8);
             int dx = Math.Max(primary.Left + 12, Math.Min(primary.Right - w - 12, primary.Left + 18));
@@ -134,10 +142,13 @@ namespace Poe2AllInOne
             if (_settings == null || this.IsDisposed) return;
             try
             {
+                Point center = new Point(this.Left + this.Width / 2, this.Top + this.Height / 2);
+                int dpi = DpiHelper.GetDpiForPoint(center);
+                Size dip = OverlayGeometry.PxToDip(this.Width, this.Height, dpi);
                 _settings.WhisperBarX = this.Left;
                 _settings.WhisperBarY = this.Top;
-                if (this.Width >= 280) _settings.WhisperBarWidth = this.Width;
-                if (this.Height >= 160) _settings.WhisperBarHeight = this.Height;
+                if (this.Width >= 240) _settings.WhisperBarWidth = Math.Max(280, dip.Width);
+                if (this.Height >= 140) _settings.WhisperBarHeight = Math.Max(180, dip.Height);
                 _settings.Save();
             }
             catch { }
@@ -291,14 +302,24 @@ namespace Poe2AllInOne
                 wv.CoreWebView2.WebMessageReceived += OnWebMessage;
 
                 TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
-                wv.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
+                CoreWebView2 coreRef = wv.CoreWebView2;
+                coreRef.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs args)
                 {
                     if (epoch != _disposeEpoch || this.IsDisposed) return;
                     _webReady = args.IsSuccess;
                     _preWarmed = args.IsSuccess;
                     tcs.TrySetResult(args.IsSuccess);
+                    if (_webReady && !string.IsNullOrEmpty(_pendingJsonMessage) && coreRef != null)
+                    {
+                        try
+                        {
+                            coreRef.PostWebMessageAsJson(_pendingJsonMessage);
+                            _pendingJsonMessage = null;
+                        }
+                        catch { }
+                    }
                 };
-                wv.CoreWebView2.Navigate("https://overlay.poe2helper.local/whisper.html");
+                coreRef.Navigate("https://overlay.poe2helper.local/whisper.html");
                 await Task.WhenAny(tcs.Task, Task.Delay(5000));
                 if (epoch != _disposeEpoch || this.IsDisposed)
                 {
@@ -376,8 +397,11 @@ namespace Poe2AllInOne
                     if (_dragging)
                     {
                         Point cur = Cursor.Position;
+                        Rectangle wa = Screen.FromPoint(cur).WorkingArea;
                         int nx = _dragStartLocation.X + (cur.X - _dragStartCursor.X);
                         int ny = _dragStartLocation.Y + (cur.Y - _dragStartCursor.Y);
+                        nx = Math.Max(wa.Left - this.Width + 80, Math.Min(wa.Right - 80, nx));
+                        ny = Math.Max(wa.Top, Math.Min(wa.Bottom - 40, ny));
                         this.Location = new Point(nx, ny);
                     }
                     return;
@@ -402,8 +426,11 @@ namespace Poe2AllInOne
                         int nxw = _resizeStartSize.Width + (Cursor.Position.X - _resizeStartCursor.X);
                         int nxh = _resizeStartSize.Height + (Cursor.Position.Y - _resizeStartCursor.Y);
                         Rectangle wa = Screen.FromRectangle(this.Bounds).WorkingArea;
-                        if (nxw < 300) nxw = 300;
-                        if (nxh < 170) nxh = 170;
+                        Point center = new Point(this.Left + this.Width / 2, this.Top + this.Height / 2);
+                        int dpi = DpiHelper.GetDpiForPoint(center);
+                        Size minPx = OverlayGeometry.DipToPx(280, 180, dpi);
+                        if (nxw < minPx.Width) nxw = minPx.Width;
+                        if (nxh < minPx.Height) nxh = minPx.Height;
                         if (nxw > wa.Width) nxw = wa.Width;
                         if (nxh > wa.Height) nxh = wa.Height;
                         this.Size = new Size(nxw, nxh);
@@ -451,9 +478,10 @@ namespace Poe2AllInOne
                 return;
             }
             bool down = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
-            if (!down && _dragging)
+            if (!down && (_dragging || _resizing))
             {
                 _dragging = false;
+                _resizing = false;
                 ScheduleSaveBounds();
             }
         }
