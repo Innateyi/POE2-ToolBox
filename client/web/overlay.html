@@ -37,7 +37,7 @@
   }
   * { box-sizing: border-box; }
   /* 2K 屏可读性：正文 13.5~14px，辅助信息 ≥12px，价格数字 15~16px 加粗等宽 */
-  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; font-size: 13px; color: var(--text); }
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; font-size: 14px; color: var(--text); }
   .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: var(--ov-bg); border: 1px solid rgba(234, 179, 8, 0.42); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
   .titlebar { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; min-height: 28px; background: linear-gradient(180deg, rgba(26, 28, 33, 0.96), rgba(18, 19, 22, 0.96)); border-bottom: 1px solid var(--line-soft); user-select: none; cursor: move; flex: 0 0 auto; }
   html[data-theme="light"] .titlebar { background: linear-gradient(180deg, #F3ECDD, #EDE4D2); }
@@ -53,7 +53,7 @@
   .icon-btn img { width: 13px; height: 13px; display: block; }
   .icon-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
   .icon-btn.active { border-color: var(--gold); background: rgba(234, 179, 8, 0.2); color: var(--gold-bright); }
-  .scroll { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 5px 8px 8px; }
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 6px 10px 6px; }
   .icon-btn, .tb-btn { display: inline-flex; align-items: center; justify-content: center; }
   button:focus-visible, select:focus-visible, input:focus-visible, .pill:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
   .cs-row.star-row .banner-chip.core { box-shadow: 0 0 0 1px var(--gold); }
@@ -71,7 +71,7 @@
   #rzCorner::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid rgba(234, 179, 8, 0.75); border-bottom: 2px solid rgba(234, 179, 8, 0.75); border-radius: 0 0 2px 0; }
 
   /* 极简单行物品顶栏：名称按稀有度着色 + 紧凑胶囊（稀有度 / 腐化 / 工艺状态 / 评级） */
-  .rarity-banner { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line-soft); margin-bottom: 4px; background: var(--bg-soft); overflow: hidden; }
+  .rarity-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 36px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line-soft); margin-bottom: 5px; background: var(--bg-soft); overflow: visible; }
   .rarity-banner.rar-normal { border-color: #9aa1ad; }
   .rarity-banner.rar-magic { border-color: #6d8dff; background: rgba(109, 141, 255, 0.12); }
   .rarity-banner.rar-rare { border-color: #ffd24a; background: rgba(255, 210, 74, 0.10); }
@@ -79,14 +79,14 @@
   .rarity-banner.rar-currency { border-color: #d9c58f; background: rgba(217, 197, 143, 0.10); }
   .rarity-banner.rar-gem { border-color: #4fd1c5; background: rgba(79, 209, 197, 0.10); }
   .rarity-icon { width: 22px; height: 22px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
-  .rarity-text { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; }
-  .rarity-name { font-size: 14px; font-weight: 800; color: var(--gold-bright); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+  .rarity-text { flex: 1 1 150px; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+  .rarity-name { font-size: 17px; font-weight: 800; color: var(--gold-bright); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
   .rarity-banner.rar-rare .rarity-name { color: #ffe07a; }
   .rarity-banner.rar-unique .rarity-name { color: #ffad5c; }
   .rarity-banner.rar-magic .rarity-name { color: #9fb6ff; }
-  .rarity-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
-  .rarity-caps { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
-  .cap { display: inline-flex; align-items: center; height: 17px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--line-soft); background: rgba(255,255,255,0.04); font-size: 10px; font-weight: 700; color: var(--muted); white-space: nowrap; line-height: 1; }
+  .rarity-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
+  .rarity-caps { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; flex: 0 1 auto; margin-left: auto; }
+  .cap { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line-soft); background: rgba(255,255,255,0.04); font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; line-height: 1; }
   html[data-theme="light"] .cap { background: rgba(0,0,0,0.04); }
   .cap.rar { color: var(--gold-bright); border-color: rgba(234,179,8,.45); }
   .cap.corr { color: #ff9c9c; border-color: rgba(255,107,107,.45); background: rgba(255,107,107,.10); }
@@ -94,17 +94,24 @@
   .cap.craft { color: #c3b0ff; border-color: rgba(195,176,255,.4); }
   .cap.grade { color: var(--gold-bright); border-color: rgba(234,179,8,.45); }
 
-  /* 关键属性：单行横向紧凑条（避免占高，首屏留给挂单表） */
-  .stat-grid { display: flex; flex-wrap: nowrap; gap: 4px; margin-bottom: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  .stat-grid::-webkit-scrollbar { display: none; }
-  .stat-cell { flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 4px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--bg-soft); border: 1px solid var(--line-soft); white-space: nowrap; }
-  .stat-grid.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; overflow: visible; flex-wrap: initial; }
-  .stat-grid.two-col .stat-cell { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 5px 8px; gap: 2px; min-width: 0; white-space: normal; }
-  .stat-grid.two-col .stat-cell .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-  .stat-cell .k { font-size: 11px; color: var(--muted); }
-  .stat-cell .v { font-size: 12px; font-weight: 700; }
+  /* 关键属性：紧凑两行标签胶囊 + 自动换行网格（Mirror 风格，任意宽度零裁切，绝不横向截断） */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 4px; margin-bottom: 5px; overflow: visible; }
+  .stat-cell { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; min-height: 40px; padding: 4px 8px; border-radius: 7px; background: var(--bg-soft); border: 1px solid var(--line-soft); white-space: normal; }
+  .stat-grid.two-col { grid-template-columns: 1fr 1fr; }
+  .stat-cell .k { font-size: 11.5px; color: var(--muted); line-height: 1.2; white-space: nowrap; max-width: 100%; }
+  .stat-cell .v { font-size: 13.5px; font-weight: 700; line-height: 1.25; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 
-  .banner-chip { display: inline-flex; align-items: center; height: 15px; padding: 0 4px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; line-height: 1; }
+  /* 顶栏核心元属性开关胶囊：金边 + 左侧金条 = 已启用；暗色 = 未启用；一键开关 */
+  .meta-bar { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 5px; }
+  .meta-chip { display: inline-flex; align-items: center; gap: 5px; height: 27px; padding: 0 9px 0 7px; border-radius: 999px; border: 1px solid var(--line-soft); border-left: 3px solid transparent; background: var(--bg-soft); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; line-height: 1; font-family: inherit; transition: border-color .12s, background .12s, color .12s; }
+  .meta-chip .mc-v { font-size: 12.5px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .meta-chip:hover:not(.disabled) { border-color: var(--gold); }
+  .meta-chip.on { border-color: var(--gold); border-left-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.14); font-weight: 800; }
+  .meta-chip.on .mc-v { color: var(--gold-bright); }
+  .meta-chip.off { opacity: .86; }
+  .meta-chip.disabled { opacity: .38; cursor: not-allowed; }
+
+  .banner-chip { display: inline-flex; align-items: center; height: 17px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--line-soft); white-space: nowrap; line-height: 1; }
   .banner-chip.core { color: #FACC15; border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.10); }
   .banner-chip.t1 { color: #ff9e5c; border-color: rgba(255, 158, 92, 0.55); background: rgba(255, 158, 92, 0.10); }
   .banner-chip.eff { color: #8fd3a8; border-color: rgba(95, 224, 139, 0.40); background: rgba(95, 224, 139, 0.08); }
@@ -137,17 +144,17 @@
 
   /* 高级筛选折叠区（默认收起，首屏把高度留给挂单表） */
   .adv-box { margin-bottom: 4px; }
-  .adv-box > summary { cursor: pointer; font-size: 11px; color: var(--muted); padding: 1px 2px; user-select: none; list-style: none; }
+  .adv-box > summary { cursor: pointer; font-size: 12.5px; color: var(--muted); padding: 2px 2px; user-select: none; list-style: none; }
   .adv-box > summary::-webkit-details-marker { display: none; }
   .adv-box > summary::before { content: "▸ "; color: var(--gold); }
   .adv-box[open] > summary::before { content: "▾ "; }
 
   /* top switch row */
-  .switch-row { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin: 3px 0 2px; }
-  .pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 11px; cursor: pointer; user-select: none; color: var(--muted); line-height: 1.5; }
+  .switch-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 3px 0 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--bg-soft); font-size: 12.5px; cursor: pointer; user-select: none; color: var(--muted); line-height: 1.5; }
   .pill.on { border-color: var(--gold); color: var(--gold-bright); background: rgba(234, 179, 8, 0.12); font-weight: 700; }
-  .pill input { width: 11px; height: 11px; margin: 0; accent-color: #EAB308; }
-  .opt-in { width: 44px; padding: 1px 3px; border-radius: 4px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 11px; text-align: center; }
+  .pill input { width: 12px; height: 12px; margin: 0; accent-color: #EAB308; }
+  .opt-in { width: 52px; padding: 2px 4px; border-radius: 4px; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, 0.25); color: var(--text); font-size: 12.5px; text-align: center; }
   html[data-theme="light"] .opt-in { background: rgba(0, 0, 0, 0.05); }
 
   .price-hero { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 10px; background: linear-gradient(90deg, rgba(95, 224, 139, 0.16), rgba(95, 224, 139, 0.02)); border: 1px solid rgba(95, 224, 139, 0.35); margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; font: inherit; color: inherit; }
@@ -165,23 +172,27 @@
   .section-title .mini-btn { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--muted); cursor: pointer; }
   .section-title .mini-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
 
-  /* 价格汇总：嵌入控制条的单行紧凑文本「3 ~ 8 D (avg 6.6 D) · 96 条」 */
-  .price-summary { display: inline-flex; flex-wrap: nowrap; align-items: baseline; gap: 3px; padding: 0 2px; margin: 0; font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .price-summary .ps-num { font-size: 13px; font-weight: 800; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
-  .price-summary .ps-avg { font-size: 12px; font-weight: 700; color: var(--ok); font-variant-numeric: tabular-nums; }
+  /* 价格汇总：独立一行，按币种分组（C / D / E … 各自区间 + 均值），自动换行不裁切 */
+  .price-summary-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; margin: 0 0 5px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
+  .price-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.25; white-space: normal; overflow: visible; }
+  .price-summary .ps-group { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; background: rgba(234, 179, 8, 0.08); border: 1px solid rgba(234, 179, 8, 0.28); white-space: nowrap; }
+  .price-summary .ps-group img { width: 16px; height: 16px; flex: 0 0 auto; }
+  .price-summary .ps-num { font-size: 15px; font-weight: 800; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+  .price-summary .ps-avg { font-size: 12.5px; font-weight: 700; color: var(--ok); font-variant-numeric: tabular-nums; }
+  .price-summary .ps-ab { font-size: 12px; font-weight: 800; color: var(--muted); }
   .price-summary .ps-sep { color: var(--muted); }
-  .price-summary .ps-total { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .price-summary .ps-label { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .price-summary .ps-total { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .price-summary .ps-label { font-size: 12.5px; color: var(--muted); font-weight: 500; }
 
-  /* 筛选操作条：交易模式下拉 + 比例滑块 + 价格汇总 + 搜索/官网 */
-  .ctl-bar { display: flex; align-items: center; gap: 4px; height: 28px; margin: 4px 0 4px; padding: 0 4px; border-radius: 7px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
-  .ctl-sel { height: 22px; padding: 0 2px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 11px; flex: 0 0 auto; max-width: 86px; }
+  /* 筛选操作条：交易模式下拉 + 比例滑块 + 搜索/官网 */
+  .ctl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 32px; margin: 5px 0 5px; padding: 3px 5px; border-radius: 7px; background: var(--bg-soft); border: 1px solid var(--line-soft); }
+  .ctl-sel { height: 25px; padding: 0 4px; border-radius: 5px; border: 1px solid var(--line-soft); background: rgba(0,0,0,0.25); color: var(--text); font-size: 12.5px; flex: 0 0 auto; max-width: 108px; }
   html[data-theme="light"] .ctl-sel { background: rgba(0,0,0,0.05); }
-  .ratio-wrap { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-  .ratio-slider { width: 46px; height: 14px; margin: 0; accent-color: #EAB308; cursor: pointer; }
-  .ratio-val { font-size: 10px; font-weight: 700; color: var(--gold-bright); min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
-  .ctl-bar .price-summary { flex: 1 1 auto; min-width: 0; }
-  .ctl-bar .btn { flex: 0 0 auto; padding: 2px 7px; font-size: 11px; height: 22px; line-height: 1; border-radius: 5px; }
+  .ratio-wrap { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+  .ratio-slider { width: 56px; height: 16px; margin: 0; accent-color: #EAB308; cursor: pointer; }
+  .ratio-val { font-size: 11.5px; font-weight: 700; color: var(--gold-bright); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+  .ctl-bar .spacer { flex: 1 1 auto; }
+  .ctl-bar .btn { flex: 0 0 auto; padding: 3px 9px; font-size: 12.5px; height: 25px; line-height: 1; border-radius: 6px; }
 
   /* sparkline */
   .spark-box { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line-soft); margin-top: 6px; }
@@ -191,8 +202,8 @@
   .spark-box .chg.down { color: var(--danger); }
   .spark-box .meta { font-size: 12px; color: var(--muted); }
 
-  /* mods：单行紧凑（高度 <= 32px），整行可点击切换勾选，选中态左侧 3px 金色竖条 */
-  .mod-chip { position: relative; display: flex; align-items: center; gap: 5px; height: 28px; max-height: 32px; border: 1px solid var(--line-soft); border-left: 3px solid transparent; border-radius: 6px; padding: 0 6px 0 6px; margin-bottom: 3px; background: var(--bg-soft); cursor: pointer; transition: border-color .12s, background .12s; overflow: hidden; }
+  /* mods：单行紧凑（高度 <= 34px），整行可点击切换勾选，选中态左侧 3px 金色竖条 */
+  .mod-chip { position: relative; display: flex; align-items: center; gap: 5px; height: 30px; max-height: 34px; border: 1px solid var(--line-soft); border-left: 3px solid transparent; border-radius: 6px; padding: 0 7px 0 6px; margin-bottom: 3px; background: var(--bg-soft); cursor: pointer; transition: border-color .12s, background .12s; overflow: hidden; }
   .mod-chip:hover { border-color: var(--line); }
   .mod-chip.selected { border-left-color: var(--gold); background: rgba(234, 179, 8, 0.10); }
   .mod-chip.disabled { opacity: .55; }
@@ -200,12 +211,12 @@
   .mod-chip.pseudo.selected { border-left-color: var(--blue); background: rgba(111, 176, 255, 0.10); }
   .mod-chip input.mod-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; margin: 0; }
   .mod-top { display: flex; align-items: center; gap: 5px; flex: 1 1 auto; min-width: 0; height: 100%; }
-  .mod-top .txt { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-top .txt { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mod-top .txt .en-sub { display: none; }
-  .mod-roll { flex: 0 0 auto; font-size: 10px; color: var(--muted); opacity: .78; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mod-roll { flex: 0 0 auto; font-size: 11.5px; color: var(--muted); opacity: .82; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .mod-inputs { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-  .mod-inputs .tilde { font-size: 11px; color: var(--muted); }
-  .num-in { width: 40px; height: 20px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .mod-inputs .tilde { font-size: 12px; color: var(--muted); }
+  .num-in { width: 44px; height: 22px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
   .num-in:focus { border-bottom-color: var(--gold); outline: none; }
   .num-in::placeholder { color: var(--muted); opacity: .55; }
   .num-in:focus-visible, .cs-in:focus-visible, .opt-in:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
@@ -232,30 +243,33 @@
   .btn-accent:hover { color: #1a1408; filter: brightness(1.06); }
   .btn-sm { padding: 3px 8px; font-size: 12px; }
 
-  /* 挂单单行表格：价格 | 物等/品质 | 卖家 | 上架时间 | 操作（行高 <= 28px，首屏 8~10 条） */
-  .ltable { display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 7px; overflow: hidden; background: var(--bg-soft); margin-top: 4px; }
-  .ltable .lhead, .ltable .lrow { display: grid; grid-template-columns: 82px 56px minmax(0, 1fr) 48px 96px; align-items: center; gap: 2px 4px; padding: 2px 5px; }
-  .ltable .lhead { height: 18px; font-size: 10px; font-weight: 700; color: var(--gold); letter-spacing: .2px; background: rgba(0, 0, 0, 0.18); border-bottom: 1px solid var(--line-soft); }
+  /* 挂单单行表格：价格 | 物等/品质 | 卖家 | 上架时间 | 操作（行高 32px，价格 15px 加粗高对比度） */
+  .ltable { display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 8px; overflow: hidden; background: var(--bg-soft); margin-top: 5px; }
+  .ltable .lhead, .ltable .lrow { display: grid; grid-template-columns: 98px 68px minmax(0, 1fr) 56px 116px; align-items: center; gap: 2px 5px; padding: 3px 7px; }
+  .ltable .lhead { height: 23px; font-size: 11.5px; font-weight: 700; color: var(--gold); letter-spacing: .2px; background: rgba(0, 0, 0, 0.18); border-bottom: 1px solid var(--line-soft); }
   html[data-theme="light"] .ltable .lhead { background: rgba(0, 0, 0, 0.04); }
-  .ltable .lrow { min-height: 26px; max-height: 28px; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; line-height: 1.2; }
+  .ltable .lrow { min-height: 32px; max-height: 34px; border-bottom: 1px solid var(--line-soft); font-size: 13px; line-height: 1.25; }
   .ltable .lrow:last-of-type { border-bottom: 0; }
   .ltable .lrow.extra { background: rgba(111, 176, 255, 0.05); }
-  .ltable .c-price { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .ltable .c-price img { width: 13px; height: 13px; flex: 0 0 auto; }
-  .ltable .c-price .ab { font-size: 11px; font-weight: 700; color: var(--muted); margin-left: 0; }
-  .ltable .c-ilvl { font-size: 11px; color: var(--text); white-space: nowrap; }
+  .ltable .c-price { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 800; color: #FFE066; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  html[data-theme="light"] .ltable .c-price { color: #8a4b00; }
+  .ltable .c-price img { width: 17px; height: 17px; flex: 0 0 auto; }
+  .ltable .c-price .ab { font-size: 12px; font-weight: 800; color: var(--gold-bright); margin-left: 0; }
+  .ltable .c-ilvl { font-size: 12.5px; color: var(--text); white-space: nowrap; }
   .ltable .c-ilvl .q { color: var(--muted); }
-  .ltable .c-seller { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; }
+  .ltable .c-seller { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; }
   .ltable .c-seller .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ltable .c-time { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ltable .c-time { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ltable .c-act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
   .ltable .listing-preview { margin: 0 6px 5px 6px; border-radius: 6px; }
-  .ltable .btn-sm { padding: 1px 5px; font-size: 10.5px; line-height: 1.3; border-radius: 4px; }
-  .ltable .fold-badge { font-size: 9.5px; padding: 0 4px; line-height: 1.35; margin-left: 1px; }
-  .mini-link { background: transparent; border: 0; color: var(--muted); font-size: 10px; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
+  .ltable .btn-sm { padding: 2px 6px; font-size: 11.5px; line-height: 1.3; border-radius: 5px; }
+  .ltable .fold-badge { font-size: 10.5px; padding: 0 4px; line-height: 1.4; margin-left: 1px; }
+  .mini-link { background: transparent; border: 0; color: var(--muted); font-size: 11px; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; }
   .mini-link:hover { color: var(--gold-bright); }
-  .pager { display: flex; align-items: center; justify-content: center; gap: 8px; height: 22px; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
-  .pager .pg-btn { width: 20px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--text); font-size: 11px; line-height: 1; cursor: pointer; }
+  /* v3.4 边界加固：分页栏吸底（sticky）—— 内容超过屏幕工作区上限（2K 125%/150% DPI 满属性黄装）时，
+     由中间词缀/挂单区滚动承担压缩，底部固定分页栏始终完整可见，绝不被裁出可视区 */
+  .pager { position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; min-height: 28px; margin-top: 4px; padding: 4px 0 3px; font-size: 12px; color: var(--muted); background: var(--ov-bg); border-top: 1px solid var(--line-soft); box-shadow: 0 -8px 12px -10px rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px); }
+  .pager .pg-btn { min-width: 24px; height: 22px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line-soft); background: var(--bg-soft); color: var(--text); font-size: 13px; line-height: 1; cursor: pointer; }
   .pager .pg-btn:hover:not([disabled]) { border-color: var(--gold); color: var(--gold-bright); }
   .pager .pg-btn[disabled] { opacity: .35; cursor: default; }
   .pager .pg-info { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -300,7 +314,7 @@
   html[data-theme="light"] .listing-preview .lp-mod.enchant { color: #0b6e5a; }
   .listing-preview .lp-corrupt { color: var(--danger); font-weight: 700; }
   .listing-preview .lp-muted { color: var(--muted); }
-  .muted { color: var(--muted); font-size: 12px; }
+  .muted { color: var(--muted); font-size: 13px; }
   .notice-box { padding: 12px; border-radius: 10px; background: rgba(255, 190, 77, 0.1); border: 1px solid rgba(255, 190, 77, 0.4); line-height: 1.5; }
   /* 真机反馈「页面查找时会闪烁」：删除铺满整块内容的 .flash 金色背景闪烁动画，重绘改为保帧（滚动/焦点保持） */
 
@@ -368,6 +382,16 @@
   var expandedPreviews = {};   // 挂单属性预览展开状态：key = account|indexed|amount|currency
   var foldAccounts = false;    // 默认平铺全部挂单，保证首屏直接展示 8~10 条；可在表头切换同账号折叠
   var listingPage = 0;         // 挂单分页（每页 10 条，首屏含底部分页栏）
+  var loadingMore = false;     // 正在按需 fetch 下一批 10 条挂单
+  var advancePageAfterMore = false; // 翻页加载完成后自动前进到下一页
+  var pagerState = { pageCount: 1, atLastLocal: true, hasMore: false }; // 当前分页状态（供「下一页」按需 fetch_more 判定）
+  var fetchMoreTimer = null;        // fetch_more 请求超时解锁定时器（防止请求丢失后按钮永久锁死）
+  var lastSearchId = "";            // 当前结果对应的 Trade2 search_id（「官网」按钮条件未变时直接复用，不再白耗 Search 限流）
+  var lastSearchSnapshot = "";      // 当前结果对应的筛选状态快照（词缀勾选/数值区间/顶栏元属性等）
+  var currentQuerySnapshot = "";    // 发起当前查询时的筛选状态快照（结果返回后作为 lastSearchSnapshot 基线）
+  var lastItemKey = "";             // 当前展示物品标识（切换新物品时重置手动高度锁，手动拖拽仅对同一物品生效）
+  var userResizedHeight = false;    // 用户手动拖拽过高度后，本次物品不再自动贴合高度
+  var fitTimer = null;         // 内容自适应高度防抖
   var advOpen = false;         // 高级筛选折叠区展开状态
   var cheatTab = "rewards";
 
@@ -587,9 +611,12 @@
     function end(e) {
       if (!resizing) return;
       resizing = false;
+      if (mode !== "right") userResizedHeight = true;
       if (pid !== null && el.releasePointerCapture) { try { el.releasePointerCapture(pid); } catch (err) {} }
       pid = null;
       send({ action: "overlay_resize_end" });
+      // 仅拖拽宽度（right）时高度仍保持自适应：宽度变化会改变文字换行，重新贴合一次内容高度
+      if (mode === "right") scheduleFitHeight();
     }
     activeResizeEnders.push(end);
     el.addEventListener("pointerup", end);
@@ -1010,18 +1037,22 @@
     if (u && u.unit === "alch") return String(Math.max(1, Math.round(amt)));
     return fmtShortNum(amt);
   }
-  // 单行大字汇总：`2 ~ 22 D · avg 9.5 D · 共 12 条`（无柱状图、无样本噪声）
+  // 顶部价格汇总：按币种分组展示区间与均值（如同时存在 C 与 D 时分别列出各自的区间和均值），统一通货图标 + 缩写
   function renderPriceSummary(listings, total, localPrice, loading) {
     var arr = Array.isArray(listings) ? listings : [];
-    var vals = [];
+    var groups = {}, order = [];
     for (var i = 0; i < arr.length; i++) {
-      var v = toExalted(arr[i] && arr[i].amount, arr[i] && arr[i].currency);
-      if (v > 0) vals.push(v);
+      var l = arr[i] || {};
+      var amt = num(l.amount, 0);
+      if (!(amt > 0)) continue;
+      var k = normCurrency(l.currency) || "exalted";
+      if (!groups[k]) { groups[k] = { key: k, cur: l.currency || k, vals: [], exSum: 0 }; order.push(k); }
+      groups[k].vals.push(amt);
+      groups[k].exSum += toExalted(amt, l.currency || k);
     }
-    vals.sort(function (a, b) { return a - b; });
     var totalN = num(total, 0);
-    if (!(totalN > 0)) totalN = vals.length;
-    if (vals.length === 0) {
+    if (!(totalN > 0)) totalN = arr.length;
+    if (order.length === 0) {
       if (loading) return '<div class="price-summary" id="priceSummary"><span class="ps-label">正在拉取官网实时挂单…</span></div>';
       if (localPrice) {
         var lex = parseLocalToExalted(localPrice);
@@ -1029,20 +1060,198 @@
       }
       return '<div class="price-summary" id="priceSummary"><span class="ps-label">暂无实时挂单</span></div>';
     }
-    var mn = vals[0], mx = vals[vals.length - 1];
-    var sum = 0;
-    for (var s = 0; s < vals.length; s++) sum += vals[s];
-    var avg = sum / vals.length;
-    var u = compactUnitFor(mx);
-    var rangeTxt = (Math.abs(mx - mn) < 1e-9)
-      ? (fmtCompactEx(mx, u) + " " + u.abbr)
-      : (fmtCompactEx(mn, u) + " ~ " + fmtCompactEx(mx, u) + " " + u.abbr);
-    return '<div class="price-summary" id="priceSummary">' +
-      '<span class="ps-num" title="最低 ~ 最高挂单价格">' + esc(rangeTxt) + '</span>' +
-      '<span class="ps-avg" title="已拉取挂单均价">(avg ' + esc(fmtCompactEx(avg, u) + " " + u.abbr) + ')</span>' +
-      '<span class="ps-sep">·</span>' +
-      '<span class="ps-total" title="挂单总数">' + esc(totalN) + ' 条</span>' +
-      '</div>';
+    order.sort(function (a, b) { return groups[b].exSum - groups[a].exSum; });
+    var h = '<div class="price-summary" id="priceSummary">';
+    order.forEach(function (key) {
+      var g = groups[key];
+      g.vals.sort(function (a, b) { return a - b; });
+      var mn = g.vals[0], mx = g.vals[g.vals.length - 1];
+      var sum = 0;
+      for (var s = 0; s < g.vals.length; s++) sum += g.vals[s];
+      var avg = sum / g.vals.length;
+      var abbr = currencyAbbr(g.cur) || String(g.cur || "").toUpperCase();
+      var rangeTxt = (Math.abs(mx - mn) < 1e-9) ? fmtShortNum(mx) : (fmtShortNum(mn) + " ~ " + fmtShortNum(mx));
+      var avgTxt = fmtShortNum(Math.round(avg * 100) / 100);
+      var tip = currencyDisplayName(g.cur) + "：最低 " + fmtShortNum(mn) + " / 最高 " + fmtShortNum(mx) + " / 均值 " + avgTxt + "（" + g.vals.length + " 条）";
+      h += '<span class="ps-group" title="' + esc(tip) + '">' +
+        '<img width="16" height="16" src="' + icon(inlineCurrencyIcon(g.cur)) + '" onerror="this.onerror=null;this.style.display=\'none\'" alt="" />' +
+        '<span class="ps-num">' + esc(rangeTxt) + '</span><span class="ps-ab">' + esc(abbr) + '</span>' +
+        '<span class="ps-avg" title="该币种已拉取挂单均价">(avg ' + esc(avgTxt) + ' ' + esc(abbr) + ')</span></span>';
+    });
+    h += '<span class="ps-sep">·</span>' +
+      '<span class="ps-total" title="官网命中总数">' + (arr.length < totalN ? ('已拉取 ' + arr.length + ' / 共 ' + totalN + ' 条命中') : ('共 ' + totalN + ' 条')) + '</span></div>';
+    return h;
+  }
+
+  // 顶栏核心元属性开关：物等 / 插槽 / 品质 / 已腐化(未腐化) / 未工艺·未分裂（点击一键切换，高亮=生效中）
+  function isGearItem(it) {
+    if (!it) return false;
+    var r = String(it.rarity || "");
+    if (r === "Currency" || r === "Gem") return false;
+    if (num(it.waystone_tier, 0) > 0 || it.is_tablet) return false;
+    var cls = String(it.item_class || "").toLowerCase();
+    if (cls.indexOf("currency") >= 0 || cls.indexOf("gem") >= 0 || cls.indexOf("waystone") >= 0 || cls.indexOf("tablet") >= 0 || cls.indexOf("fragment") >= 0 || cls.indexOf("uncut") >= 0 || cls.indexOf("breachstone") >= 0) return false;
+    return true;
+  }
+  var META_KEYS = ["ilvl", "sockets", "quality", "corrupted", "clean"];
+  function isGemItem(it) {
+    if (!it) return false;
+    if (String(it.rarity || "") === "Gem") return true;
+    var cls = String(it.item_class || "").toLowerCase();
+    return cls.indexOf("gem") >= 0;
+  }
+  function metaSocketsCount(it) {
+    it = it || {};
+    return isGemItem(it) ? num(it.gem_sockets, 0) : num(it.rune_sockets, 0);
+  }
+  function normCorruptedFilter(v) {
+    var cf = String(v || "auto").toLowerCase();
+    if (cf === "corrupted" || cf === "true") cf = "yes";
+    else if (cf === "false" || cf === "uncorrupted") cf = "no";
+    if (cf !== "auto" && cf !== "any" && cf !== "yes" && cf !== "no") cf = "auto";
+    return cf;
+  }
+  // 单个胶囊的展示模型：label / 当前值 / 是否生效(on) / 是否禁用(disabled) / tooltip
+  function metaChipModel(key, it, opt) {
+    it = it || {}; opt = opt || {};
+    var ilvl = num(it.item_level, 0), q = num(it.quality, 0);
+    var cf = normCorruptedFilter(opt.corrupted_filter);
+    var corrOn = cf !== "any";
+    var corrLabel = it.corrupted ? "已腐化" : "未腐化";
+    var cleanRaw = opt.exclude_crafted_split;
+    var cleanOn = cleanRaw === true || cleanRaw === 1 || String(cleanRaw).toLowerCase() === "1" || String(cleanRaw).toLowerCase() === "true";
+    var gear = isGearItem(it);
+    if (key === "ilvl") return { key: key, label: "物等", val: ilvl > 0 ? String(ilvl) : "—", on: num(opt.min_item_level, 0) > 0, disabled: ilvl <= 0, title: "物等过滤：点击开启后要求物品等级 ≥ " + ilvl + "（再次点击关闭）" };
+    if (key === "sockets") {
+      // v3.4 边界加固：技能宝石的孔数走 gem_sockets（misc_filters.gem_sockets），普通装备走 rune_sockets（equipment_filters.rune_sockets）
+      var gem = isGemItem(it);
+      var sock = metaSocketsCount(it);
+      return { key: key, label: gem ? "宝石孔" : "插槽", val: sock > 0 ? (sock + " 孔") : "—", on: num(opt.min_rune_sockets, 0) > 0, disabled: sock <= 0, title: (gem ? "宝石孔过滤：点击开启后要求宝石孔 ≥ " : "插槽过滤：点击开启后要求符文插槽 ≥ ") + sock + "（再次点击关闭）" };
+    }
+    if (key === "quality") return { key: key, label: "品质", val: q > 0 ? (q + "%") : "—", on: num(opt.min_quality, 0) > 0, disabled: q <= 0, title: "品质过滤：点击开启后要求品质 ≥ " + q + "%（再次点击关闭）" };
+    if (key === "corrupted") return { key: key, label: corrLabel, val: corrOn ? "匹配" : "不限", on: corrOn, disabled: false, title: "腐化过滤：开启=精确匹配物品当前腐化状态（" + corrLabel + "）；关闭=不限腐化（一键切换）" };
+    if (key === "clean") return { key: key, label: "未工艺/未分裂", val: cleanOn ? "已启用" : "未启用", on: gear && cleanOn, disabled: !gear, title: gear ? "排除带工艺词缀（Crafted）与破裂/分裂（Fractured）标记的同类物品（一键开关）" : "通货/宝石/引路石/石板等不适用未工艺/未分裂筛选" };
+    return null;
+  }
+  function metaChipHtml(m) {
+    return '<button type="button" class="meta-chip ' + (m.on ? "on" : "off") + (m.disabled ? " disabled" : "") + '" data-interactive data-meta="' + m.key + '" aria-pressed="' + (m.on ? "true" : "false") + '"' + (m.disabled ? " disabled" : "") + ' title="' + esc(m.title) + '">' +
+      '<span class="mc-k">' + esc(m.label) + '</span><span class="mc-v">' + esc(m.val) + '</span></button>';
+  }
+  function renderMetaBar(it, opt) {
+    it = it || {}; opt = opt || {};
+    var h = '<div class="meta-bar" id="metaBar" role="group" aria-label="核心筛选开关">';
+    for (var i = 0; i < META_KEYS.length; i++) {
+      var m = metaChipModel(META_KEYS[i], it, opt);
+      if (m) h += metaChipHtml(m);
+    }
+    var cf = normCorruptedFilter(opt.corrupted_filter);
+    var cleanOn = metaChipModel("clean", it, opt).on;
+    h += '</div><div id="metaState" style="display:none;">' +
+      '<input type="hidden" data-opt="min_item_level" value="' + num(opt.min_item_level, 0) + '" />' +
+      '<input type="hidden" data-opt="min_rune_sockets" value="' + num(opt.min_rune_sockets, 0) + '" />' +
+      '<input type="hidden" data-opt="min_quality" value="' + num(opt.min_quality, 0) + '" />' +
+      '<input type="hidden" data-opt="corrupted_filter" value="' + esc(cf) + '" />' +
+      '<input type="hidden" data-opt="exclude_crafted_split" value="' + (cleanOn ? "1" : "0") + '" /></div>';
+    return h;
+  }
+  function readOptValue(box, name) {
+    if (!box) return "";
+    var el = box.querySelector('input[data-opt="' + name + '"], select[data-opt="' + name + '"]');
+    return el ? String(el.value == null ? "" : el.value) : "";
+  }
+  function setOptValue(box, name, value) {
+    if (!box) return null;
+    var el = box.querySelector('input[data-opt="' + name + '"], select[data-opt="' + name + '"]');
+    if (el) el.value = String(value);
+    return el;
+  }
+  // 点击顶栏胶囊：切换对应筛选值并即时同步胶囊高亮（高亮金边+左金条=生效中；暗色=未启用）
+  function toggleMetaChip(box, key) {
+    box = box || $("content");
+    var it = (lastPayload && lastPayload.item) || {};
+    if (key === "ilvl") {
+      var ilvl = num(it.item_level, 0);
+      if (ilvl <= 0) return false;
+      setOptValue(box, "min_item_level", num(readOptValue(box, "min_item_level"), 0) > 0 ? 0 : ilvl);
+    } else if (key === "sockets") {
+      var sock = metaSocketsCount(it);
+      if (sock <= 0) return false;
+      setOptValue(box, "min_rune_sockets", num(readOptValue(box, "min_rune_sockets"), 0) > 0 ? 0 : sock);
+    } else if (key === "quality") {
+      var q = num(it.quality, 0);
+      if (q <= 0) return false;
+      setOptValue(box, "min_quality", num(readOptValue(box, "min_quality"), 0) > 0 ? 0 : q);
+    } else if (key === "corrupted") {
+      var cf = normCorruptedFilter(readOptValue(box, "corrupted_filter"));
+      setOptValue(box, "corrupted_filter", cf === "any" ? "auto" : "any");
+    } else if (key === "clean") {
+      if (!isGearItem(it)) return false;
+      var cur = String(readOptValue(box, "exclude_crafted_split") || "0").toLowerCase();
+      setOptValue(box, "exclude_crafted_split", (cur === "1" || cur === "true") ? "0" : "1");
+    } else {
+      return false;
+    }
+    syncMetaChips(box);
+    return true;
+  }
+  function syncMetaChips(box) {
+    box = box || $("content");
+    if (!box || !box.querySelectorAll) return;
+    var it = (lastPayload && lastPayload.item) || {};
+    var opt = collectOpts(box);
+    var chips = box.querySelectorAll(".meta-chip[data-meta]");
+    for (var i = 0; i < chips.length; i++) {
+      var c = chips[i];
+      var m = metaChipModel(c.getAttribute("data-meta"), it, opt);
+      if (!m) continue;
+      c.className = "meta-chip " + (m.on ? "on" : "off") + (m.disabled ? " disabled" : "");
+      c.setAttribute("aria-pressed", m.on ? "true" : "false");
+      if (m.disabled) c.setAttribute("disabled", "disabled"); else c.removeAttribute("disabled");
+      c.setAttribute("title", m.title);
+      var kv = c.querySelector(".mc-k"), vv = c.querySelector(".mc-v");
+      if (kv) kv.textContent = m.label;
+      if (vv) vv.textContent = m.val;
+    }
+  }
+  // 内容自适应高度：按标题栏 + 真实内容高度请求 C# 贴合窗口，消除分页栏下方空黑区
+  // 注意：.scroll 是 flex 拉伸子项，scrollHeight 在内容短于窗口时等于可视高度（无法收缩），
+  // 因此按子元素在内容坐标系里的最大底边测量自然高度。
+  function scheduleFitHeight() {
+    if (fitTimer) clearTimeout(fitTimer);
+    fitTimer = setTimeout(fitOverlayHeight, 40);
+  }
+  function measureContentHeight() {
+    var content = $("content");
+    if (!content) return 0;
+    var cs = window.getComputedStyle ? window.getComputedStyle(content) : null;
+    var padT = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
+    var padB = cs ? (parseFloat(cs.paddingBottom) || 0) : 0;
+    var cr = content.getBoundingClientRect ? content.getBoundingClientRect() : null;
+    var scrollTop = content.scrollTop || 0;
+    var bottom = padT;
+    var kids = content.children || [];
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (k.getBoundingClientRect && cr) {
+        var r = k.getBoundingClientRect();
+        if (r.height <= 0 && r.width <= 0) continue;
+        var b = r.bottom - cr.top + scrollTop;
+        if (b > bottom) bottom = b;
+      } else if (k.offsetHeight) {
+        var b2 = (k.offsetTop || 0) + k.offsetHeight;
+        if (b2 > bottom) bottom = b2;
+      }
+    }
+    return Math.ceil(bottom + padB);
+  }
+  function fitOverlayHeight() {
+    fitTimer = null;
+    if (!lastMode || userResizedHeight) return;
+    var tb = $("titlebar");
+    var tbH = tb ? tb.offsetHeight : 28;
+    var need = Math.ceil(tbH + measureContentHeight() + 2);
+    if (!(need > 0)) return;
+    send({ action: "overlay_fit_height", height: need });
   }
 
   // ---------- SVG sparkline ----------
@@ -1422,7 +1631,16 @@
   function collectOpts(box) {
     function chk(sel) { var el = box.querySelector(sel); return !!(el && el.checked); }
     function val(sel, def) { var el = box.querySelector(sel); var v = el ? parseInt(el.value, 10) : NaN; return isFinite(v) ? v : (def || 0); }
-    var corrEl = box.querySelector('select[data-opt="corrupted_filter"]');
+    function boolOpt(sel, def) {
+      var el = box.querySelector(sel);
+      if (!el) return def;
+      if (el.type === "checkbox") return !!el.checked;
+      var s = String(el.value || "").toLowerCase();
+      if (s === "1" || s === "true" || s === "yes" || s === "on") return true;
+      if (s === "0" || s === "false" || s === "no" || s === "off") return false;
+      return def;
+    }
+    var corrEl = box.querySelector('input[data-opt="corrupted_filter"], select[data-opt="corrupted_filter"]');
     var corrVal = corrEl && corrEl.value ? corrEl.value : "auto";
     var ratioEl = box.querySelector('input[data-opt="value_factor"]');
     var ratioPct = ratioEl ? parseInt(ratioEl.value, 10) : 100;
@@ -1440,8 +1658,42 @@
       min_item_level: val('input[data-opt="min_item_level"]', 0),
       min_quality: val('input[data-opt="min_quality"]', 0),
       min_rune_sockets: val('input[data-opt="min_rune_sockets"]', 0),
-      corrupted_filter: corrVal
+      corrupted_filter: corrVal,
+      exclude_crafted_split: boolOpt('input[data-opt="exclude_crafted_split"]', false)
     };
+  }
+  // v3.4 边界加固：筛选状态快照（词缀勾选/数值区间/顶栏元属性等）—— 用于「官网」按钮判断条件是否改动
+  function filterStateSnapshot(raw, ovs, opts) {
+    try { return JSON.stringify({ raw: String(raw || ""), ovs: ovs || [], opts: opts || {} }); } catch (e) { return ""; }
+  }
+  function buildFilterSnapshot(box) {
+    box = box || $("content");
+    var payload = lastPayload || {};
+    var ovs = [], opts = {};
+    try { ovs = collectModOverrides(box) || []; } catch (e) { ovs = []; }
+    try { opts = collectOpts(box) || {}; } catch (e) { opts = {}; }
+    return filterStateSnapshot(payload.raw_clipboard || "", ovs, opts);
+  }
+  // fetch_more 请求锁：点击「下一页」后禁用翻页按钮并显示加载态，收到 trade_listings_more 或超时（15s）后解锁
+  function clearFetchMoreTimer() {
+    if (fetchMoreTimer) { clearTimeout(fetchMoreTimer); fetchMoreTimer = null; }
+  }
+  function startFetchMore() {
+    if (loadingMore) return false;
+    loadingMore = true;
+    advancePageAfterMore = true;
+    clearFetchMoreTimer();
+    fetchMoreTimer = setTimeout(function () {
+      fetchMoreTimer = null;
+      if (!loadingMore) return;
+      loadingMore = false;
+      advancePageAfterMore = false;
+      toast("加载下一批挂单超时，请稍后重试");
+      if (lastMode === "price_check" && lastPayload) renderPriceCheck(lastPayload, true);
+    }, 15000);
+    send({ action: "fetch_more" });
+    renderPriceCheck(lastPayload, true);
+    return true;
   }
   function scheduleRequery(delay) {
     // P1-4：流式查价（awaitingStreamTrade）期间也要允许用户改条件触发重查 —— 新请求会让旧流式请求因 request_seq 过期而自动作废
@@ -1460,6 +1712,13 @@
     lastPayload.opts = opts;
     pendingRequery = true;
     activeRequestSeq = -1;
+    // v3.4 边界加固：重查发出时记录本次筛选状态快照，并使旧的 search_id 失效（结果返回后再绑定新 search_id）
+    currentQuerySnapshot = buildFilterSnapshot(box);
+    lastSearchId = "";
+    lastSearchSnapshot = "";
+    loadingMore = false;
+    advancePageAfterMore = false;
+    clearFetchMoreTimer();
     if (requeryTimer) { clearTimeout(requeryTimer); requeryTimer = null; }
     send({ action: "requery_trade", raw_clipboard: lastPayload.raw_clipboard || "", mod_overrides: ovs, opts: opts });
     if (manual) toast("正在按当前条件重新查价…");
@@ -1627,12 +1886,45 @@
       '</div>' + listingPreviewHtml(l);
   }
 
+  // v3.4 边界加固：翻页追加挂单按 listing id 去重（无 id 时用账号+上架时间+价格+物品名复合键兜底）
+  function listingDedupeKey(l) {
+    if (!l) return "";
+    if (l.id !== undefined && l.id !== null && String(l.id) !== "") return "id:" + String(l.id);
+    var it = l.item || {};
+    return [String(l.account || ""), String(l.indexed || ""), String(l.amount), String(l.currency || ""), String(it.name || it.name_cn || it.type || "")].join("|");
+  }
+  function mergeListingsDedup(base, incoming) {
+    var out = Array.isArray(base) ? base.slice() : [];
+    var seen = {};
+    for (var i = 0; i < out.length; i++) {
+      var k0 = listingDedupeKey(out[i]);
+      if (k0) seen[k0] = true;
+    }
+    var added = [];
+    var arr = Array.isArray(incoming) ? incoming : [];
+    for (var j = 0; j < arr.length; j++) {
+      var k = listingDedupeKey(arr[j]);
+      if (!k || seen[k]) continue;
+      seen[k] = true;
+      out.push(arr[j]);
+      added.push(arr[j]);
+    }
+    return { listings: out, added: added };
+  }
+  // 当前物品标识：切换新物品时重置「用户手动拖拽高度」标记，手动拖拽仅在查看同一件物品期间生效
+  function itemHeightKey(p) {
+    p = p || {};
+    var it = p.item || {};
+    return [String(p.raw_clipboard || ""), String(it.name_en || it.name_cn || ""), String(it.base_type_en || it.base_type_cn || ""), String(it.item_level || ""), String(it.rarity || "")].join("|");
+  }
+
   // ---------- price check render ----------
   function renderPriceCheck(p, preserveEdits) {
     if (p) lastPayload = p;
     p = lastPayload || {};
     var it = p.item || {};
     var tr = p.trade || {};
+    var opt = {};
     setRates(p.rates, tr.currency_rates || tr.currency_rates_dto);
     var box = $("content");
     // 真机反馈「页面查找时会闪烁」：同一物品的流式刷新 / 重新查价结果不再整页金色闪烁 + 滚动回顶 + 输入框失焦。
@@ -1640,13 +1932,29 @@
     var sameView = p.skeleton !== true;
     var prevScroll = sameView ? box.scrollTop : 0;
     var focusSnap = sameView ? captureEditableFocus(box) : null;
-    if (!sameView) { expandedPreviews = {}; listingPage = 0; }
+    // v3.4 边界加固：切换到新物品查价时重置「用户手动拖拽高度」标记（手动拖拽仅对同一件物品生效），
+    // 避免拉高过一次窗口后切去查通货等矮内容时底部永久留出大块黑区；同时清理翻页/官网复用状态
+    var newItemKey = itemHeightKey(p);
+    if (newItemKey !== lastItemKey) {
+      lastItemKey = newItemKey;
+      userResizedHeight = false;
+      loadingMore = false; advancePageAfterMore = false; clearFetchMoreTimer();
+      lastSearchId = ""; lastSearchSnapshot = ""; currentQuerySnapshot = "";
+      pagerState = { pageCount: 1, atLastLocal: true, hasMore: false };
+    }
+    if (!sameView) {
+      expandedPreviews = {}; listingPage = 0;
+      // 新物品首次查价：恢复自动贴合高度 + 清空翻页按需加载状态
+      userResizedHeight = false; loadingMore = false; advancePageAfterMore = false; clearFetchMoreTimer();
+      pagerState = { pageCount: 1, atLastLocal: true, hasMore: false };
+    }
     // P2-6：preserveEdits 时以当前 DOM 为准覆盖未提交的词缀勾选/选项（含 450ms 防抖期内的改动），
     // 避免流式帧/折叠重绘携带的旧 mod_overrides 把用户刚改的勾选冲掉
     var prevMods = preserveEdits ? collectModOverrides(box) : null;
     var prevOpts = preserveEdits ? collectOpts(box) : null;
     if (preserveEdits && prevMods && prevMods.length) p.mod_overrides = prevMods;
     if (preserveEdits && prevOpts) p.opts = prevOpts;
+    opt = p.opts || {};
     lastMode = "price_check";
     var leagueChip = $("leagueChip");
     var league = tr.league || p.league || "";
@@ -1675,6 +1983,9 @@
       '<div class="rarity-text"><span class="rarity-name">' + esc(mainName) + '</span>' +
       (subName ? '<span class="rarity-sub">' + esc(subName) + '</span>' : '') + '</div>' +
       '<span class="rarity-caps">' + caps.join("") + '</span></div>';
+
+    // 1.5) 顶栏核心元属性开关（物等 / 插槽 / 品质 / 已腐化 / 未工艺·未分裂）：平铺可点击胶囊，高亮=生效中，暗色=未启用
+    html += renderMetaBar(it, opt);
 
     // 2) waystone danger banner
     html += renderWaystoneBanner(it);
@@ -1734,7 +2045,6 @@
         if (fEx > 0) { firstPriceEx = fEx; break; }
       }
     }
-    var opt = p.opts || {};
     var vfRaw = (opt.value_factor !== undefined && opt.value_factor !== null) ? Number(opt.value_factor) : 1;
     if (!isFinite(vfRaw) || vfRaw < 0.5 || vfRaw > 1) vfRaw = 1;
     var vfPct = Math.round(vfRaw * 100);
@@ -1809,11 +2119,12 @@
       });
     }
 
-    // 6) 合并筛选操作条 + 价格摘要：交易模式下拉 + 比例滑块（默认 100%）+ 价格汇总 + 搜索/官网
+    // 6) 价格区间汇总（按币种分组，独立一行，自动换行零裁切）+ 合并筛选操作条：交易模式下拉 + 比例滑块 + 搜索/官网
     if (tradeStatus === "online") tradeStatus = "onlineleague";
     else if (tradeStatus === "any") tradeStatus = "available";
     if (tradeStatus !== "securable" && tradeStatus !== "available" && tradeStatus !== "onlineleague") tradeStatus = "securable";
     var statusDefs = [["securable", "即刻交易"], ["available", "即刻+在线"], ["onlineleague", "仅在线"]];
+    html += '<div class="price-summary-row" id="priceSummaryRow">' + renderPriceSummary(listings, tr.total, tr.local_price, isLoadingLive) + '</div>';
     html += '<div class="ctl-bar">';
     html += '<select class="ctl-sel" data-interactive data-status="' + esc(tradeStatus) + '" aria-label="交易模式" title="交易模式（默认即刻交易）">';
     statusDefs.forEach(function (sd) {
@@ -1821,13 +2132,13 @@
     });
     html += '</select>';
     html += '<span class="ratio-wrap" title="数值下限比例：默认 100% 严格按当前数值查询；向左拖动可同步下调词缀最低值"><input type="range" class="ratio-slider" data-interactive data-opt="value_factor" min="50" max="100" step="5" value="' + vfPct + '" aria-label="数值比例" /><span class="ratio-val" id="ratioVal">' + vfPct + '%</span></span>';
-    html += renderPriceSummary(listings, tr.total, tr.local_price, isLoadingLive);
+    html += '<span class="spacer"></span>';
     html += '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">搜索</button>';
-    html += '<button class="btn btn-sm" data-interactive id="btnOpenTrade" title="官网精确搜索 (Alt+Q)">官网</button>';
+    html += '<button class="btn btn-sm" data-interactive id="btnOpenTrade" title="按当前勾选条件在官网 Trade2 精确搜索 (Alt+Q)">官网</button>';
     if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<button class="btn btn-sm" data-interactive id="btnRegexToggle" title="仓库正则生成器">正则</button>';
     html += '</div>';
 
-    // 6.1) 高级筛选（默认收起，保留全部原有选项；若存在非默认过滤则展示计数提示）
+    // 6.1) 高级筛选（默认收起；物等/插槽/品质/腐化/未工艺·未分裂 已提升为顶栏胶囊，此处仅保留高级查询策略）
     var advActive = 0;
     if (opt.lock_base_type) advActive++;
     if (opt.lock_item_level) advActive++;
@@ -1835,35 +2146,13 @@
     if (opt.use_category === false) advActive++;
     if (opt.use_equipment_filters === false) advActive++;
     if (opt.use_pseudo === false) advActive++;
-    if (num(opt.min_item_level, 0) > 0) advActive++;
-    if (num(opt.min_quality, 0) > 0) advActive++;
-    if (num(opt.min_rune_sockets, 0) > 0) advActive++;
-    var cfNormAdv = String(opt.corrupted_filter || "auto").toLowerCase();
-    if (cfNormAdv !== "auto" && cfNormAdv !== "") advActive++;
     html += '<details class="adv-box"' + (advOpen ? " open" : "") + '><summary>高级筛选' + (advActive > 0 ? ' <span class="banner-chip core">已改 ' + advActive + ' 项</span>' : '') + '</summary><div class="switch-row">' +
       '<label class="pill' + (opt.use_category !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_category" ' + (opt.use_category !== false ? "checked" : "") + ' />大类查询</label>' +
       '<label class="pill' + (opt.lock_base_type ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_base_type" ' + (opt.lock_base_type ? "checked" : "") + ' />锁定底材</label>' +
       '<label class="pill' + (opt.use_equipment_filters !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_equipment_filters" ' + (opt.use_equipment_filters !== false ? "checked" : "") + ' />DPS/三防</label>' +
       '<label class="pill' + (opt.use_pseudo !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_pseudo" ' + (opt.use_pseudo !== false ? "checked" : "") + ' />伪词缀</label>' +
       '<label class="pill' + (opt.search_stat_range ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="search_stat_range" ' + (opt.search_stat_range ? "checked" : "") + ' />范围搜索</label>' +
-      '<label class="pill' + (opt.lock_item_level ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_item_level" ' + (opt.lock_item_level ? "checked" : "") + ' />物等</label>' +
-      '<span class="pill">≥物等 <input class="opt-in" data-interactive data-opt="min_item_level" type="number" min="0" max="100" value="' + esc(opt.min_item_level || "") + '" aria-label="最低物品等级" /></span>' +
-      '<span class="pill">≥品质 <input class="opt-in" data-interactive data-opt="min_quality" type="number" min="0" max="30" value="' + esc(opt.min_quality || "") + '" aria-label="最低品质" /></span>' +
-      '<span class="pill">≥插槽 <input class="opt-in" data-interactive data-opt="min_rune_sockets" type="number" min="0" max="5" value="' + esc(opt.min_rune_sockets || "") + '" aria-label="最低符文插槽数" /></span>' +
-      (function () {
-        // P0-5：auto（未手动选择：按物品自身腐化状态自动加过滤）| any（显式不限，绝不发送 corrupted）| yes | no
-        var cf = String(opt.corrupted_filter || "auto").toLowerCase();
-        if (cf === "corrupted" || cf === "true") cf = "yes";
-        else if (cf === "false" || cf === "uncorrupted") cf = "no";
-        if (cf !== "auto" && cf !== "any" && cf !== "yes" && cf !== "no") cf = "auto";
-        // 明确展示「自动」解析结果：已腐化物品的 auto 会真实发送 misc_filters.corrupted.option = "true"
-        var autoTxt = "腐化:自动(" + (it.corrupted ? "已腐化" : "未腐化") + ")";
-        return '<select class="opt-in" data-interactive data-opt="corrupted_filter" style="width:auto;" aria-label="腐化筛选">' +
-          '<option value="auto"' + (cf === "auto" ? " selected" : "") + '>' + esc(autoTxt) + '</option>' +
-          '<option value="any"' + (cf === "any" ? " selected" : "") + '>腐化:不限</option>' +
-          '<option value="yes"' + (cf === "yes" ? " selected" : "") + '>已腐化</option>' +
-          '<option value="no"' + (cf === "no" ? " selected" : "") + '>未腐化</option></select>';
-      })() +
+      '<label class="pill' + (opt.lock_item_level ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_item_level" ' + (opt.lock_item_level ? "checked" : "") + ' />锁定物等</label>' +
       '</div></details>';
 
     // 7) skeleton / 告警
@@ -1881,7 +2170,7 @@
     // 9) regex builder (conditional)
     if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<div id="priceRegexWrap" style="display:none;margin-top:4px;">' + renderRegexBuilderHtml("pr", true) + '</div>';
 
-    // 10) live listings: 单行紧凑表格（行高 <= 28px）+ 分页栏（每页 10 条，首屏完整展示 8~10 条）
+    // 10) live listings: 单行表格（行高 32px）+ 分页栏（每页 10 条；已加载末页且官网还有更多命中时，「下一页」按需 fetch 下一批 10 条）
     if (listings.length > 0) {
       var pageSize = 10;
       var rowModels = [];
@@ -1903,20 +2192,37 @@
       if (listingPage < 0) listingPage = 0;
       var startIdx = listingPage * pageSize;
       var pageRows = rowModels.slice(startIdx, startIdx + pageSize);
+      var totalHits = num(tr.total, 0);
+      var hasMore = tr.has_more === true && !isLoadingLive;
+      var atLastLocal = listingPage >= pageCount - 1;
+      pagerState = { pageCount: pageCount, atLastLocal: atLastLocal, hasMore: hasMore };
+      var nextDisabled = loadingMore || (atLastLocal && !hasMore);
+      var totalLabel = totalHits > totalRows ? ('共 ' + totalHits + ' 条 · 已加载 ' + totalRows + ' 条') : ('共 ' + totalRows + ' 条');
       html += '<div class="ltable"><div class="lhead"><span>价格</span><span>物等 / 品质</span><span>卖家 <button type="button" class="mini-link" data-interactive data-act="foldtoggle" title="切换同账号折叠 / 平铺">' + (foldAccounts ? "折叠" : "平铺") + '</button></span><span>上架</span><span style="text-align:right;">操作</span></div>';
       pageRows.forEach(function (rm) { html += listingRowHtml(rm.l, rm.foldCount, rm.expanded, rm.extra); });
       html += '</div>';
-      html += '<div class="pager"><button type="button" class="pg-btn" data-interactive data-page="prev" title="上一页"' + (listingPage <= 0 ? " disabled" : "") + '>‹</button>' +
-        '<span class="pg-info">第 ' + (startIdx + 1) + '-' + Math.min(startIdx + pageSize, totalRows) + ' 条 / 共 ' + totalRows + ' 条 · ' + (listingPage + 1) + '/' + pageCount + ' 页</span>' +
-        '<button type="button" class="pg-btn" data-interactive data-page="next" title="下一页"' + (listingPage >= pageCount - 1 ? " disabled" : "") + '>›</button></div>';
-    } else if (!isLoadingLive) {
-      html += '<div class="muted" style="margin-top:4px;">暂无官网实时挂单（可尝试切换交易模式或拖动比例滑块放宽）。</div>';
+      html += '<div class="pager"><button type="button" class="pg-btn" data-interactive data-page="prev" title="上一页"' + (listingPage <= 0 || loadingMore ? " disabled" : "") + '>‹</button>' +
+        '<span class="pg-info">' + (loadingMore ? '正在加载下一批挂单…' : ('第 ' + (startIdx + 1) + '-' + Math.min(startIdx + pageSize, totalRows) + ' 条 / ' + totalLabel + ' · ' + (listingPage + 1) + '/' + pageCount + (hasMore ? '+' : '') + ' 页')) + '</span>' +
+        '<button type="button" class="pg-btn" data-interactive data-page="next" title="' + (atLastLocal && hasMore ? '下一页（按需加载下一批 10 条）' : '下一页') + '"' + (nextDisabled ? " disabled" : "") + '>›</button></div>';
+    } else {
+      pagerState = { pageCount: 1, atLastLocal: true, hasMore: false };
+      if (!isLoadingLive) html += '<div class="muted" style="margin-top:4px;">暂无官网实时挂单（可尝试切换交易模式或拖动比例滑块放宽）。</div>';
     }
 
     box.innerHTML = html;
     if (sameView) box.scrollTop = prevScroll; // 重绘保帧：原位恢复滚动位置（innerHTML 替换默认会把滚动条打回顶部）
     wirePriceCheckEvents(p, firstPriceEx);
     if (sameView) restoreEditableFocus(box, focusSnap);
+    // v3.4 边界加固：记录当前结果对应的 search_id 与筛选状态基线（「官网」按钮条件未变时直接复用 search_id）
+    if (p.skeleton === true) {
+      // 骨架帧代表一次新的自动查询：重新记录筛选状态基线，并使旧 search_id 失效（结果返回后再绑定）
+      currentQuerySnapshot = buildFilterSnapshot(box);
+      lastSearchId = ""; lastSearchSnapshot = "";
+    } else if (tr.search_id) {
+      lastSearchId = String(tr.search_id);
+      lastSearchSnapshot = currentQuerySnapshot || buildFilterSnapshot(box);
+    }
+    scheduleFitHeight();
   }
 
   function wirePriceCheckEvents(p, firstPriceEx) {
@@ -1937,9 +2243,29 @@
     if (rq) rq.addEventListener("click", function () { doRequery(true); });
     var ot = $("btnOpenTrade");
     if (ot) ot.addEventListener("click", function () {
-      var url = tr.trade_url || ("https://www.pathofexile.com/trade2/search/poe2/" + encodeURIComponent(league || ""));
-      send({ action: "open_url", url: url });
+      // v3.4：点击官网时把当前勾选的 mod_overrides + 顶栏开关 opts 交给 C#；
+      // 边界加固：若当前筛选状态快照与当前结果对应快照一致（用户未改动任何词缀/数值/元属性胶囊），
+      // 直接复用已有 search_id 打开官网搜索页，不再重复 POST Search（避免秒点官网撞 5 秒冷却被降级）。
+      var ovs = collectModOverrides(box);
+      var opts = collectOpts(box);
+      lastPayload.mod_overrides = ovs;
+      lastPayload.opts = opts;
+      var snap = buildFilterSnapshot(box);
+      var reuseId = (lastSearchId && snap && snap === lastSearchSnapshot) ? lastSearchId : "";
+      send({ action: "open_trade", raw_clipboard: lastPayload.raw_clipboard || "", mod_overrides: ovs, opts: opts, reuse_search_id: reuseId, query_dirty: !reuseId });
+      toast(reuseId ? "已复用当前查询结果打开官网 Trade2…" : "正在按当前勾选条件打开官网 Trade2…");
     });
+    // 顶栏核心元属性胶囊：一键开关（高亮金边+左金条=生效中；暗色=未启用）
+    var metaChips = box.querySelectorAll(".meta-chip[data-meta]");
+    for (var mc = 0; mc < metaChips.length; mc++) {
+      metaChips[mc].addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.disabled || this.classList.contains("disabled")) return;
+        var mkey = this.getAttribute("data-meta") || "";
+        if (toggleMetaChip(box, mkey)) scheduleRequery(60);
+      });
+    }
     var whs = box.querySelectorAll("button[data-wh]");
     for (var k = 0; k < whs.length; k++) {
       whs[k].addEventListener("click", function () {
@@ -1975,8 +2301,14 @@
     for (var pb = 0; pb < pageBtns.length; pb++) {
       pageBtns[pb].addEventListener("click", function () {
         if (this.disabled) return;
-        var dir = this.getAttribute("data-page") === "next" ? 1 : -1;
-        listingPage = Math.max(0, listingPage + dir);
+        var isNext = this.getAttribute("data-page") === "next";
+        // 已在本地末页且官网还有更多命中 → 「下一页」按需 fetch 下一批 10 条（C# 走 fetch 限流桶，不触发 429）
+        if (isNext && pagerState.hasMore && pagerState.atLastLocal) {
+          if (loadingMore) return; // v3.4 边界加固：请求中状态锁，防止连点重复请求同一批数据
+          startFetchMore();
+          return;
+        }
+        listingPage = Math.max(0, listingPage + (isNext ? 1 : -1));
         renderPriceCheck(lastPayload, true);
       });
     }
@@ -2429,9 +2761,35 @@
       if (msg.type === "overlay_settings_state") {
         if (msg.position_mode) { positionMode = msg.position_mode; updatePosModeUi(); }
         if (msg.theme) applyTheme(msg.theme);
+        // 复位位置/尺寸后恢复自动贴合高度
+        userResizedHeight = false;
+        scheduleFitHeight();
         return;
       }
       if (msg.type === "toast") { toast(msg.message || ""); return; }
+      if (msg.type === "trade_listings_more") {
+        // v3.4：翻页按需 fetch 的下一批 10 条挂单（C# fetch_more 返回）→ 按 listing id 去重追加并自动前进一页，
+        // 同时解锁请求状态、清除超时定时器；renderPriceCheck 会按合并后的列表重算价格汇总（已拉取 M / 共 N 条命中、各币种区间与均值）
+        loadingMore = false;
+        clearFetchMoreTimer();
+        var advanceAfterMore = advancePageAfterMore;
+        advancePageAfterMore = false;
+        if (lastMode !== "price_check" || !lastPayload) return;
+        var trMore = lastPayload.trade || (lastPayload.trade = {});
+        var gotMore = Array.isArray(msg.listings) ? msg.listings : [];
+        var addedMore = 0;
+        if (msg.ok !== false && gotMore.length > 0) {
+          var mergedMore = mergeListingsDedup(trMore.listings, gotMore);
+          trMore.listings = mergedMore.listings;
+          addedMore = mergedMore.added.length;
+        }
+        if (msg.next_offset !== undefined && msg.next_offset !== null) trMore.fetched_ids = num(msg.next_offset, num(trMore.fetched_ids, 0));
+        if (msg.ok !== false) trMore.has_more = msg.done !== true;
+        if (advanceAfterMore && addedMore > 0) listingPage += 1;
+        if (msg.warning) toast(String(msg.warning));
+        renderPriceCheck(lastPayload, true);
+        return;
+      }
       if (msg.type === "trade_result_update") {
         if (!lastPayload) return;
         if (pendingRequery) {
@@ -2441,6 +2799,9 @@
         if (msg.request_seq !== undefined && msg.request_seq !== null && activeRequestSeq >= 0 && msg.request_seq !== activeRequestSeq) return;
         awaitingStreamTrade = false;
         listingPage = 0;
+        loadingMore = false;
+        advancePageAfterMore = false;
+        clearFetchMoreTimer();
         lastPayload.trade = msg.trade || lastPayload.trade;
         lastPayload.skeleton = false;
         delete lastPayload.relax_reason;
@@ -2468,14 +2829,20 @@
       if (mode === "price_check") {
         awaitingStreamTrade = !!payload.skeleton;
         if (!payload.skeleton) awaitingStreamTrade = false;
+        if (payload.skeleton === true) { loadingMore = false; advancePageAfterMore = false; clearFetchMoreTimer(); }
         if (payload.opts && payload.opts.status_option) tradeStatus = payload.opts.status_option;
         if (payload.request_seq !== undefined && payload.request_seq !== null) { activeRequestSeq = payload.request_seq; pendingRequery = false; }
         lastMode = "price_check";
       } else {
         awaitingStreamTrade = false;
+        loadingMore = false;
+        advancePageAfterMore = false;
+        clearFetchMoreTimer();
         lastMode = mode;
       }
       renderMessage(mode, payload);
+      // 非 price_check 模式（密语条/提示/记账板等）同样按内容贴合高度；price_check 由 renderPriceCheck 内部触发
+      if (mode !== "price_check") scheduleFitHeight();
       resetInteractive(true);
     });
   }

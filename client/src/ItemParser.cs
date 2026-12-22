@@ -97,6 +97,7 @@ namespace Poe2AllInOne
         public bool Fractured;
         public bool Desecrated;
         public bool Sanctified;
+        public bool HasCraftedMod;
         public int Spirit;
         public int CharmSlots;
         public int GemSockets;
@@ -187,6 +188,8 @@ namespace Poe2AllInOne
             d["fractured"] = Fractured;
             d["desecrated"] = Desecrated;
             d["sanctified"] = Sanctified;
+            d["is_split"] = IsSplit;
+            d["has_crafted"] = HasCraftedMod;
             d["spirit"] = Spirit;
             d["charm_slots"] = CharmSlots;
             d["gem_sockets"] = GemSockets;
@@ -346,6 +349,7 @@ namespace Poe2AllInOne
         public int MinQuality = 0;                // ≥品质（0 = 不启用）
         public int MinRuneSockets = 0;            // ≥插槽（0 = 不启用）
         public string CorruptedFilter = "auto";    // P0-5：auto（未手动选择→按物品自身状态）| any（显式不限→绝不发 corrupted）| yes → "true" | no → "false"
+        public bool ExcludeCraftedSplit = true;    // 顶栏「未工艺/未分裂」开关：排除带工艺词缀/破裂词缀的同类物品
     }
 
     internal static class ItemParser
@@ -719,6 +723,7 @@ namespace Poe2AllInOne
                 if (mc == "fractured") item.Fractured = true;
                 else if (mc == "desecrated") item.Desecrated = true;
                 else if (mc == "sanctified") item.Sanctified = true;
+                else if (mc == "crafted") item.HasCraftedMod = true;
             }
 
             // Detect special item flags
@@ -1606,6 +1611,70 @@ namespace Poe2AllInOne
             return BuildTrade2Query(item, modOverrides, null, null);
         }
 
+        /// <summary>当前物品自身是否带破裂/分裂（Fractured / Split）标记或破裂词缀。</summary>
+        public static bool ItemHasFractured(ParsedItem item)
+        {
+            if (item == null) return false;
+            if (item.Fractured || item.IsSplit) return true;
+            if (item.Mods != null)
+            {
+                for (int i = 0; i < item.Mods.Count; i++)
+                {
+                    ParsedMod m = item.Mods[i];
+                    if (m != null && string.Equals(m.Category, "fractured", StringComparison.OrdinalIgnoreCase)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 每件新物品首次查价时的顶栏元属性默认值（避免沿用上一件物品的数值过滤导致过度过滤/漏筛）：
+        ///  - 物等：默认关闭（用户可在顶栏一键开启）；
+        ///  - 腐化：auto（精确匹配物品自身腐化状态，已腐化→corrupted:true / 未腐化→corrupted:false）；
+        ///  - 传奇高价值：有效高插槽（≥2 孔）默认启用「插槽」过滤，满品质（≥20Q）默认启用「品质」过滤（可一键取消）；
+        ///  - 未工艺/未分裂：可穿戴装备默认开启（crafted=false + fractured_item=false），通货/宝石/引路石/石板等不适用；
+        ///  - v3.4 边界加固：若当前物品自身就是破裂/分裂（Fractured / Split）底子，自动关闭该排除项（禁止默认发送 fractured_item=false，
+        ///    否则会把同款分裂底子全部过滤掉导致 0 命中）。
+        /// </summary>
+        public static void ApplyDefaultMetaFilters(ParsedItem item, TradeSearchOptions o)
+        {
+            if (o == null) return;
+            o.MinItemLevel = 0;
+            o.MinQuality = 0;
+            o.MinRuneSockets = 0;
+            o.CorruptedFilter = "auto";
+            if (item == null) return;
+            string rarity = item.Rarity ?? "";
+            string cls = ((item.ItemClassEn ?? "") + " " + (item.ItemClassRaw ?? "")).ToLowerInvariant();
+            bool nonGear = rarity == "Currency" || rarity == "Gem" || item.WaystoneTier > 0 || item.IsTablet
+                || cls.IndexOf("currency", StringComparison.Ordinal) >= 0
+                || cls.IndexOf("gem", StringComparison.Ordinal) >= 0
+                || cls.IndexOf("waystone", StringComparison.Ordinal) >= 0
+                || cls.IndexOf("tablet", StringComparison.Ordinal) >= 0
+                || cls.IndexOf("fragment", StringComparison.Ordinal) >= 0
+                || cls.IndexOf("uncut", StringComparison.Ordinal) >= 0
+                || cls.IndexOf("breachstone", StringComparison.Ordinal) >= 0;
+            if (nonGear)
+            {
+                o.ExcludeCraftedSplit = false;
+                return;
+            }
+            // 自身带破裂/分裂词缀或标记：自动关闭「未工艺/未分裂」排除，避免把同款分裂底子全部滤掉
+            if (ItemHasFractured(item))
+            {
+                o.ExcludeCraftedSplit = false;
+            }
+            else
+            {
+                o.ExcludeCraftedSplit = true;
+            }
+            if (rarity == "Unique")
+            {
+                if (item.RuneSockets >= 2) o.MinRuneSockets = item.RuneSockets;
+                if (item.Quality >= 20) o.MinQuality = item.Quality;
+            }
+        }
+
         /// <summary>
         /// POE2 Trade2 查询重写：
         ///  - 默认 status.option = securable（仅秒买）
@@ -1698,6 +1767,20 @@ namespace Poe2AllInOne
                 ilvl["min"] = ilvlMin;
                 tfInner["ilvl"] = ilvl;
             }
+            // v3.4：品质过滤按 Trade2 官方 schema 发送在 type_filters.filters.quality（misc_filters 下无 quality 键），
+            // 保证官网页面与悬浮窗顶栏「品质」高亮开关 100% 一致。
+            // P0-7：≥品质 仅在用户填写时发送（不再无条件锁死 quality.min）
+            if (opts.MinQuality > 0 && !isCurrency)
+            {
+                tfInner["quality"] = MakeMinOnly(opts.MinQuality);
+            }
+            else if (item.Quality > 20 && item.Rarity != "Rare" && !isCurrency && !isGem && !isWaystone && !isTablet
+                && (item.QualityDps20 > 0 || item.Armour20 > 0 || item.Evasion20 > 0 || item.EnergyShield20 > 0))
+            {
+                // 参考 EE2（create-item-filters.ts）：品质 >20% 的武器/护甲/药剂（非稀有）默认要求不低于该品质；
+                // 稀有装默认不勾选，避免把已完工的稀有成品锁死。
+                tfInner["quality"] = MakeMinOnly(item.Quality);
+            }
             if (tfInner.Count > 0)
             {
                 Dictionary<string, object> typeFilters = new Dictionary<string, object>();
@@ -1753,27 +1836,19 @@ namespace Poe2AllInOne
                 filters["equipment_filters"] = eqWrap;
             }
 
-            // Misc filters (quality / gem_level / gem_sockets / corrupted / identified)
+            // Misc filters (gem_level / gem_sockets / corrupted / identified / crafted / fractured_item)
             Dictionary<string, object> miscInner = new Dictionary<string, object>();
-            // P0-7：≥品质 仅在用户填写时发送（不再无条件锁死 quality.min）
-            if (opts.MinQuality > 0 && !isCurrency)
-            {
-                miscInner["quality"] = MakeMinOnly(opts.MinQuality);
-            }
-            else if (item.Quality > 20 && item.Rarity != "Rare" && !isCurrency && !isGem && !isWaystone && !isTablet
-                && (item.QualityDps20 > 0 || item.Armour20 > 0 || item.Evasion20 > 0 || item.EnergyShield20 > 0))
-            {
-                // 参考 EE2（create-item-filters.ts）：品质 >20% 的武器/护甲/药剂（非稀有）默认要求不低于该品质；
-                // 稀有装默认不勾选，避免把已完工的稀有成品锁死。实测 misc_filters.filters.quality 在 trade2 生效。
-                miscInner["quality"] = MakeMinOnly(item.Quality);
-            }
             if (item.GemLevel > 0)
             {
                 miscInner["gem_level"] = MakeMinOnly(item.GemLevel);
             }
-            if (item.GemSockets > 0)
+            // v3.4 边界加固：插槽过滤按物品类型走不同 Trade2 schema 路径（以官方 /api/trade2/data/filters 为准）——
+            //  - 普通装备/武器/护甲：equipment_filters.filters.rune_sockets（Augmentable Sockets）
+            //  - 技能宝石：misc_filters.filters.gem_sockets（Gem Sockets），绝不与装备的 rune_sockets 混淆
+            // 顶栏「插槽/宝石孔」胶囊对宝石读写 item.GemSockets 并复用 min_rune_sockets 选项；默认不隐式锁死（高亮=生效中）。
+            if (isGem && opts.MinRuneSockets > 0)
             {
-                miscInner["gem_sockets"] = MakeMinOnly(item.GemSockets);
+                miscInner["gem_sockets"] = MakeMinOnly(opts.MinRuneSockets);
             }
             // P0-5 / D18-2（EE2 corrupted.exact）：腐化筛选 —— "auto"（未手动选择→精确匹配物品自身状态：已腐化 true / 未腐化 false）| "any"（显式不限，绝不发 misc_filters.corrupted）| "yes" → true | "no" → false
             string corrFilter = (opts.CorruptedFilter ?? "auto").Trim().ToLowerInvariant();
@@ -1816,6 +1891,25 @@ namespace Poe2AllInOne
                 Dictionary<string, object> ident = new Dictionary<string, object>();
                 ident["option"] = "false";
                 miscInner["identified"] = ident;
+            }
+            // 顶栏「未工艺/未分裂」：排除带工艺词缀（crafted）与破裂/分裂标记（fractured_item）的同类物品。
+            // v3.4 边界加固依据（官方 /api/trade2/data/filters 实测 schema）：
+            //  - misc_filters.crafted（Crafted）仅表示物品带工艺词缀，与符文/魂核插槽（equipment_filters.rune_sockets
+            //    "Augmentable Sockets"）、技能宝石孔（misc_filters.gem_sockets "Gem Sockets"）及附魔（enchant 词缀）
+            //    是互不重叠的独立字段，因此 crafted=false 不会误伤已插符文/魂核或带正常附魔的在售成品；
+            //  - misc_filters.fractured_item（Fractured）表示物品带破裂标记；若当前物品自身就是破裂/分裂底子，
+            //    跳过该排除（ApplyDefaultMetaFilters 也会自动关闭整项开关），避免把同款分裂底子全部过滤掉导致 0 命中。
+            if (opts.ExcludeCraftedSplit && !isCurrency && !isGem && !isWaystone && !isTablet)
+            {
+                Dictionary<string, object> crafted = new Dictionary<string, object>();
+                crafted["option"] = "false";
+                miscInner["crafted"] = crafted;
+                if (!ItemHasFractured(item))
+                {
+                    Dictionary<string, object> fracturedItem = new Dictionary<string, object>();
+                    fracturedItem["option"] = "false";
+                    miscInner["fractured_item"] = fracturedItem;
+                }
             }
             if (miscInner.Count > 0)
             {
@@ -2122,6 +2216,7 @@ namespace Poe2AllInOne
                 ro.MinQuality = opts.MinQuality;
                 ro.MinRuneSockets = opts.MinRuneSockets;
                 ro.CorruptedFilter = opts.CorruptedFilter;
+                ro.ExcludeCraftedSplit = opts.ExcludeCraftedSplit;
             }
             reason = "";
             List<Dictionary<string, object>> ov = modOverrides;
@@ -2202,6 +2297,7 @@ namespace Poe2AllInOne
                 ro.MinQuality = 0;
                 ro.MinRuneSockets = 0;
                 ro.CorruptedFilter = "any";
+                ro.ExcludeCraftedSplit = false;
                 ov = new List<Dictionary<string, object>>();
                 reason = "放宽为全部交易状态、数值下限 50%、仅保留大类与稀有度";
             }
@@ -2692,6 +2788,7 @@ namespace Poe2AllInOne
             if (opts.ContainsKey("lock_item_level")) o.LockItemLevel = Bool(opts["lock_item_level"], o.LockItemLevel);
             if (opts.ContainsKey("use_equipment_filters")) o.UseEquipmentFilters = Bool(opts["use_equipment_filters"], o.UseEquipmentFilters);
             if (opts.ContainsKey("use_pseudo")) o.UsePseudo = Bool(opts["use_pseudo"], o.UsePseudo);
+            if (opts.ContainsKey("exclude_crafted_split")) o.ExcludeCraftedSplit = Bool(opts["exclude_crafted_split"], o.ExcludeCraftedSplit);
             if (opts.ContainsKey("include_low_value_mods")) o.IncludeLowValueMods = Bool(opts["include_low_value_mods"], o.IncludeLowValueMods);
             if (opts.ContainsKey("search_stat_range")) o.SearchStatRange = Bool(opts["search_stat_range"], o.SearchStatRange);
             if (opts.ContainsKey("value_factor") && opts["value_factor"] != null)

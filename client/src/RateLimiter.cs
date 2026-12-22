@@ -25,6 +25,7 @@ namespace Poe2AllInOne
     internal sealed class TradeRateLimiter
     {
         public const int MaxFetchBatchSize = 10;
+        public const int DefaultFetchListings = 20; // v3.4 边界加固：默认首批最多拉取 20 条（2 批 ×10），第 2 批需等待冷却时立即收手，其余留给「下一页」按需 fetch_more
         public const int CacheTtlSeconds = 30;
 
         private readonly object _lock = new object();
@@ -252,6 +253,25 @@ namespace Poe2AllInOne
             int n = Math.Min(ids.Count, MaxFetchBatchSize);
             for (int i = 0; i < n; i++) res.Add(ids[i]);
             return res;
+        }
+
+        /// <summary>从搜索返回的 result id 列表中截取 [offset, offset+count) 窗口（单次 /fetch 最多 10 个）。</summary>
+        public static List<string> FetchBatchWindow(List<string> ids, int offset, int count)
+        {
+            List<string> res = new List<string>();
+            if (ids == null || offset < 0 || count <= 0 || offset >= ids.Count) return res;
+            int n = Math.Min(Math.Min(count, MaxFetchBatchSize), ids.Count - offset);
+            for (int i = 0; i < n; i++) res.Add(ids[offset + i]);
+            return res;
+        }
+
+        /// <summary>
+        /// v3.4 边界加固：首批多批拉取时，第 2 批及以后（nextOffset &gt; 0）先检查 fetch 限流桶；
+        /// 若仍需等待冷却（fetchDelay &gt; 0）则立即停止，不再硬等，保留已拿到的前一批结果，其余条数留给前端「下一页」按需拉取。
+        /// </summary>
+        public static bool ShouldStopBeforeNextFetchBatch(int nextOffset, TimeSpan fetchDelay)
+        {
+            return nextOffset > 0 && fetchDelay > TimeSpan.Zero;
         }
 
         private static bool TryGetHeader(IDictionary<string, string> headers, string name, out string value)
@@ -1169,6 +1189,8 @@ namespace Poe2AllInOne
                 }
             }
             Dictionary<string, object> row = new Dictionary<string, object>();
+            // v3.4 边界加固：保留挂单 id，供前端翻页追加时按 listing id 去重（避免重复批次/重试导致同一条挂单重复展示）
+            row["id"] = entry.ContainsKey("id") && entry["id"] != null ? entry["id"] : "";
             row["amount"] = pr != null && pr.ContainsKey("amount") ? pr["amount"] : "";
             row["currency"] = pr != null && pr.ContainsKey("currency") ? pr["currency"] : "";
             row["indexed"] = lst.ContainsKey("indexed") ? lst["indexed"] : "";
@@ -1533,6 +1555,22 @@ namespace Poe2AllInOne
             return baseUrl;
         }
 
+        /// <summary>
+        /// v3.4 边界加固：「官网」按钮复用 search_id 判定 —— 仅当筛选条件确实未改动（queryDirty=false）、
+        /// 前端回传的 search_id 与上下文一致、原始剪贴板与联赛一致时才复用，否则重新 POST 一次 Search。
+        /// （放在 TradeApiClient 而非 TrayAppContext，便于单元测试直接覆盖。）
+        /// </summary>
+        public static bool CanReuseTradeSearch(string reuseId, bool queryDirty, string rawClipboard, string league, string ctxSearchId, string ctxRawClipboard, string ctxLeague)
+        {
+            if (queryDirty) return false;
+            if (string.IsNullOrEmpty(reuseId) || string.IsNullOrEmpty(ctxSearchId)) return false;
+            if (!string.Equals(reuseId, ctxSearchId, StringComparison.Ordinal)) return false;
+            if (!string.Equals(rawClipboard ?? "", ctxRawClipboard ?? "", StringComparison.Ordinal)) return false;
+            if (!string.IsNullOrEmpty(league) && !string.IsNullOrEmpty(ctxLeague)
+                && !string.Equals(league, ctxLeague, StringComparison.OrdinalIgnoreCase)) return false;
+            return true;
+        }
+
         public void RebuildHttpClient()
         {
             HttpClient old = null;
@@ -1635,6 +1673,13 @@ namespace Poe2AllInOne
             try
             {
                 TimeSpan delay = RateLimiter.ComputeRequiredDelay("search");
+                // v3.4：官网查询接口冷却 >5 秒时直接降级为基础搜索页（不阻塞「点击官网」按钮 / Alt+Q）
+                if (delay > TimeSpan.FromSeconds(5))
+                {
+                    int waitSec = (int)Math.Ceiling(delay.TotalSeconds);
+                    res["warning"] = "官网查询接口限流冷却中（约 " + waitSec + " 秒），已降级为基础搜索页。";
+                    return res;
+                }
                 if (delay > TimeSpan.Zero) await Task.Delay(delay);
 
                 HttpClient http = GetSharedHttpClient();
@@ -1670,6 +1715,116 @@ namespace Poe2AllInOne
                 res["warning"] = "无法连接官网（" + ex.Message + "），已降级为基础搜索页。";
                 return res;
             }
+        }
+
+        private sealed class FetchBatchOutcome
+        {
+            public bool Ok = true;
+            public bool Skipped = false;
+            public int HttpCode = 0;
+            public string Warn = "";
+            public List<Dictionary<string, object>> Listings = new List<Dictionary<string, object>>();
+        }
+
+        /// <summary>拉取单批（≤10 个 id）挂单详情：统一走 fetch 独立限流桶，冷却 >5s 时跳过避免 429 惩罚。</summary>
+        private async Task<FetchBatchOutcome> FetchListingsBatchAsync(
+            HttpClient http,
+            string searchId,
+            List<string> batch,
+            TrilingualDict dict,
+            string statusOption,
+            CancellationToken ct)
+        {
+            FetchBatchOutcome o = new FetchBatchOutcome();
+            if (http == null || batch == null || batch.Count == 0 || string.IsNullOrEmpty(searchId))
+            {
+                o.Skipped = true;
+                return o;
+            }
+            TimeSpan d2 = RateLimiter.ComputeRequiredDelay("fetch");
+            if (d2 > TimeSpan.FromSeconds(5))
+            {
+                o.Ok = false;
+                o.Skipped = true;
+                o.Warn = "挂单详情接口限流冷却中（约 " + (int)Math.Ceiling(d2.TotalSeconds) + " 秒），当前列表不完整。";
+                return o;
+            }
+            if (d2 > TimeSpan.Zero) await Task.Delay(d2, ct);
+            string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
+            using (HttpResponseMessage fResp = await http.GetAsync(fetchUrl, ct))
+            {
+                UpdateLimiterFromResponse(fResp);
+                if (fResp.IsSuccessStatusCode)
+                {
+                    string fBody = await fResp.Content.ReadAsStringAsync();
+                    JavaScriptSerializer serF = new JavaScriptSerializer();
+                    serF.MaxJsonLength = 16 * 1024 * 1024;
+                    Dictionary<string, object> fObj = serF.Deserialize<Dictionary<string, object>>(fBody);
+                    System.Collections.ArrayList resArr = fObj != null && fObj.ContainsKey("result") ? fObj["result"] as System.Collections.ArrayList : null;
+                    if (resArr != null)
+                    {
+                        for (int i = 0; i < resArr.Count; i++)
+                        {
+                            Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>, dict, statusOption);
+                            if (row != null) o.Listings.Add(row);
+                        }
+                    }
+                }
+                else
+                {
+                    o.Ok = false;
+                    o.HttpCode = (int)fResp.StatusCode;
+                    o.Warn = o.HttpCode == 429
+                        ? "挂单详情接口触发限流 (HTTP 429)，请稍后重试。"
+                        : ("挂单详情接口返回 HTTP " + o.HttpCode + "，当前列表不完整。");
+                }
+            }
+            return o;
+        }
+
+        /// <summary>翻页按需拉取下一批（10 条）挂单：使用上次搜索保存的 result_ids 与 search_id，遵守 fetch 限流桶。</summary>
+        public async Task<Dictionary<string, object>> FetchMoreListingsAsync(
+            string searchId,
+            List<string> ids,
+            int offset,
+            int count,
+            TrilingualDict dict,
+            string statusOption,
+            CancellationToken ct)
+        {
+            Dictionary<string, object> res = new Dictionary<string, object>();
+            res["ok"] = false;
+            res["listings"] = new List<Dictionary<string, object>>();
+            res["next_offset"] = offset;
+            res["done"] = true;
+            if (string.IsNullOrEmpty(searchId) || ids == null || offset < 0 || offset >= ids.Count)
+            {
+                return res;
+            }
+            int take = Math.Min(Math.Max(1, count), TradeRateLimiter.MaxFetchBatchSize);
+            List<string> batch = TradeRateLimiter.FetchBatchWindow(ids, offset, take);
+            if (batch.Count == 0) return res;
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                HttpClient http = GetSharedHttpClient();
+                FetchBatchOutcome fo = await FetchListingsBatchAsync(http, searchId, batch, dict, statusOption ?? "securable", ct);
+                res["ok"] = fo.Ok;
+                res["listings"] = fo.Listings;
+                res["next_offset"] = fo.Ok ? (offset + batch.Count) : offset;
+                res["done"] = !fo.Ok || (offset + batch.Count) >= ids.Count;
+                if (!fo.Ok && !string.IsNullOrEmpty(fo.Warn)) res["warning"] = fo.Warn;
+            }
+            catch (OperationCanceledException)
+            {
+                res["cancelled"] = true;
+                res["warning"] = "翻页请求已取消。";
+            }
+            catch (Exception ex)
+            {
+                res["warning"] = "翻页拉取失败：" + ex.Message;
+            }
+            return res;
         }
 
         public Task<Dictionary<string, object>> SearchAndFetchAsync(
@@ -2109,57 +2264,51 @@ namespace Poe2AllInOne
                 }
                 if (!string.IsNullOrEmpty(relaxReason)) result["relax_reason"] = relaxReason;
 
-                List<string> batch = TradeRateLimiter.ClampFetchBatch(ids);
+                // v3.4 边界加固：默认首批最多拉取 20 条（2 批 ×10，严格走 fetch 限流桶）；第 2 批开始前先查 fetch 桶，
+                // 若需要等待冷却则立即停止（不硬等），只返回已拿到的前 10 条，其余 result id 留给前端「下一页」按需 fetch_more。
+                List<string> fetchIds = new List<string>();
+                int maxIds = Math.Min(ids.Count, 100);
+                for (int i = 0; i < maxIds; i++) fetchIds.Add(ids[i]);
+                int wantCount = Math.Min(fetchIds.Count, TradeRateLimiter.DefaultFetchListings);
                 List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
                 bool fetchHttpOk = true;
                 int fetchHttpCode = 0;
                 string fetchWarnDetail = "";
-                bool fetchAttempted = batch.Count > 0 && !string.IsNullOrEmpty(searchId);
+                bool fetchAttempted = wantCount > 0 && !string.IsNullOrEmpty(searchId);
+                int fetchedIds = 0;
                 if (fetchAttempted)
                 {
-                    TimeSpan d2 = RateLimiter.ComputeRequiredDelay("fetch");
-                    if (d2 > TimeSpan.FromSeconds(5))
+                    for (int off = 0; off < wantCount; off += TradeRateLimiter.MaxFetchBatchSize)
                     {
-                        fetchHttpOk = false;
-                        fetchWarnDetail = "挂单详情接口限流冷却中（约 " + (int)Math.Ceiling(d2.TotalSeconds) + " 秒），当前列表不完整。";
-                    }
-                    else
-                    {
-                        if (d2 > TimeSpan.Zero) await Task.Delay(d2, ct);
-                        string fetchUrl = "https://www.pathofexile.com/api/trade2/fetch/" + string.Join(",", batch.ToArray()) + "?query=" + Uri.EscapeDataString(searchId) + "&realm=poe2";
-                        using (HttpResponseMessage fResp = await http.GetAsync(fetchUrl, ct))
+                        if (TradeRateLimiter.ShouldStopBeforeNextFetchBatch(off, RateLimiter.ComputeRequiredDelay("fetch")))
                         {
-                            UpdateLimiterFromResponse(fResp);
-                            if (fResp.IsSuccessStatusCode)
-                            {
-                                string fBody = await fResp.Content.ReadAsStringAsync();
-                                JavaScriptSerializer serF = new JavaScriptSerializer();
-                                serF.MaxJsonLength = 16 * 1024 * 1024;
-                                Dictionary<string, object> fObj = serF.Deserialize<Dictionary<string, object>>(fBody);
-                                System.Collections.ArrayList resArr = fObj != null && fObj.ContainsKey("result") ? fObj["result"] as System.Collections.ArrayList : null;
-                                if (resArr != null)
-                                {
-                                    for (int i = 0; i < resArr.Count; i++)
-                                    {
-                                        Dictionary<string, object> row = ParseListingRow(resArr[i] as Dictionary<string, object>, dict, effectiveStatus);
-                                        if (row != null) listings.Add(row);
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                fetchHttpOk = false;
-                                fetchHttpCode = (int)fResp.StatusCode;
-                                fetchWarnDetail = fetchHttpCode == 429
-                                    ? "挂单详情接口触发限流 (HTTP 429)，请稍后重试。"
-                                    : ("挂单详情接口返回 HTTP " + fetchHttpCode + "，当前列表不完整。");
-                            }
+                            // 第 2 批需要等待冷却：不再硬等，已拿到的挂单原样返回，has_more 保持 true 供「下一页」继续拉取
+                            break;
                         }
+                        int take = Math.Min(TradeRateLimiter.MaxFetchBatchSize, wantCount - off);
+                        List<string> batch = TradeRateLimiter.FetchBatchWindow(fetchIds, off, take);
+                        if (batch.Count == 0) break;
+                        FetchBatchOutcome fo = await FetchListingsBatchAsync(http, searchId, batch, dict, effectiveStatus, ct);
+                        if (fo.Listings.Count > 0) listings.AddRange(fo.Listings);
+                        if (!fo.Ok)
+                        {
+                            fetchHttpOk = false;
+                            fetchHttpCode = fo.HttpCode;
+                            fetchWarnDetail = fo.Warn;
+                            break;
+                        }
+                        if (fo.Skipped) break;
+                        fetchedIds = off + batch.Count;
                     }
                 }
                 result["source"] = "trade2_live";
                 result["source_label"] = listings.Count > 0 ? "官网 Trade2 实时挂单" : (localHit ? "本地估价（官网实时挂单为空）" : "官网 Trade2 实时挂单");
                 result["listings"] = listings;
+                result["fetched_ids"] = fetchedIds;
+                result["available_ids"] = fetchIds.Count;
+                result["has_more"] = fetchedIds < fetchIds.Count;
+                result["result_ids"] = fetchIds;
+                result["search_id"] = searchId;
                 if (!result.ContainsKey("price_history") && localIndex != null)
                 {
                     Dictionary<string, object> histLive = localIndex.LookupPriceHistory(item);

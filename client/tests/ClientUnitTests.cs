@@ -1598,7 +1598,8 @@ namespace ClientTests
                 o4.CorruptedFilter = "no";
                 Dictionary<string, object> q4 = ItemParser.BuildTrade2Query(ar, null, o4, dict);
                 Assert(FilterMinOf(q4, "type_filters", "ilvl") == 80.0, "type_filters.ilvl.min != 80");
-                Assert(FilterMinOf(q4, "misc_filters", "quality") == 15.0, "misc_filters.quality.min != 15");
+                Assert(FilterMinOf(q4, "type_filters", "quality") == 15.0, "type_filters.quality.min != 15");
+                Assert(!HasFilterKey(q4, "misc_filters") || FilterObjOf(q4, "misc_filters", "quality") == null, "misc_filters must not carry quality (Trade2 schema)");
                 Assert(FilterMinOf(q4, "equipment_filters", "rune_sockets") == 2.0, "equipment_filters.rune_sockets.min != 2");
                 Dictionary<string, object> corr = FilterObjOf(q4, "misc_filters", "corrupted");
                 Assert(corr != null && corr.ContainsKey("option") && corr["option"].ToString() == "false", "corrupted_filter=no must send option=false");
@@ -1606,7 +1607,7 @@ namespace ClientTests
                 Dictionary<string, object> qDef4 = ItemParser.BuildTrade2Query(ar, null, defOpts, dict);
                 Assert(!HasFilterKey(qDef4, "type_filters") || FilterObjOf(qDef4, "type_filters", "ilvl") == null, "default query must not lock ilvl");
                 Assert(!HasFilterKey(qDef4, "equipment_filters") || FilterObjOf(qDef4, "equipment_filters", "rune_sockets") == null, "default query must not lock rune_sockets");
-                Assert(!HasFilterKey(qDef4, "misc_filters") || FilterObjOf(qDef4, "misc_filters", "quality") == null, "default query must not lock quality");
+                Assert(!HasFilterKey(qDef4, "type_filters") || FilterObjOf(qDef4, "type_filters", "quality") == null, "default query must not lock quality");
                 // D18-2（EE2 corrupted.exact）：auto 精确匹配物品自身状态 —— 未腐化物品默认发 corrupted:false（此前不发）
                 Dictionary<string, object> corrDef4 = FilterObjOf(qDef4, "misc_filters", "corrupted");
                 Assert(corrDef4 != null && DictStr(corrDef4, "option") == "false", "default auto on non-corrupted item must send corrupted option=false (EE2 corrupted.exact)");
@@ -2756,7 +2757,7 @@ console.log('NODE_OK preview');
                 ParsedItem bowHiQ37 = ItemParser.Parse(bowCorr37.Replace("稀 有 度: 稀有", "稀 有 度: 魔法").Replace("品质: +10%", "品质: +28%"), dict);
                 Assert(bowHiQ37.Valid && bowHiQ37.Quality == 28, "28% quality corrupted bow parse failed: q=" + bowHiQ37.Quality);
                 Dictionary<string, object> hiQQuery37 = ItemParser.BuildTrade2Query(bowHiQ37, null, new TradeSearchOptions(), dict);
-                Assert(FilterMinOf(hiQQuery37, "misc_filters", "quality") == 28, "corrupted >20% quality weapon must send quality.min=28 (EE2 parity)");
+                Assert(FilterMinOf(hiQQuery37, "type_filters", "quality") == 28, "corrupted >20% quality weapon must send type_filters.quality.min=28 (EE2 parity)");
                 Assert(Math.Abs(bowHiQ37.QualityDps20 - bowHiQ37.PhysDps) < 0.01, "corrupted 28% quality weapon must not be shrunk to 20% quality");
 
                 // E. Trade2 错误信息提取（HTTP 400 不再直接放弃，继续阶梯放宽并给出可读原因）
@@ -3835,12 +3836,13 @@ console.log('NODE_OK slider');
                 Assert(nodeRc46b == 0 && nodeOut46b.IndexOf("NODE_OK slider", StringComparison.Ordinal) >= 0,
                     "Node slider/data-locked gate failed (rc=" + nodeRc46b + "): out=" + nodeOut46b.Trim() + " err=" + nodeErr46b.Trim());
 
-                // G. 首屏免滚动：单行词缀 <= 32px、挂单行 <= 28px、每页 10 条、控制条/分页栏存在；520x680 DIP 下 4~6 条词缀可完整显示 10 条挂单
+                // G. v3.4：2K 可读字号行高（词缀 30px / 挂单 32px / 价格 15px 加粗）+ 顶栏元属性胶囊 + 多币种汇总 + 自适应高度门禁
                 string ov46 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
-                Assert(ov46.IndexOf("height: 28px; max-height: 32px;", StringComparison.Ordinal) >= 0, "mod-chip single-line height (<=32px) gate missing");
+                Assert(ov46.IndexOf("height: 30px; max-height: 34px;", StringComparison.Ordinal) >= 0, "mod-chip single-line height (<=34px) gate missing");
                 Assert(ov46.IndexOf("border-left: 3px solid transparent", StringComparison.Ordinal) >= 0 && ov46.IndexOf(".mod-chip.selected { border-left-color: var(--gold);", StringComparison.Ordinal) >= 0,
                     "mod-chip selected 3px gold bar gate missing");
-                Assert(ov46.IndexOf("min-height: 26px; max-height: 28px;", StringComparison.Ordinal) >= 0, "listing row <=28px gate missing");
+                Assert(ov46.IndexOf("min-height: 32px; max-height: 34px;", StringComparison.Ordinal) >= 0, "listing row 32px gate missing");
+                Assert(ov46.IndexOf("font-size: 15px; font-weight: 800; color: #FFE066;", StringComparison.Ordinal) >= 0, "price column 15px bold gate missing");
                 Assert(ov46.IndexOf("var pageSize = 10;", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"pager\"", StringComparison.Ordinal) >= 0, "10-row pager gate missing");
                 Assert(ov46.IndexOf("data-opt=\"value_factor\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"ctl-sel\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("data-status=\"", StringComparison.Ordinal) >= 0,
                     "ctl-bar slider/status select gate missing");
@@ -3852,13 +3854,435 @@ console.log('NODE_OK slider');
                     "inline Min ~ Max underline inputs gate missing");
                 Assert(ov46.IndexOf("renderRollBar(m)", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"mod-roll", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"rollbar", StringComparison.Ordinal) < 0,
                     "roll bar second line must be replaced by tiny tooltip badge");
-                // 高度预算（DIP）：标题栏 28 + 滚动区上边距 5 + 稀有度顶栏 30+4 + 属性条 22+4 + 词缀 6*(28+3) + 控制条 28+8 + 表头 18 + 挂单 10*28 + 分页 22+3 + 底部留白 8 = 566 <= 680
-                int budget46 = 28 + 5 + (30 + 4) + (22 + 4) + 6 * (28 + 3) + (28 + 8) + 18 + 10 * 28 + (22 + 3) + 8;
-                Assert(budget46 <= 680, "first-screen height budget must fit 520x680 without scrolling, got " + budget46);
-                int budget4 = 28 + 5 + (30 + 4) + (22 + 4) + 4 * (28 + 3) + (28 + 8) + 18 + 10 * 28 + (22 + 3) + 8;
-                Assert(budget4 <= 680 && budget4 > 0, "4-mod budget must fit too, got " + budget4);
+                // v3.4：核心元属性胶囊（物等/插槽/品质/已腐化/未工艺未分裂）必须在顶栏渲染并支持一键切换
+                Assert(ov46.IndexOf(".meta-bar {", StringComparison.Ordinal) >= 0 && ov46.IndexOf(".meta-chip {", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf(".meta-chip.on { border-color: var(--gold); border-left-color: var(--gold);", StringComparison.Ordinal) >= 0,
+                    "meta-bar / meta-chip highlight CSS gate missing");
+                Assert(ov46.IndexOf("var META_KEYS = [\"ilvl\", \"sockets\", \"quality\", \"corrupted\", \"clean\"];", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf("function metaChipModel(", StringComparison.Ordinal) >= 0 && ov46.IndexOf("function renderMetaBar(", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf("function toggleMetaChip(", StringComparison.Ordinal) >= 0 && ov46.IndexOf("function syncMetaChips(", StringComparison.Ordinal) >= 0,
+                    "meta-chip render/toggle gate missing");
+                Assert(ov46.IndexOf("data-meta=", StringComparison.Ordinal) >= 0 && ov46.IndexOf("html += renderMetaBar(it, opt);", StringComparison.Ordinal) >= 0,
+                    "price check must render meta bar above mods");
+                // v3.4：价格汇总独立行 + 多币种分组 + 分页按需加载 + 官网按钮走当前勾选
+                Assert(ov46.IndexOf(".price-summary-row {", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"price-summary-row\"", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf("class=\"ps-group\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"ps-ab\"", StringComparison.Ordinal) >= 0,
+                    "multi-currency price summary gate missing");
+                Assert(ov46.IndexOf("function renderPriceSummary(", StringComparison.Ordinal) >= 0 && ov46.IndexOf("ps-group", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf("已拉取", StringComparison.Ordinal) >= 0,
+                    "renderPriceSummary must group by currency and show fetched/total");
+                Assert(ov46.IndexOf("action: \"fetch_more\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("trade_listings_more", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf("action: \"open_trade\"", StringComparison.Ordinal) >= 0,
+                    "fetch_more / open_trade wiring gate missing");
+                Assert(ov46.IndexOf("action: \"overlay_fit_height\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("function measureContentHeight()", StringComparison.Ordinal) >= 0
+                    && ov46.IndexOf("function fitOverlayHeight()", StringComparison.Ordinal) >= 0,
+                    "adaptive overlay height gate missing");
+                // 高度预算（DIP）：标题栏 28 + 滚动上边距 6 + 稀有度 36+5 + 属性两行 (2*40+4)+5 + 元属性 27+5 + 价格汇总 27+5
+                //   + 词缀 6*(30+3) + 控制条 32+10 + 表头 23 + 挂单 10*32 + 分页 26+4 + 底部 6
+                //   v3.4 放大字号后内容自然高度超过 680，改由 overlay_fit_height 按内容自适应窗口高度（此处仅做量级 sanity 校验）
+                int budget46 = 28 + 6 + (36 + 5) + (2 * 40 + 4 + 5) + (27 + 5) + (27 + 5) + 6 * (30 + 3) + (32 + 10) + 23 + 10 * 32 + (26 + 4) + 6;
+                Assert(budget46 > 680 && budget46 <= 960, "v3.4 content height budget sanity failed, got " + budget46);
+                int budget4 = 28 + 6 + (36 + 5) + (2 * 40 + 4 + 5) + (27 + 5) + (27 + 5) + 4 * (30 + 3) + (32 + 10) + 23 + 10 * 32 + (26 + 4) + 6;
+                Assert(budget4 > 0 && budget4 < budget46, "4-mod budget must be smaller than 6-mod budget, got " + budget4);
 
-                Console.WriteLine("       -> 泉井之心: 额外混沌12/幸运18/爆伤11 自动勾选+锁死原值, 击杀回血1% 不勾; securable+corrupted=false; 85% 滑块缩放; instant 挂单 instant/即刻/无密语(↗ 🏠) " + nodeOut46.Trim() + "; 首屏预算 " + budget4 + "~" + budget46 + " DIP <= 680");
+                Console.WriteLine("       -> 泉井之心: 额外混沌12/幸运18/爆伤11 自动勾选+锁死原值, 击杀回血1% 不勾; securable+corrupted=false; 85% 滑块缩放; instant 挂单 instant/即刻/无密语(↗ 🏠) " + nodeOut46.Trim() + "; v3.4 自适应内容高度预算 " + budget4 + "~" + budget46 + " DIP");
+            });
+
+            // 47. [v3.4] 悬浮窗排版与筛选：元属性默认规则、quality 落 type_filters、未工艺/未分裂、传奇不锁 DPS、分页窗口、多币种汇总、自适应高度
+            RunTest("47. [v3.4] meta filter defaults (unique sockets/quality, clean crafted/fractured), quality in type_filters, unique no auto-DPS, fetch batch window, multi-currency summary, adaptive height", delegate()
+            {
+                // A. 传奇 2 孔 20Q 弓：默认启用插槽/品质/未工艺未分裂，物等归零、腐化 auto
+                string uniqTxt47 = "物品类别: 弓\n稀 有 度: 传奇\n遗孀之雹\n粗制弓\n--------\n物理伤害: 12-24\n每秒攻击次数: 1.25\n品质: +20%\n插槽: S S\n--------\n物品等级: 80\n--------\n物理伤害提高 120%";
+                ParsedItem uniq47 = ItemParser.Parse(uniqTxt47, dict);
+                Assert(uniq47.Valid && uniq47.Rarity == "Unique" && uniq47.RuneSockets == 2 && uniq47.Quality == 20,
+                    "unique bow parse failed: valid=" + uniq47.Valid + " rarity=" + uniq47.Rarity + " sockets=" + uniq47.RuneSockets + " q=" + uniq47.Quality);
+                TradeSearchOptions o47 = new TradeSearchOptions();
+                o47.MinItemLevel = 90; o47.MinQuality = 15; o47.MinRuneSockets = 1; o47.CorruptedFilter = "no"; o47.ExcludeCraftedSplit = false;
+                ItemParser.ApplyDefaultMetaFilters(uniq47, o47);
+                Assert(o47.MinItemLevel == 0, "default meta must reset min_item_level to 0, got " + o47.MinItemLevel);
+                Assert(o47.CorruptedFilter == "auto", "default meta must reset corrupted_filter to auto, got " + o47.CorruptedFilter);
+                Assert(o47.MinRuneSockets == 2, "unique >=2 sockets must default-enable sockets filter, got " + o47.MinRuneSockets);
+                Assert(o47.MinQuality == 20, "unique 20Q must default-enable quality filter, got " + o47.MinQuality);
+                Assert(o47.ExcludeCraftedSplit, "gear must default-enable exclude crafted/split");
+                Dictionary<string, object> q47 = ItemParser.BuildTrade2Query(uniq47, null, o47, dict);
+                Assert(FilterMinOf(q47, "type_filters", "quality") == 20.0, "quality filter must be sent in type_filters.quality.min=20");
+                Assert(!HasFilterKey(q47, "misc_filters") || FilterObjOf(q47, "misc_filters", "quality") == null, "misc_filters must not contain quality");
+                Assert(FilterMinOf(q47, "equipment_filters", "rune_sockets") == 2.0, "rune_sockets.min != 2");
+                Assert(DictStr(FilterObjOf(q47, "misc_filters", "crafted"), "option") == "false", "exclude_crafted_split must send misc_filters.crafted=false");
+                Assert(DictStr(FilterObjOf(q47, "misc_filters", "fractured_item"), "option") == "false", "exclude_crafted_split must send misc_filters.fractured_item=false");
+                Assert(DictStr(FilterObjOf(q47, "misc_filters", "corrupted"), "option") == "false", "non-corrupted item auto must send corrupted=false");
+                Assert(FilterObjOf(q47, "equipment_filters", "dps") == null && FilterObjOf(q47, "equipment_filters", "pdps") == null && FilterObjOf(q47, "equipment_filters", "edps") == null,
+                    "unique weapon (Widowhail) must NEVER auto-send physical/elemental DPS filters");
+
+                // B. 关闭「未工艺/未分裂」：不再发送 crafted / fractured_item，且可通过 opts 字典往返
+                o47.ExcludeCraftedSplit = false;
+                Dictionary<string, object> q47b = ItemParser.BuildTrade2Query(uniq47, null, o47, dict);
+                Assert(FilterObjOf(q47b, "misc_filters", "crafted") == null && FilterObjOf(q47b, "misc_filters", "fractured_item") == null,
+                    "exclude_crafted_split=false must drop crafted/fractured_item filters");
+                Dictionary<string, object> dictOpts47 = new Dictionary<string, object>();
+                dictOpts47["exclude_crafted_split"] = false;
+                Assert(!TradeOptsParser.FromOptsDictionary(dictOpts47).ExcludeCraftedSplit, "exclude_crafted_split=false must round-trip through TradeOptsParser");
+                Dictionary<string, object> dictOpts47b = new Dictionary<string, object>();
+                dictOpts47b["exclude_crafted_split"] = true;
+                Assert(TradeOptsParser.FromOptsDictionary(dictOpts47b).ExcludeCraftedSplit, "exclude_crafted_split=true must round-trip through TradeOptsParser");
+
+                // C. 低配传奇（无孔/无品质）：不自动启用插槽/品质，仅启用未工艺未分裂
+                string plainUniqTxt47 = "物品类别: 弓\n稀 有 度: 传奇\n遗孀之雹\n粗制弓\n--------\n物理伤害: 12-24\n每秒攻击次数: 1.25\n--------\n物品等级: 80\n--------\n物理伤害提高 120%";
+                ParsedItem plainUniq47 = ItemParser.Parse(plainUniqTxt47, dict);
+                Assert(plainUniq47.Valid && plainUniq47.Rarity == "Unique" && plainUniq47.RuneSockets == 0 && plainUniq47.Quality == 0,
+                    "plain unique parse failed: valid=" + plainUniq47.Valid + " sockets=" + plainUniq47.RuneSockets + " q=" + plainUniq47.Quality);
+                TradeSearchOptions o47c = new TradeSearchOptions();
+                ItemParser.ApplyDefaultMetaFilters(plainUniq47, o47c);
+                Assert(o47c.MinRuneSockets == 0 && o47c.MinQuality == 0, "plain unique must not auto-enable sockets/quality: s=" + o47c.MinRuneSockets + " q=" + o47c.MinQuality);
+                Assert(o47c.ExcludeCraftedSplit, "plain gear unique must still default-enable clean filter");
+                Dictionary<string, object> q47c = ItemParser.BuildTrade2Query(plainUniq47, null, o47c, dict);
+                Assert(FilterObjOf(q47c, "equipment_filters", "dps") == null && FilterObjOf(q47c, "equipment_filters", "pdps") == null && FilterObjOf(q47c, "equipment_filters", "edps") == null,
+                    "plain unique weapon must not auto-send DPS filters");
+
+                // D. 非装备（通货 / 引路石）：未工艺未分裂不适用，默认关闭
+                ParsedItem curr47 = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "01_currency_stack_ctrl_c.txt"), Encoding.UTF8), dict);
+                Assert(curr47.Valid && curr47.Rarity == "Currency", "currency fixture parse failed: valid=" + curr47.Valid + " rarity=" + curr47.Rarity);
+                TradeSearchOptions o47d = new TradeSearchOptions();
+                o47d.ExcludeCraftedSplit = true;
+                ItemParser.ApplyDefaultMetaFilters(curr47, o47d);
+                Assert(!o47d.ExcludeCraftedSplit, "currency must disable exclude crafted/split");
+                Dictionary<string, object> q47d = ItemParser.BuildTrade2Query(curr47, null, o47d, dict);
+                Assert(FilterObjOf(q47d, "misc_filters", "crafted") == null && FilterObjOf(q47d, "misc_filters", "fractured_item") == null,
+                    "currency query must not send crafted/fractured_item");
+                ParsedItem ws47 = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "13_waystone_t15_ctrl_c.txt"), Encoding.UTF8), dict);
+                Assert(ws47.Valid && ws47.WaystoneTier > 0, "waystone fixture parse failed: valid=" + ws47.Valid + " tier=" + ws47.WaystoneTier);
+                TradeSearchOptions o47e = new TradeSearchOptions();
+                o47e.ExcludeCraftedSplit = true;
+                ItemParser.ApplyDefaultMetaFilters(ws47, o47e);
+                Assert(!o47e.ExcludeCraftedSplit, "waystone must disable exclude crafted/split");
+
+                // E. 分页按需拉取：首批最多 20 条（2 批×10，v3.4 边界加固），窗口函数严格限制单次 ≤10 且越界安全
+                Assert(TradeRateLimiter.MaxFetchBatchSize == 10, "MaxFetchBatchSize must stay 10");
+                Assert(TradeRateLimiter.DefaultFetchListings == 20, "DefaultFetchListings must be 20 (2 batches x10, v3.4 hardening)");
+                List<string> ids47 = new List<string>();
+                for (int i = 0; i < 25; i++) ids47.Add("id" + i);
+                List<string> w47a = TradeRateLimiter.FetchBatchWindow(ids47, 0, 10);
+                List<string> w47b = TradeRateLimiter.FetchBatchWindow(ids47, 10, 10);
+                List<string> w47c = TradeRateLimiter.FetchBatchWindow(ids47, 20, 10);
+                Assert(w47a.Count == 10 && w47a[0] == "id0" && w47a[9] == "id9", "fetch window [0,10) wrong");
+                Assert(w47b.Count == 10 && w47b[0] == "id10" && w47b[9] == "id19", "fetch window [10,20) wrong");
+                Assert(w47c.Count == 5 && w47c[0] == "id20" && w47c[4] == "id24", "fetch window [20,30) must clamp to remaining 5");
+                Assert(TradeRateLimiter.FetchBatchWindow(ids47, 25, 10).Count == 0, "out-of-range fetch window must be empty");
+                Assert(TradeRateLimiter.FetchBatchWindow(ids47, 0, 50).Count == 10, "fetch window must never exceed MaxFetchBatchSize");
+                Assert(TradeRateLimiter.FetchBatchWindow(null, 0, 10).Count == 0, "null ids must yield empty window");
+
+                // F. C# 静态接线门禁：open_trade / fetch_more / overlay_fit_height / ApplyDefaultMetaFilters / exclude_crafted_split
+                string prog47 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                Assert(prog47.IndexOf("else if (act == \"open_trade\")", StringComparison.Ordinal) >= 0, "Program.cs open_trade action missing");
+                Assert(prog47.IndexOf("else if (act == \"fetch_more\")", StringComparison.Ordinal) >= 0, "Program.cs fetch_more action missing");
+                Assert(prog47.IndexOf("more[\"type\"] = \"trade_listings_more\";", StringComparison.Ordinal) >= 0, "Program.cs trade_listings_more payload missing");
+                Assert(prog47.IndexOf("ItemParser.ApplyDefaultMetaFilters(item, defOpts);", StringComparison.Ordinal) >= 0, "Program.cs price_check must apply default meta filters per item");
+                Assert(prog47.IndexOf("d[\"exclude_crafted_split\"] = o.ExcludeCraftedSplit;", StringComparison.Ordinal) >= 0, "BuildOptsDto must expose exclude_crafted_split");
+                string ovf47 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), Encoding.UTF8);
+                Assert(ovf47.IndexOf("if (act == \"overlay_fit_height\")", StringComparison.Ordinal) >= 0
+                    && ovf47.IndexOf("int maxH = wa.Height - 8;", StringComparison.Ordinal) >= 0
+                    && ovf47.IndexOf("AppSettings.ClampToWorkingArea(ref nx, ref ny, this.Width, pxH", StringComparison.Ordinal) >= 0,
+                    "OverlayForm.cs overlay_fit_height must clamp to working area");
+                string rl47 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "RateLimiter.cs"), Encoding.UTF8);
+                Assert(rl47.IndexOf("public const int DefaultFetchListings = 20;", StringComparison.Ordinal) >= 0, "RateLimiter DefaultFetchListings=20 missing");
+                Assert(rl47.IndexOf("public async Task<Dictionary<string, object>> FetchMoreListingsAsync(", StringComparison.Ordinal) >= 0, "RateLimiter FetchMoreListingsAsync missing");
+                Assert(rl47.IndexOf("public async Task<Dictionary<string, object>> SearchQueryOnlyAsync(", StringComparison.Ordinal) >= 0, "RateLimiter SearchQueryOnlyAsync missing");
+
+                // G. Node 行为断言：元属性胶囊状态模型 + 多币种价格汇总
+                string nodeScript47 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const metaCode = grab(ov, 'function isGearItem(it) {', '// 内容自适应高度：');
+const priceCode = grab(ov, '// 顶部价格汇总：按币种分组展示区间与均值', '// 顶栏核心元属性开关');
+const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>""]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'; }); };
+const num = function (v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); };
+const normCurrency = function (c) { const s = String(c || '').toLowerCase(); if (s === 'divine' || s === 'd') return 'divine'; if (s === 'chaos' || s === 'c') return 'chaos'; if (s === 'exalted' || s === 'e') return 'exalted'; return s || 'exalted'; };
+const RATES = { divine: 200, chaos: 1, exalted: 1 };
+const toExalted = function (amt, cur) { return num(amt, 0) * (RATES[normCurrency(cur)] || 1); };
+const currencyAbbr = function (c) { const k = normCurrency(c); return k === 'divine' ? 'D' : (k === 'chaos' ? 'C' : 'E'); };
+const currencyDisplayName = function (c) { const k = normCurrency(c); return k === 'divine' ? '神圣石' : (k === 'chaos' ? '混沌石' : '崇高石'); };
+const icon = function (n) { return 'icons/' + n; };
+const inlineCurrencyIcon = function (c) { return 'cur_' + c; };
+const fmtShortNum = function (n) { return String(Math.round(Number(n) * 100) / 100); };
+const parseLocalToExalted = function (s) { return 0; };
+const fmtExaltedValue = function (v) { return String(v); };
+const lastRates = { divine_exalted: 200, chaos_exalted: 1, ratios: {} };
+const metaApi = new Function('esc', 'num', metaCode + '; return { META_KEYS: META_KEYS, normCorruptedFilter: normCorruptedFilter, metaChipModel: metaChipModel, metaChipHtml: metaChipHtml, renderMetaBar: renderMetaBar, isGearItem: isGearItem }; ')(esc, num);
+const priceApi = new Function('esc', 'num', 'normCurrency', 'toExalted', 'currencyAbbr', 'currencyDisplayName', 'icon', 'inlineCurrencyIcon', 'fmtShortNum', 'parseLocalToExalted', 'fmtExaltedValue', 'lastRates', priceCode + '; return { renderPriceSummary: renderPriceSummary }; ')(esc, num, normCurrency, toExalted, currencyAbbr, currencyDisplayName, icon, inlineCurrencyIcon, fmtShortNum, parseLocalToExalted, fmtExaltedValue, lastRates);
+must(metaApi.META_KEYS.join(',') === 'ilvl,sockets,quality,corrupted,clean', 'meta keys wrong: ' + metaApi.META_KEYS.join(','));
+const uniq = { rarity: 'Unique', item_class: 'Bow', item_level: 80, rune_sockets: 2, quality: 20, corrupted: false };
+const optOn = { min_item_level: 0, min_rune_sockets: 2, min_quality: 20, corrupted_filter: 'auto', exclude_crafted_split: true };
+const mI = metaApi.metaChipModel('ilvl', uniq, optOn);
+must(mI.on === false && mI.val === '80' && mI.disabled === false, 'ilvl chip must be off but enabled with val 80');
+const mS = metaApi.metaChipModel('sockets', uniq, optOn);
+must(mS.on === true && mS.val === '2 孔', 'sockets chip must be on with 2 孔: ' + JSON.stringify(mS));
+const mQ = metaApi.metaChipModel('quality', uniq, optOn);
+must(mQ.on === true && mQ.val === '20%', 'quality chip must be on with 20%: ' + JSON.stringify(mQ));
+const mC = metaApi.metaChipModel('corrupted', uniq, optOn);
+must(mC.on === true && mC.label === '未腐化' && mC.val === '匹配', 'corrupted chip auto must be on/matching: ' + JSON.stringify(mC));
+const mCl = metaApi.metaChipModel('clean', uniq, optOn);
+must(mCl.on === true && mCl.disabled === false, 'clean chip must be on for gear');
+const chipS = metaApi.metaChipHtml(mS);
+must(chipS.indexOf('class=""meta-chip on""') >= 0 && chipS.indexOf('aria-pressed=""true""') >= 0 && chipS.indexOf('data-meta=""sockets""') >= 0, 'on-chip html wrong: ' + chipS);
+const bar = metaApi.renderMetaBar(uniq, optOn);
+must(bar.indexOf('id=""metaBar""') >= 0, 'meta bar container missing');
+must((bar.match(/data-meta=""/g) || []).length === 5, 'meta bar must render 5 chips');
+must(bar.indexOf('data-opt=""min_quality"" value=""20""') >= 0 && bar.indexOf('data-opt=""corrupted_filter"" value=""auto""') >= 0 && bar.indexOf('data-opt=""exclude_crafted_split"" value=""1""') >= 0, 'hidden meta inputs wrong: ' + bar);
+const offBar = metaApi.renderMetaBar(uniq, { min_item_level: 80, min_rune_sockets: 0, min_quality: 0, corrupted_filter: 'any', exclude_crafted_split: false });
+must(offBar.indexOf('data-opt=""min_item_level"" value=""80""') >= 0 && offBar.indexOf('data-opt=""corrupted_filter"" value=""any""') >= 0 && offBar.indexOf('data-opt=""exclude_crafted_split"" value=""0""') >= 0, 'off-state hidden inputs wrong');
+const mC2 = metaApi.metaChipModel('corrupted', uniq, { corrupted_filter: 'any' });
+must(mC2.on === false && mC2.val === '不限', 'corrupted any chip must be off/不限');
+const mI2 = metaApi.metaChipModel('ilvl', uniq, { min_item_level: 80 });
+must(mI2.on === true, 'ilvl chip must light up when min_item_level > 0');
+const curr = { rarity: 'Currency', item_class: 'Currency' };
+const mCur = metaApi.metaChipModel('clean', curr, optOn);
+must(mCur.disabled === true && mCur.on === false, 'currency clean chip must be disabled');
+const curBar = metaApi.renderMetaBar(curr, optOn);
+must(curBar.indexOf('data-meta=""clean""') >= 0 && curBar.indexOf('disabled') >= 0, 'currency meta bar must render disabled clean chip');
+const psHtml = priceApi.renderPriceSummary([{ amount: 10, currency: 'chaos' }, { amount: 30, currency: 'chaos' }, { amount: 1, currency: 'divine' }, { amount: 3, currency: 'divine' }], 588, '', false);
+must((psHtml.match(/class=""ps-group""/g) || []).length === 2, 'price summary must group chaos & divine separately: ' + psHtml);
+must(psHtml.indexOf('ps-ab"">D') >= 0 && psHtml.indexOf('ps-ab"">C') >= 0, 'both D and C abbr groups must render');
+must(psHtml.indexOf('ps-ab"">D') < psHtml.indexOf('ps-ab"">C'), 'higher exalted-sum group (D) must sort first');
+must(psHtml.indexOf('10 ~ 30') >= 0 && psHtml.indexOf('1 ~ 3') >= 0, 'ranges per currency missing: ' + psHtml);
+must(psHtml.indexOf('avg 20 C') >= 0 && psHtml.indexOf('avg 2 D') >= 0, 'averages per currency missing: ' + psHtml);
+must(psHtml.indexOf('已拉取 4 / 共 588 条命中') >= 0, 'fetched/total label missing: ' + psHtml);
+const psAll = priceApi.renderPriceSummary([{ amount: 2, currency: 'chaos' }, { amount: 5, currency: 'chaos' }], 2, '', false);
+must(psAll.indexOf('共 2 条') >= 0 && psAll.indexOf('已拉取 2') < 0, 'complete fetch must show 共 N 条 only: ' + psAll);
+const psEmpty = priceApi.renderPriceSummary([], 0, '3D', false);
+must(psEmpty.indexOf('本地估价') >= 0 && psEmpty.indexOf('暂无实时挂单') >= 0, 'empty summary must fall back to local price: ' + psEmpty);
+console.log('NODE_OK v34');
+";
+                string nodeOut47, nodeErr47;
+                int nodeRc47 = RunNodeScript(repoRoot, nodeScript47, out nodeOut47, out nodeErr47);
+                Assert(nodeRc47 == 0 && nodeOut47.IndexOf("NODE_OK v34", StringComparison.Ordinal) >= 0,
+                    "Node v3.4 meta/summary gate failed (rc=" + nodeRc47 + "): out=" + nodeOut47.Trim() + " err=" + nodeErr47.Trim());
+
+                Console.WriteLine("       -> 传奇2孔20Q 默认启用插槽/品质/未工艺未分裂, 物等归零/腐化auto, 不锁DPS; 品质落 type_filters; 通货/引路石禁用未工艺; 分页窗口<=10/首批<=20; " + nodeOut47.Trim());
+            });
+
+            // 48. [v3.4 边界加固] fetch 限流保护 / 分裂底子不误排除 / crafted 语义与宝石孔 schema / 复用 search_id / 新物品重置高度锁与分页栏吸底 / 翻页防重入去重汇总联动
+            RunTest("48. [v3.4 hardening] fetch 2nd-batch cooldown stop, fractured self no-exclude, crafted vs rune/enchant, gem_sockets routing, reuse search_id, height-lock reset, sticky pager, fetch_more lock/dedupe/summary", delegate()
+            {
+                // A. Fetch 限流保护：默认首批最多 20 条（2 批×10），第 2 批需等待冷却立即停止（保留前 10 条，其余留给下一页）
+                Assert(TradeRateLimiter.DefaultFetchListings == 20, "DefaultFetchListings must be 20 (2 batches x10)");
+                Assert(!TradeRateLimiter.ShouldStopBeforeNextFetchBatch(0, TimeSpan.FromSeconds(3)), "first batch must never be skipped by pre-check");
+                Assert(!TradeRateLimiter.ShouldStopBeforeNextFetchBatch(10, TimeSpan.Zero), "no fetch cooldown must continue to 2nd batch");
+                Assert(TradeRateLimiter.ShouldStopBeforeNextFetchBatch(10, TimeSpan.FromMilliseconds(1)), "2nd batch needing cooldown must stop and keep first 10");
+                string rl48 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "RateLimiter.cs"), Encoding.UTF8);
+                Assert(rl48.IndexOf("if (TradeRateLimiter.ShouldStopBeforeNextFetchBatch(off, RateLimiter.ComputeRequiredDelay(\"fetch\")))", StringComparison.Ordinal) >= 0,
+                    "RateLimiter fetch loop must pre-check fetch bucket before 2nd batch");
+                Assert(rl48.IndexOf("public const int DefaultFetchListings = 20;", StringComparison.Ordinal) >= 0, "DefaultFetchListings=20 gate missing");
+                Assert(rl48.IndexOf("row[\"id\"] = entry.ContainsKey(\"id\")", StringComparison.Ordinal) >= 0, "ParseListingRow must carry listing id for dedupe");
+
+                // B. 「未工艺/未分裂」防误杀：自身带破裂/分裂词缀时自动关闭排除；普通装备仍默认发送；crafted=false 不涉及符文/附魔字段
+                string fracTxt48 = "Item Class: Body Armours\nRarity: Rare\nTest Shell\nVaal Regalia\n--------\nItem Level: 83\n--------\n{ Prefix Modifier \"Prime\" (Tier: 1) (Fractured) }\n+110 to maximum Life (100-119)\n{ Suffix Modifier \"of the Volcano\" (Tier: 1) }\n+42% to Fire Resistance (42-45)\n";
+                ParsedItem frac48 = ItemParser.Parse(fracTxt48, dict);
+                Assert(frac48.Valid && ItemParser.ItemHasFractured(frac48), "fractured item parse failed: valid=" + frac48.Valid + " fractured=" + frac48.Fractured + " mods=" + ModsDbg(frac48));
+                TradeSearchOptions o48f = new TradeSearchOptions();
+                ItemParser.ApplyDefaultMetaFilters(frac48, o48f);
+                Assert(!o48f.ExcludeCraftedSplit, "fractured self item must auto-disable exclude crafted/split");
+                Dictionary<string, object> q48f = ItemParser.BuildTrade2Query(frac48, null, o48f, dict);
+                Assert(FilterObjOf(q48f, "misc_filters", "fractured_item") == null, "fractured self default query must not send fractured_item=false");
+                Assert(FilterObjOf(q48f, "misc_filters", "crafted") == null, "fractured self auto-disabled query must not send crafted=false");
+                TradeSearchOptions o48f2 = new TradeSearchOptions();
+                o48f2.ExcludeCraftedSplit = true;
+                Dictionary<string, object> q48f2 = ItemParser.BuildTrade2Query(frac48, null, o48f2, dict);
+                Assert(FilterObjOf(q48f2, "misc_filters", "fractured_item") == null, "even manual clean toggle must skip fractured_item for fractured self");
+                Assert(DictStr(FilterObjOf(q48f2, "misc_filters", "crafted"), "option") == "false", "manual clean toggle still excludes crafted mods only");
+                // 自身带 Split（已分裂）属性的物品：同样自动关闭「未工艺/未分裂」排除
+                ParsedItem split48 = ItemParser.Parse("Item Class: Body Armours\nRarity: Rare\nSplit Shell\nVaal Regalia\n--------\nItem Level: 83\n--------\nSplit\n--------\n+110 to maximum Life (100-119)\n", dict);
+                Assert(split48.Valid && split48.IsSplit && ItemParser.ItemHasFractured(split48), "split item parse failed: valid=" + split48.Valid + " isSplit=" + split48.IsSplit);
+                TradeSearchOptions o48s = new TradeSearchOptions();
+                ItemParser.ApplyDefaultMetaFilters(split48, o48s);
+                Assert(!o48s.ExcludeCraftedSplit, "split self item must auto-disable exclude crafted/split");
+                Dictionary<string, object> q48s = ItemParser.BuildTrade2Query(split48, null, o48s, dict);
+                Assert(FilterObjOf(q48s, "misc_filters", "fractured_item") == null && FilterObjOf(q48s, "misc_filters", "crafted") == null,
+                    "split self default query must not send fractured_item=false / crafted=false");
+                // 普通非破裂稀有装：默认发送 crafted=false + fractured_item=false
+                ParsedItem rare48 = ItemParser.Parse("物品类别: 戒指\n稀 有 度: 稀有\nDoom Loop\nGold Ring\n--------\n物品等级: 80\n--------\n+30 最大生命\n", dict);
+                Assert(rare48.Valid && !ItemParser.ItemHasFractured(rare48), "plain rare parse failed: valid=" + rare48.Valid + " fractured=" + rare48.Fractured);
+                TradeSearchOptions o48r = new TradeSearchOptions();
+                ItemParser.ApplyDefaultMetaFilters(rare48, o48r);
+                Assert(o48r.ExcludeCraftedSplit, "plain gear rare must default-enable clean filter");
+                Dictionary<string, object> q48r = ItemParser.BuildTrade2Query(rare48, null, o48r, dict);
+                Assert(DictStr(FilterObjOf(q48r, "misc_filters", "crafted"), "option") == "false", "plain rare must send crafted=false");
+                Assert(DictStr(FilterObjOf(q48r, "misc_filters", "fractured_item"), "option") == "false", "plain rare must send fractured_item=false");
+                Assert(FilterObjOf(q48r, "equipment_filters", "rune_sockets") == null, "crafted=false must not add any rune_sockets restriction");
+                Assert(FilterObjOf(q48r, "misc_filters", "gem_sockets") == null, "crafted=false must not add any gem_sockets restriction");
+                // 带附魔（enchant）的成品：默认仍启用 clean（附魔不是工艺词缀，crafted=false 不会误伤）
+                ParsedItem an48 = ItemParser.Parse("物品类别: 项链\n稀 有 度: 稀有\n风暴\n星辉项链\n--------\n物品等级: 80\n--------\n心念合一 (附魔)\n", dict);
+                Assert(an48.Valid, "enchanted rare parse failed");
+                TradeSearchOptions o48a = new TradeSearchOptions();
+                ItemParser.ApplyDefaultMetaFilters(an48, o48a);
+                Assert(o48a.ExcludeCraftedSplit, "enchanted rare must keep default clean filter (enchant is not crafted)");
+                Dictionary<string, object> q48a = ItemParser.BuildTrade2Query(an48, null, o48a, dict);
+                Assert(DictStr(FilterObjOf(q48a, "misc_filters", "crafted"), "option") == "false", "enchanted rare query must still send crafted=false");
+                Assert(FilterObjOf(q48a, "equipment_filters", "rune_sockets") == null && FilterObjOf(q48a, "misc_filters", "gem_sockets") == null,
+                    "enchanted rare query must not add rune/gem socket filters");
+
+                // C. 插槽过滤 schema 路径：技能宝石 → misc_filters.gem_sockets；普通装备 → equipment_filters.rune_sockets
+                ParsedItem gem48 = ItemParser.Parse("Item Class: Skill Gems\nRarity: Gem\nArc\n--------\nLevel: 20\n--------\nSockets: S S\n", dict);
+                Assert(gem48.Valid && gem48.Rarity == "Gem" && gem48.GemSockets == 2 && gem48.RuneSockets == 0,
+                    "gem parse failed: valid=" + gem48.Valid + " rarity=" + gem48.Rarity + " gemSockets=" + gem48.GemSockets + " runeSockets=" + gem48.RuneSockets);
+                TradeSearchOptions o48g0 = new TradeSearchOptions();
+                Dictionary<string, object> q48g0 = ItemParser.BuildTrade2Query(gem48, null, o48g0, dict);
+                Assert(FilterObjOf(q48g0, "misc_filters", "gem_sockets") == null && FilterObjOf(q48g0, "equipment_filters", "rune_sockets") == null,
+                    "gem query must not implicitly lock sockets when chip is off");
+                TradeSearchOptions o48g = new TradeSearchOptions();
+                o48g.MinRuneSockets = 2;
+                Dictionary<string, object> q48g = ItemParser.BuildTrade2Query(gem48, null, o48g, dict);
+                Assert(FilterMinOf(q48g, "misc_filters", "gem_sockets") == 2.0, "gem sockets filter must land in misc_filters.gem_sockets.min");
+                Assert(FilterObjOf(q48g, "equipment_filters", "rune_sockets") == null, "gem sockets must NOT use equipment_filters.rune_sockets");
+                TradeSearchOptions o48e = new TradeSearchOptions();
+                o48e.MinRuneSockets = 2;
+                Dictionary<string, object> q48e = ItemParser.BuildTrade2Query(rare48, null, o48e, dict);
+                Assert(FilterMinOf(q48e, "equipment_filters", "rune_sockets") == 2.0, "gear sockets filter must stay in equipment_filters.rune_sockets.min");
+                Assert(FilterObjOf(q48e, "misc_filters", "gem_sockets") == null, "gear sockets must not be sent as misc_filters.gem_sockets");
+
+                // D. 「官网」按钮复用 search_id：条件未改（query_dirty=false + 同 search_id + 同 raw + 同联赛）才复用
+                Assert(TradeApiClient.CanReuseTradeSearch("sid1", false, "RAW", "Standard", "sid1", "RAW", "Standard"), "unchanged filters must reuse search_id");
+                Assert(!TradeApiClient.CanReuseTradeSearch("sid1", true, "RAW", "Standard", "sid1", "RAW", "Standard"), "dirty filters must not reuse search_id");
+                Assert(!TradeApiClient.CanReuseTradeSearch("", false, "RAW", "Standard", "sid1", "RAW", "Standard"), "empty reuse id must not reuse");
+                Assert(!TradeApiClient.CanReuseTradeSearch("sid2", false, "RAW", "Standard", "sid1", "RAW", "Standard"), "mismatched search_id must not reuse");
+                Assert(!TradeApiClient.CanReuseTradeSearch("sid1", false, "RAW2", "Standard", "sid1", "RAW", "Standard"), "different clipboard must not reuse");
+                Assert(!TradeApiClient.CanReuseTradeSearch("sid1", false, "RAW", "Hardcore", "sid1", "RAW", "Standard"), "different league must not reuse");
+                string prog48 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                Assert(prog48.IndexOf("public string RawClipboard;", StringComparison.Ordinal) >= 0
+                    && prog48.IndexOf("public string QuerySnapshot;", StringComparison.Ordinal) >= 0
+                    && prog48.IndexOf("public string League;", StringComparison.Ordinal) >= 0,
+                    "TradeFetchContext must store RawClipboard/QuerySnapshot/League snapshot");
+                Assert(prog48.IndexOf("bool queryDirty = ToBool(msg.ContainsKey(\"query_dirty\") ? msg[\"query_dirty\"] : null, true);", StringComparison.Ordinal) >= 0,
+                    "open_trade must read query_dirty (default dirty)");
+                Assert(prog48.IndexOf("bool reused = openCtx != null && TradeApiClient.CanReuseTradeSearch(reuseId, queryDirty, raw, league, openCtx.SearchId, openCtx.RawClipboard, openCtx.League);", StringComparison.Ordinal) >= 0,
+                    "open_trade must verify reuse conditions against TradeFetchContext");
+                string rl48b = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "RateLimiter.cs"), Encoding.UTF8);
+                Assert(rl48b.IndexOf("public static bool CanReuseTradeSearch(string reuseId, bool queryDirty, string rawClipboard, string league, string ctxSearchId, string ctxRawClipboard, string ctxLeague)", StringComparison.Ordinal) >= 0,
+                    "CanReuseTradeSearch helper must live in TradeApiClient (testable)");
+                Assert(prog48.IndexOf("url = TradeApiClient.BuildSearchUrl(league, openCtx.SearchId);", StringComparison.Ordinal) >= 0,
+                    "open_trade reuse branch must open existing search_id URL without SearchQueryOnlyAsync");
+                Assert(prog48.IndexOf("RememberTradeFetchContext(tradeRes, dictCap, defOpts.StatusOption, clip, leagueCap);", StringComparison.Ordinal) >= 0
+                    && prog48.IndexOf("RememberTradeFetchContext(tradeRes, d, opts.StatusOption, raw, league);", StringComparison.Ordinal) >= 0,
+                    "both price_check & requery_trade must remember raw/league snapshot");
+
+                // E. 高度生命周期与分页栏吸底：新物品重置手动高度锁；.pager sticky 保底；OverlayForm 钳制到工作区
+                string ov48 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(ov48.IndexOf("var lastItemKey = \"\";", StringComparison.Ordinal) >= 0, "overlay must track lastItemKey for height-lock lifecycle");
+                Assert(ov48.IndexOf("function itemHeightKey(p) {", StringComparison.Ordinal) >= 0, "itemHeightKey helper missing");
+                int hk0 = ov48.IndexOf("if (newItemKey !== lastItemKey) {", StringComparison.Ordinal);
+                Assert(hk0 >= 0 && ov48.IndexOf("lastItemKey = newItemKey;", StringComparison.Ordinal) >= 0, "new item height-lock reset branch missing");
+                string hkBlock48 = ov48.Substring(hk0, Math.Min(520, ov48.Length - hk0));
+                Assert(hkBlock48.IndexOf("userResizedHeight = false;", StringComparison.Ordinal) >= 0,
+                    "switching to a new item must reset userResizedHeight so fitOverlayHeight re-fits content");
+                Assert(ov48.IndexOf(".pager { position: sticky; bottom: 0; z-index: 6;", StringComparison.Ordinal) >= 0,
+                    "pager must be sticky at bottom so it stays visible when content exceeds working-area height");
+                Assert(ov48.IndexOf("background: var(--ov-bg); border-top: 1px solid var(--line-soft);", StringComparison.Ordinal) >= 0,
+                    "sticky pager must have opaque background to avoid content bleed-through");
+                Assert(ov48.IndexOf(".scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto;", StringComparison.Ordinal) >= 0,
+                    "middle scroll region must compress (min-height:0 + overflow-y:auto)");
+                string ovf48 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "OverlayForm.cs"), Encoding.UTF8);
+                Assert(ovf48.IndexOf("int maxH = wa.Height - 8;", StringComparison.Ordinal) >= 0
+                    && ovf48.IndexOf(".pager { position: sticky; bottom: 0 }", StringComparison.Ordinal) >= 0,
+                    "OverlayForm overlay_fit_height must clamp to working area and document sticky pager");
+
+                // F. 翻页 fetch_more 防重入/去重/汇总联动：静态门禁 + Node 行为断言
+                Assert(ov48.IndexOf("var fetchMoreTimer = null;", StringComparison.Ordinal) >= 0, "fetch_more timeout timer missing");
+                Assert(ov48.IndexOf("function startFetchMore() {", StringComparison.Ordinal) >= 0 && ov48.IndexOf("if (loadingMore) return false;", StringComparison.Ordinal) >= 0,
+                    "fetch_more re-entry lock missing");
+                Assert(ov48.IndexOf("}, 15000);", StringComparison.Ordinal) >= 0, "fetch_more 15s timeout unlock missing");
+                Assert(ov48.IndexOf("if (isNext && pagerState.hasMore && pagerState.atLastLocal) {", StringComparison.Ordinal) >= 0
+                    && ov48.IndexOf("if (loadingMore) return;", StringComparison.Ordinal) >= 0,
+                    "next-page click must be guarded by loadingMore lock");
+                Assert(ov48.IndexOf("var nextDisabled = loadingMore || (atLastLocal && !hasMore);", StringComparison.Ordinal) >= 0,
+                    "next-page button must be disabled while loadingMore");
+                Assert(ov48.IndexOf("var mergedMore = mergeListingsDedup(trMore.listings, gotMore);", StringComparison.Ordinal) >= 0,
+                    "trade_listings_more must dedupe merged listings");
+                Assert(ov48.IndexOf("reuse_search_id: reuseId, query_dirty: !reuseId", StringComparison.Ordinal) >= 0,
+                    "open_trade click must send reuse_search_id + query_dirty");
+                Assert(ov48.IndexOf("function filterStateSnapshot(raw, ovs, opts) {", StringComparison.Ordinal) >= 0
+                    && ov48.IndexOf("lastSearchSnapshot = currentQuerySnapshot || buildFilterSnapshot(box);", StringComparison.Ordinal) >= 0,
+                    "filter snapshot baseline wiring missing");
+
+                // C#：挂单行携带 listing id（供前端去重）
+                Dictionary<string, object> lst48 = new Dictionary<string, object>();
+                Dictionary<string, object> price48 = new Dictionary<string, object>();
+                price48["amount"] = 5; price48["currency"] = "divine";
+                lst48["price"] = price48;
+                Dictionary<string, object> acc48 = new Dictionary<string, object>();
+                acc48["name"] = "Seller"; acc48["online"] = true;
+                lst48["account"] = acc48;
+                Dictionary<string, object> entry48 = new Dictionary<string, object>();
+                entry48["id"] = "list-abc-123"; entry48["listing"] = lst48;
+                Dictionary<string, object> row48 = TradeApiClient.ParseListingRow(entry48, null, "onlineleague");
+                Assert(row48 != null && DictStr(row48, "id") == "list-abc-123", "ParseListingRow must carry listing id for dedupe");
+
+                string nodeScript48 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const dCode = grab(ov, 'function listingDedupeKey(l) {', '// 当前物品标识：');
+const hCode = grab(ov, 'function itemHeightKey(p) {', '// ---------- price check render ----------');
+const sCode = grab(ov, 'function filterStateSnapshot(raw, ovs, opts) {', '// fetch_more 请求锁：');
+const priceCode = grab(ov, '// 顶部价格汇总：按币种分组展示区间与均值', '// 顶栏核心元属性开关');
+const dedupeApi = new Function(dCode + '; return { listingDedupeKey: listingDedupeKey, mergeListingsDedup: mergeListingsDedup }; ')();
+const heightApi = new Function(hCode + '; return { itemHeightKey: itemHeightKey }; ')();
+const snapApi = new Function(sCode + '; return { filterStateSnapshot: filterStateSnapshot }; ')();
+const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>""]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'; }); };
+const num = function (v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); };
+const normCurrency = function (c) { const s = String(c || '').toLowerCase(); if (s === 'divine' || s === 'd') return 'divine'; if (s === 'chaos' || s === 'c') return 'chaos'; if (s === 'exalted' || s === 'e') return 'exalted'; return s || 'exalted'; };
+const RATES = { divine: 200, chaos: 1, exalted: 1 };
+const toExalted = function (amt, cur) { return num(amt, 0) * (RATES[normCurrency(cur)] || 1); };
+const currencyAbbr = function (c) { const k = normCurrency(c); return k === 'divine' ? 'D' : (k === 'chaos' ? 'C' : 'E'); };
+const currencyDisplayName = function (c) { const k = normCurrency(c); return k === 'divine' ? '神圣石' : (k === 'chaos' ? '混沌石' : '崇高石'); };
+const icon = function (n) { return 'icons/' + n; };
+const inlineCurrencyIcon = function (c) { return 'cur_' + c; };
+const fmtShortNum = function (n) { return String(Math.round(Number(n) * 100) / 100); };
+const parseLocalToExalted = function (s) { return 0; };
+const fmtExaltedValue = function (v) { return String(v); };
+const lastRates = { divine_exalted: 200, chaos_exalted: 1, ratios: {} };
+const priceApi = new Function('esc', 'num', 'normCurrency', 'toExalted', 'currencyAbbr', 'currencyDisplayName', 'icon', 'inlineCurrencyIcon', 'fmtShortNum', 'parseLocalToExalted', 'fmtExaltedValue', 'lastRates', priceCode + '; return { renderPriceSummary: renderPriceSummary }; ')(esc, num, normCurrency, toExalted, currencyAbbr, currencyDisplayName, icon, inlineCurrencyIcon, fmtShortNum, parseLocalToExalted, fmtExaltedValue, lastRates);
+// 1) 翻页追加按 listing id 去重
+const base = [{ id: 'a1', amount: 1, currency: 'divine' }, { id: 'a2', amount: 2, currency: 'chaos' }];
+const incoming = [{ id: 'a2', amount: 2, currency: 'chaos' }, { id: 'a3', amount: 3, currency: 'divine' }, { account: 'X', indexed: 't', amount: 4, currency: 'chaos', item: { name: 'N' } }];
+const m1 = dedupeApi.mergeListingsDedup(base, incoming);
+must(m1.listings.length === 4 && m1.added.length === 2, 'dedupe by id failed: total=' + m1.listings.length + ' added=' + m1.added.length);
+const m2 = dedupeApi.mergeListingsDedup(m1.listings, [{ id: 'a1' }, { id: 'a3' }]);
+must(m2.added.length === 0 && m2.listings.length === 4, 'repeat batch must add nothing');
+const m3 = dedupeApi.mergeListingsDedup([{ account: 'X', indexed: 't', amount: 4, currency: 'chaos', item: { name: 'N' } }], [{ account: 'X', indexed: 't', amount: 4, currency: 'chaos', item: { name: 'N' } }]);
+must(m3.added.length === 0, 'fallback composite key dedupe failed');
+// 2) 合并后价格汇总实时重算（已拉取 M / 共 N 条命中 + 各币种区间与均值）
+const psMerged = priceApi.renderPriceSummary(m1.listings, 588, '', false);
+must(psMerged.indexOf('已拉取 4 / 共 588 条命中') >= 0, 'summary must recount fetched after merge: ' + psMerged);
+must((psMerged.match(/class=""ps-group""/g) || []).length === 2 && psMerged.indexOf('avg 2 D') >= 0 && psMerged.indexOf('avg 3 C') >= 0, 'merged summary must recompute per-currency avg/range: ' + psMerged);
+// 3) 新物品标识变化（用于重置手动高度锁）
+const rareP = { raw_clipboard: 'RARE', item: { name_en: 'Doom', base_type_en: 'Bow', item_level: 80, rarity: 'Rare' } };
+const currP = { raw_clipboard: 'CURR', item: { name_en: 'Divine Orb', base_type_en: '', item_level: 0, rarity: 'Currency' } };
+must(heightApi.itemHeightKey(rareP) === heightApi.itemHeightKey(JSON.parse(JSON.stringify(rareP))), 'same item height key must be stable');
+must(heightApi.itemHeightKey(rareP) !== heightApi.itemHeightKey(currP), 'new item must change height key');
+// 4) 筛选状态快照：未改动保持一致；词缀勾选 / 数值区间 / 顶栏元属性胶囊任一变化都必须产生不同快照
+const s0 = snapApi.filterStateSnapshot('RAW', [{ id: 'x', enabled: true, min: '10' }], { min_quality: 20, corrupted_filter: 'auto' });
+const s0b = snapApi.filterStateSnapshot('RAW', [{ id: 'x', enabled: true, min: '10' }], { min_quality: 20, corrupted_filter: 'auto' });
+const s1 = snapApi.filterStateSnapshot('RAW', [{ id: 'x', enabled: false, min: '10' }], { min_quality: 20, corrupted_filter: 'auto' });
+const s2 = snapApi.filterStateSnapshot('RAW', [{ id: 'x', enabled: true, min: '11' }], { min_quality: 20, corrupted_filter: 'auto' });
+const s3 = snapApi.filterStateSnapshot('RAW', [{ id: 'x', enabled: true, min: '10' }], { min_quality: 20, corrupted_filter: 'any' });
+const s4 = snapApi.filterStateSnapshot('RAW', [{ id: 'x', enabled: true, min: '10' }], { min_quality: 15, corrupted_filter: 'auto' });
+const s5 = snapApi.filterStateSnapshot('OTHER', [{ id: 'x', enabled: true, min: '10' }], { min_quality: 20, corrupted_filter: 'auto' });
+must(s0 === s0b, 'snapshot must be stable for unchanged conditions');
+must(s0 !== s1 && s0 !== s2 && s0 !== s3 && s0 !== s4 && s0 !== s5, 'snapshot must change when mod/interval/meta chip/item changes');
+console.log('NODE_OK v34h');
+";
+                string nodeOut48, nodeErr48;
+                int nodeRc48 = RunNodeScript(repoRoot, nodeScript48, out nodeOut48, out nodeErr48);
+                Assert(nodeRc48 == 0 && nodeOut48.IndexOf("NODE_OK v34h", StringComparison.Ordinal) >= 0,
+                    "Node v3.4 hardening gate failed (rc=" + nodeRc48 + "): out=" + nodeOut48.Trim() + " err=" + nodeErr48.Trim());
+
+                Console.WriteLine("       -> fetch 首批20/第2批需冷却即停; 破裂底子不排除 fractured_item; crafted=false 不涉符文/附魔; 宝石孔 misc_filters.gem_sockets; 未改条件复用 search_id; 新物品重置高度锁+pager吸底; fetch_more 锁/去重/汇总重算; " + nodeOut48.Trim());
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

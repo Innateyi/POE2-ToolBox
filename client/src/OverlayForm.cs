@@ -683,6 +683,31 @@ namespace Poe2AllInOne
                     ScheduleSaveBounds();
                     return;
                 }
+                if (act == "overlay_fit_height")
+                {
+                    // v3.4：内容自适应高度 —— 前端按真实内容高度（标题栏 + 内容 scrollHeight）请求贴合，
+                    // 消除分页栏下方的多余空黑区；限制在 [240 DIP, 工作区高度-8] 内，宽度与顶部位置保持不变。
+                    // 边界加固：当内容高度超过工作区上限（2K 125%/150% DPI 满属性黄装）时，窗口被钳制到工作区高度，
+                    // 中间词缀/挂单滚动区（.scroll min-height:0 + overflow-y:auto）承担压缩与滚动，
+                    // 底部固定分页栏由 overlay.html 的 .pager { position: sticky; bottom: 0 } 保证始终完整可见。
+                    int wantH = ToInt(msg.ContainsKey("height") ? msg["height"] : null, 0);
+                    if (wantH <= 0 || !this.Visible || this.IsDisposed || _resizing || _dragging) return;
+                    Rectangle wa = Screen.FromRectangle(this.Bounds).WorkingArea;
+                    Point center = new Point(this.Left + this.Width / 2, this.Top + this.Height / 2);
+                    int dpi = DpiHelper.GetDpiForPoint(center);
+                    double dpiFactor = dpi >= 96 && dpi <= 384 ? (dpi / 96.0) : 1.0;
+                    int pxH = (int)Math.Round(wantH * dpiFactor);
+                    int minH = (int)Math.Round(240 * dpiFactor);
+                    int maxH = wa.Height - 8;
+                    if (pxH < minH) pxH = minH;
+                    if (pxH > maxH) pxH = Math.Max(160, maxH);
+                    if (Math.Abs(pxH - this.Height) <= 2) return;
+                    int nx = this.Left;
+                    int ny = this.Top;
+                    AppSettings.ClampToWorkingArea(ref nx, ref ny, this.Width, pxH, wa.Left, wa.Top, wa.Right, wa.Bottom);
+                    this.Bounds = new Rectangle(nx, ny, this.Width, pxH);
+                    return;
+                }
                 if (act == "overlay_toggle_position_mode")
                 {
                     if (_settings != null)
