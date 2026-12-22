@@ -137,6 +137,16 @@
   .ws-summary .cell b { color: var(--gold-bright); }
 
   .relax-bar { padding: 4px 8px; border-radius: 7px; margin-bottom: 4px; font-size: 11px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.42); line-height: 1.35; }
+  .relax-bar .relax-eff { display: block; margin-top: 2px; color: var(--gold-bright); font-weight: 700; }
+  .relax-bar.core-dropped { color: #ffb3b3; background: rgba(255, 107, 107, 0.14); border-color: rgba(255, 107, 107, 0.65); }
+  .relax-core-warn { padding: 4px 8px; border-radius: 7px; margin-bottom: 4px; font-size: 11.5px; font-weight: 800; color: #ffd0d0; background: rgba(255, 107, 107, 0.18); border: 1px solid rgba(255, 107, 107, 0.75); line-height: 1.35; }
+  .ratio-wrap.relaxed .ratio-val { color: #ff9c9c; }
+  .ratio-wrap.relaxed .ratio-slider { accent-color: #ff6b6b; }
+  .meta-chip.relaxed-ignored { opacity: .42; border-style: dashed; }
+  .pill.relaxed-ignored { opacity: .45; border-style: dashed; text-decoration: line-through; }
+  .mod-chip.relaxed-removed { opacity: .5; border-left-color: #8a93a3; background: rgba(138, 147, 163, 0.08); }
+  .mod-chip.relaxed-removed .txt { text-decoration: line-through; }
+  .relax-tag { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 999px; font-size: 10px; font-weight: 800; color: #ffb3b3; border: 1px solid rgba(255, 107, 107, 0.55); background: rgba(255, 107, 107, 0.12); margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
   .warn-box { padding: 4px 8px; border-radius: 7px; font-size: 11px; color: var(--warn); background: rgba(255, 190, 77, 0.10); border: 1px solid rgba(255, 190, 77, 0.35); margin-bottom: 4px; line-height: 1.35; }
   .skel { padding: 6px 8px; border-radius: 8px; border: 1px dashed var(--line); background: var(--bg-soft); margin-bottom: 4px; color: var(--muted); font-size: 11px; }
   .skel .bar-s { height: 6px; border-radius: 4px; margin-top: 4px; background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.18), rgba(255,255,255,.06)); background-size: 200% 100%; animation: shim 1.2s infinite linear; }
@@ -1083,7 +1093,7 @@
     return h;
   }
 
-  // 顶栏核心元属性开关：物等 / 插槽 / 品质 / 已腐化(未腐化) / 未工艺·未分裂（点击一键切换，高亮=生效中）
+  // 顶栏核心元属性开关：物等 / 插槽 / 品质 / 已腐化(未腐化) / 未破裂·未分裂（点击一键切换，高亮=生效中）
   function isGearItem(it) {
     if (!it) return false;
     var r = String(it.rarity || "");
@@ -1092,6 +1102,15 @@
     var cls = String(it.item_class || "").toLowerCase();
     if (cls.indexOf("currency") >= 0 || cls.indexOf("gem") >= 0 || cls.indexOf("waystone") >= 0 || cls.indexOf("tablet") >= 0 || cls.indexOf("fragment") >= 0 || cls.indexOf("uncut") >= 0 || cls.indexOf("breachstone") >= 0) return false;
     return true;
+  }
+  function isJewelItem(it) {
+    if (!it) return false;
+    var cls = String(it.item_class || "").toLowerCase();
+    return cls.indexOf("jewel") >= 0 || cls.indexOf("珠宝") >= 0 || cls.indexOf("珠寶") >= 0;
+  }
+  // 传奇珠宝不可工艺/破裂/分裂：自动跳过「未破裂/未分裂」过滤
+  function isUniqueJewelItem(it) {
+    return !!it && String(it.rarity || "") === "Unique" && isJewelItem(it);
   }
   var META_KEYS = ["ilvl", "sockets", "quality", "corrupted", "clean"];
   function isGemItem(it) {
@@ -1130,19 +1149,30 @@
     }
     if (key === "quality") return { key: key, label: "品质", val: q > 0 ? (q + "%") : "—", on: num(opt.min_quality, 0) > 0, disabled: q <= 0, title: "品质过滤：点击开启后要求品质 ≥ " + q + "%（再次点击关闭）" };
     if (key === "corrupted") return { key: key, label: corrLabel, val: corrOn ? "匹配" : "不限", on: corrOn, disabled: false, title: "腐化过滤：开启=精确匹配物品当前腐化状态（" + corrLabel + "）；关闭=不限腐化（一键切换）" };
-    if (key === "clean") return { key: key, label: "未工艺/未分裂", val: cleanOn ? "已启用" : "未启用", on: gear && cleanOn, disabled: !gear, title: gear ? "排除带工艺词缀（Crafted）与破裂/分裂（Fractured）标记的同类物品（一键开关）" : "通货/宝石/引路石/石板等不适用未工艺/未分裂筛选" };
+    if (key === "clean") {
+      var uj = isUniqueJewelItem(it);
+      return { key: key, label: "未破裂/未分裂", val: uj ? "不适用" : (cleanOn ? "已启用" : "未启用"), on: gear && !uj && cleanOn, disabled: !gear || uj, title: uj ? "传奇珠宝不可工艺/破裂/分裂，自动跳过该过滤" : (gear ? "排除带工艺词缀（Crafted）与破裂/分裂（Fractured）标记的同类物品（一键开关）" : "通货/宝石/引路石/石板等不适用未破裂/未分裂筛选") };
+    }
     return null;
   }
   function metaChipHtml(m) {
-    return '<button type="button" class="meta-chip ' + (m.on ? "on" : "off") + (m.disabled ? " disabled" : "") + '" data-interactive data-meta="' + m.key + '" aria-pressed="' + (m.on ? "true" : "false") + '"' + (m.disabled ? " disabled" : "") + ' title="' + esc(m.title) + '">' +
+    return '<button type="button" class="meta-chip ' + (m.on ? "on" : "off") + (m.disabled ? " disabled" : "") + (m.relaxed ? " relaxed-ignored" : "") + '" data-interactive data-meta="' + m.key + '" aria-pressed="' + (m.on ? "true" : "false") + '"' + (m.disabled ? " disabled" : "") + ' title="' + esc(m.title) + '">' +
       '<span class="mc-k">' + esc(m.label) + '</span><span class="mc-v">' + esc(m.val) + '</span></button>';
   }
-  function renderMetaBar(it, opt) {
+  var META_IGNORED_MAP = { ilvl: "min_item_level", sockets: "min_rune_sockets", quality: "min_quality", clean: "exclude_crafted_split" };
+  function renderMetaBar(it, opt, rinfo) {
     it = it || {}; opt = opt || {};
+    var ignored = (rinfo && Array.isArray(rinfo.ignored_filters)) ? rinfo.ignored_filters : [];
     var h = '<div class="meta-bar" id="metaBar" role="group" aria-label="核心筛选开关">';
     for (var i = 0; i < META_KEYS.length; i++) {
       var m = metaChipModel(META_KEYS[i], it, opt);
-      if (m) h += metaChipHtml(m);
+      if (m) {
+        if (ignored.indexOf(META_IGNORED_MAP[META_KEYS[i]]) >= 0) {
+          m.relaxed = true;
+          m.title = m.title + "（自动放宽：已忽略该筛选）";
+        }
+        h += metaChipHtml(m);
+      }
     }
     var cf = normCorruptedFilter(opt.corrupted_filter);
     var cleanOn = metaChipModel("clean", it, opt).on;
@@ -1153,6 +1183,60 @@
       '<input type="hidden" data-opt="corrupted_filter" value="' + esc(cf) + '" />' +
       '<input type="hidden" data-opt="exclude_crafted_split" value="' + (cleanOn ? "1" : "0") + '" /></div>';
     return h;
+  }
+  // 自动放宽后「实际生效的查询选项」：把被放宽忽略的筛选在显示层同步关掉（UI 与真实 query 保持一致）
+  function effectiveOptsForDisplay(opt, rinfo) {
+    var out = {};
+    opt = opt || {};
+    for (var k in opt) if (Object.prototype.hasOwnProperty.call(opt, k)) out[k] = opt[k];
+    if (!rinfo) return out;
+    var ignored = Array.isArray(rinfo.ignored_filters) ? rinfo.ignored_filters : [];
+    function hit(name) { return ignored.indexOf(name) >= 0; }
+    if (hit("min_item_level")) out.min_item_level = 0;
+    if (hit("min_quality")) out.min_quality = 0;
+    if (hit("min_rune_sockets")) out.min_rune_sockets = 0;
+    if (hit("exclude_crafted_split")) out.exclude_crafted_split = false;
+    if (hit("equipment_filters") || hit("use_equipment_filters")) out.use_equipment_filters = false;
+    if (hit("use_pseudo")) out.use_pseudo = false;
+    if (hit("search_stat_range")) out.search_stat_range = false;
+    if (rinfo.status_option) out.status_option = rinfo.status_option;
+    return out;
+  }
+  // 自动放宽后「实际生效的数值下限」显示模型：滑块与标签必须反映真实生效比例（而非仍显示 100%）
+  function effectiveModState(vfRaw, rinfo) {
+    var base = (isFinite(vfRaw) && vfRaw > 0) ? vfRaw : 1;
+    if (!rinfo) return { factor: base, pct: Math.round(base * 100), boundsCleared: false, relaxed: false, label: Math.round(base * 100) + "%" };
+    var cleared = !!rinfo.bounds_cleared;
+    var eff = cleared ? 0 : Number(rinfo.effective_value_factor);
+    if (!isFinite(eff) || eff <= 0) eff = cleared ? 0 : base;
+    if (eff > base) eff = base;
+    var pct = cleared ? 50 : Math.max(50, Math.min(100, Math.round(eff * 100)));
+    var relaxed = cleared || eff < base - 0.0001;
+    return {
+      factor: cleared ? 0 : eff,
+      pct: pct,
+      boundsCleared: cleared,
+      relaxed: relaxed,
+      label: cleared ? "下限已清空" : (relaxed ? ("生效 " + pct + "%") : (pct + "%"))
+    };
+  }
+  // 高级筛选「已改 N 项」：只统计对当前物品真正生效且偏离默认策略的用户改动；
+  // 传奇/非装备由 name+type / type+rarity 固定，大类/底材/DPS/伪词缀开关不生效，绝不把持久化的默认保护值误报为「已改 2 项」。
+  function countAdvChanges(it, opt) {
+    opt = opt || {};
+    it = it || {};
+    var rarity = String(it.rarity || "");
+    var gear = isGearItem(it);
+    var rareOrMagic = gear && (rarity === "Rare" || rarity === "Magic");
+    var n = 0;
+    if (rareOrMagic) {
+      if (opt.use_category === false || opt.lock_base_type === true) n++; // 大类查询 / 锁定底材 互斥二选一，合计算 1 项
+      if (opt.use_equipment_filters === false) n++;
+      if (opt.use_pseudo === false) n++;
+      if (opt.lock_item_level === true) n++;
+    }
+    if (opt.search_stat_range === true) n++;
+    return n;
   }
   function readOptValue(box, name) {
     if (!box) return "";
@@ -1710,6 +1794,15 @@
     var opts = collectOpts(box);
     lastPayload.mod_overrides = ovs;
     lastPayload.opts = opts;
+    // 手动/自动重查一律按当前界面勾选与滑块值重新发起，不再沿用上一次的自动放宽态/放宽提示
+    delete lastPayload.relax_reason;
+    delete lastPayload.relax_warning;
+    delete lastPayload.relax_info;
+    if (lastPayload.trade) {
+      delete lastPayload.trade.relax_reason;
+      delete lastPayload.trade.relax_warning;
+      delete lastPayload.trade.relax_info;
+    }
     pendingRequery = true;
     activeRequestSeq = -1;
     // v3.4 边界加固：重查发出时记录本次筛选状态快照，并使旧的 search_id 失效（结果返回后再绑定新 search_id）
@@ -1729,8 +1822,17 @@
     "physical damage": "物理伤害", "elemental damage": "元素伤害", "fire damage": "火焰伤害", "cold damage": "冰霜伤害",
     "lightning damage": "闪电伤害", "chaos damage": "混沌伤害", "critical hit chance": "暴击率", "attacks per second": "每秒攻击次数",
     "armour": "护甲", "evasion rating": "闪避值", "energy shield": "能量护盾", "quality": "品质", "spirit": "精魂",
-    "stack size": "堆叠数量", "reload time": "装填时间", "weapon range": "武器范围", "charm slots": "咒符栏"
+    "stack size": "堆叠数量", "reload time": "装填时间", "weapon range": "武器范围", "charm slots": "咒符栏", "limited to": "仅限"
   };
+  // 本地词库映射兜底（C# ParseListingItem 已用三语词典输出 name_cn/type_cn；旧缓存/缺字段时前端再兜底，无映射回退英文）
+  var PREVIEW_NAME_ZH = {
+    "heart of the well": "泉井之心", "diamond": "宝钻", "widowhail": "遗孀之雹", "crude bow": "粗制弓"
+  };
+  function previewNameZh(s) {
+    var raw = String(s == null ? "" : s).trim();
+    if (!raw) return "";
+    return PREVIEW_NAME_ZH[raw.toLowerCase()] || "";
+  }
   // 展示层清洗：剥离双语剪贴板带来的英文原文括号（`遗孀之雹 (Widowhail)` → `遗孀之雹`、
   // `附加 13 - 16 火焰伤害 (Adds 13 - 16 Fire Damage)` → `附加 13 - 16 火焰伤害`），
   // 保留 (Tier 15)/(rune)/(implicit) 等注释型括号。
@@ -1796,8 +1898,8 @@
     var open = !!expandedPreviews[key];
     var h = '<div class="listing-preview" data-lpbody="' + esc(key) + '"' + (open ? "" : ' style="display:none;"') + '>';
     var head = [];
-    var pName = cnClean(it.name || "");
-    var pType = cnClean(it.type || "");
+    var pName = cnClean(it.name_cn || previewNameZh(it.name) || it.name || "");
+    var pType = cnClean(it.type_cn || previewNameZh(it.type) || it.type || "");
     if (pName) head.push('<span class="lp-head">' + esc(pName) + '</span>');
     if (pType && pType !== pName) head.push('<span>' + esc(pType) + '</span>');
     if (num(it.ilvl) > 0) head.push('<span class="lp-muted">物等 ' + esc(it.ilvl) + '</span>');
@@ -1811,8 +1913,17 @@
         var pn = String(props[i] && props[i].n || "");
         var pv = String(props[i] && props[i].v || "");
         if (!pn) continue;
-        var zh = LISTING_PROP_ZH[pn.toLowerCase()] || pn;
-        segs.push('<span class="lp-prop">' + esc(zh) + ' <b>' + esc(pv) + '</b></span>');
+        var plow = pn.toLowerCase();
+        var zh = LISTING_PROP_ZH[plow] || pn;
+        var pvShow = pv;
+        // Limited to / Limited to 1 → 仅限 1 件
+        if (plow === "limited to" || plow.indexOf("limited to ") === 0 || plow === "仅限" || plow.indexOf("仅限") === 0) {
+          zh = "仅限";
+          var limNum = String(pv || "").replace(/[^0-9]/g, "");
+          if (!limNum) { var lm = pn.match(/(\d+)/); if (lm) limNum = lm[1]; }
+          if (limNum) pvShow = limNum + " 件";
+        }
+        segs.push('<span class="lp-prop">' + esc(zh) + ' <b>' + esc(pvShow) + '</b></span>');
       }
       if (segs.length) h += '<div class="lp-line">' + segs.join(' · ') + '</div>';
     }
@@ -1918,12 +2029,64 @@
     return [String(p.raw_clipboard || ""), String(it.name_en || it.name_cn || ""), String(it.base_type_en || it.base_type_cn || ""), String(it.item_level || ""), String(it.rarity || "")].join("|");
   }
 
+  // 自动放宽提示条：明确列出「实际生效的查询条件」；传奇/全随机词缀被迫丢弃核心词缀时给出醒目警示
+  function renderRelaxBar(relax, info, warning) {
+    info = info || null;
+    var parts = [];
+    var ignoredLabels = {
+      equipment_filters: "DPS/三防", use_equipment_filters: "DPS/三防", min_item_level: "物等", min_quality: "品质",
+      min_rune_sockets: "插槽", exclude_crafted_split: "未破裂/未分裂", use_pseudo: "伪词缀", search_stat_range: "范围搜索"
+    };
+    var removed = (info && Array.isArray(info.removed_mods)) ? info.removed_mods : [];
+    var removedTexts = [];
+    var coreTexts = [];
+    for (var i = 0; i < removed.length; i++) {
+      var rm = removed[i] || {};
+      var rtxt = String(rm.text || rm.id || "");
+      if (rtxt) { removedTexts.push(rtxt); if (rm.core) coreTexts.push(rtxt); }
+    }
+    var coreDropped = !!(info && info.core_dropped) || coreTexts.length > 0;
+    var w = String(warning || (info && info.warning) || "");
+    if (!w && coreDropped && coreTexts.length > 0) w = "已丢弃核心词缀：" + coreTexts.join("、") + "，当前报价仅供参考";
+    if (info) {
+      if (info.status_option) {
+        var stMap = { securable: "即刻交易", available: "即刻+在线", onlineleague: "仅在线", online: "仅在线", any: "全部状态" };
+        parts.push("交易状态 " + (stMap[String(info.status_option)] || String(info.status_option)));
+      }
+      if (info.bounds_cleared) parts.push("数值下限已清空（仅匹配词缀存在）");
+      else if (info.effective_value_factor !== undefined && Number(info.effective_value_factor) < 0.9999) parts.push("数值下限 " + Math.round(Number(info.effective_value_factor) * 100) + "%");
+      if (info.dropped_all_mods) parts.push("已移除全部词缀限制（仅保留大类/稀有度）");
+      else if (removedTexts.length > 0) parts.push("已移除词缀：" + removedTexts.join("、"));
+      var ig = Array.isArray(info.ignored_filters) ? info.ignored_filters : [];
+      var igLabels = [];
+      for (var j = 0; j < ig.length; j++) {
+        var code = String(ig[j] || "");
+        if (code === "all_mods") continue;
+        var lb = ignoredLabels[code];
+        if (lb && igLabels.indexOf(lb) < 0) igLabels.push(lb);
+      }
+      if (igLabels.length > 0) parts.push("已忽略筛选：" + igLabels.join("、"));
+    }
+    var effText = parts.join(" · ");
+    var h = "";
+    if (w) {
+      h += '<div class="relax-core-warn">' + svgIcon("warn", 12) + ' ' + esc(w) + '</div>';
+    }
+    if (relax || info || w) {
+      h += '<div class="relax-bar' + (coreDropped || w ? " core-dropped" : "") + '">' + svgIcon("warn", 12) + ' 已自动放宽条件：' + esc(relax || (info && info.reason) || "") +
+        (effText ? '<span class="relax-eff">实际生效：' + esc(effText) + '</span>' : '') + '</div>';
+    }
+    return h;
+  }
+
   // ---------- price check render ----------
   function renderPriceCheck(p, preserveEdits) {
     if (p) lastPayload = p;
     p = lastPayload || {};
     var it = p.item || {};
     var tr = p.trade || {};
+    var rinfo = (tr && tr.relax_info) || p.relax_info || null;
+    var rwarning = (tr && tr.relax_warning) || p.relax_warning || "";
     var opt = {};
     setRates(p.rates, tr.currency_rates || tr.currency_rates_dto);
     var box = $("content");
@@ -1955,6 +2118,9 @@
     if (preserveEdits && prevMods && prevMods.length) p.mod_overrides = prevMods;
     if (preserveEdits && prevOpts) p.opts = prevOpts;
     opt = p.opts || {};
+    // 自动放宽后：显示层采用「实际生效」的筛选/状态（被忽略的元属性筛选同步熄灭，避免 UI 与真实 query 不一致）
+    var dispOpt = effectiveOptsForDisplay(opt, rinfo);
+    if (rinfo && rinfo.status_option) tradeStatus = rinfo.status_option;
     lastMode = "price_check";
     var leagueChip = $("leagueChip");
     var league = tr.league || p.league || "";
@@ -1984,16 +2150,16 @@
       (subName ? '<span class="rarity-sub">' + esc(subName) + '</span>' : '') + '</div>' +
       '<span class="rarity-caps">' + caps.join("") + '</span></div>';
 
-    // 1.5) 顶栏核心元属性开关（物等 / 插槽 / 品质 / 已腐化 / 未工艺·未分裂）：平铺可点击胶囊，高亮=生效中，暗色=未启用
-    html += renderMetaBar(it, opt);
+    // 1.5) 顶栏核心元属性开关（物等 / 插槽 / 品质 / 已腐化 / 未破裂·未分裂）：平铺可点击胶囊，高亮=生效中，暗色=未启用
+    html += renderMetaBar(it, dispOpt, rinfo);
 
     // 2) waystone danger banner
     html += renderWaystoneBanner(it);
 
-    // 3) relax warning bar
+    // 3) relax warning bar（含实际生效条件 + 核心词缀丢弃醒目警示）
     var relax = p.relax_reason || tr.relax_reason || tr.relaxation_reason || "";
     if (!relax && Array.isArray(tr.relaxations) && tr.relaxations.length) relax = tr.relaxations.join("；");
-    if (relax) html += '<div class="relax-bar">' + svgIcon("warn", 12) + ' 已自动放宽条件：' + esc(relax) + '</div>';
+    html += renderRelaxBar(relax, rinfo, rwarning);
 
     // 4) key stats（单行横向紧凑条，不占首屏高度）
     var stats = [];
@@ -2007,7 +2173,7 @@
     if (num(it.evasion) > 0) stats.push(["闪避", it.evasion + (num(it.evasion_20q) > 0 ? " / 20Q " + it.evasion_20q : "")]);
     if (num(it.energy_shield) > 0) stats.push(["能量护盾", it.energy_shield + (num(it.energy_shield_20q) > 0 ? " / 20Q " + it.energy_shield_20q : "")]);
     if (num(it.spirit) > 0) stats.push(["精魂", it.spirit]);
-    if (num(it.item_level) > 0) stats.push(["物品等级", it.item_level]);
+    // 物等已在顶栏元属性胶囊展示（物等 XX），不再重复渲染独立「物品等级」卡片占用列表高度
     if (num(it.quality) > 0) stats.push(["品质", "+" + it.quality + "%"]);
     if (num(it.waystone_tier) > 0) stats.push(["引路石阶", "T" + it.waystone_tier]);
     if (num(it.rune_sockets) > 0) stats.push(["符文插槽", it.rune_sockets]);
@@ -2047,7 +2213,12 @@
     }
     var vfRaw = (opt.value_factor !== undefined && opt.value_factor !== null) ? Number(opt.value_factor) : 1;
     if (!isFinite(vfRaw) || vfRaw < 0.5 || vfRaw > 1) vfRaw = 1;
-    var vfPct = Math.round(vfRaw * 100);
+    var modState = effectiveModState(vfRaw, rinfo);
+    var effVf = modState.boundsCleared ? 0 : modState.factor;
+    var boundsCleared = modState.boundsCleared;
+    var ratioPct = modState.pct;
+    var ratioLabel = modState.label;
+    var ratioRelaxed = modState.relaxed;
     var mods = it.mods || [];
     var pseudo = it.pseudo_mods || [];
     var ovList = Array.isArray(p.mod_overrides) ? p.mod_overrides : null;
@@ -2061,34 +2232,58 @@
         else if (typeof ov.index === "number") modOvMap[ov.index] = ov;
       });
     }
+    // 自动放宽移除的词缀：按 index / id 映射，UI 灰显+删除线+「已放宽移除」并取消勾选（实际生效查询条件）
+    var removedList = (rinfo && Array.isArray(rinfo.removed_mods)) ? rinfo.removed_mods : [];
+    var removedByIdx = {}, removedById = {};
+    for (var ri = 0; ri < removedList.length; ri++) {
+      var rmi = removedList[ri] || {};
+      if (rmi.index !== undefined && rmi.index !== null) removedByIdx[String(rmi.index)] = rmi;
+      if (rmi.id) removedById[String(rmi.id).toLowerCase()] = rmi;
+    }
+    var allModsRemoved = !!(rinfo && rinfo.dropped_all_mods);
     if (pseudo.length > 0) {
       pseudo.forEach(function (pm, pidx) {
         var psid = String(pm.trade_stat_id || "");
         var pov = pseudoOvMap[psid] || null;
-        var pcheck = pov ? pov.enabled !== false : pm.selected !== false;
+        var pRemoved = allModsRemoved || !!(psid && removedById[psid.toLowerCase()]);
+        var pcheck = pRemoved ? false : (pov ? pov.enabled !== false : pm.selected !== false);
         var pRaw = num(pm.primary_value, 0);
-        var pmin = pRaw !== 0 ? scaleStatMin(pRaw, vfRaw) : "";
-        if (pov && pov.min !== undefined && pov.min !== null) pmin = String(pov.min);
+        var pmin = "";
+        if (!boundsCleared) {
+          if (pov && pov.min !== undefined && pov.min !== null && String(pov.min) !== "") {
+            pmin = String(pov.min);
+            if (rinfo && effVf < vfRaw - 0.0001) {
+              var pnv = Number(pmin);
+              if (isFinite(pnv) && pnv !== 0) pmin = scaleStatMin(pnv, effVf / vfRaw);
+            }
+          } else if (pRaw !== 0) {
+            pmin = scaleStatMin(pRaw, effVf);
+          }
+        }
         var ptxt = pm.clean_text || pm.en_template || pm.name || "";
-        html += '<div class="mod-chip pseudo' + (pcheck ? " selected" : " disabled") + '">' +
+        html += '<div class="mod-chip pseudo' + (pcheck ? " selected" : " disabled") + (pRemoved ? " relaxed-removed" : "") + '">' +
           '<input type="checkbox" class="mod-toggle" data-interactive data-pseudo="' + pidx + '" data-sid="' + esc(psid) + '" aria-label="启用伪词缀 ' + esc(ptxt) + '" ' + (pcheck ? "checked" : "") + ' />' +
-          '<span class="mod-top"><span class="txt" title="' + esc(ptxt) + '"><span class="tier tier-n">伪</span>' + esc(ptxt) + '</span>' +
-          '<span class="mod-inputs"><input class="num-in" data-interactive data-pmin="' + pidx + '" data-raw="' + esc(pRaw) + '" aria-label="伪词缀最低值 ' + esc(ptxt) + '" value="' + esc(pmin) + '" title="最低数值（默认 100% 原值）" /></span></span>' +
+          '<span class="mod-top"><span class="txt" title="' + esc(ptxt) + '"><span class="tier tier-n">伪</span>' + esc(ptxt) + (pRemoved ? '<span class="relax-tag">已放宽移除</span>' : '') + '</span>' +
+          '<span class="mod-inputs"><input class="num-in" data-interactive data-pmin="' + pidx + '" data-raw="' + esc(pRaw) + '" aria-label="伪词缀最低值 ' + esc(ptxt) + '" value="' + esc(pmin) + '"' + (boundsCleared ? ' placeholder="不限"' : '') + ' title="最低数值（默认 100% 原值）" /></span></span>' +
           '</div>';
       });
     }
     if (mods.length > 0) {
       mods.forEach(function (m, idx) {
         var ov = modOvMap[idx] || null;
+        var removedHit = allModsRemoved || !!removedByIdx[String(idx)] || !!(m.trade_stat_id && removedById[String(m.trade_stat_id).toLowerCase()]);
         var isChecked = ov && typeof ov.enabled === "boolean" ? ov.enabled : (m.selected !== false);
+        if (removedHit) isChecked = false;
         var locked = !!m.min_locked;
         // 官方简中展示文本（C# 已用词典 zh_cn 模板填值并剥离 (rune)/英文括号；此处再兜底清洗一次）
         var dispText = cnClean(m.display_text || m.clean_text || "");
         var rawPv = num(m.primary_value, 0);
         var baseMinVal = m.invert_value ? Math.abs(rawPv) : rawPv;
         var defMin = "";
-        if (vfRaw < 0.9999 && baseMinVal !== 0) {
-          defMin = scaleStatMin(baseMinVal, vfRaw);
+        if (boundsCleared) {
+          defMin = "";
+        } else if (effVf < 0.9999 && baseMinVal !== 0) {
+          defMin = scaleStatMin(baseMinVal, effVf);
         } else if (m.default_min !== undefined && m.default_min !== null && String(m.default_min) !== "") {
           defMin = String(m.default_min);
         } else if (baseMinVal !== 0) {
@@ -2097,7 +2292,18 @@
         }
         // 清空 Min 时 ov.min === "" 也要保留（不回弹默认值），仅当从未编辑过（undefined/null）才用 C# 默认
         var minVal = ov && ov.min !== undefined && ov.min !== null ? String(ov.min) : defMin;
+        if (boundsCleared) {
+          minVal = "";
+        } else if (rinfo && effVf < vfRaw - 0.0001 && String(minVal) !== "") {
+          var mnv = Number(minVal);
+          if (isFinite(mnv) && mnv !== 0) minVal = scaleStatMin(mnv, effVf / vfRaw);
+        }
         var maxVal = ov && ov.max !== undefined && ov.max !== null ? String(ov.max) : "";
+        if (boundsCleared) maxVal = "";
+        else if (rinfo && maxVal !== "" && effVf < vfRaw - 0.0001 && effVf > 0) {
+          var mxv = Number(maxVal);
+          if (isFinite(mxv) && mxv > 0) maxVal = String(Math.round((mxv * vfRaw / effVf) * 100) / 100);
+        }
         var tierCls = m.tier === 1 ? "tier-1" : m.tier === 2 ? "tier-2" : m.tier === 3 ? "tier-3" : "tier-n";
         var tierBadge = m.tier ? '<span class="tier ' + tierCls + '">T' + m.tier + '</span>' : '';
         var runeBadge = String(m.category || "").toLowerCase() === "rune" ? '<span class="tier tier-n">符文</span>' : '';
@@ -2110,20 +2316,21 @@
         var vBadge = vl ? '<span class="banner-chip ' + vCls + '">' + esc(vl) + '</span>' : '';
         var invNote = m.invert_value ? '<span class="muted" style="font-size:10px;">（负向词缀，按 ≤-Min 搜索）</span>' : "";
         var minTitle = locked ? "超上限/核心高 Roll 词缀：默认锁定为实际数值（100% 原值），拖动比例滑块可按比例下调" : "最低数值（默认 100% 原值；滚轮 ±1，Shift ±5）";
-        html += '<div class="mod-chip' + (isChecked ? " selected" : " disabled") + '" data-chip="' + idx + '">' +
+        if (removedHit) minTitle = "自动放宽时已移除此词缀（当前报价未包含该条件）";
+        html += '<div class="mod-chip' + (isChecked ? " selected" : " disabled") + (removedHit ? " relaxed-removed" : "") + '" data-chip="' + idx + '">' +
           '<input type="checkbox" class="mod-toggle" data-interactive data-midx="' + idx + '" data-sid="' + esc(m.trade_stat_id) + '" data-invert="' + (m.invert_value ? "1" : "0") + '" data-locked="' + (locked ? "1" : "0") + '" aria-label="启用词缀 ' + esc(dispText || m.trade_stat_id || "") + '" ' + (isChecked ? "checked" : "") + ' />' +
-          '<span class="mod-top"><span class="txt" title="' + esc(dispText) + '">' + tierBadge + runeBadge + vBadge + ' ' + esc(dispText) + invNote + '</span>' +
+          '<span class="mod-top"><span class="txt" title="' + esc(dispText) + '">' + tierBadge + runeBadge + vBadge + ' ' + esc(dispText) + (removedHit ? '<span class="relax-tag">已放宽移除</span>' : '') + invNote + '</span>' +
           renderRollBar(m) +
-          '<span class="mod-inputs"><input class="num-in" data-interactive data-min="' + idx + '" data-raw="' + esc(baseMinVal) + '" aria-label="词缀最低值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(minVal) + '" title="' + esc(minTitle) + '" /><span class="tilde">~</span><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" placeholder="∞" title="最高数值（留空不限；滚轮 ±1，Shift ±5）" /></span></span>' +
+          '<span class="mod-inputs"><input class="num-in" data-interactive data-min="' + idx + '" data-raw="' + esc(baseMinVal) + '" aria-label="词缀最低值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(minVal) + '"' + (boundsCleared ? ' placeholder="不限"' : '') + ' title="' + esc(minTitle) + '" /><span class="tilde">~</span><input class="num-in" data-interactive data-max="' + idx + '" aria-label="词缀最高值 ' + esc(dispText || m.trade_stat_id || "") + '" value="' + esc(maxVal) + '" placeholder="∞" title="最高数值（留空不限；滚轮 ±1，Shift ±5）" /></span></span>' +
           '</div>';
       });
     }
 
     // 6) 价格区间汇总（按币种分组，独立一行，自动换行零裁切）+ 合并筛选操作条：交易模式下拉 + 比例滑块 + 搜索/官网
     if (tradeStatus === "online") tradeStatus = "onlineleague";
-    else if (tradeStatus === "any") tradeStatus = "available";
-    if (tradeStatus !== "securable" && tradeStatus !== "available" && tradeStatus !== "onlineleague") tradeStatus = "securable";
+    if (tradeStatus !== "securable" && tradeStatus !== "available" && tradeStatus !== "onlineleague" && tradeStatus !== "any") tradeStatus = "securable";
     var statusDefs = [["securable", "即刻交易"], ["available", "即刻+在线"], ["onlineleague", "仅在线"]];
+    if (tradeStatus === "any") statusDefs.push(["any", "全部状态"]);
     html += '<div class="price-summary-row" id="priceSummaryRow">' + renderPriceSummary(listings, tr.total, tr.local_price, isLoadingLive) + '</div>';
     html += '<div class="ctl-bar">';
     html += '<select class="ctl-sel" data-interactive data-status="' + esc(tradeStatus) + '" aria-label="交易模式" title="交易模式（默认即刻交易）">';
@@ -2131,28 +2338,28 @@
       html += '<option value="' + sd[0] + '"' + (tradeStatus === sd[0] ? " selected" : "") + '>' + sd[1] + '</option>';
     });
     html += '</select>';
-    html += '<span class="ratio-wrap" title="数值下限比例：默认 100% 严格按当前数值查询；向左拖动可同步下调词缀最低值"><input type="range" class="ratio-slider" data-interactive data-opt="value_factor" min="50" max="100" step="5" value="' + vfPct + '" aria-label="数值比例" /><span class="ratio-val" id="ratioVal">' + vfPct + '%</span></span>';
+    html += '<span class="ratio-wrap' + (ratioRelaxed ? " relaxed" : "") + '" title="' + esc(ratioRelaxed ? "自动放宽已生效：实际数值下限 " + ratioLabel : "数值下限比例：默认 100% 严格按当前数值查询；向左拖动可同步下调词缀最低值") + '"><input type="range" class="ratio-slider" data-interactive data-opt="value_factor" min="50" max="100" step="5" value="' + ratioPct + '" aria-label="数值比例" /><span class="ratio-val" id="ratioVal">' + esc(ratioLabel) + '</span></span>';
     html += '<span class="spacer"></span>';
     html += '<button class="btn btn-accent btn-sm" data-interactive id="btnRequery">搜索</button>';
     html += '<button class="btn btn-sm" data-interactive id="btnOpenTrade" title="按当前勾选条件在官网 Trade2 精确搜索 (Alt+Q)">官网</button>';
     if (num(it.waystone_tier, 0) > 0 || it.is_tablet) html += '<button class="btn btn-sm" data-interactive id="btnRegexToggle" title="仓库正则生成器">正则</button>';
     html += '</div>';
 
-    // 6.1) 高级筛选（默认收起；物等/插槽/品质/腐化/未工艺·未分裂 已提升为顶栏胶囊，此处仅保留高级查询策略）
-    var advActive = 0;
-    if (opt.lock_base_type) advActive++;
-    if (opt.lock_item_level) advActive++;
-    if (opt.search_stat_range) advActive++;
-    if (opt.use_category === false) advActive++;
-    if (opt.use_equipment_filters === false) advActive++;
-    if (opt.use_pseudo === false) advActive++;
+    // 6.1) 高级筛选（默认收起；物等/插槽/品质/腐化/未破裂·未分裂 已提升为顶栏胶囊，此处仅保留高级查询策略）
+    // 「已改 N 项」只统计对当前物品生效且偏离默认策略的用户改动（传奇/非装备不误报持久化的默认保护值）
+    var advActive = countAdvChanges(it, opt);
+    var advIgnored = (rinfo && Array.isArray(rinfo.ignored_filters)) ? rinfo.ignored_filters : [];
+    var advIgnAll = advIgnored.indexOf("all_mods") >= 0;
+    var advIgnEq = advIgnored.indexOf("equipment_filters") >= 0 || advIgnored.indexOf("use_equipment_filters") >= 0;
+    var advIgnPseudo = advIgnored.indexOf("use_pseudo") >= 0;
+    var advIgnRange = advIgnored.indexOf("search_stat_range") >= 0;
     html += '<details class="adv-box"' + (advOpen ? " open" : "") + '><summary>高级筛选' + (advActive > 0 ? ' <span class="banner-chip core">已改 ' + advActive + ' 项</span>' : '') + '</summary><div class="switch-row">' +
-      '<label class="pill' + (opt.use_category !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_category" ' + (opt.use_category !== false ? "checked" : "") + ' />大类查询</label>' +
-      '<label class="pill' + (opt.lock_base_type ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_base_type" ' + (opt.lock_base_type ? "checked" : "") + ' />锁定底材</label>' +
-      '<label class="pill' + (opt.use_equipment_filters !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_equipment_filters" ' + (opt.use_equipment_filters !== false ? "checked" : "") + ' />DPS/三防</label>' +
-      '<label class="pill' + (opt.use_pseudo !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_pseudo" ' + (opt.use_pseudo !== false ? "checked" : "") + ' />伪词缀</label>' +
-      '<label class="pill' + (opt.search_stat_range ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="search_stat_range" ' + (opt.search_stat_range ? "checked" : "") + ' />范围搜索</label>' +
-      '<label class="pill' + (opt.lock_item_level ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_item_level" ' + (opt.lock_item_level ? "checked" : "") + ' />锁定物等</label>' +
+      '<label class="pill' + (dispOpt.use_category !== false ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="use_category" ' + (dispOpt.use_category !== false ? "checked" : "") + ' />大类查询</label>' +
+      '<label class="pill' + (dispOpt.lock_base_type ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_base_type" ' + (dispOpt.lock_base_type ? "checked" : "") + ' />锁定底材</label>' +
+      '<label class="pill' + (dispOpt.use_equipment_filters !== false ? " on" : "") + (advIgnAll || advIgnEq ? " relaxed-ignored" : "") + '"><input type="checkbox" data-interactive data-opt="use_equipment_filters" ' + (dispOpt.use_equipment_filters !== false ? "checked" : "") + ' />DPS/三防</label>' +
+      '<label class="pill' + (dispOpt.use_pseudo !== false ? " on" : "") + (advIgnAll || advIgnPseudo ? " relaxed-ignored" : "") + '"><input type="checkbox" data-interactive data-opt="use_pseudo" ' + (dispOpt.use_pseudo !== false ? "checked" : "") + ' />伪词缀</label>' +
+      '<label class="pill' + (dispOpt.search_stat_range ? " on" : "") + (advIgnAll || advIgnRange ? " relaxed-ignored" : "") + '"><input type="checkbox" data-interactive data-opt="search_stat_range" ' + (dispOpt.search_stat_range ? "checked" : "") + ' />范围搜索</label>' +
+      '<label class="pill' + (dispOpt.lock_item_level ? " on" : "") + '"><input type="checkbox" data-interactive data-opt="lock_item_level" ' + (dispOpt.lock_item_level ? "checked" : "") + ' />锁定物等</label>' +
       '</div></details>';
 
     // 7) skeleton / 告警
@@ -2221,6 +2428,9 @@
     } else if (tr.search_id) {
       lastSearchId = String(tr.search_id);
       lastSearchSnapshot = currentQuerySnapshot || buildFilterSnapshot(box);
+      // 自动放宽后：界面控件已同步为「实际生效条件」（移除词缀已取消勾选/滑块为生效比例），
+      // 以当前 DOM 快照作为 search_id 复用基线，确保「官网」复用的 search_id 与界面展示的生效条件一致。
+      if (rinfo) lastSearchSnapshot = buildFilterSnapshot(box);
     }
     scheduleFitHeight();
   }
@@ -2805,7 +3015,11 @@
         lastPayload.trade = msg.trade || lastPayload.trade;
         lastPayload.skeleton = false;
         delete lastPayload.relax_reason;
+        delete lastPayload.relax_warning;
+        delete lastPayload.relax_info;
         if (lastPayload.trade && lastPayload.trade.relax_reason) lastPayload.relax_reason = lastPayload.trade.relax_reason;
+        if (lastPayload.trade && lastPayload.trade.relax_warning) lastPayload.relax_warning = lastPayload.trade.relax_warning;
+        if (lastPayload.trade && lastPayload.trade.relax_info) lastPayload.relax_info = lastPayload.trade.relax_info;
         if (lastMode === "price_check") renderPriceCheck(lastPayload, true);
         return;
       }

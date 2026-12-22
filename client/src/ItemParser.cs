@@ -349,7 +349,8 @@ namespace Poe2AllInOne
         public int MinQuality = 0;                // ≥品质（0 = 不启用）
         public int MinRuneSockets = 0;            // ≥插槽（0 = 不启用）
         public string CorruptedFilter = "auto";    // P0-5：auto（未手动选择→按物品自身状态）| any（显式不限→绝不发 corrupted）| yes → "true" | no → "false"
-        public bool ExcludeCraftedSplit = true;    // 顶栏「未工艺/未分裂」开关：排除带工艺词缀/破裂词缀的同类物品
+        public bool ExcludeCraftedSplit = true;    // 顶栏「未破裂/未分裂」开关：排除带工艺词缀/破裂标记的同类物品
+        public bool RelaxedNoDerivedFilters = false; // 自动放宽阶段 2：连品质>20% 等隐式派生筛选也一并关闭（仅内部放宽使用）
     }
 
     internal static class ItemParser
@@ -1632,9 +1633,9 @@ namespace Poe2AllInOne
         ///  - 物等：默认关闭（用户可在顶栏一键开启）；
         ///  - 腐化：auto（精确匹配物品自身腐化状态，已腐化→corrupted:true / 未腐化→corrupted:false）；
         ///  - 传奇高价值：有效高插槽（≥2 孔）默认启用「插槽」过滤，满品质（≥20Q）默认启用「品质」过滤（可一键取消）；
-        ///  - 未工艺/未分裂：可穿戴装备默认开启（crafted=false + fractured_item=false），通货/宝石/引路石/石板等不适用；
+        ///  - 未破裂/未分裂：可穿戴装备默认开启（crafted=false + fractured_item=false），通货/宝石/引路石/石板等不适用；
         ///  - v3.4 边界加固：若当前物品自身就是破裂/分裂（Fractured / Split）底子，自动关闭该排除项（禁止默认发送 fractured_item=false，
-        ///    否则会把同款分裂底子全部过滤掉导致 0 命中）。
+        ///    否则会把同款分裂底子全部过滤掉导致 0 命中）；传奇珠宝不可工艺/破裂/分裂，同样自动关闭该排除项。
         /// </summary>
         public static void ApplyDefaultMetaFilters(ParsedItem item, TradeSearchOptions o)
         {
@@ -1659,7 +1660,13 @@ namespace Poe2AllInOne
                 o.ExcludeCraftedSplit = false;
                 return;
             }
-            // 自身带破裂/分裂词缀或标记：自动关闭「未工艺/未分裂」排除，避免把同款分裂底子全部滤掉
+            // 传奇珠宝不可工艺/破裂/分裂：自动关闭「未破裂/未分裂」排除
+            if (rarity == "Unique" && IsJewelItem(item))
+            {
+                o.ExcludeCraftedSplit = false;
+                return;
+            }
+            // 自身带破裂/分裂词缀或标记：自动关闭「未破裂/未分裂」排除，避免把同款分裂底子全部滤掉
             if (ItemHasFractured(item))
             {
                 o.ExcludeCraftedSplit = false;
@@ -1673,6 +1680,16 @@ namespace Poe2AllInOne
                 if (item.RuneSockets >= 2) o.MinRuneSockets = item.RuneSockets;
                 if (item.Quality >= 20) o.MinQuality = item.Quality;
             }
+        }
+
+        /// <summary>当前物品是否为珠宝（英文 ItemClassEn 或中文 ItemClassRaw 均可识别）。</summary>
+        public static bool IsJewelItem(ParsedItem item)
+        {
+            if (item == null) return false;
+            string cls = (item.ItemClassEn ?? "").ToLowerInvariant();
+            if (cls.IndexOf("jewel", StringComparison.Ordinal) >= 0) return true;
+            string raw = item.ItemClassRaw ?? "";
+            return raw.IndexOf("珠宝", StringComparison.Ordinal) >= 0 || raw.IndexOf("珠寶", StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>
@@ -1774,7 +1791,7 @@ namespace Poe2AllInOne
             {
                 tfInner["quality"] = MakeMinOnly(opts.MinQuality);
             }
-            else if (item.Quality > 20 && item.Rarity != "Rare" && !isCurrency && !isGem && !isWaystone && !isTablet
+            else if (!opts.RelaxedNoDerivedFilters && item.Quality > 20 && item.Rarity != "Rare" && !isCurrency && !isGem && !isWaystone && !isTablet
                 && (item.QualityDps20 > 0 || item.Armour20 > 0 || item.Evasion20 > 0 || item.EnergyShield20 > 0))
             {
                 // 参考 EE2（create-item-filters.ts）：品质 >20% 的武器/护甲/药剂（非稀有）默认要求不低于该品质；
@@ -1892,14 +1909,21 @@ namespace Poe2AllInOne
                 ident["option"] = "false";
                 miscInner["identified"] = ident;
             }
-            // 顶栏「未工艺/未分裂」：排除带工艺词缀（crafted）与破裂/分裂标记（fractured_item）的同类物品。
+            // 顶栏「未破裂/未分裂」：排除带工艺词缀（crafted）与破裂标记（fractured_item）的同类物品。
             // v3.4 边界加固依据（官方 /api/trade2/data/filters 实测 schema）：
             //  - misc_filters.crafted（Crafted）仅表示物品带工艺词缀，与符文/魂核插槽（equipment_filters.rune_sockets
             //    "Augmentable Sockets"）、技能宝石孔（misc_filters.gem_sockets "Gem Sockets"）及附魔（enchant 词缀）
             //    是互不重叠的独立字段，因此 crafted=false 不会误伤已插符文/魂核或带正常附魔的在售成品；
             //  - misc_filters.fractured_item（Fractured）表示物品带破裂标记；若当前物品自身就是破裂/分裂底子，
-            //    跳过该排除（ApplyDefaultMetaFilters 也会自动关闭整项开关），避免把同款分裂底子全部过滤掉导致 0 命中。
-            if (opts.ExcludeCraftedSplit && !isCurrency && !isGem && !isWaystone && !isTablet)
+            //    跳过该排除（ApplyDefaultMetaFilters 也会自动关闭整项开关），避免把同款分裂底子全部过滤掉导致 0 命中；
+            //  - Trade2 schema 只有 fractured_item，没有独立 split 字段（split 物品只体现为自身标记，不发送 split 过滤）；
+            //  - 传奇珠宝 / 通货 / 技能宝石 / 引路石 / 石板不可破裂/分裂（传奇珠宝也不可工艺），自动跳过整个过滤，
+            //    绝不发送无效筛选导致首查 0 命中。
+            bool isJewelForClean = clsLower.IndexOf("jewel", StringComparison.Ordinal) >= 0
+                || (item.ItemClassRaw ?? "").IndexOf("珠宝", StringComparison.Ordinal) >= 0
+                || (item.ItemClassRaw ?? "").IndexOf("珠寶", StringComparison.Ordinal) >= 0;
+            bool skipCraftedSplit = isUnique && isJewelForClean;
+            if (opts.ExcludeCraftedSplit && !isCurrency && !isGem && !isWaystone && !isTablet && !skipCraftedSplit)
             {
                 Dictionary<string, object> crafted = new Dictionary<string, object>();
                 crafted["option"] = "false";
@@ -2192,116 +2216,310 @@ namespace Poe2AllInOne
             statFilters.Add(f);
         }
 
+        /// <summary>自动放宽最大层级（0 = 原始查询；1..RelaxMaxLevel 为严格梯度降级）。</summary>
+        public const int RelaxMaxLevel = 7;
+
         /// <summary>
-        /// 0 命中自动阶梯放宽：
-        ///   level 1: securable(即刻交易) -> available(即刻+在线) -> onlineleague(仅在线)
-        ///   level 2: 数值下限 100% -> 70%、移除装备筛选并减少 1 条价值最低的词缀
-        ///   level 3: any 状态 + 50% 下限 + 取消伪词缀/全部冗余条件
+        /// 0 命中自动阶梯放宽（严格梯度降级，禁止一步砍词缀）：
+        ///   level 1        ：交易状态单调放宽（securable / onlineleague → available）
+        ///   level 2 (阶段1)：保留全部已选词缀，仅将数值下限放宽至 80%
+        ///   level 3 (阶段1)：保留全部已选词缀，仅将数值下限放宽至 60%
+        ///   level 4 (阶段1)：保留全部已选词缀，清空数值下限（只匹配词缀存在）
+        ///   level 5 (阶段2)：移除非关键装备筛选（DPS/三防、物等、品质、插槽、未破裂/未分裂）
+        ///   level 6 (阶段3)：仅减少 1 条低权重/低 roll 非核心词缀；传奇/全随机词缀若被迫删核心词缀则输出醒目警示
+        ///   level 7 (最终) ：全部交易状态 + 取消伪词缀 + 不再限制词缀（仅保留大类/底材与稀有度）
+        /// 旧 6 参重载保持兼容，额外诊断信息由 BuildRelaxedTrade2QueryEx 输出。
         /// </summary>
         public static Dictionary<string, object> BuildRelaxedTrade2Query(ParsedItem item, List<Dictionary<string, object>> modOverrides, TradeSearchOptions opts, TrilingualDict dict, int relaxLevel, out string reason)
         {
-            TradeSearchOptions ro = new TradeSearchOptions();
-            if (opts != null)
-            {
-                ro.StatusOption = opts.StatusOption;
-                ro.UseCategory = opts.UseCategory;
-                ro.LockBaseType = opts.LockBaseType;
-                ro.LockItemLevel = opts.LockItemLevel;
-                ro.UseEquipmentFilters = opts.UseEquipmentFilters;
-                ro.UsePseudo = opts.UsePseudo;
-                ro.IncludeLowValueMods = opts.IncludeLowValueMods;
-                ro.ValueFactor = opts.ValueFactor;
-                ro.SearchStatRange = opts.SearchStatRange;
-                ro.MinItemLevel = opts.MinItemLevel;
-                ro.MinQuality = opts.MinQuality;
-                ro.MinRuneSockets = opts.MinRuneSockets;
-                ro.CorruptedFilter = opts.CorruptedFilter;
-                ro.ExcludeCraftedSplit = opts.ExcludeCraftedSplit;
-            }
+            string warning;
+            Dictionary<string, object> relaxInfo;
+            return BuildRelaxedTrade2QueryEx(item, modOverrides, opts, dict, relaxLevel, out reason, out warning, out relaxInfo);
+        }
+
+        public static Dictionary<string, object> BuildRelaxedTrade2QueryEx(ParsedItem item, List<Dictionary<string, object>> modOverrides, TradeSearchOptions opts, TrilingualDict dict, int relaxLevel, out string reason, out string warning, out Dictionary<string, object> relaxInfo)
+        {
+            TradeSearchOptions ro = CloneTradeOptions(opts);
             reason = "";
+            warning = "";
+            relaxInfo = new Dictionary<string, object>();
+            int level = Math.Max(0, relaxLevel);
+            double baseFactor = opts != null && opts.ValueFactor > 0 ? Math.Min(1.0, opts.ValueFactor) : 1.0;
+            if (ro.ValueFactor <= 0 || ro.ValueFactor > 1.0) ro.ValueFactor = baseFactor;
+            bool isUnique = item != null && item.Rarity == "Unique";
+            bool isCurrency = item != null && item.Rarity == "Currency";
+            bool isGem = item != null && (item.Rarity == "Gem" || (!string.IsNullOrEmpty(item.ItemClassEn) && item.ItemClassEn.IndexOf("Gem", StringComparison.OrdinalIgnoreCase) >= 0));
+            bool isWaystone = item != null && item.WaystoneTier > 0;
+            bool isTablet = item != null && item.IsTablet;
             List<Dictionary<string, object>> ov = modOverrides;
-            if (relaxLevel <= 1)
+            List<Dictionary<string, object>> removedMods = new List<Dictionary<string, object>>();
+            List<string> ignoredFilters = new List<string>();
+
+            // 交易状态单调放宽：securable / onlineleague / online → available，绝不把 available/any 反向缩窄
+            string statusBefore = ro.StatusOption ?? "";
+            string statusReason = "";
+            if (level >= 1)
             {
-                // 单调放宽交易状态：securable(仅即刻) / onlineleague(仅在线) → available(即刻+在线)；绝不把 available 反向缩窄回 onlineleague
                 if (string.Equals(ro.StatusOption, "securable", StringComparison.OrdinalIgnoreCase))
                 {
                     ro.StatusOption = "available";
-                    reason = "交易状态由「即刻交易」放宽为「即刻+在线」";
+                    statusReason = "交易状态由「即刻交易」放宽为「即刻+在线」";
                 }
                 else if (string.Equals(ro.StatusOption, "onlineleague", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(ro.StatusOption, "online", StringComparison.OrdinalIgnoreCase))
                 {
                     ro.StatusOption = "available";
-                    reason = "交易状态由「仅在线」放宽为「即刻+在线」";
+                    statusReason = "交易状态由「仅在线」放宽为「即刻+在线」";
+                }
+                else if (string.Equals(ro.StatusOption, "available", StringComparison.OrdinalIgnoreCase))
+                {
+                    statusReason = "交易状态已是「即刻+在线」，保持不变";
                 }
                 else
                 {
-                    reason = "交易状态已是「即刻+在线/全部」，保持不变";
+                    statusReason = "交易状态已是「全部」，保持不变";
                 }
             }
-            else if (relaxLevel == 2)
+
+            bool boundsCleared = level >= 4;
+            bool stage2 = level >= 5;
+            bool stage3 = level >= 6;
+            bool ultimate = level >= 7;
+
+            if (level <= 1)
             {
-                if (string.Equals(ro.StatusOption, "securable", StringComparison.OrdinalIgnoreCase)) ro.StatusOption = "available";
-                double oldFactor = opts != null && opts.ValueFactor > 0 ? opts.ValueFactor : 1.0;
-                ro.ValueFactor = 0.70;
-                ro.UseEquipmentFilters = false;
-                // P1-4：初始查询 modOverrides == null 时，按词缀权重构造覆盖列表并丢弃 1 条最低分非核心词缀
-                if (ov == null && item != null)
-                {
-                    ov = BuildInitialOverrides(item, ro, dict);
-                }
-                else if (ov != null && ov.Count > 0)
-                {
-                    // P1-3：手动 ov（前端勾选列表的阈值按 85% 生成）同样执行 70% 等比缩放，防止「放宽 70%」实际仍用原阈值
-                    double ratio = 0.70 / oldFactor;
-                    if (ratio < 0.9999)
-                    {
-                        List<Dictionary<string, object>> scaled = new List<Dictionary<string, object>>();
-                        for (int i = 0; i < ov.Count; i++) scaled.Add(ScaleOverrideThreshold(ov[i], ratio));
-                        ov = scaled;
-                    }
-                }
-                if (ov != null && CountEnabledOverrides(ov) > 1)
-                {
-                    int dropIdx = FindLowestScoreOverrideIndex(ov);
-                    if (dropIdx >= 0 && dropIdx < ov.Count)
-                    {
-                        Dictionary<string, object> dropped = ov[dropIdx];
-                        List<Dictionary<string, object>> kept = new List<Dictionary<string, object>>();
-                        for (int i = 0; i < ov.Count; i++)
-                        {
-                            if (i != dropIdx) kept.Add(ov[i]);
-                        }
-                        ov = kept;
-                        string droppedName = dropped != null && dropped.ContainsKey("clean_text") && dropped["clean_text"] != null ? dropped["clean_text"].ToString() : "";
-                        reason = "数值下限放宽至 70%、移除装备筛选并减少 1 条价值最低的词缀条件" + (droppedName.Length > 0 ? "（" + droppedName + "）" : "");
-                    }
-                    else
-                    {
-                        reason = "数值下限放宽至 70% 并移除装备筛选";
-                    }
-                }
-                else
-                {
-                    reason = "数值下限放宽至 70% 并移除装备筛选";
-                }
+                reason = statusReason;
+                FillRelaxInfo(relaxInfo, level, 1, reason, ro.StatusOption ?? "", ro.ValueFactor, false, removedMods, ignoredFilters, false, false, "");
+                return BuildTrade2Query(item, ov, ro, dict);
             }
-            else
+
+            // 放宽后不再走「同档范围搜索」（范围上限会锁死高 roll 区间，与放宽数值下限相冲突）
+            ro.SearchStatRange = false;
+
+            // 基础覆盖列表：统一按用户原始 ValueFactor 生成，阶段 1 再按目标系数缩放
+            if (ov == null && item != null)
+            {
+                ov = BuildInitialOverrides(item, ro, dict);
+            }
+
+            string stageReason = "";
+            if (ultimate)
             {
                 ro.StatusOption = "any";
-                ro.ValueFactor = 0.50;
+                ro.ValueFactor = Math.Min(baseFactor, 0.50);
                 ro.UseEquipmentFilters = false;
                 ro.UsePseudo = false;
                 ro.IncludeLowValueMods = true;
                 ro.MinItemLevel = 0;
                 ro.MinQuality = 0;
                 ro.MinRuneSockets = 0;
+                ro.LockItemLevel = false;
                 ro.CorruptedFilter = "any";
                 ro.ExcludeCraftedSplit = false;
+                ro.RelaxedNoDerivedFilters = true;
                 ov = new List<Dictionary<string, object>>();
-                reason = "放宽为全部交易状态、数值下限 50%、仅保留大类与稀有度";
+                stageReason = "最终降级：放宽为全部交易状态、仅保留大类与稀有度（不再限制词缀）";
+                ignoredFilters.Add("all_mods");
             }
+            else
+            {
+                // ---------- 阶段 1：保留全部已选词缀，仅逐步降低数值下限 ----------
+                if (level == 2 || level == 3)
+                {
+                    double target = level == 2 ? 0.80 : 0.60;
+                    if (target < baseFactor - 0.0001)
+                    {
+                        if (modOverrides == null)
+                        {
+                            // 直接用目标系数生成初始覆盖，避免「先 100% 再乘系数」产生二次取整误差
+                            TradeSearchOptions tmp = CloneTradeOptions(ro);
+                            tmp.ValueFactor = target;
+                            ov = BuildInitialOverrides(item, tmp, dict);
+                        }
+                        else
+                        {
+                            ov = ScaleOverridesToFactor(ov, baseFactor, target);
+                        }
+                        ro.ValueFactor = target;
+                    }
+                    else
+                    {
+                        // 用户已手动把滑块调到更低的系数：绝不反向收紧
+                        ro.ValueFactor = baseFactor;
+                    }
+                    stageReason = "阶段 1：保留全部已选词缀，数值下限放宽至 " + (level == 2 ? "80%" : "60%");
+                }
+                else if (level >= 4)
+                {
+                    double target = Math.Min(baseFactor, 0.60);
+                    ro.ValueFactor = target;
+                    if (modOverrides == null)
+                    {
+                        TradeSearchOptions tmp = CloneTradeOptions(ro);
+                        tmp.ValueFactor = target;
+                        ov = BuildInitialOverrides(item, tmp, dict);
+                    }
+                    // 清空 min/max：保留词缀本身（只匹配词缀存在），绝不删除任何已选词缀
+                    ov = ClearOverrideBounds(ov);
+                    stageReason = "阶段 1：保留全部已选词缀，清空数值下限（仅匹配词缀存在）";
+                }
+
+                // ---------- 阶段 2：移除非关键装备筛选 ----------
+                if (stage2)
+                {
+                    bool hadEquipment = opts == null || opts.UseEquipmentFilters;
+                    bool hadIlvl = opts != null && opts.MinItemLevel > 0;
+                    bool hadQuality = opts != null && opts.MinQuality > 0;
+                    bool hadSockets = opts != null && opts.MinRuneSockets > 0;
+                    bool hadClean = opts != null && opts.ExcludeCraftedSplit;
+                    bool derivedQuality = item != null && item.Quality > 20 && item.Rarity != "Rare"
+                        && !isCurrency && !isGem && !isWaystone && !isTablet
+                        && (item.QualityDps20 > 0 || item.Armour20 > 0 || item.Evasion20 > 0 || item.EnergyShield20 > 0);
+                    ro.UseEquipmentFilters = false;
+                    ro.MinItemLevel = 0;
+                    ro.MinQuality = 0;
+                    ro.MinRuneSockets = 0;
+                    ro.LockItemLevel = false;
+                    ro.ExcludeCraftedSplit = false;
+                    ro.RelaxedNoDerivedFilters = true;
+                    // 只把原本真正生效的筛选记入 ignored_filters（UI 据此给出「已忽略」视觉态）
+                    if (hadEquipment && !isUnique && !isCurrency && !isGem && !isWaystone && !isTablet) ignoredFilters.Add("equipment_filters");
+                    if (hadIlvl) ignoredFilters.Add("min_item_level");
+                    if (hadQuality || derivedQuality) ignoredFilters.Add("min_quality");
+                    if (hadSockets) ignoredFilters.Add("min_rune_sockets");
+                    if (hadClean) ignoredFilters.Add("exclude_crafted_split");
+                    stageReason = "阶段 2：移除非关键装备筛选（DPS/三防、物等、品质、插槽、未破裂/未分裂）";
+                }
+
+                // ---------- 阶段 3：仅减少 1 条低权重/低 roll（非核心）词缀 ----------
+                if (stage3)
+                {
+                    bool droppedCore = false;
+                    string droppedText = "";
+                    int droppedModIdx = -1;
+                    int enabledCount = CountEnabledOverrides(ov);
+                    if (enabledCount > 1)
+                    {
+                        int dropIdx = FindLowestValueOverrideIndex(ov, item, out droppedCore, out droppedText, out droppedModIdx);
+                        if (dropIdx >= 0 && dropIdx < ov.Count)
+                        {
+                            Dictionary<string, object> dropped = ov[dropIdx];
+                            List<Dictionary<string, object>> kept = new List<Dictionary<string, object>>();
+                            for (int i = 0; i < ov.Count; i++)
+                            {
+                                if (i != dropIdx) kept.Add(ov[i]);
+                            }
+                            ov = kept;
+                            Dictionary<string, object> rm = new Dictionary<string, object>();
+                            rm["index"] = droppedModIdx;
+                            rm["id"] = dropped != null && dropped.ContainsKey("id") && dropped["id"] != null ? dropped["id"].ToString() : "";
+                            rm["text"] = droppedText;
+                            rm["core"] = droppedCore;
+                            removedMods.Add(rm);
+                            stageReason = "阶段 3：减少 1 条" + (droppedCore ? "核心" : "低权重/非核心") + "词缀（" + droppedText + "）";
+                            if (droppedCore)
+                            {
+                                warning = "已丢弃核心词缀：" + droppedText + "，当前报价仅供参考";
+                            }
+                        }
+                        else
+                        {
+                            stageReason = "阶段 3：未找到可移除的词缀条件";
+                        }
+                    }
+                    else
+                    {
+                        stageReason = "阶段 3：仅剩 " + enabledCount + " 条启用词缀，不再减少词缀";
+                    }
+                }
+            }
+
+            if (level >= 1 && !string.IsNullOrEmpty(statusReason) && !string.Equals(statusBefore, ro.StatusOption, StringComparison.OrdinalIgnoreCase))
+            {
+                reason = statusReason + "；" + stageReason;
+            }
+            else
+            {
+                reason = stageReason;
+            }
+            if (string.IsNullOrEmpty(reason)) reason = "自动放宽查询条件";
+
+            bool coreDropped = false;
+            for (int i = 0; i < removedMods.Count; i++)
+            {
+                object cObj = removedMods[i].ContainsKey("core") ? removedMods[i]["core"] : null;
+                if (cObj is bool && (bool)cObj) { coreDropped = true; break; }
+            }
+            int stage = level <= 4 ? 1 : (level == 5 ? 2 : (level == 6 ? 3 : 4));
+            FillRelaxInfo(relaxInfo, level, stage, reason, ro.StatusOption ?? "", ro.ValueFactor, boundsCleared || ultimate, removedMods, ignoredFilters, coreDropped, ultimate, warning);
             return BuildTrade2Query(item, ov, ro, dict);
+        }
+
+        private static void FillRelaxInfo(Dictionary<string, object> info, int level, int stage, string reason, string statusOption, double effectiveFactor, bool boundsCleared, List<Dictionary<string, object>> removedMods, List<string> ignoredFilters, bool coreDropped, bool droppedAllMods, string warning)
+        {
+            if (info == null) return;
+            info["level"] = level;
+            info["stage"] = stage;
+            info["reason"] = reason ?? "";
+            info["status_option"] = statusOption ?? "";
+            info["effective_value_factor"] = effectiveFactor;
+            info["bounds_cleared"] = boundsCleared;
+            info["removed_mods"] = removedMods ?? new List<Dictionary<string, object>>();
+            info["ignored_filters"] = ignoredFilters ?? new List<string>();
+            info["core_dropped"] = coreDropped;
+            info["dropped_all_mods"] = droppedAllMods;
+            if (!string.IsNullOrEmpty(warning)) info["warning"] = warning;
+        }
+
+        private static TradeSearchOptions CloneTradeOptions(TradeSearchOptions opts)
+        {
+            TradeSearchOptions ro = new TradeSearchOptions();
+            if (opts == null) return ro;
+            ro.StatusOption = opts.StatusOption;
+            ro.UseCategory = opts.UseCategory;
+            ro.LockBaseType = opts.LockBaseType;
+            ro.LockItemLevel = opts.LockItemLevel;
+            ro.UseEquipmentFilters = opts.UseEquipmentFilters;
+            ro.UsePseudo = opts.UsePseudo;
+            ro.IncludeLowValueMods = opts.IncludeLowValueMods;
+            ro.ValueFactor = opts.ValueFactor;
+            ro.SearchStatRange = opts.SearchStatRange;
+            ro.MinItemLevel = opts.MinItemLevel;
+            ro.MinQuality = opts.MinQuality;
+            ro.MinRuneSockets = opts.MinRuneSockets;
+            ro.CorruptedFilter = opts.CorruptedFilter;
+            ro.ExcludeCraftedSplit = opts.ExcludeCraftedSplit;
+            ro.RelaxedNoDerivedFilters = opts.RelaxedNoDerivedFilters;
+            return ro;
+        }
+
+        private static List<Dictionary<string, object>> ScaleOverridesToFactor(List<Dictionary<string, object>> ov, double fromFactor, double toFactor)
+        {
+            if (ov == null) return null;
+            if (fromFactor <= 0) fromFactor = 1.0;
+            if (toFactor >= fromFactor - 0.0001) return ov;
+            double ratio = toFactor / fromFactor;
+            if (ratio >= 0.9999) return ov;
+            List<Dictionary<string, object>> scaled = new List<Dictionary<string, object>>();
+            for (int i = 0; i < ov.Count; i++) scaled.Add(ScaleOverrideThreshold(ov[i], ratio));
+            return scaled;
+        }
+
+        /// <summary>阶段 1 清空下限：保留词缀 id/option/invert/enabled，仅移除 min/max（只匹配词缀存在）。</summary>
+        private static List<Dictionary<string, object>> ClearOverrideBounds(List<Dictionary<string, object>> ov)
+        {
+            if (ov == null) return null;
+            List<Dictionary<string, object>> cleared = new List<Dictionary<string, object>>();
+            for (int i = 0; i < ov.Count; i++)
+            {
+                Dictionary<string, object> e = ov[i];
+                if (e == null) { cleared.Add(null); continue; }
+                Dictionary<string, object> c = new Dictionary<string, object>(e);
+                c.Remove("min");
+                c.Remove("max");
+                cleared.Add(c);
+            }
+            return cleared;
         }
 
         /// <summary>按初始查询的伪词缀 + 已选显性词缀构造 modOverrides（用于 0 命中第 2 级放宽时按权重丢弃最低分词缀）。</summary>
@@ -2373,13 +2591,14 @@ namespace Poe2AllInOne
                 e["invert"] = m.InvertValue;
                 e["pseudo"] = false;
                 e["score"] = m.ValueScore;
+                e["index"] = i;
                 e["clean_text"] = m.CleanText ?? "";
                 list.Add(e);
             }
             return list;
         }
 
-        /// <summary>P1-3：把 override 的数值阈值按 ratio 等比缩放（保留正负号与 1 的下限），option 型词缀不动。</summary>
+        /// <summary>P1-3：把 override 的数值阈值按 ratio 等比缩放（与 ComputeMinThreshold / 前端 scaleStatMin 同口径）。</summary>
         private static Dictionary<string, object> ScaleOverrideThreshold(Dictionary<string, object> e, double ratio)
         {
             if (e == null) return null;
@@ -2390,14 +2609,7 @@ namespace Poe2AllInOne
                 double v;
                 if (double.TryParse(c["min"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v != 0)
                 {
-                    double mag = Math.Abs(v) * ratio;
-                    if (Math.Abs(v) >= 1.0)
-                    {
-                        mag = Math.Floor(mag);
-                        if (mag < 1.0) mag = 1.0;
-                    }
-                    else mag = Math.Floor(mag * 100.0) / 100.0;
-                    c["min"] = v < 0 ? -mag : mag;
+                    c["min"] = ComputeMinThreshold(v, ratio);
                 }
             }
             if (c.ContainsKey("max") && c["max"] != null && c["max"].ToString().Trim().Length > 0)
@@ -2407,21 +2619,16 @@ namespace Poe2AllInOne
                 {
                     if (v > 0)
                     {
-                        // P2-4：正值 max 是上限约束，放宽（ratio < 1）应放大上限（v / ratio）而非缩小
+                        // 正值 max 是上限约束，放宽（ratio < 1）应放大上限（v / ratio）而非缩小
                         double raw = v / ratio;
-                        double up = v >= 1.0 ? Math.Floor(raw) : Math.Floor(raw * 100.0) / 100.0;
+                        double up = Math.Round(raw, 2);
                         if (up < v) up = v;
                         c["max"] = up;
                     }
                     else
                     {
-                        double mag = Math.Abs(v) * ratio;
-                        if (Math.Abs(v) >= 1.0)
-                        {
-                            mag = Math.Floor(mag);
-                            if (mag < 1.0) mag = 1.0;
-                        }
-                        else mag = Math.Floor(mag * 100.0) / 100.0;
+                        // 负值 max 是取反后的下限（如 max=-14 表示至少 14）：放宽应减小绝对值
+                        double mag = ComputeMinThreshold(Math.Abs(v), ratio);
                         c["max"] = -mag;
                     }
                 }
@@ -2469,35 +2676,144 @@ namespace Poe2AllInOne
             return n;
         }
 
-        private static int FindLowestScoreOverrideIndex(List<Dictionary<string, object>> ov)
+        /// <summary>
+        /// 阶段 3 选择要移除的词缀：必须优先移除「低权重 / 低 roll / 非核心」词缀，
+        /// 绝不把核心词缀（额外混沌/元素伤、暴击伤害、幸运闪电等，ValueScore >= 88 或标注「核心」）当成最低价值删掉。
+        /// 仅当所有启用词缀都是核心词缀时（如全随机词缀传奇珠宝泉井之心），才被迫移除 1 条核心词缀并由调用方输出警示。
+        /// 前端 modOverrides 可能不带 score/clean_text，通过 index 或 stat id 回指 item.Mods 读取权重与文本。
+        /// </summary>
+        private static int FindLowestValueOverrideIndex(List<Dictionary<string, object>> ov, ParsedItem item, out bool droppedCore, out string droppedText, out int droppedModIndex)
         {
+            droppedCore = false;
+            droppedText = "";
+            droppedModIndex = -1;
             if (ov == null) return -1;
-            int idx = -1;
             int lastEnabledIdx = -1;
-            double lowest = double.MaxValue;
-            bool anyScore = false;
+            bool anyReliable = false;
             for (int i = 0; i < ov.Count; i++)
             {
                 Dictionary<string, object> e = ov[i];
                 if (e == null) continue;
-                // P1-3：必须跳过 enabled == false 的项（禁用项本来就不在查询里，丢弃它毫无意义）
                 if (!IsOverrideEnabled(e)) continue;
-                // P1-3：前端发出的 modOverrides 从不带 "score" 且伪词缀键名为 "is_pseudo"（不是 "pseudo"）；
-                // 同时兼容 pseudo.* 前缀 id，绝不把伪词缀当普通词缀丢弃。
                 if (IsPseudoOverride(e)) continue;
                 lastEnabledIdx = i;
-                double sc = 50;
-                if (e.ContainsKey("score") && e["score"] != null)
-                {
-                    try { sc = Convert.ToDouble(e["score"], CultureInfo.InvariantCulture); anyScore = true; }
-                    catch { sc = 50; }
-                }
-                if (sc < lowest) { lowest = sc; idx = i; }
+                double sc; bool rel; bool core; double roll; int mi; string txt;
+                DescribeOverride(e, item, out sc, out rel, out core, out roll, out mi, out txt);
+                if (rel) anyReliable = true;
             }
-            // P1-3：旧前端未带 score 时返回「最后一条启用且非伪的词缀」下标，
-            // 绝不返回 ov.Count - 1（末尾可能恰是 enabled:false 禁用项或伪词缀，会导致丢错/丢空）。
-            if (!anyScore) return lastEnabledIdx;
-            return idx;
+            int chosen = -1;
+            if (!anyReliable)
+            {
+                // 旧前端既无 score 也无可用 item 权重：回退「最后一条启用且非伪词缀」（与旧行为兼容）
+                chosen = lastEnabledIdx;
+            }
+            else
+            {
+                bool bestCore = true;
+                double bestScore = double.MaxValue;
+                double bestRoll = double.MaxValue;
+                for (int i = 0; i < ov.Count; i++)
+                {
+                    Dictionary<string, object> e = ov[i];
+                    if (e == null) continue;
+                    if (!IsOverrideEnabled(e)) continue;
+                    if (IsPseudoOverride(e)) continue;
+                    double sc; bool rel; bool core; double roll; int mi; string txt;
+                    DescribeOverride(e, item, out sc, out rel, out core, out roll, out mi, out txt);
+                    if (!rel) continue;
+                    bool better = false;
+                    if (chosen < 0) better = true;
+                    else if (!core && bestCore) better = true;
+                    else if (core == bestCore)
+                    {
+                        if (sc < bestScore - 0.0001) better = true;
+                        else if (Math.Abs(sc - bestScore) <= 0.0001 && roll < bestRoll - 0.0001) better = true;
+                        else if (Math.Abs(sc - bestScore) <= 0.0001 && Math.Abs(roll - bestRoll) <= 0.0001) better = true; // 同分优先靠后
+                    }
+                    if (better) { chosen = i; bestCore = core; bestScore = sc; bestRoll = roll; }
+                }
+            }
+            if (chosen >= 0 && chosen < ov.Count)
+            {
+                double sc2; bool rel2; bool core2; double roll2; int mi2; string txt2;
+                DescribeOverride(ov[chosen], item, out sc2, out rel2, out core2, out roll2, out mi2, out txt2);
+                droppedCore = rel2 && core2;
+                droppedText = txt2;
+                droppedModIndex = mi2;
+            }
+            return chosen;
+        }
+
+        private static void DescribeOverride(Dictionary<string, object> e, ParsedItem item, out double score, out bool reliable, out bool core, out double rollPct, out int modIndex, out string text)
+        {
+            score = 50;
+            reliable = false;
+            core = false;
+            rollPct = 0.5;
+            modIndex = -1;
+            text = "";
+            if (e == null) return;
+            if (e.ContainsKey("clean_text") && e["clean_text"] != null) text = e["clean_text"].ToString();
+            if (text.Length == 0 && e.ContainsKey("text") && e["text"] != null) text = e["text"].ToString();
+            if (e.ContainsKey("index") && e["index"] != null)
+            {
+                try { modIndex = Convert.ToInt32(e["index"], CultureInfo.InvariantCulture); } catch { modIndex = -1; }
+            }
+            if (e.ContainsKey("score") && e["score"] != null)
+            {
+                try
+                {
+                    double s = Convert.ToDouble(e["score"], CultureInfo.InvariantCulture);
+                    if (s > 0) { score = s; reliable = true; }
+                }
+                catch { }
+            }
+            ParsedMod pm = null;
+            if (item != null && item.Mods != null)
+            {
+                if (modIndex >= 0 && modIndex < item.Mods.Count) pm = item.Mods[modIndex];
+                if (pm == null)
+                {
+                    string oid = e.ContainsKey("id") && e["id"] != null ? e["id"].ToString() : "";
+                    int bar = oid.IndexOf('|');
+                    if (bar > 0) oid = oid.Substring(0, bar);
+                    if (oid.Length > 0)
+                    {
+                        for (int mi = 0; mi < item.Mods.Count; mi++)
+                        {
+                            ParsedMod mm = item.Mods[mi];
+                            if (mm == null) continue;
+                            string mid = string.IsNullOrEmpty(mm.StatIdBase) ? mm.TradeStatId : mm.StatIdBase;
+                            if (!string.IsNullOrEmpty(mid) && (string.Equals(mid, oid, StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(mm.TradeStatId, oid, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                pm = mm;
+                                modIndex = mi;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (pm != null)
+            {
+                if (!reliable && pm.ValueScore > 0) { score = pm.ValueScore; reliable = true; }
+                if (score >= 88 || (!string.IsNullOrEmpty(pm.ValueLabel) && pm.ValueLabel.IndexOf("核心", StringComparison.Ordinal) >= 0)) core = true;
+                if (pm.RollMin.HasValue && pm.RollMax.HasValue && pm.RollMax.Value > pm.RollMin.Value)
+                {
+                    double span = pm.RollMax.Value - pm.RollMin.Value;
+                    rollPct = (Math.Abs(pm.PrimaryValue) - pm.RollMin.Value) / span;
+                }
+                if (text.Length == 0)
+                {
+                    if (!string.IsNullOrEmpty(pm.DisplayTextCn)) text = pm.DisplayTextCn;
+                    else if (!string.IsNullOrEmpty(pm.CleanText)) text = pm.CleanText;
+                }
+            }
+            if (text.Length == 0)
+            {
+                text = e.ContainsKey("id") && e["id"] != null ? e["id"].ToString() : "";
+            }
         }
 
         public static string BuildTrade2QueryJson(ParsedItem item, List<Dictionary<string, object>> modOverrides)

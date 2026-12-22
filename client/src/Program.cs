@@ -853,7 +853,7 @@ namespace Poe2AllInOne
 
                     // v3.2.2：骨架/后台实时查价沿用悬浮窗上次保存的筛选选项（范围搜索等），避免重开悬浮窗被重置为默认值
                     TradeSearchOptions defOpts = BuildDefaultOverlayTradeOpts();
-                    // v3.4：物品相关元属性（物等/插槽/品质/腐化/未工艺未分裂）按当前物品重新计算默认值，避免沿用上一件物品的过滤
+                    // v3.4：物品相关元属性（物等/插槽/品质/腐化/未破裂未分裂）按当前物品重新计算默认值，避免沿用上一件物品的过滤
                     ItemParser.ApplyDefaultMetaFilters(item, defOpts);
                     lock (_tradeFetchCtxLock) { _tradeFetchCtx = null; }
                     Dictionary<string, object> rates1 = new Dictionary<string, object>();
@@ -1149,6 +1149,14 @@ namespace Poe2AllInOne
                             if (tradeRes.ContainsKey("relax_reason") && tradeRes["relax_reason"] != null)
                             {
                                 payload["relax_reason"] = tradeRes["relax_reason"];
+                            }
+                            if (tradeRes.ContainsKey("relax_warning") && tradeRes["relax_warning"] != null)
+                            {
+                                payload["relax_warning"] = tradeRes["relax_warning"];
+                            }
+                            if (tradeRes.ContainsKey("relax_info") && tradeRes["relax_info"] != null)
+                            {
+                                payload["relax_info"] = tradeRes["relax_info"];
                             }
                             Dictionary<string, object> rates2 = new Dictionary<string, object>();
                             rates2["divine_exalted"] = mkt.DivineExalted;

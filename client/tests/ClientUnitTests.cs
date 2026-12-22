@@ -1299,15 +1299,18 @@ namespace ClientTests
                 Dictionary<string, object> stDef = qInner != null && qInner.ContainsKey("status") ? qInner["status"] as Dictionary<string, object> : null;
                 Assert(stDef != null && stDef["option"].ToString() == "securable", "default query status.option must be securable");
 
-                string[] reasons = new string[3];
+                string[] reasons = new string[4];
                 Dictionary<string, object> r1 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, 1, out reasons[0]);
                 Dictionary<string, object> r2 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, 2, out reasons[1]);
                 Dictionary<string, object> r3 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, 3, out reasons[2]);
-                Assert(!string.IsNullOrEmpty(reasons[0]) && !string.IsNullOrEmpty(reasons[1]) && !string.IsNullOrEmpty(reasons[2]), "relax reasons missing");
+                Dictionary<string, object> r7 = ItemParser.BuildRelaxedTrade2Query(ws, null, defOpts, dict, ItemParser.RelaxMaxLevel, out reasons[3]);
+                Assert(!string.IsNullOrEmpty(reasons[0]) && !string.IsNullOrEmpty(reasons[1]) && !string.IsNullOrEmpty(reasons[2]) && !string.IsNullOrEmpty(reasons[3]), "relax reasons missing");
                 string[] keys = new string[] { "query", "sort" };
-                Assert(r1.ContainsKey(keys[0]) && r1.ContainsKey("sort") && r2.ContainsKey("query") && r3.ContainsKey("query"), "relaxed query shape invalid");
-                string r3Json = new JavaScriptSerializer().Serialize(r3);
-                Assert(r3Json.IndexOf("\"any\"", StringComparison.Ordinal) >= 0, "level-3 relaxed query should use status any: " + r3Json.Substring(0, Math.Min(300, r3Json.Length)));
+                Assert(r1.ContainsKey(keys[0]) && r1.ContainsKey("sort") && r2.ContainsKey("query") && r3.ContainsKey("query") && r7.ContainsKey("query"), "relaxed query shape invalid");
+                string r2Json = new JavaScriptSerializer().Serialize(r2);
+                Assert(r2Json.IndexOf("\"any\"", StringComparison.Ordinal) < 0, "level-2 relax must only lower value bounds (not status any): " + r2Json.Substring(0, Math.Min(300, r2Json.Length)));
+                string r7Json = new JavaScriptSerializer().Serialize(r7);
+                Assert(r7Json.IndexOf("\"any\"", StringComparison.Ordinal) >= 0, "final-level relaxed query should use status any: " + r7Json.Substring(0, Math.Min(300, r7Json.Length)));
 
                 // weapon query with equipment filters present
                 string weaponRaw = File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "08_rare_weapon_dps_ctrl_alt_c.txt"), Encoding.UTF8);
@@ -2312,13 +2315,31 @@ namespace ClientTests
                 string rsInvL2 = "";
                 Dictionary<string, object> qInvL2 = ItemParser.BuildRelaxedTrade2Query(invRareL2, null, l2Opts, dict, 2, out rsInvL2);
                 List<Dictionary<string, object>> sfInvL2 = StatFiltersOf(qInvL2);
-                Assert(sfInvL2.Count == 1 && sfInvL2[0]["id"].ToString() == "explicit.stat_inv_l2_test",
-                    "Relax L2 with inverted mod must drop low-score mod and keep inverted mod; count=" + sfInvL2.Count + " reason=" + rsInvL2);
-                Dictionary<string, object> invL2Val = sfInvL2[0].ContainsKey("value") ? sfInvL2[0]["value"] as Dictionary<string, object> : null;
+                Assert(sfInvL2.Count == 2 && StatIdValueMinPresent(sfInvL2, "explicit.stat_inv_l2_test") && StatIdValueMinPresent(sfInvL2, "explicit.stat_drop_l2_test"),
+                    "Relax L2 (stage 1) must keep ALL selected mods and only lower value bounds; count=" + sfInvL2.Count + " reason=" + rsInvL2);
+                Dictionary<string, object> invL2Val = null;
+                for (int fi = 0; fi < sfInvL2.Count; fi++)
+                {
+                    if (sfInvL2[fi]["id"].ToString() == "explicit.stat_inv_l2_test") invL2Val = sfInvL2[fi].ContainsKey("value") ? sfInvL2[fi]["value"] as Dictionary<string, object> : null;
+                }
                 Assert(invL2Val != null && invL2Val.ContainsKey("max") && !invL2Val.ContainsKey("min") &&
-                       Math.Abs(Convert.ToDouble(invL2Val["max"], CultureInfo.InvariantCulture) - (-14.0)) < 0.001,
-                    "Relax L2 BuildInitialOverrides must NOT double-invert InvertValue mod (want max=-14, no min), got " +
+                       Math.Abs(Convert.ToDouble(invL2Val["max"], CultureInfo.InvariantCulture) - (-16.0)) < 0.001,
+                    "Relax L2 BuildInitialOverrides must NOT double-invert InvertValue mod (want max=-16 at 80%, no min), got " +
                     (invL2Val != null ? new JavaScriptSerializer().Serialize(invL2Val) : "null"));
+                Assert(Math.Abs(StatIdValueMin(sfInvL2, "explicit.stat_drop_l2_test") - 8.0) < 0.001,
+                    "Relax L2 must lower the normal mod threshold to 80% (10 -> 8), got " + StatIdValueMin(sfInvL2, "explicit.stat_drop_l2_test"));
+                // 阶段 3（level 6）才会减少 1 条低权重/非核心词缀：丢 20 分「低分待丢词缀」，保留 80 分反转词缀且无核心丢弃警示
+                string rsInvL6 = "", warnInvL6 = "";
+                Dictionary<string, object> infoInvL6 = null;
+                Dictionary<string, object> qInvL6 = ItemParser.BuildRelaxedTrade2QueryEx(invRareL2, null, l2Opts, dict, 6, out rsInvL6, out warnInvL6, out infoInvL6);
+                List<Dictionary<string, object>> sfInvL6 = StatFiltersOf(qInvL6);
+                Assert(sfInvL6.Count == 1 && sfInvL6[0]["id"].ToString() == "explicit.stat_inv_l2_test",
+                    "Relax L6 (stage 3) must drop the low-score non-core mod and keep the inverted mod; count=" + sfInvL6.Count + " reason=" + rsInvL6);
+                Assert(rsInvL6.IndexOf("低分待丢词缀", StringComparison.Ordinal) >= 0 && string.IsNullOrEmpty(warnInvL6),
+                    "stage 3 must drop the low-value non-core mod without core warning; reason=" + rsInvL6 + " warn=" + warnInvL6);
+                Assert(infoInvL6 != null && infoInvL6.ContainsKey("core_dropped") && !(bool)infoInvL6["core_dropped"],
+                    "stage 3 dropping non-core mod must not set core_dropped");
+                Assert(!sfInvL6[0].ContainsKey("value"), "stage 3 bounds must stay cleared (no value) after dropping one mod");
 
                 // B. FindLowestScoreOverrideIndex（经 Relax L2 真实入口）：前端 modOverrides 无 "score"、伪词缀 is_pseudo:true、末尾 enabled:false
                 ParsedItem rareL2 = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
@@ -2333,7 +2354,8 @@ namespace ClientTests
                 fC["id"] = "explicit.stat_4220027924"; fC["min"] = "30"; fC["enabled"] = false; fC["clean_text"] = "冰霜抗性 C 禁用";
                 feOv.Add(fA); feOv.Add(fP); feOv.Add(fB); feOv.Add(fC);
                 string rsFe = "";
-                Dictionary<string, object> qFe = ItemParser.BuildRelaxedTrade2Query(rareL2, feOv, l2Opts, dict, 2, out rsFe);
+                // 严格梯度：level 6 才是阶段 3「减少 1 条非核心词缀」，阶段 1（level 2/3/4）只降下限不丢词缀
+                Dictionary<string, object> qFe = ItemParser.BuildRelaxedTrade2Query(rareL2, feOv, l2Opts, dict, 6, out rsFe);
                 List<Dictionary<string, object>> sfFe = StatFiltersOf(qFe);
                 Assert(rsFe.IndexOf("火焰抗性 B", StringComparison.Ordinal) >= 0,
                     "frontend ov (no score, is_pseudo:true, trailing enabled:false) must drop the last enabled non-pseudo override; reason=" + rsFe);
@@ -2354,7 +2376,7 @@ namespace ClientTests
                 oneA["id"] = "explicit.stat_3299347043"; oneA["min"] = "100"; oneA["enabled"] = true; oneA["clean_text"] = "生命上限 唯一启用";
                 oneOv.Add(oneD1); oneOv.Add(oneD2); oneOv.Add(oneA);
                 string rsOne = "";
-                Dictionary<string, object> qOne = ItemParser.BuildRelaxedTrade2Query(rareL2, oneOv, l2Opts, dict, 2, out rsOne);
+                Dictionary<string, object> qOne = ItemParser.BuildRelaxedTrade2Query(rareL2, oneOv, l2Opts, dict, 6, out rsOne);
                 List<Dictionary<string, object>> sfOne = StatFiltersOf(qOne);
                 Assert(StatIdValueMinPresent(sfOne, "explicit.stat_3299347043"),
                     "sole enabled override (trailing, after 2 disabled entries) must NOT be dropped; reason=" + rsOne + " count=" + sfOne.Count);
@@ -3877,8 +3899,10 @@ console.log('NODE_OK slider');
                     && ov46.IndexOf("function metaChipModel(", StringComparison.Ordinal) >= 0 && ov46.IndexOf("function renderMetaBar(", StringComparison.Ordinal) >= 0
                     && ov46.IndexOf("function toggleMetaChip(", StringComparison.Ordinal) >= 0 && ov46.IndexOf("function syncMetaChips(", StringComparison.Ordinal) >= 0,
                     "meta-chip render/toggle gate missing");
-                Assert(ov46.IndexOf("data-meta=", StringComparison.Ordinal) >= 0 && ov46.IndexOf("html += renderMetaBar(it, opt);", StringComparison.Ordinal) >= 0,
-                    "price check must render meta bar above mods");
+                Assert(ov46.IndexOf("data-meta=", StringComparison.Ordinal) >= 0 && ov46.IndexOf("html += renderMetaBar(it, dispOpt, rinfo);", StringComparison.Ordinal) >= 0,
+                    "price check must render meta bar above mods with effective opts/relax info");
+                Assert(ov46.IndexOf("stats.push([\"物品等级\"", StringComparison.Ordinal) < 0,
+                    "redundant 物品等级 stat card must be removed (物等 already shown in top meta chip)");
                 // v3.4：价格汇总独立行 + 多币种分组 + 分页按需加载 + 官网按钮走当前勾选
                 Assert(ov46.IndexOf(".price-summary-row {", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"price-summary-row\"", StringComparison.Ordinal) >= 0
                     && ov46.IndexOf("class=\"ps-group\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"ps-ab\"", StringComparison.Ordinal) >= 0,
@@ -3892,12 +3916,12 @@ console.log('NODE_OK slider');
                 Assert(ov46.IndexOf("action: \"overlay_fit_height\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("function measureContentHeight()", StringComparison.Ordinal) >= 0
                     && ov46.IndexOf("function fitOverlayHeight()", StringComparison.Ordinal) >= 0,
                     "adaptive overlay height gate missing");
-                // 高度预算（DIP）：标题栏 28 + 滚动上边距 6 + 稀有度 36+5 + 属性两行 (2*40+4)+5 + 元属性 27+5 + 价格汇总 27+5
+                // 高度预算（DIP）：标题栏 28 + 滚动上边距 6 + 稀有度 36+5 + 属性单行 (40+4)+5（已移除冗余「物品等级」独立卡片）+ 元属性 27+5 + 价格汇总 27+5
                 //   + 词缀 6*(30+3) + 控制条 32+10 + 表头 23 + 挂单 10*32 + 分页 26+4 + 底部 6
                 //   v3.4 放大字号后内容自然高度超过 680，改由 overlay_fit_height 按内容自适应窗口高度（此处仅做量级 sanity 校验）
-                int budget46 = 28 + 6 + (36 + 5) + (2 * 40 + 4 + 5) + (27 + 5) + (27 + 5) + 6 * (30 + 3) + (32 + 10) + 23 + 10 * 32 + (26 + 4) + 6;
+                int budget46 = 28 + 6 + (36 + 5) + (40 + 4 + 5) + (27 + 5) + (27 + 5) + 6 * (30 + 3) + (32 + 10) + 23 + 10 * 32 + (26 + 4) + 6;
                 Assert(budget46 > 680 && budget46 <= 960, "v3.4 content height budget sanity failed, got " + budget46);
-                int budget4 = 28 + 6 + (36 + 5) + (2 * 40 + 4 + 5) + (27 + 5) + (27 + 5) + 4 * (30 + 3) + (32 + 10) + 23 + 10 * 32 + (26 + 4) + 6;
+                int budget4 = 28 + 6 + (36 + 5) + (40 + 4 + 5) + (27 + 5) + (27 + 5) + 4 * (30 + 3) + (32 + 10) + 23 + 10 * 32 + (26 + 4) + 6;
                 Assert(budget4 > 0 && budget4 < budget46, "4-mod budget must be smaller than 6-mod budget, got " + budget4);
 
                 Console.WriteLine("       -> 泉井之心: 额外混沌12/幸运18/爆伤11 自动勾选+锁死原值, 击杀回血1% 不勾; securable+corrupted=false; 85% 滑块缩放; instant 挂单 instant/即刻/无密语(↗ 🏠) " + nodeOut46.Trim() + "; v3.4 自适应内容高度预算 " + budget4 + "~" + budget46 + " DIP");
@@ -4298,6 +4322,216 @@ console.log('NODE_OK v34h');
                     "Node v3.4 hardening gate failed (rc=" + nodeRc48 + "): out=" + nodeOut48.Trim() + " err=" + nodeErr48.Trim());
 
                 Console.WriteLine("       -> fetch 首批20/第2批需冷却即停; 破裂底子不排除 fractured_item; crafted=false 不涉符文/附魔; 宝石孔 misc_filters.gem_sockets; 未改条件复用 search_id; 新物品重置高度锁+pager吸底; fetch_more 锁/去重/汇总重算; " + nodeOut48.Trim());
+            });
+
+            // 49. [v3.4.1] 泉井之心 3 核心词缀严格梯度放宽：先降下限不砍暴伤、阶段2去装备筛选、阶段3丢核心必警示、传奇珠宝不发 fractured/split、UI 状态与实际 query 一致
+            RunTest("49. [v3.4.1] Heart of the Well 3-core gradient relax (80/60/clear -> derived filters -> drop 1 mod), unique jewel skips fractured/split, core-drop warning, UI effective state matches query", delegate()
+            {
+                string clip49 = "物品类别: 珠宝\r\n稀 有 度: 传奇\r\n泉井之心\r\n宝钻\r\n--------\r\n物品等级: 80\r\n--------\r\n{ 后缀词缀 \"Unique\" (阶位: 1) }\r\n获得等同于 12% 伤害的额外混沌伤害\r\n有 18% 的几率使击中闪电伤害幸运\r\n生命在击败敌人时恢复 1%\r\n暴击伤害加成提高 11%\r\n";
+                ParsedItem it49 = ItemParser.Parse(clip49, dict);
+                Assert(it49.Valid && it49.Rarity == "Unique" && it49.NameCn == "泉井之心",
+                    "Heart of the Well parse failed: valid=" + it49.Valid + " rarity=" + it49.Rarity + " name=" + it49.NameCn + " mods=" + ModsDbg(it49));
+                Assert(ItemParser.IsJewelItem(it49), "Heart of the Well must be recognized as jewel");
+                TradeSearchOptions o49 = new TradeSearchOptions();
+                ItemParser.ApplyDefaultMetaFilters(it49, o49);
+                Assert(!o49.ExcludeCraftedSplit, "unique jewel must auto-disable 未破裂/未分裂 filter");
+                Assert(o49.StatusOption == "securable" && o49.MinItemLevel == 0 && o49.MinQuality == 0 && o49.MinRuneSockets == 0,
+                    "unique jewel default meta opts wrong");
+
+                // A. 传奇珠宝不可工艺/破裂/分裂：即使强制打开 ExcludeCraftedSplit，也绝不发送 fractured_item / split / crafted
+                TradeSearchOptions oForce49 = new TradeSearchOptions();
+                oForce49.ExcludeCraftedSplit = true;
+                string forceJson49 = ItemParser.BuildTrade2QueryJson(it49, null, oForce49, dict);
+                Assert(forceJson49.IndexOf("fractured_item", StringComparison.Ordinal) < 0
+                    && forceJson49.IndexOf("\"split\"", StringComparison.Ordinal) < 0
+                    && forceJson49.IndexOf("\"crafted\"", StringComparison.Ordinal) < 0,
+                    "unique jewel query must never send fractured_item/split/crafted: " + forceJson49);
+
+                // B. 梯度 1..5：状态放宽 → 80% → 60% → 清空下限 → 去装备筛选；全程保留 3 条核心词缀，绝不提前砍暴击伤害加成
+                string[] coreIds = new string[] { "explicit.stat_3398787959", "explicit.stat_2466011626", "explicit.stat_3556824919" };
+                double[] rawMins = new double[] { 12.0, 18.0, 11.0 };
+                for (int lv = 1; lv <= 5; lv++)
+                {
+                    string rsLv = "", wnLv = "";
+                    Dictionary<string, object> infLv = null;
+                    Dictionary<string, object> qLv = ItemParser.BuildRelaxedTrade2QueryEx(it49, null, o49, dict, lv, out rsLv, out wnLv, out infLv);
+                    List<Dictionary<string, object>> sfsLv = StatFiltersOf(qLv);
+                    Assert(sfsLv.Count == 3, "relax level " + lv + " must keep all 3 core mods (no early mod dropping), got " + sfsLv.Count + " reason=" + rsLv);
+                    for (int ci = 0; ci < coreIds.Length; ci++)
+                        Assert(StatIdValueMinPresent(sfsLv, coreIds[ci]), "relax level " + lv + " dropped core mod " + coreIds[ci] + " (must not cut crit/chaos early); reason=" + rsLv);
+                    Assert(!StatIdValueMinPresent(sfsLv, "explicit.stat_2023107756"), "unselected 击杀回血 must never enter query");
+                    Assert(infLv != null && Convert.ToInt32(infLv["level"], CultureInfo.InvariantCulture) == lv, "relax_info.level mismatch at " + lv);
+                    Assert(!(bool)infLv["core_dropped"] && string.IsNullOrEmpty(wnLv), "levels 1..5 must never drop a core mod or warn, level=" + lv);
+                    if (lv == 1)
+                    {
+                        Assert(DictStr(DictAt(QueryOf(qLv), "status"), "option") == "available", "level 1 must relax status securable -> available");
+                        for (int ci = 0; ci < coreIds.Length; ci++)
+                            Assert(Math.Abs(StatIdValueMin(sfsLv, coreIds[ci]) - rawMins[ci]) < 0.001, "level 1 must keep raw min " + rawMins[ci] + " for " + coreIds[ci] + ", got " + StatIdValueMin(sfsLv, coreIds[ci]));
+                    }
+                    else if (lv == 2 || lv == 3)
+                    {
+                        double factor = lv == 2 ? 0.80 : 0.60;
+                        for (int ci = 0; ci < coreIds.Length; ci++)
+                        {
+                            double exp = Math.Round(rawMins[ci] * factor, 2);
+                            Assert(Math.Abs(StatIdValueMin(sfsLv, coreIds[ci]) - exp) < 0.001,
+                                "level " + lv + " must only lower value bounds to " + (int)(factor * 100) + "% for " + coreIds[ci] + " (want " + exp + ", got " + StatIdValueMin(sfsLv, coreIds[ci]) + ")");
+                        }
+                        Assert(Math.Abs(Convert.ToDouble(infLv["effective_value_factor"], CultureInfo.InvariantCulture) - factor) < 0.001, "relax_info.effective_value_factor mismatch at level " + lv);
+                        Assert(!(bool)infLv["bounds_cleared"], "level " + lv + " must not clear bounds yet");
+                    }
+                    else if (lv == 4)
+                    {
+                        for (int ci = 0; ci < coreIds.Length; ci++)
+                        {
+                            Dictionary<string, object> sfCi = null;
+                            for (int si = 0; si < sfsLv.Count; si++) if (sfsLv[si]["id"].ToString() == coreIds[ci]) sfCi = sfsLv[si];
+                            Assert(sfCi != null && !sfCi.ContainsKey("value"), "level 4 must clear min/max bounds (keep mod presence) for " + coreIds[ci]);
+                        }
+                        Assert((bool)infLv["bounds_cleared"] && Convert.ToInt32(infLv["stage"], CultureInfo.InvariantCulture) == 1, "level 4 relax_info must be stage 1 bounds_cleared");
+                    }
+                    else if (lv == 5)
+                    {
+                        Assert(Convert.ToInt32(infLv["stage"], CultureInfo.InvariantCulture) == 2, "level 5 relax_info.stage must be 2");
+                        Assert((bool)infLv["bounds_cleared"], "level 5 must keep bounds cleared");
+                        Assert(DictAt(QueryOf(qLv), "equipment_filters") == null, "level 5 must drop equipment_filters");
+                        Assert(FilterObjOf(qLv, "type_filters", "quality") == null, "level 5 must drop type_filters.quality");
+                        Assert(FilterObjOf(qLv, "misc_filters", "fractured_item") == null && FilterObjOf(qLv, "misc_filters", "crafted") == null,
+                            "level 5 unique jewel must not send fractured_item/crafted");
+                    }
+                }
+
+                // C. 阶段 3（level 6）：3 条全为核心词缀 → 被迫丢弃 1 条权重最低的核心词缀并输出醒目警示（绝不把爆伤当低价值砍掉）
+                ParsedMod lowestCore49 = null;
+                for (int mi49 = 0; mi49 < it49.Mods.Count; mi49++)
+                {
+                    ParsedMod mm49 = it49.Mods[mi49];
+                    if (!mm49.Selected || string.IsNullOrEmpty(mm49.TradeStatId)) continue;
+                    if (lowestCore49 == null || mm49.ValueScore <= lowestCore49.ValueScore) lowestCore49 = mm49;
+                }
+                Assert(lowestCore49 != null && lowestCore49.ValueScore >= 88, "expected a lowest-weight core mod among selected mods");
+                string rs6 = "", wn6 = "";
+                Dictionary<string, object> inf6 = null;
+                Dictionary<string, object> q6 = ItemParser.BuildRelaxedTrade2QueryEx(it49, null, o49, dict, 6, out rs6, out wn6, out inf6);
+                List<Dictionary<string, object>> sfs6 = StatFiltersOf(q6);
+                Assert(sfs6.Count == 2, "stage 3 must drop exactly 1 mod (3 -> 2), got " + sfs6.Count);
+                List<Dictionary<string, object>> rm6 = inf6["removed_mods"] as List<Dictionary<string, object>>;
+                Assert(rm6 != null && rm6.Count == 1 && (bool)rm6[0]["core"] && rm6[0]["id"].ToString() == lowestCore49.TradeStatId,
+                    "stage 3 must drop exactly the lowest-weight core mod (" + lowestCore49.TradeStatId + "), got " +
+                    (rm6 != null && rm6.Count > 0 ? rm6[0]["id"].ToString() : "none"));
+                for (int ci = 0; ci < coreIds.Length; ci++)
+                {
+                    bool isDropped = coreIds[ci] == lowestCore49.TradeStatId;
+                    Assert(isDropped != StatIdValueMinPresent(sfs6, coreIds[ci]),
+                        "stage 3 query must keep the other two core mods and drop only " + lowestCore49.TradeStatId + " (kept=" + coreIds[ci] + ")");
+                }
+                Assert(StatIdValueMinPresent(sfs6, "explicit.stat_3556824919") == (lowestCore49.TradeStatId != "explicit.stat_3556824919"),
+                    "爆伤 must only be dropped when it is the lowest-weight core, never treated as lowest value by default");
+                Assert(Convert.ToInt32(inf6["stage"], CultureInfo.InvariantCulture) == 3 && (bool)inf6["core_dropped"], "level 6 relax_info must flag core_dropped at stage 3");
+                Assert(wn6.IndexOf("已丢弃核心词缀", StringComparison.Ordinal) >= 0 && wn6.IndexOf(lowestCore49.CleanText ?? lowestCore49.TradeStatId, StringComparison.Ordinal) >= 0
+                    && wn6.IndexOf("当前报价仅供参考", StringComparison.Ordinal) >= 0,
+                    "dropping a core mod on unique item must emit explicit warning, got: " + wn6);
+                Assert(inf6.ContainsKey("warning") && inf6["warning"].ToString() == wn6, "relax_info.warning must match relax_warning");
+
+                // D. 最终兜底（level 7）：status=any、不再限制词缀、仅保留大类/稀有度
+                string rs7 = "", wn7 = "";
+                Dictionary<string, object> inf7 = null;
+                Dictionary<string, object> q7 = ItemParser.BuildRelaxedTrade2QueryEx(it49, null, o49, dict, ItemParser.RelaxMaxLevel, out rs7, out wn7, out inf7);
+                Assert(StatFiltersOf(q7).Count == 0, "final level must drop all stat filters, got " + StatFiltersOf(q7).Count);
+                Assert(DictStr(DictAt(QueryOf(q7), "status"), "option") == "any", "final level must use status any");
+                List<string> ig7 = inf7["ignored_filters"] as List<string>;
+                Assert((bool)inf7["dropped_all_mods"] && ig7 != null && ig7.Contains("all_mods"), "final level relax_info must mark dropped_all_mods + all_mods");
+
+                // E. 阶段 2（level 5）对普通稀有装备：所有非关键装备筛选被移除并在 ignored_filters 明确记录（供 UI 灰显）
+                ParsedItem rare49 = ItemParser.Parse(File.ReadAllText(Path.Combine(fixturesRoot, "zh_cn", "09_rare_armour_defences_ctrl_alt_c.txt"), Encoding.UTF8), dict);
+                TradeSearchOptions oRare49 = new TradeSearchOptions();
+                oRare49.MinItemLevel = 83; oRare49.MinQuality = 20; oRare49.MinRuneSockets = 2; oRare49.ExcludeCraftedSplit = true;
+                string rsR5 = "", wnR5 = "";
+                Dictionary<string, object> infR5 = null;
+                Dictionary<string, object> qR5 = ItemParser.BuildRelaxedTrade2QueryEx(rare49, null, oRare49, dict, 5, out rsR5, out wnR5, out infR5);
+                List<string> igR5 = infR5["ignored_filters"] as List<string>;
+                Assert(igR5 != null && igR5.Contains("equipment_filters") && igR5.Contains("min_item_level") && igR5.Contains("min_quality")
+                    && igR5.Contains("min_rune_sockets") && igR5.Contains("exclude_crafted_split"),
+                    "stage 2 must record every removed derived filter in ignored_filters: " + (igR5 == null ? "null" : string.Join(",", igR5.ToArray())));
+                Assert(DictAt(QueryOf(qR5), "equipment_filters") == null && FilterObjOf(qR5, "type_filters", "quality") == null
+                    && FilterObjOf(qR5, "misc_filters", "fractured_item") == null && FilterObjOf(qR5, "misc_filters", "crafted") == null,
+                    "stage 2 query must actually drop equipment/quality/fractured/crafted filters");
+                Assert(StatFiltersOf(qR5).Count > 0, "stage 2 must still keep mod filters (bounds cleared), not drop mods yet");
+
+                // F. 静态接线门禁：RateLimiter 逐级放宽并透传 relax_warning/relax_info；Program 透传；overlay 手动重查清旧放宽态且 UI 采用生效条件
+                string rl49 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "RateLimiter.cs"), Encoding.UTF8);
+                Assert(rl49.IndexOf("int maxRelaxLevel = ItemParser.RelaxMaxLevel;", StringComparison.Ordinal) >= 0
+                    && rl49.IndexOf("ItemParser.BuildRelaxedTrade2QueryEx(item, modOverrides, opts, dict, attempt, out reason, out relaxWarn, out relaxInfo)", StringComparison.Ordinal) >= 0
+                    && rl49.IndexOf("result[\"relax_warning\"] = relaxWarning;", StringComparison.Ordinal) >= 0
+                    && rl49.IndexOf("result[\"relax_core_dropped\"] = true;", StringComparison.Ordinal) >= 0
+                    && rl49.IndexOf("result[\"relax_info\"] = relaxInfo;", StringComparison.Ordinal) >= 0,
+                    "RateLimiter must use strict gradient relax levels and surface relax_warning/relax_info");
+                string prog49 = File.ReadAllText(Path.Combine(repoRoot, "client", "src", "Program.cs"), Encoding.UTF8);
+                Assert(prog49.IndexOf("payload[\"relax_warning\"] = tradeRes[\"relax_warning\"];", StringComparison.Ordinal) >= 0
+                    && prog49.IndexOf("payload[\"relax_info\"] = tradeRes[\"relax_info\"];", StringComparison.Ordinal) >= 0,
+                    "Program requery_trade must pass relax_warning/relax_info to overlay");
+                string ov49 = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
+                Assert(ov49.IndexOf("var dispOpt = effectiveOptsForDisplay(opt, rinfo);", StringComparison.Ordinal) >= 0
+                    && ov49.IndexOf("var modState = effectiveModState(vfRaw, rinfo);", StringComparison.Ordinal) >= 0
+                    && ov49.IndexOf("var advActive = countAdvChanges(it, opt);", StringComparison.Ordinal) >= 0
+                    && ov49.IndexOf("if (rinfo) lastSearchSnapshot = buildFilterSnapshot(box);", StringComparison.Ordinal) >= 0
+                    && ov49.IndexOf("delete lastPayload.relax_info;", StringComparison.Ordinal) >= 0
+                    && ov49.IndexOf("delete lastPayload.trade.relax_info;", StringComparison.Ordinal) >= 0,
+                    "overlay must sync UI to effective relax state and reset relax state on manual requery");
+                Assert(ov49.IndexOf("未破裂/未分裂", StringComparison.Ordinal) >= 0 && ov49.IndexOf("label: \"未工艺/未分裂\"", StringComparison.Ordinal) < 0,
+                    "overlay clean filter label must be 未破裂/未分裂 (not 未工艺/未分裂)");
+
+                // G. Node 行为断言：UI 生效态 / 放宽提示条 / 核心丢弃警示 / 高级筛选计数 / 展开属性中文化 / 传奇珠宝 clean 胶囊
+                string nodeScript49 = @"
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
+const ov = fs.readFileSync(path.join(root, 'client', 'web', 'overlay.html'), 'utf8');
+function grab(src, a, b) { const i0 = src.indexOf(a); const i1 = src.indexOf(b, i0); if (i0 < 0 || i1 < 0) throw new Error('slice markers missing: ' + a + ' / ' + b); return src.slice(i0, i1); }
+function must(cond, msg) { if (!cond) throw new Error('NODE ASSERT FAILED: ' + msg); }
+const metaCode = grab(ov, 'function isGearItem(it) {', '// 内容自适应高度：');
+const listCode = grab(ov, 'var LISTING_PROP_ZH = {', '// ---------- price check render ----------');
+const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>""]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'; }); };
+const num = function (v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); };
+const svgIcon = function () { return '<svg></svg>'; };
+const metaApi = new Function('esc', 'num', metaCode + '; return { isJewelItem: isJewelItem, isUniqueJewelItem: isUniqueJewelItem, metaChipModel: metaChipModel, renderMetaBar: renderMetaBar, effectiveOptsForDisplay: effectiveOptsForDisplay, effectiveModState: effectiveModState, countAdvChanges: countAdvChanges }; ')(esc, num);
+const listApi = new Function('esc', 'num', 'expandedPreviews', 'svgIcon', listCode + '; return { listingPreviewHtml: listingPreviewHtml, previewNameZh: previewNameZh, renderRelaxBar: renderRelaxBar }; ')(esc, num, {}, svgIcon);
+const jewel = { rarity: 'Unique', item_class: 'Jewel', item_level: 80, corrupted: false };
+const optPersisted = { min_item_level: 0, min_rune_sockets: 0, min_quality: 0, corrupted_filter: 'auto', exclude_crafted_split: false, use_category: false, lock_base_type: true, use_equipment_filters: true, use_pseudo: true, search_stat_range: false };
+must(metaApi.isJewelItem(jewel) === true && metaApi.isUniqueJewelItem(jewel) === true, 'unique jewel detection failed');
+const mClean = metaApi.metaChipModel('clean', jewel, optPersisted);
+must(mClean.label === '未破裂/未分裂' && mClean.val === '不适用' && mClean.disabled === true && mClean.on === false, 'unique jewel clean chip must be 未破裂/未分裂 / 不适用 / disabled: ' + JSON.stringify(mClean));
+must(metaApi.countAdvChanges(jewel, optPersisted) === 0, 'unique jewel must not report persisted default switches as changed, got ' + metaApi.countAdvChanges(jewel, optPersisted));
+const rareGear = { rarity: 'Rare', item_class: 'Body Armours', item_level: 83 };
+must(metaApi.countAdvChanges(rareGear, optPersisted) === 1, 'rare gear with use_category=false+lock_base_type=true must count as 1 change, got ' + metaApi.countAdvChanges(rareGear, optPersisted));
+must(metaApi.countAdvChanges(rareGear, { use_category: true, lock_base_type: false, use_equipment_filters: true, use_pseudo: true, lock_item_level: false }) === 0, 'default rare gear opts must report 0 changes');
+const st80 = metaApi.effectiveModState(1, { effective_value_factor: 0.8, bounds_cleared: false });
+must(st80.relaxed === true && st80.pct === 80 && st80.label === '生效 80%', 'effectiveModState 80% wrong: ' + JSON.stringify(st80));
+const stClr = metaApi.effectiveModState(1, { effective_value_factor: 0.6, bounds_cleared: true });
+must(stClr.boundsCleared === true && stClr.pct === 50 && stClr.label === '下限已清空', 'effectiveModState cleared wrong: ' + JSON.stringify(stClr));
+const dispOpt = metaApi.effectiveOptsForDisplay({ min_item_level: 80, min_quality: 20, min_rune_sockets: 2, exclude_crafted_split: true, status_option: 'securable', use_equipment_filters: true }, { status_option: 'available', ignored_filters: ['min_item_level', 'min_quality', 'min_rune_sockets', 'exclude_crafted_split', 'equipment_filters'] });
+must(dispOpt.min_item_level === 0 && dispOpt.min_quality === 0 && dispOpt.min_rune_sockets === 0 && dispOpt.exclude_crafted_split === false && dispOpt.use_equipment_filters === false && dispOpt.status_option === 'available', 'effectiveOptsForDisplay must sync UI with effective query: ' + JSON.stringify(dispOpt));
+const relaxedBar = metaApi.renderMetaBar(rareGear, { min_item_level: 0, min_rune_sockets: 0, min_quality: 0, corrupted_filter: 'auto', exclude_crafted_split: false }, { ignored_filters: ['min_item_level'] });
+must(relaxedBar.indexOf('relaxed-ignored') >= 0 && relaxedBar.indexOf('自动放宽：已忽略该筛选') >= 0, 'ignored meta chip must render relaxed-ignored state: ' + relaxedBar);
+const bar80 = listApi.renderRelaxBar('阶段 1：保留全部已选词缀，数值下限放宽至 80%', { status_option: 'available', effective_value_factor: 0.8, bounds_cleared: false, removed_mods: [], ignored_filters: [] }, '');
+must(bar80.indexOf('实际生效：') >= 0 && bar80.indexOf('数值下限 80%') >= 0 && bar80.indexOf('交易状态 即刻+在线') >= 0 && bar80.indexOf('relax-core-warn') < 0, 'relax bar 80% content wrong: ' + bar80);
+const barCore = listApi.renderRelaxBar('阶段 3', { status_option: 'available', bounds_cleared: true, removed_mods: [{ index: 3, id: 'explicit.stat_3556824919', text: '暴击伤害加成提高 11%', core: true }], ignored_filters: [], core_dropped: true }, '已丢弃核心词缀：暴击伤害加成提高 11%，当前报价仅供参考');
+must(barCore.indexOf('relax-core-warn') >= 0 && barCore.indexOf('已丢弃核心词缀：暴击伤害加成提高 11%') >= 0 && barCore.indexOf('当前报价仅供参考') >= 0 && barCore.indexOf('已移除词缀：暴击伤害加成提高 11%') >= 0 && barCore.indexOf('数值下限已清空（仅匹配词缀存在）') >= 0 && barCore.indexOf('core-dropped') >= 0, 'relax core-drop warning wrong: ' + barCore);
+must(listApi.previewNameZh('Heart of the Well') === '泉井之心' && listApi.previewNameZh('Diamond') === '宝钻' && listApi.previewNameZh('Unknown Base') === '', 'previewNameZh fallback wrong');
+const prevHtml = listApi.listingPreviewHtml({ account: 'S', indexed: 't', amount: 3, currency: 'divine', item: { name: 'Heart of the Well', type: 'Diamond', ilvl: 80, props: [{ n: 'Limited to', v: '1' }], mods: [{ kind: 'explicit', cn: '获得等同于 12% 伤害的额外混沌伤害' }] } });
+must(prevHtml.indexOf('泉井之心') >= 0 && prevHtml.indexOf('宝钻') >= 0 && prevHtml.indexOf('仅限') >= 0 && prevHtml.indexOf('1 件') >= 0 && prevHtml.indexOf('Limited to') < 0 && prevHtml.indexOf('Diamond') < 0, 'listing preview zh localization wrong: ' + prevHtml);
+const prevHtmlCn = listApi.listingPreviewHtml({ account: 'S', indexed: 't', amount: 3, currency: 'divine', item: { name: 'Heart of the Well', name_cn: '泉井之心', type: 'Diamond', type_cn: '宝钻', ilvl: 80, props: [{ n: 'Limited to 1', v: '' }], mods: [] } });
+must(prevHtmlCn.indexOf('泉井之心') >= 0 && prevHtmlCn.indexOf('宝钻') >= 0 && prevHtmlCn.indexOf('1 件') >= 0, 'listing preview C# name_cn/type_cn + Limited to 1 prop wrong: ' + prevHtmlCn);
+const prevUnknown = listApi.listingPreviewHtml({ account: 'S', indexed: 't', amount: 1, currency: 'chaos', item: { name: 'Mystery Trinket', type: 'Odd Base', ilvl: 1, props: [{ n: 'Custom Prop', v: 'X' }], mods: [] } });
+must(prevUnknown.indexOf('Mystery Trinket') >= 0 && prevUnknown.indexOf('Odd Base') >= 0 && prevUnknown.indexOf('Custom Prop') >= 0, 'unmapped preview names must fall back to English: ' + prevUnknown);
+console.log('NODE_OK relax49');
+";
+                string nodeOut49, nodeErr49;
+                int nodeRc49 = RunNodeScript(repoRoot, nodeScript49, out nodeOut49, out nodeErr49);
+                Assert(nodeRc49 == 0 && nodeOut49.IndexOf("NODE_OK relax49", StringComparison.Ordinal) >= 0,
+                    "Node relax gradient gate failed (rc=" + nodeRc49 + "): out=" + nodeOut49.Trim() + " err=" + nodeErr49.Trim());
+
+                Console.WriteLine("       -> 泉井之心 3 核心: L1 available→L2 80%→L3 60%→L4 清空下限→L5 去装备筛选 全程保留3核心(不砍爆伤); L6 仅丢最低权重核心并警示; L7 仅大类; 传奇珠宝不发 fractured/split; " + nodeOut49.Trim());
             });
 
             Console.WriteLine("------------------------------------------------------------------------------");

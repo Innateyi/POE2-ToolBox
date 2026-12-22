@@ -1328,6 +1328,40 @@ namespace Poe2AllInOne
             if (type.Length == 0) type = StripTradeMarkup(TradeItemStr(it, "baseType"));
             d["name"] = name;
             d["type"] = type;
+            // 需求 5：挂单展开详情的物品名/底材名统一走本地三语词典中文化（无映射时回退英文原名）
+            string nameCn = "";
+            string typeCn = "";
+            if (dict != null)
+            {
+                if (name.Length > 0)
+                {
+                    UniqueEntry ue;
+                    if (dict.UniqueByKey.TryGetValue(name, out ue) && ue != null && !string.IsNullOrEmpty(ue.ZhCn)) nameCn = ue.ZhCn;
+                    else
+                    {
+                        GemEntry ge;
+                        if (dict.GemByKey.TryGetValue(name, out ge) && ge != null && !string.IsNullOrEmpty(ge.ZhCn)) nameCn = ge.ZhCn;
+                    }
+                }
+                if (type.Length > 0)
+                {
+                    List<BaseItemEntry> bl;
+                    if (dict.BaseByKey.TryGetValue(type, out bl) && bl != null)
+                    {
+                        for (int bi = 0; bi < bl.Count; bi++)
+                        {
+                            if (bl[bi] != null && !string.IsNullOrEmpty(bl[bi].ZhCn)) { typeCn = bl[bi].ZhCn; break; }
+                        }
+                    }
+                    if (typeCn.Length == 0)
+                    {
+                        GemEntry ge2;
+                        if (dict.GemByKey.TryGetValue(type, out ge2) && ge2 != null && !string.IsNullOrEmpty(ge2.ZhCn)) typeCn = ge2.ZhCn;
+                    }
+                }
+            }
+            d["name_cn"] = nameCn;
+            d["type_cn"] = typeCn;
             d["rarity"] = TradeItemStr(it, "rarity");
             int ilvl = 0;
             if (it.ContainsKey("ilvl") && it["ilvl"] != null) { try { ilvl = Convert.ToInt32(it["ilvl"], CultureInfo.InvariantCulture); } catch { ilvl = 0; } }
@@ -1340,7 +1374,7 @@ namespace Poe2AllInOne
 
             List<Dictionary<string, object>> props = new List<Dictionary<string, object>>();
             List<object> propArr = TradeItemArray(it.ContainsKey("properties") ? it["properties"] : null);
-            for (int i = 0; i < propArr.Count && props.Count < 8; i++)
+            for (int i = 0; i < propArr.Count && props.Count < 12; i++)
             {
                 Dictionary<string, object> pm = propArr[i] as Dictionary<string, object>;
                 if (pm == null) continue;
@@ -1365,6 +1399,26 @@ namespace Poe2AllInOne
                     pv = string.Join(" / ", parts.ToArray());
                 }
                 if (pv.Length == 0) continue; // 纯类别行（如 "Belt"）不展示
+                // 需求 5：Limited to / Limited to 1 → 仅限 1 件
+                string pnLower = pn.ToLowerInvariant();
+                if (pnLower == "limited to" || pnLower.StartsWith("limited to ", StringComparison.Ordinal)
+                    || pnLower == "仅限" || pnLower.StartsWith("仅限", StringComparison.Ordinal))
+                {
+                    string limNum = Regex.Replace(pv, @"[^0-9]", "");
+                    if (limNum.Length == 0)
+                    {
+                        Match mm = Regex.Match(pn, @"(\d+)");
+                        if (mm.Success) limNum = mm.Groups[1].Value;
+                    }
+                    if (limNum.Length > 0)
+                    {
+                        Dictionary<string, object> lpd = new Dictionary<string, object>();
+                        lpd["n"] = "仅限";
+                        lpd["v"] = limNum + " 件";
+                        props.Add(lpd);
+                        continue;
+                    }
+                }
                 Dictionary<string, object> pd = new Dictionary<string, object>();
                 pd["n"] = pn;
                 pd["v"] = pv;
@@ -2127,6 +2181,7 @@ namespace Poe2AllInOne
 
             string curQueryJson = queryJson;
             string relaxReason = "";
+            string relaxWarning = "";
             string effectiveStatus = ExtractStatusOptionFromJson(queryJson, opts.StatusOption ?? "securable");
             result["status_option"] = effectiveStatus;
             // P1-4：30 秒 LRU 缓存（adv 前缀避免与旧 SearchAndFetchAsync 串味；查询条件完全相同直接秒回）
@@ -2154,15 +2209,19 @@ namespace Poe2AllInOne
                 bool anyHttpError = false;
                 bool anySearchOk = false;
                 string apiErrorMsg = "";
-                // P1-4：最多 1 次原始 + 3 次阶梯放宽（确保 relaxLevel == 3 可达）
-                for (int attempt = 0; attempt < 4; attempt++)
+                // 严格梯度放宽：attempt 0 为原始查询，attempt 1..RelaxMaxLevel 依次对应
+                // 状态 → 80% → 60% → 清空下限 → 去装备筛选 → 仅减 1 条非核心词缀 → 最终兜底（仅保留大类/稀有度）
+                int maxRelaxLevel = ItemParser.RelaxMaxLevel;
+                for (int attempt = 0; attempt <= maxRelaxLevel; attempt++)
                 {
                     ct.ThrowIfCancellationRequested();
                     if (attempt > 0)
                     {
-                        // P1-3：发请求前生成该级放宽查询；relaxLevel==1 若原始状态已是 online/any 等导致查询无变化 → 直接跳过，绝不发重复请求
+                        // P1-3：发请求前生成该级放宽查询；若该级查询与上一级完全相同（例如状态已是 available）→ 跳过，绝不发重复请求
                         string reason;
-                        Dictionary<string, object> relaxed = ItemParser.BuildRelaxedTrade2Query(item, modOverrides, opts, dict, attempt, out reason);
+                        string relaxWarn;
+                        Dictionary<string, object> relaxInfo;
+                        Dictionary<string, object> relaxed = ItemParser.BuildRelaxedTrade2QueryEx(item, modOverrides, opts, dict, attempt, out reason, out relaxWarn, out relaxInfo);
                         if (relaxed == null) continue;
                         JavaScriptSerializer serR = new JavaScriptSerializer();
                         serR.MaxJsonLength = 16 * 1024 * 1024;
@@ -2170,6 +2229,13 @@ namespace Poe2AllInOne
                         if (nextJson == curQueryJson) continue;
                         curQueryJson = nextJson;
                         relaxReason = string.IsNullOrEmpty(relaxReason) ? reason : (relaxReason + "；" + reason);
+                        if (!string.IsNullOrEmpty(relaxWarn))
+                        {
+                            relaxWarning = string.IsNullOrEmpty(relaxWarning) ? relaxWarn : (relaxWarning + "；" + relaxWarn);
+                            result["relax_warning"] = relaxWarning;
+                            result["relax_core_dropped"] = true;
+                        }
+                        if (relaxInfo != null) result["relax_info"] = relaxInfo;
                         effectiveStatus = ExtractQueryStatusOption(relaxed, effectiveStatus);
                         result["status_option"] = effectiveStatus;
                         result["query_json"] = curQueryJson;
@@ -2201,7 +2267,7 @@ namespace Poe2AllInOne
                             if (httpCode == 400)
                             {
                                 // 400 = 查询条件不被接口接受（例如过滤器改名/词缀 id 已下线）。
-                                // 绝不直接放弃：继续走 L1~L3 阶梯放宽（L2 移除装备筛选并丢 1 条词缀，L3 移除全部词缀条件），往往仍能拿到挂单。
+                                // 绝不直接放弃：继续按严格梯度放宽（80% → 60% → 清空下限 → 去装备筛选 → 减 1 条非核心词缀 → 最终兜底），往往仍能拿到挂单。
                                 apiErrorMsg = shortErr.Length > 0 ? shortErr : "HTTP 400";
                                 if (attempt == 0) result["query_error"] = apiErrorMsg;
                                 continue;
@@ -2263,6 +2329,7 @@ namespace Poe2AllInOne
                     return result;
                 }
                 if (!string.IsNullOrEmpty(relaxReason)) result["relax_reason"] = relaxReason;
+                if (!string.IsNullOrEmpty(relaxWarning)) result["relax_warning"] = relaxWarning;
 
                 // v3.4 边界加固：默认首批最多拉取 20 条（2 批 ×10，严格走 fetch 限流桶）；第 2 批开始前先查 fetch 桶，
                 // 若需要等待冷却则立即停止（不硬等），只返回已拿到的前 10 条，其余 result id 留给前端「下一页」按需 fetch_more。
