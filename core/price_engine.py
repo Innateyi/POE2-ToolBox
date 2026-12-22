@@ -1434,6 +1434,7 @@ def update_daily_prices(
     enable_currency: bool | None = None,
     enable_uniques: bool | None = None,
     enable_tablets: bool | None = None,
+    prices_only: bool = False,
     skip_backup: bool = False,
     process_names_override: Iterable[str] | None = None,
     force_online_failure_for_test: bool = False,
@@ -1459,7 +1460,7 @@ def update_daily_prices(
         confirm_cache_callback=confirm_cache_callback,
         cache_root=cache_root,
         config_path=config_path,
-        include_island_rumours=include_island_rumours,
+        include_island_rumours=False if prices_only else include_island_rumours,
         enable_currency=enable_currency,
         enable_uniques=enable_uniques,
         enable_tablets=enable_tablets,
@@ -1468,6 +1469,8 @@ def update_daily_prices(
         proxy=proxy,
         no_proxy=no_proxy,
     )
+    if prices_only:
+        entries.pop(BUNDLE_AFFINITIES_TC, None)
     clean_bi = meta.pop("_clean_tc_bi", None)
     clean_em = meta.pop("_clean_tc_em", None)
     clean_words = meta.pop("_clean_tc_words", None)

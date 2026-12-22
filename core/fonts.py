@@ -659,6 +659,20 @@ def download_sarasa_from_github(
     )
 
 
+def sync_patch_fonts(patch_dir: Path, assets_dir: Path = config.ASSETS_FONTS_DIR) -> None:
+    """从更新后的补丁包补齐内置双字重，仅接受当前脚本已锁定的两个字体。"""
+    slots = {BUNDLE_FONT_SLOT_D: FONT_REG_FILENAME, BUNDLE_FONT_SLOT_E: FONT_SB_FILENAME}
+    if all((assets_dir / name).is_file() and bundles.sha256_file(assets_dir / name) == EXPECTED_FONT_SHA256[name]
+           for name in slots.values()):
+        return
+    payload = bundles.extract_files_batch(patch_dir / "_.index.bin", list(slots))
+    for slot, name in slots.items():
+        if bundles.sha256_bytes(payload[slot]) != EXPECTED_FONT_SHA256[name]:
+            raise ValueError("补丁包中的字体与当前脚本版本不匹配，请更新脚本和补丁包。")
+    for slot, name in slots.items():
+        config.atomic_write_bytes(assets_dir / name, payload[slot])
+
+
 def ensure_assets_fonts(
     *,
     assets_fonts_dir: Path = config.ASSETS_FONTS_DIR,

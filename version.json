@@ -1,8 +1,9 @@
 {
-  "toolbox_version": "3.4.0",
+  "toolbox_version": "4.0.0",
   "game_version": "1.0.0c",
   "release_date": "2026-12-22",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "POE2 全能助手 v3.4.0：查价悬浮窗排版与筛选全面升级——2K 可读字号（正文 13–14px、价格 15px 加粗高对比、挂单 32px 行高、词缀 30px）；顶栏五枚元属性胶囊（物等/插槽/品质/已腐化/未工艺·未分裂）一键开关并按每件物品重置默认（传奇 ≥2 孔/≥20Q 默认启用，破裂/分裂底子自动关闭排除）；价格汇总按币种分组展示区间与均值并标注「已拉取 M / 共 N 条命中」；分页按需拉取（首批最多 20 条，第 2 批需冷却即停，其余由「下一页」按需 fetch，防重入/按挂单 id 去重/汇总实时重算）；窗口高度随内容自适应，2K 125%/150% 缩放下分页栏吸底完整可见；「官网」按钮条件未改时复用当前 search_id 不再重复请求搜索接口；品质过滤迁至 type_filters.quality，宝石孔走 misc_filters.gem_sockets，crafted=false 不误伤符文/附魔。"
+  "notes": "命令行版，支持 GitHub 更新、全套补丁部署、每日物价同步和原版还原。",
+  "edition": "cli"
 }

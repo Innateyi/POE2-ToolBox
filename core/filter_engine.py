@@ -747,14 +747,20 @@ def install_filters_and_audio(
     # 1. 原子部署 5 档托管过滤器（仅写入 AA_*.filter，不动用户自建过滤）
     filters_updated: list[str] = []
     filters_unchanged: list[str] = []
+    prev_filters = (prev_state.get("managed_filter_hashes") or {}) if same_target else {}
+    custom_filters: list[str] = []
     managed_filter_hashes: dict[str, str] = {}
     for finfo in gen_res["build"]["files"]:
         fname = finfo["filename"]
         src_f = gen_dir / fname
         dst_f = target_dir / fname
         src_sha = _file_sha256(src_f)
-        if dst_f.is_file() and _file_sha256(dst_f) == src_sha:
+        current = _file_sha256(dst_f) if dst_f.is_file() else None
+        if current == src_sha:
             filters_unchanged.append(fname)
+        elif current and current != prev_filters.get(fname):
+            custom_filters.append(fname)
+            continue
         else:
             config.atomic_copy_file(src_f, dst_f)
             filters_updated.append(fname)
@@ -825,10 +831,7 @@ def install_filters_and_audio(
         "managed_filter_hashes": managed_filter_hashes,
         "managed_sfx_hashes": managed_sfx_hashes,
     }
-    try:
-        config.atomic_write_json(cache_root / "filter_install_state.json", state_payload)
-    except Exception:
-        pass
+    config.atomic_write_json(cache_root / "filter_install_state.json", state_payload)
 
     return {
         "status": "ok",
@@ -838,6 +841,7 @@ def install_filters_and_audio(
         "filters_total": len(gen_res["build"]["files"]),
         "palette": gen_res["build"].get("palette", ""),
         "filters_updated": filters_updated,
+        "custom_filters": custom_filters,
         "filters_unchanged": filters_unchanged,
         "sfx_total": len(managed_sfx),
         "sfx_copied": sfx_copied,
@@ -882,6 +886,8 @@ def uninstall_managed_filters_and_audio(
     prev_sfx_hashes: dict[str, str] = dict(prev_state.get("managed_sfx_hashes") or {}) if same_target else {}
     manifest_entries: dict[str, Any] = manifest.get("entries") or {}
 
+    prev_filters = (prev_state.get("managed_filter_hashes") or {}) if same_target else {}
+    preserved_custom_filters: list[str] = []
     removed_filters: list[str] = []
     removed_sfx = 0
     preserved_custom_sfx: list[str] = []
@@ -891,6 +897,10 @@ def uninstall_managed_filters_and_audio(
         for fname in get_managed_filter_filenames(assets_dir):
             fp = target_dir / fname
             if fp.is_file():
+                expected = prev_filters.get(fname)
+                if not expected or _file_sha256(fp) != expected:
+                    preserved_custom_filters.append(fname)
+                    continue
                 fp.unlink()
                 removed_filters.append(fname)
 
@@ -901,6 +911,8 @@ def uninstall_managed_filters_and_audio(
                 set(get_managed_sfx_filenames(assets_dir)) | set(prev_sfx_hashes.keys())
             )
             for fname in managed_names:
+                if Path(fname).name != fname:
+                    continue
                 fp = sfx_dst_dir / fname
                 if not fp.is_file():
                     continue
@@ -947,6 +959,7 @@ def uninstall_managed_filters_and_audio(
         "target_dir": str(target_dir),
         "sfx_folder": sfx_folder,
         "removed_filters": removed_filters,
+        "preserved_custom_filters": preserved_custom_filters,
         "removed_sfx_count": removed_sfx,
         "preserved_custom_sfx": preserved_custom_sfx,
         "removed_sfx_dir": removed_sfx_dir,

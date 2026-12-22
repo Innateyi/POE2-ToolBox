@@ -687,6 +687,23 @@ def _version_tuple(ver_str: str) -> tuple[Any, ...]:
     return tuple(out)
 
 
+def _cli_update_block(local: dict, remote: dict | None) -> str:
+    if local.get("edition") != "cli":
+        return ""
+    if not remote or remote.get("edition") != "cli":
+        version = (remote or {}).get("toolbox_version", "未知")
+        return f"GitHub 当前版本 {version} 未标记为命令行版，已保留本地版本及补丁。"
+    if _version_tuple(remote.get("toolbox_version", "")) < _version_tuple(local["toolbox_version"]):
+        return "GitHub 命令行版低于本地版本，跳过降级。"
+    return ""
+
+
+def _cli_file(rel: str) -> bool:
+    return (rel.startswith(("core/", "assets/filter/", "assets/rules/"))
+            or (rel.startswith("patches/") and "_original/" not in rel)
+            or rel in ("POE2补丁工具箱.bat", "README.md", "README_使用说明.txt", "version.json"))
+
+
 def _inspect_local_patch_bins(
     toolbox_root: Path,
     remote_patch_meta: dict[str, Any] | None,
@@ -878,8 +895,10 @@ def check_for_updates(
     except Exception:
         pass
 
+    # 命令行版以分支清单为准，禁止旧版 Release 覆盖当前字体和底板。
+    is_cli = local_ver.get("edition") == "cli"
     # 若 Release 附带了 patch_meta.json 且未推断，可优先读取 Release 的 patch_meta.json
-    if release_info and "patch_meta.json" in release_info.get("assets", {}):
+    if not is_cli and release_info and "patch_meta.json" in release_info.get("assets", {}):
         try:
             rel_meta = _http_get_json(
                 release_info["assets"]["patch_meta.json"]["download_url"],
@@ -980,6 +999,14 @@ def check_for_updates(
     )
     patch_bins_update_available = bool(local_bins_status.get("needs_download") and release_has_bins)
 
+    blocked = _cli_update_block(local_ver, remote_version)
+    if blocked:
+        code_update_available = patch_bins_update_available = False
+        code_update_reason = blocked
+    elif is_cli and remote_sha and not applied_sha and not code_update_available:
+        code_update_available = True
+        code_update_reason = "首次核对 GitHub 命令行版脚本和资源。"
+
     archive_url = f"{settings['web_base']}/{repo}/archive/refs/heads/{urllib.parse.quote(branch)}.zip"
 
     rollback_info = get_self_update_rollback_info(cache_root=cache_root)
@@ -997,6 +1024,7 @@ def check_for_updates(
         "release": release_info,
         "remote_patch_meta": remote_patch_meta,
         "code_archive_url": archive_url,
+        "update_blocked": blocked,
         "code_update_available": code_update_available,
         "code_update_reason": code_update_reason,
         "local_patch_bins": local_bins_status,
@@ -1028,7 +1056,7 @@ def _strip_single_root_prefix(member_paths: list[str]) -> str:
     return ""
 
 
-def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str, Path]:
+def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path, *, cli_only: bool = False) -> dict[str, Path]:
     """
     校验下载的源码归档 ZIP 并仅将白名单文件解压到 staging_dir：
       1. zf.testzip() CRC 完整性校验
@@ -1074,7 +1102,7 @@ def _stage_and_validate_code_zip(zip_path: Path, staging_dir: Path) -> dict[str,
         for info, safe_name in validated_names:
             rel = safe_name[len(prefix):] if prefix and safe_name.startswith(prefix) else safe_name
             allowed_rel = normalize_allowed_update_path(rel)
-            if not allowed_rel:
+            if not allowed_rel or (cli_only and not _cli_file(allowed_rel)):
                 continue
             low_key = allowed_rel.lower()
             if low_key in seen_lower:
@@ -1545,7 +1573,16 @@ def apply_code_and_rules_update(
             confirm_mirror_callback=confirm_mirror_callback,
             progress_callback=progress_callback,
         )
-        staged = _stage_and_validate_code_zip(zip_path, staging_dir)
+        cli_only = local_ver_before.get("edition") == "cli"
+        staged = _stage_and_validate_code_zip(zip_path, staging_dir, cli_only=cli_only)
+        if cli_only:
+            required = {"version.json", "core/restore.py", "core/installer.py", "core/price_engine.py",
+                        "core/backup.py", "core/filter_engine.py", "POE2补丁工具箱.bat"}
+            if not required.issubset(staged):
+                raise UpdateValidationError("更新包缺少命令行版必要文件。")
+            blocked = _cli_update_block(local_ver_before, json.loads(staged["version.json"].read_text("utf-8")))
+            if blocked:
+                raise UpdateValidationError(blocked)
 
         deferred_patch_metas: list[str] = []
         to_update: list[str] = []
@@ -1591,6 +1628,8 @@ def apply_code_and_rules_update(
             try:
                 clean_old = _validate_archive_member_safe(old_rel)
             except UpdateValidationError:
+                continue
+            if cli_only and not _cli_file(clean_old):
                 continue
             if clean_old.lower() in staged_low:
                 continue
@@ -1791,6 +1830,9 @@ def apply_release_patch_bins_update(
     toolbox_root = Path(toolbox_root).resolve()
     if not is_install_dir_writable(toolbox_root):
         raise PermissionError(INSTALL_DIR_READONLY_HINT)
+    blocked = _cli_update_block(load_local_version(toolbox_root), check_result.get("remote_version"))
+    if blocked:
+        raise UpdateValidationError(blocked)
     release = check_result.get("release")
     remote_meta = check_result.get("remote_patch_meta")
     if not release or not remote_meta:

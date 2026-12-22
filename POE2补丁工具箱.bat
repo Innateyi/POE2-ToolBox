@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions EnableDelayedExpansion
+title POE2 补丁工具箱
 
 set "TOOLBOX_DIR=%~dp0"
 if "%TOOLBOX_DIR:~-1%"=="\" set "TOOLBOX_DIR=%TOOLBOX_DIR:~0,-1%"
@@ -15,7 +16,7 @@ set "PYTHONDONTWRITEBYTECODE=1"
 
 if not exist "%POE_PY%" (
     echo [错误] 找不到内置便携 Python：%POE_PY%
-    echo 请确认已完整解压整个「POE2全能补丁工具箱」文件夹。
+    echo 请确认已完整解压整个补丁工具箱文件夹。
     pause
     exit /b 1
 )
