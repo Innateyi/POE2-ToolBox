@@ -31,6 +31,9 @@ namespace Poe2AllInOne
         private int _disposeEpoch;
         private bool _interactive;
         private bool _pinned;
+        private bool _priceMode;
+        private Point _hoverOrigin;
+        private DateTime _lastHoverUtc;
         private bool _mouseDownOutside;
         private bool _dragging;
         private bool _resizing;
@@ -132,6 +135,11 @@ namespace Poe2AllInOne
         {
             if (m.Msg == NativeMethods.WM_MOUSEACTIVATE)
             {
+                if (_priceMode)
+                {
+                    m.Result = new IntPtr(NativeMethods.MA_NOACTIVATE);
+                    return;
+                }
                 // Only let an intentional click on an interactive control steal focus from the game.
                 // Temporarily clear WS_EX_NOACTIVATE when _interactive is true so Win32 allows <input> keyboard focus & ESC.
                 if (_interactive)
@@ -165,8 +173,11 @@ namespace Poe2AllInOne
             _pendingHiddenDispose = false;
             _hiddenDisposeUtc = DateTime.MaxValue;
 
+            _priceMode = mode=="price_check";
             if (!preserveLocation || !this.Visible)
             {
+                _hoverOrigin = anchor ?? Cursor.Position;
+                _lastHoverUtc = DateTime.UtcNow;
                 Rectangle targetBounds = ResolveTargetBounds(mode, anchor);
                 this.Bounds = targetBounds;
             }
@@ -252,6 +263,13 @@ namespace Poe2AllInOne
             }
         }
 
+        internal async Task<bool> PricePageReadyForSmokeAsync()
+        {
+            if (!_webReady || _webView==null) return false;
+            const string check="document.querySelectorAll('.lrow').length===8 && document.querySelectorAll('.quartiles b').length===4 && document.fonts.check('14px GlowSansSC-Normal') && !!document.querySelector('.pager')";
+            return await _webView.CoreWebView2.ExecuteScriptAsync(check)=="true";
+        }
+
         private void ApplyOverlayZoom(WebView2 wv)
         {
             if (wv == null || _settings == null) return;
@@ -300,6 +318,7 @@ namespace Poe2AllInOne
         public void SetPinned(bool pinned)
         {
             _pinned = pinned;
+            _lastHoverUtc=DateTime.UtcNow;
             _lastActivityUtc = DateTime.UtcNow;
         }
 
@@ -319,6 +338,8 @@ namespace Poe2AllInOne
             // P0-15：OverlayWidth/Height 存的是 96-DPI 逻辑像素（DIP），显示时只乘一次 dpiFactor（OverlayGeometry.DipToPx）
             int dipW = _settings != null && _settings.OverlayWidth >= 320 ? _settings.OverlayWidth : 520;
             int dipH = _settings != null && _settings.OverlayHeight >= 240 ? _settings.OverlayHeight : 680;
+            if(mode=="price_check" && dipW==520)
+                dipW=(int)Math.Round(996 * (_settings==null?1.0:AppSettings.ClampDouble(_settings.OverlayScale,0.75,1.5)));
             Size pxSize = OverlayGeometry.DipToPx(dipW, dipH, dpi);
             int w = pxSize.Width;
             int h = pxSize.Height;
@@ -339,6 +360,8 @@ namespace Poe2AllInOne
             Rectangle geom = OverlayGeometry.ComputeBounds(wa, _settings != null ? _settings.OverlayScale : 1.0, dpi, mode, anchor);
             if (w > wa.Width - 8) w = Math.Max(260, wa.Width - 8);
             if (h > wa.Height - 8) h = Math.Max(160, wa.Height - 8);
+            if(mode=="price_check" && anchor.HasValue)
+                return OverlayGeometry.PriceBounds(wa,refPoint,new Size(w,h),dpi);
             return OverlayGeometry.ClampToWorkingArea(new Rectangle(geom.X, geom.Y, w, h), wa);
         }
 
@@ -602,7 +625,7 @@ namespace Poe2AllInOne
                     _lastActivityUtc = DateTime.UtcNow;
                     if (this.Visible)
                     {
-                        SetNoActivateStyle(!_interactive);
+                        SetNoActivateStyle(_priceMode || !_interactive);
                     }
                     return;
                 }
@@ -696,7 +719,7 @@ namespace Poe2AllInOne
                     Point center = new Point(this.Left + this.Width / 2, this.Top + this.Height / 2);
                     int dpi = DpiHelper.GetDpiForPoint(center);
                     double dpiFactor = dpi >= 96 && dpi <= 384 ? (dpi / 96.0) : 1.0;
-                    int pxH = (int)Math.Round(wantH * dpiFactor);
+                    int pxH = (int)Math.Round(wantH * dpiFactor * AppSettings.ClampDouble(_settings.OverlayScale,0.75,1.5));
                     int minH = (int)Math.Round(240 * dpiFactor);
                     int maxH = wa.Height - 8;
                     if (pxH < minH) pxH = minH;
@@ -874,6 +897,15 @@ namespace Poe2AllInOne
             }
 
             if (_pinned || _dragging || _resizing) return;
+            if (_priceMode) {
+                Point pos=Cursor.Position;
+                if (Bounds.Contains(pos) || (Math.Abs(pos.X-_hoverOrigin.X)<24 && Math.Abs(pos.Y-_hoverOrigin.Y)<24)) {
+                    _lastHoverUtc=DateTime.UtcNow;
+                    return;
+                }
+                if ((DateTime.UtcNow-_lastHoverUtc).TotalMilliseconds>650) HideAndScheduleDispose();
+                return;
+            }
             int limit = Math.Max(10, _settings.OverlayIdleDisposeSec);
             if ((DateTime.UtcNow - _lastActivityUtc).TotalSeconds >= limit)
             {
@@ -887,6 +919,7 @@ namespace Poe2AllInOne
             _resizing = false;
             _interactive = false;
             SetNoActivateStyle(true);
+            PostOverlayMessage(new Dictionary<string,object>{{"type","overlay_closed"}});
             this.Hide();
             _pinned = false;
             if (OverlayVisibilityChanged != null)

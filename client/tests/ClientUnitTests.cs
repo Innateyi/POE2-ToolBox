@@ -733,14 +733,9 @@ namespace ClientTests
                 string appJs = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "app.js"), Encoding.UTF8);
                 string ovHtml = File.ReadAllText(Path.Combine(repoRoot, "client", "web", "overlay.html"), Encoding.UTF8);
 
-                Assert(ovCs.IndexOf("SetNoActivateStyle(false)", StringComparison.Ordinal) >= 0 && ovCs.IndexOf("SetNoActivateStyle(true)", StringComparison.Ordinal) >= 0,
-                    "OverlayForm must clear WS_EX_NOACTIVATE on interactive click and restore it on hide/show");
-                Assert(ovCs.IndexOf("NativeMethods.ApplyNoActivateStyle", StringComparison.Ordinal) >= 0,
-                    "OverlayForm.SetNoActivateStyle must delegate to NativeMethods.ApplyNoActivateStyle (with SWP_FRAMECHANGED | SWP_NOACTIVATE)");
-                Assert(System.Text.RegularExpressions.Regex.IsMatch(
-                        ovCs,
-                        @"act\s*==\s*""interactive_state""[\s\S]{0,300}if\s*\(\s*this\.Visible\s*\)[\s\S]{0,80}SetNoActivateStyle\s*\(\s*!_interactive\s*\)"),
-                    "OverlayForm interactive_state handler must sync SetNoActivateStyle(!_interactive) when Visible");
+                Assert(ovCs.Contains("if (_priceMode)") && ovCs.Contains("NativeMethods.MA_NOACTIVATE") &&
+                    ovCs.Contains("SetNoActivateStyle(_priceMode || !_interactive)") && ovCs.Contains("NativeMethods.ApplyNoActivateStyle"),
+                    "Price mode must remain non-activating even on interactive controls");
                 // Real Win32 GWL_EXSTYLE + SWP_NOACTIVATE|SWP_FRAMECHANGED toggle check (must not steal foreground focus)
                 System.Threading.SynchronizationContext prevSyncCtx = System.Threading.SynchronizationContext.Current;
                 try
@@ -3699,8 +3694,7 @@ console.log('V324_PRICE_OK');
                 Assert(overlay45.IndexOf("function cnClean", StringComparison.Ordinal) >= 0, "missing cnClean display sanitizer");
                 Assert(overlay45.IndexOf("function listingRowHtml", StringComparison.Ordinal) >= 0, "missing listingRowHtml single-row renderer");
                 Assert(overlay45.IndexOf("class=\"ltable\"", StringComparison.Ordinal) >= 0, "missing .ltable single-row listing table");
-                Assert(overlay45.IndexOf("[\"securable\", \"即刻交易\"]", StringComparison.Ordinal) >= 0 || overlay45.IndexOf("[\"securable\",\"即刻交易\"]", StringComparison.Ordinal) >= 0,
-                    "status pill must offer 即刻交易 (securable)");
+                Assert(overlay45.Contains("[\"securable\",\"一口价直买\"]"),"status pill must offer securable");
                 Assert(overlay45.IndexOf("font-variant-numeric: tabular-nums", StringComparison.Ordinal) >= 0, "price numerals must use tabular-nums");
                 Console.WriteLine("       -> NameCn=遗孀之雹 / BaseCn=粗制弓 / DisplayCn=装备箭袋获得的加成提高 266% / min=266 locked / rune off / corrupted=true / status=securable; overlay summary+table gates OK");
             });
@@ -3860,8 +3854,8 @@ const scaleStatMin = new Function(scCode + '; return scaleStatMin;')();
 must(scaleStatMin(266, 1.0) === '266', 'locked 266 at 100% must stay 266');
 must(scaleStatMin(266, 0.70) === '186.2', 'locked 266 at 70% must scale to 186.2, got ' + scaleStatMin(266, 0.70));
 must(scaleStatMin(12, 0.85) === '10.2', '12 at 85% must scale to 10.2, got ' + scaleStatMin(12, 0.85));
-must(scaleStatMin(2, 0.50) === '2', 'small int 1~4 must not drop tier');
-must(scaleStatMin(1.5, 0.50) === '1', 'positive >=1 scaled below 1 must clamp to 1, got ' + scaleStatMin(1.5, 0.50));
+must(scaleStatMin(2, 0.50) === '1', 'small continuous values must scale');
+must(scaleStatMin(1.5, 0.50) === '0.75', 'continuous scale, got ' + scaleStatMin(1.5, 0.50));
 must(scaleStatMin(-10, 0.85) === '-11.76', 'negative -10 at 85% must relax to -11.76, got ' + scaleStatMin(-10, 0.85));
 must(scaleStatMin(0, 0.85) === '', 'zero must stay empty');
 must(ov.indexOf('data-locked=') >= 0 && ov.indexOf('locked: cbs[i].getAttribute(""data-locked"") === ""1""') >= 0, 'overlay must forward data-locked into mod_overrides.locked');
@@ -3881,10 +3875,10 @@ console.log('NODE_OK slider');
                 Assert(ov46.IndexOf("min-height: 32px; max-height: 34px;", StringComparison.Ordinal) >= 0, "listing row 32px gate missing");
                 Assert(ov46.IndexOf("font-size: 15px; font-weight: 800; color: #FFE066;", StringComparison.Ordinal) >= 0, "price column 15px bold gate missing");
                 Assert(ov46.IndexOf("var pageSize = 10;", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"pager\"", StringComparison.Ordinal) >= 0, "10-row pager gate missing");
-                Assert(ov46.IndexOf("data-opt=\"value_factor\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"ctl-sel\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("data-status=\"", StringComparison.Ordinal) >= 0,
-                    "ctl-bar slider/status select gate missing");
-                Assert(ov46.IndexOf("[\"available\", \"即刻+在线\"]", StringComparison.Ordinal) >= 0 && ov46.IndexOf("[\"onlineleague\", \"仅在线\"]", StringComparison.Ordinal) >= 0,
-                    "trade-mode dropdown must offer 即刻交易 / 即刻+在线 / 仅在线");
+                Assert(ov46.IndexOf("data-opt=\"value_factor\"", StringComparison.Ordinal) >= 0 && ov46.Contains("segment(\"status_option\""),
+                    "slider and trade status controls missing");
+                Assert(ov46.Contains("[\"securable\",\"一口价直买\"]") && ov46.Contains("[\"available\",\"在线\"]") && ov46.Contains("[\"any\",\"含离线\"]"),
+                    "trade mode pills missing");
                 Assert(ov46.IndexOf("class=\"ctl-bar\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("id=\"btnRequery\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("id=\"btnOpenTrade\"", StringComparison.Ordinal) >= 0,
                     "merged control bar (搜索/官网) gate missing");
                 Assert(ov46.IndexOf("data-min=", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"num-in\"", StringComparison.Ordinal) >= 0 && ov46.IndexOf("class=\"tilde\">~</span>", StringComparison.Ordinal) >= 0,
@@ -4231,7 +4225,7 @@ console.log('NODE_OK v34');
                 Assert(ov48.IndexOf("var fetchMoreTimer = null;", StringComparison.Ordinal) >= 0, "fetch_more timeout timer missing");
                 Assert(ov48.IndexOf("function startFetchMore() {", StringComparison.Ordinal) >= 0 && ov48.IndexOf("if (loadingMore) return false;", StringComparison.Ordinal) >= 0,
                     "fetch_more re-entry lock missing");
-                Assert(ov48.IndexOf("}, 15000);", StringComparison.Ordinal) >= 0, "fetch_more 15s timeout unlock missing");
+                Assert(ov48.IndexOf("}, 15000);", StringComparison.Ordinal) >= 0, "fetch_more slow notice missing");
                 Assert(ov48.IndexOf("if (isNext && pagerState.hasMore && pagerState.atLastLocal) {", StringComparison.Ordinal) >= 0
                     && ov48.IndexOf("if (loadingMore) return;", StringComparison.Ordinal) >= 0,
                     "next-page click must be guarded by loadingMore lock");
@@ -4580,6 +4574,110 @@ console.log('NODE_OK relax49');
                 Assert(props.Count==1 && (string)props[0]["n"]=="仅限" && (string)props[0]["v"]=="1 件","name-only jewel limit missing");
             });
 
+            RunTest("2K price popup stays in working area and clear of the pointer",delegate {
+                foreach(int dpi in new[]{120,144}) foreach(int origin in new[]{-2560,0}) {
+                    var work=new Rectangle(origin,0,2560,1390);
+                    foreach(int x in new[]{0,1280,2559}) foreach(int y in new[]{0,720,1389}) {
+                        var pt=new Point(origin+x,y);
+                        var bounds=OverlayGeometry.PriceBounds(work,pt,OverlayGeometry.DipToPx(996,674,dpi),dpi);
+                        Assert(work.Contains(bounds) && !bounds.Contains(pt) && bounds.Width>=OverlayGeometry.DipToPx(820,0,dpi).Width,"price bounds "+bounds);
+                    }
+                }
+            });
+            RunTest("Mageblood Legacy options keep independent official option numbers",delegate {
+                string[] names={"Amethyst","Basalt","Bismuth","Diamond","Gold","Granite","Jade","Quicksilver","Ruby","Sapphire","Silver","Stibnite","Sulphur","Topaz"};
+                var item=ItemParser.Parse("Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt\n--------\nLegacy of "+String.Join("\nLegacy of ",names),dict);
+                var fs=StatFiltersOf(ItemParser.BuildTrade2Query(item,null,new TradeSearchOptions{ValueFactor=.8},dict));
+                Assert(fs.Count==14,"Legacy count "+ModsDbg(item));
+                for(int n=0;n<names.Length;n++) {
+                    Assert(item.Mods[n].StatIdBase=="explicit.stat_264262054" && item.Mods[n].OptionValue==(n+1).ToString(),names[n]+" DTO");
+                    Assert((string)fs[n]["id"]=="explicit.stat_264262054|"+(n+1) && !fs[n].ContainsKey("value"),names[n]);
+                }
+                var selection=new List<Dictionary<string,object>>{new Dictionary<string,object>{{"id","explicit.stat_264262054"},{"option",8},{"enabled",true}}};
+                string reason;
+                Assert((string)StatFiltersOf(ItemParser.BuildRelaxedTrade2Query(item,selection,new TradeSearchOptions(),dict,2,out reason))[0]["id"]=="explicit.stat_264262054|8","manual Legacy");
+            });
+            var bd=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(repoRoot,"tests","fixtures","pricing_backend","bd_samples.json"),Encoding.UTF8));
+            var samples=PriceEngine.Rows(bd["samples"]);
+            samples.AddRange(PriceEngine.Rows(bd["bonus_samples"]));
+            RunTest("BD sample inventory",delegate {Assert(samples.Count==11,"10+1 expected");});
+            foreach(var sample in samples) {
+                var row=sample;
+                foreach(string key in new[]{"clipboard_text","clipboard_text_trade_bracket_variant","negative_pitfall_control_clipboard","companion_anoint_oil_clipboard"}) {
+                    string field=key;
+                    if(!row.ContainsKey(field))continue;
+                    RunTest("BD "+row["id"]+" / "+field,delegate {
+                        var item=ItemParser.Parse((string)row[field],dict);
+                        var exp=(Dictionary<string,object>)row["expected_valuation_conditions"];
+                        var opts=new TradeSearchOptions();
+                        ItemParser.ApplyDefaultMetaFilters(item,opts);
+                        Assert(item.Valid,"parse");
+                        if(exp.ContainsKey("item_class")) Assert(item.ItemClassEn==(string)exp["item_class"],"class");
+                        if(exp.ContainsKey("base_type")) Assert(item.BaseTypeEn==(string)exp["base_type"],"base");
+                        if(exp.ContainsKey("name")) Assert(item.NameEn==(string)exp["name"],"unique");
+                        if(exp.ContainsKey("must_match_stat_ids"))foreach(string id in (System.Collections.IEnumerable)exp["must_match_stat_ids"])
+                            Assert(item.Mods.Exists(delegate(ParsedMod m){return m.TradeStatId==(field=="negative_pitfall_control_clipboard"?id.Replace("|1","|2"):id);}),id+" "+ModsDbg(item));
+                        if(exp.ContainsKey("must_not_match_stat_ids"))foreach(string id in (System.Collections.IEnumerable)exp["must_not_match_stat_ids"])
+                            Assert(!item.Mods.Exists(delegate(ParsedMod m){return m.TradeStatId==id;}),"unexpected "+id);
+                        if(exp.ContainsKey("ninja_item_id")) {
+                            string league=(string)bd["league"];
+                            var market=new LocalMarketIndex{League=league,Exchange=new ExchangeIndex(repoRoot,null,league,false)};
+                            var handler=new PriceTestHandler(400);
+                            using(var api=new TradeApiClient(new AppSettings(repoRoot,null,null,Path.GetTempPath()))){
+                                var t=typeof(TradeApiClient);
+                                var fl=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+                                t.GetField("_sharedHttp",fl).SetValue(api,new System.Net.Http.HttpClient(handler));
+                                t.GetField("_sharedProxySignature",fl).SetValue(api,t.GetMethod("CurrentProxySignature",fl).Invoke(api,null));
+                                var result=api.SearchAndFetchAdvancedAsync(league,item,null,market,opts,dict,true).GetAwaiter().GetResult();
+                                var quote=(Dictionary<string,object>)result["exchange_quote"];
+                                string prefix=field=="clipboard_text"?"ninja_":"companion_oil_";
+                                Assert(handler.Count==0 && (string)quote["market_id"]==(string)exp[prefix+"item_id"] && (string)quote["category"]==(string)exp[field=="clipboard_text"?"ninja_category":"companion_oil_ninja_category"],"route");
+                                Assert(Convert.ToDouble(quote["unit_d"])>0 && quote["change_7d_pct"]!=null && quote["as_of_utc"]!=null,"quote");
+                            }
+                            return;
+                        }
+                        opts.MatchSpeedCrit=item.ItemClassEn=="Daggers";
+                        if(item.GemLevel>0)opts.GemLevelCap=13;
+                        var q=ItemParser.BuildTrade2Query(item,null,opts,dict);
+                        var fs=StatFiltersOf(q);
+                        string json=new JavaScriptSerializer().Serialize(q);
+                        if(exp.ContainsKey("category"))Assert(json.Contains((string)exp["category"]),"category");
+                        if(exp.ContainsKey("equipment_filters"))foreach(var kv in (Dictionary<string,object>)exp["equipment_filters"])
+                            Assert(FilterMinOf(q,"equipment_filters",kv.Key)>=Convert.ToDouble(((Dictionary<string,object>)kv.Value)["min"]),kv.Key);
+                        string reason;
+                        var relaxed=ItemParser.BuildRelaxedTrade2Query(item,null,opts,dict,2,out reason);
+                        switch(item.ItemClassEn) {
+                        case "Daggers":
+                            bool off=item.BaseTypeEn=="Spectral Kris";
+                            Assert(item.RequiredDex==(off?96:66) && item.RequiredInt==(off?76:47),"requirements");
+                            Assert(StatIdValueMin(StatFiltersOf(relaxed),"explicit.stat_3035140377")==2 && StatIdValueMin(fs,"explicit.stat_210067635")>=24,"AS/rank");
+                            Assert(off?StatIdValueMin(fs,"implicit.stat_1953405407")+StatIdValueMin(fs,"explicit.stat_1953405407")==15 && StatIdValueMin(fs,"explicit.stat_1441405520")==23:json.Contains("explicit.stat_4097332380"),"dagger core");break;
+                        case "Bows":
+                            Assert(item.Corrupted && StatIdValueMin(fs,"explicit.stat_1200678966")>=260 && FilterMinOf(ItemParser.BuildRelaxedTrade2Query(item,null,opts,dict,7,out reason),"equipment_filters","rune_sockets")==2,"bow");break;
+                        case "Quivers":
+                            Assert(StatIdValueMin(fs,"implicit.stat_2194114101")+StatIdValueMin(fs,"explicit.stat_2194114101")==49 && StatIdValueMin(fs,"explicit.stat_3714003708")==39 && StatIdValueMin(fs,"explicit.stat_681332047")==15,"quiver");break;
+                        case "Boots":
+                            string ele="pseudo.pseudo_total_elemental_resistance";
+                            Assert(item.PseudoMods[ele]==65 && item.PseudoWithRunes[ele]==83 && StatIdValueMin(fs,ele)==65 && !json.Contains("rune.stat_") && !json.Contains("stat_1999113824") && StatIdValueMin(fs,"explicit.stat_3033371881")==23,"bare "+json);
+                            opts.IncludeRunes=true;
+                            Assert(StatIdValueMin(StatFiltersOf(ItemParser.BuildTrade2Query(item,null,opts,dict)),ele)==83,"runes");break;
+                        case "Amulets":
+                            Assert(item.SpiritBySource["implicit"]==11 && item.SpiritBySource["explicit"]==47 && FilterMinOf(q,"equipment_filters","spirit")==58 && item.PseudoMods["pseudo.pseudo_total_lightning_resistance"]==16 && json.Contains("stat_1177404658"),"spirit");break;
+                        case "Rings":
+                            Assert(item.Mods.Find(delegate(ParsedMod m){return m.StatIdBase=="explicit.stat_3451259830";}).ValueScore==66.5,"onslaught 19 x 3.5");
+                            Assert(StatIdValueMin(fs,"explicit.stat_3451259830")==19 && StatIdValueMin(fs,"explicit.stat_3033371881")==19 && json.Contains("stat_1986082444") && !json.Contains("stat_101878827") && !json.Contains("stat_1263695895"),"abyss");break;
+                        case "Jewels":
+                            if(item.NameEn=="Heart of the Well")Assert(item.LimitedTo==1 && json.Contains("\"type\":\"count\"") && json.Contains("\"min\":2") && fs.Count==3 && !json.Contains("stat_1374654984"),"heart "+json);
+                            else {
+                                Assert(json.Contains("explicit.stat_2359002191") && json.Contains("stat_3891355829|"+(item.RadiusText=="Medium"?"1":"2")),"radius");
+                                if(field=="negative_pitfall_control_clipboard") Assert(StatIdValueMin(fs,"explicit.stat_1060572482")==-25 && StatIdValueMin(StatFiltersOf(relaxed),"explicit.stat_1060572482")==-31.25,"negative "+json);
+                            }break;
+                        case "Spirit Gems":
+                            Assert(item.RequiredDex==92 && item.RequiredLevel==52 && item.GemLevel==12 && item.Corrupted && FilterMinOf(q,"type_filters","quality")==20 && FilterMinOf(q,"misc_filters","gem_sockets")==4 && FilterMinOf(q,"misc_filters","gem_level")==1 && json.Contains("\"max\":13") && !json.Contains("divine"),"gem");break;
+                        }
+                    });
+                }
+            }
             var contractSeed=new JavaScriptSerializer().Deserialize<List<Dictionary<string,object>>>(File.ReadAllText(Path.Combine(repoRoot,"tests","fixtures","pricing_backend","cases.json"),Encoding.UTF8));
             var index342=new ExchangeIndex(repoRoot,null,"Conquerors of Wraeclast",false);int seq342=54;
             foreach(var probe in contractSeed){var c=probe;

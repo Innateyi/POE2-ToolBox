@@ -1,0 +1,363 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-12-22T10:58:11.716754+00:00",
+  "league": "Conquerors of Wraeclast",
+  "build_name": "PoE2 1.0 夏乌拉追随者 · 回旋之刃 (Acolyte of Chayula · Whirling Blades)",
+  "exchange_rates": {
+    "exalted": 301.2,
+    "chaos": 27.54
+  },
+  "sample_count": 10,
+  "bonus_sample_count": 1,
+  "usage_note": "10 core in-game English Ctrl+C clipboard samples (+ 1 bonus level-capped Spirit Gem sample) covering all critical valuation & regression paths for the POE2 price checker: Attack Skills vs Melee, local vs global AS, dual-source Max Darkness, 2-socket Widowhail hard-lock, PoE2 Attack-specific Quiver crit, bare vs replaceable [R]/(rune) elemental resistance separation, 5-way merged Amulet Spirit + anoint, Grip of Kulemak Abyssal roll scaling, Heart of the Well Limited-to-1 + count>=2, Time-Lost Emerald negative small-passive (-25%) penalty, and Alva exchange routing for Lineage Supports & Delirium anoint oils.",
+  "samples": [
+    {
+      "id": "e2e_01_mh_dagger",
+      "slot": "WS1 主手匕首 (触发黑暗吞噬 + 全攻+2 + 高攻速)",
+      "bookmark_key": "mh_dagger_start",
+      "source_live_listing": "0bf13e4a816571afc96c587a2062f3a90484e29ef4df63748c4c05562a134eb3",
+      "live_ref_price": "5 divine",
+      "live_ref_stock": 17,
+      "clipboard_text": "Item Class: Daggers\nRarity: Rare\nViper Edge\nCharged Dirk\n--------\nQuality: +20% (augmented)\nPhysical Damage: 32-74 (augmented)\nLightning Damage: 1-19 (augmented)\nCritical Hit Chance: 15.00%\nAttacks per Second: 2.13 (augmented)\n--------\nRequirements:\nLevel: 58\nDex: 66\nInt: 47\n--------\nSockets: S\n--------\nItem Level: 81\n--------\nImpales inflicted with this Weapon are Electrified (implicit)\n--------\nTrigger Engulf In Darkness on Hit with Chaos Skills\nAdds 1 to 19 Lightning Damage\n25% increased Attack Speed\n+2 to Level of all Attack Skills\n--------\nCan have 1 additional Crafted Modifier (rune)\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Daggers",
+        "rarity": "nonunique",
+        "category": "weapon.dagger",
+        "equipment_filters": {
+          "aps": {
+            "min": 1.95
+          }
+        },
+        "must_match_stat_ids": [
+          "explicit.stat_4097332380",
+          "explicit.stat_3035140377",
+          "explicit.stat_210067635"
+        ],
+        "must_not_match_stat_ids": [
+          "explicit.stat_3885634897"
+        ],
+        "discrete_level_protection": {
+          "stat_id": "explicit.stat_3035140377",
+          "min_exact": 2,
+          "must_not_relax_to_1_first": true
+        },
+        "assertions": [
+          "Must map '+2 to Level of all Attack Skills' to explicit.stat_3035140377 (NOT Melee Skills)",
+          "Must map '25% increased Attack Speed' on dagger to LOCAL explicit.stat_210067635, not global AS",
+          "Must preserve trigger mod explicit.stat_4097332380 as high-priority core condition",
+          "Must parse Requirements Dex=66, Int=47 cleanly"
+        ]
+      }
+    },
+    {
+      "id": "e2e_02_oh_spectral_kris",
+      "slot": "WS1 副手灵体曲刃 (双黑暗上限 + 匕首双倍投射 + 全攻+2)",
+      "bookmark_key": "oh_kris_start",
+      "source_live_listing": "e2e98daf41b9e75c632f044b48e9d55a035c5d6da640c108c25d1b6c7f52ddc1",
+      "live_ref_price": "2 divine",
+      "live_ref_stock": 161,
+      "clipboard_text": "Item Class: Daggers\nRarity: Rare\nDusk Spiker\nSpectral Kris\n--------\nPhysical Damage: 36-85\nCold Damage: 25-41 (augmented)\nCritical Hit Chance: 15.00%\nAttacks per Second: 2.17 (augmented)\n--------\nRequirements:\nLevel: 76\nDex: 96\nInt: 76\n--------\nSockets: S\n--------\nItem Level: 82\n--------\n+7 to Maximum Darkness (implicit)\n--------\nAdds 25 to 41 Cold Damage\n+153 to Accuracy Rating\n+8 to Maximum Darkness\nDagger Skills have 23% chance to double number of Projectiles fired\n24% increased Attack Speed\n+2 to Level of all Attack Skills\n--------\nCan have 1 additional Crafted Modifier (rune)\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Daggers",
+        "base_type": "Spectral Kris",
+        "rarity": "nonunique",
+        "equipment_filters": {
+          "aps": {
+            "min": 1.95
+          }
+        },
+        "must_match_stat_ids": [
+          "implicit.stat_1953405407",
+          "explicit.stat_1953405407",
+          "explicit.stat_1441405520",
+          "explicit.stat_3035140377",
+          "explicit.stat_210067635"
+        ],
+        "assertions": [
+          "Must distinguish implicit +7 Max Darkness (implicit.stat_1953405407) AND explicit +8 Max Darkness (explicit.stat_1953405407) -> total +15",
+          "Must recognize Dagger double-projectile mod explicit.stat_1441405520 (>=20%)",
+          "Must keep '+2 to Level of all Attack Skills' at exact min=2 without relaxing away",
+          "Must parse Requirements Dex=96, Int=76 (used for Lv91 threshold check)"
+        ]
+      }
+    },
+    {
+      "id": "e2e_03_widowhail_2soc",
+      "slot": "WS2 遗孀之雹 (硬锁 2 孔 + 高箭袋加成%)",
+      "bookmark_key": "ws2_widowhail",
+      "source_live_listing": "248fbe8314fa6dcdee7fa5371349a29f2384f816dd599fc372509ec0cc226ecf",
+      "live_ref_price": "5 divine",
+      "live_ref_stock": 207,
+      "clipboard_text": "Item Class: Bows\nRarity: Unique\nWidowhail\nCrude Bow\n--------\nQuality: +20% (augmented)\nPhysical Damage: 5-10 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.20\n--------\nSockets: S S\n--------\nItem Level: 79\n--------\n288% increased bonuses gained from Equipped Quiver\n--------\nCorrupted\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Bows",
+        "name": "Widowhail",
+        "base_type": "Crude Bow",
+        "rarity": "unique",
+        "corrupted": true,
+        "equipment_filters": {
+          "rune_sockets": {
+            "min": 2
+          }
+        },
+        "must_match_stat_ids": [
+          "explicit.stat_1200678966"
+        ],
+        "stat_min_expected": {
+          "explicit.stat_1200678966": 260
+        },
+        "assertions": [
+          "Must parse 'Sockets: S S' as rune_sockets=2 and include equipment_filters.rune_sockets.min=2 in query",
+          "1-socket Widowhail MUST NOT match this 2-socket valuation query (positive/negative control)",
+          "Must preserve exact unique name 'Widowhail' and quiver bonus roll 288% (stat_1200678966)"
+        ]
+      }
+    },
+    {
+      "id": "e2e_04_visceral_quiver",
+      "slot": "WS2 双暴内脏箭袋 (攻击专属暴击率 + 攻暴伤 + 攻速)",
+      "bookmark_key": "ws2_quiver",
+      "source_live_listing": "9132891ee6db399bd162c8887d33fc36124aa264a64ccae03c99f0dee1232a86",
+      "live_ref_price": "1 divine",
+      "live_ref_stock": 167,
+      "clipboard_text": "Item Class: Quivers\nRarity: Rare\nMiracle Spear\nVisceral Quiver\n--------\nRequirements:\nLevel: 64\n--------\nItem Level: 82\n--------\n29% increased Critical Hit Chance for Attacks (implicit)\n--------\nAdds 10 to 12 Physical Damage to Attacks\nAdds 1 to 2 Cold damage to Attacks\n+162 to Accuracy Rating\n20% increased Critical Hit Chance for Attacks\n39% increased Critical Damage Bonus for Attack Damage\n15% increased Attack Speed\n--------\nCorrupted\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Quivers",
+        "base_type": "Visceral Quiver",
+        "rarity": "nonunique",
+        "must_match_stat_ids": [
+          "implicit.stat_2194114101",
+          "explicit.stat_2194114101",
+          "explicit.stat_3714003708",
+          "explicit.stat_681332047"
+        ],
+        "must_not_match_stat_ids": [
+          "explicit.stat_587431675",
+          "explicit.stat_3556824919"
+        ],
+        "assertions": [
+          "Must map Quiver crit mods to PoE2 Attack-specific IDs (stat_2194114101 / stat_3714003708), NEVER generic crit IDs",
+          "Must preserve BOTH implicit (29%) and explicit (20%) Critical Hit Chance for Attacks (combined 49%)",
+          "Must map 15% Attack Speed on quiver to global explicit.stat_681332047"
+        ]
+      }
+    },
+    {
+      "id": "e2e_05_armour_temp_rune_res",
+      "slot": "带临时 [R]/(rune) 抗性符文的闪盾偏转鞋 (裸抗 vs 含符文抗分离回归用例)",
+      "bookmark_key": "boots_eves",
+      "source_live_listing": "regression_fixture_from_live_boots_and_probe",
+      "live_ref_price": "6 divine (archive Morbid Sole / live Carrion March 3 divine)",
+      "live_ref_stock": 156,
+      "clipboard_text": "Item Class: Boots\nRarity: Rare\nMorbid Sole\nQuickslip Shoes\n--------\nQuality: +20% (augmented)\nEvasion Rating: 246 (augmented)\nEnergy Shield: 75 (augmented)\n--------\nRequirements:\nLevel: 75\nDex: 56\nInt: 56\n--------\nSockets: S\n--------\nItem Level: 82\n--------\n+18% to Cold Resistance (rune)\n--------\n30% increased Movement Speed\n+84 to maximum Life\n+31% to Fire Resistance\nGain Deflection Rating equal to 23% of Evasion Rating\n53% increased Evasion and Energy Shield\n+34% to Lightning Resistance\n",
+      "clipboard_text_trade_bracket_variant": "Item Class: Boots\nRarity: Rare\nMorbid Sole\nQuickslip Shoes\n--------\nQuality: +20% (augmented)\nEvasion Rating: 246 (augmented)\nEnergy Shield: 75 (augmented)\n--------\nItem Level: 82\n--------\n[R]+18% to Cold Resistance\n30% increased Movement Speed\n+31% to Fire Resistance\nGain Deflection Rating equal to 23% of Evasion Rating\n53% increased Evasion and Energy Shield\n+34% to Lightning Resistance\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Boots",
+        "category": "armour.boots",
+        "rarity": "nonunique",
+        "equipment_filters": {
+          "ev": {
+            "min": 180
+          },
+          "es": {
+            "min": 65
+          }
+        },
+        "must_match_stat_ids": [
+          "explicit.stat_2250533757",
+          "explicit.stat_3033371881",
+          "explicit.stat_3372524247",
+          "explicit.stat_1671376347",
+          "rune.stat_4220027924"
+        ],
+        "bare_vs_rune_res_check": {
+          "bare_permanent_ele_res_total": 65,
+          "bare_fire": 31,
+          "bare_cold": 0,
+          "bare_lightning": 34,
+          "replaceable_rune_ele_res_total": 18,
+          "rune_cold": 18,
+          "combined_with_rune_ele_res_total": 83
+        },
+        "assertions": [
+          "CRITICAL REGRESSION: Must classify '+18% to Cold Resistance (rune)' (and '[R]+18% to Cold Resistance') as category='rune' (rune.stat_4220027924), NOT explicit",
+          "CRITICAL REGRESSION: Bare pseudo elemental resistance MUST equal 65 (31 Fire + 34 Lightning), NOT 83; replaceable rune res (18 Cold) must be separated and excluded from bare-gear valuation",
+          "Must NOT double-count local '53% increased Evasion and Energy Shield' on top of already-computed equipment_filters EV=246 / ES=75",
+          "Must include Deflection% explicit.stat_3033371881 (23%) and Movement Speed explicit.stat_2250533757 (30%)"
+        ]
+      }
+    },
+    {
+      "id": "e2e_06_five_way_spirit_amulet",
+      "slot": "五路精魂护盾项链 (隐性+显性精魂合并 + 涂膏诡计面纱 + 全局防御%)",
+      "bookmark_key": "amulet_spirit_es",
+      "source_live_listing": "composite_solar_amulet_from_live_verified",
+      "live_ref_price": "6 divine",
+      "live_ref_stock": 291,
+      "clipboard_text": "Item Class: Amulets\nRarity: Rare\nEagle Rosary\nSolar Amulet\n--------\nRequirements:\nLevel: 61\n--------\nItem Level: 82\n--------\nAllocates Subterfuge Mask (enchant)\n--------\n+11 to Spirit (implicit)\n--------\n49% increased maximum Energy Shield\n+47 to Spirit\n+18 to all Attributes\n+16% to Lightning and Chaos Resistances\n21% increased Global Armour, Evasion and Energy Shield\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Amulets",
+        "category": "accessory.amulet",
+        "rarity": "nonunique",
+        "must_match_stat_ids": [
+          "implicit.stat_3981240776",
+          "explicit.stat_3981240776",
+          "explicit.stat_2482852589",
+          "explicit.stat_1177404658",
+          "enchant.stat_2954116742|55193"
+        ],
+        "merged_spirit_expected": 58,
+        "assertions": [
+          "Must merge implicit (+11) + explicit (+47) = 58 Spirit across implicit.stat_3981240776 & explicit.stat_3981240776 without double-counting",
+          "Must parse 'Allocates Subterfuge Mask (enchant)' cleanly as enchant.stat_2954116742|55193 (separate from base mods)",
+          "Must parse compound resistance '+16% to Lightning and Chaos Resistances' as +16 Lightning (and ignore Chaos under CI valuation)",
+          "Must capture '21% increased Global Armour, Evasion and Energy Shield' (explicit.stat_1177404658)"
+        ]
+      }
+    },
+    {
+      "id": "e2e_07_grip_of_kulemak",
+      "slot": "库勒马克之握 (偏转% + 闪避% + 禁暴击 + 击杀猛攻%)",
+      "bookmark_key": "ring_kulemak",
+      "source_live_listing": "974b2056c36291944011ded25d1854140b1c5c93574dbb7b5dabccf1f2283c92",
+      "live_ref_price": "5 divine",
+      "live_ref_stock": 212,
+      "clipboard_text": "Item Class: Rings\nRarity: Unique\nGrip of Kulemak\nAbyssal Signet\n--------\nItem Level: 83\n--------\nInflict Abyssal Wasting on Hit (implicit)\n--------\n40% increased Evasion Rating\nGain Deflection Rating equal to 19% of Evasion Rating\n26% reduced Presence Area of Effect\n23% reduced Light Radius\nAbyssal Wasting you inflict also prevents targets from dealing Critical Hits\nEnemies you kill while they are affected by Abyssal Wasting grant 100% increased Flask Charges\n19% chance to gain Onslaught for 3 seconds when you kill an enemy affected by Abyssal Wasting\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Rings",
+        "name": "Grip of Kulemak",
+        "base_type": "Abyssal Signet",
+        "rarity": "unique",
+        "must_match_stat_ids": [
+          "explicit.stat_3033371881",
+          "explicit.stat_2106365538",
+          "explicit.stat_1986082444",
+          "explicit.stat_3451259830"
+        ],
+        "assertions": [
+          "Must recognize variable unique Abyssal mods (Deflection 19%, Evasion 40%, Prevent Crit boolean, Onslaught 19%) rather than pricing as a flat unique",
+          "Must NOT over-weight percentage-scaled Onslaught chance (19%) by 10x (correct scale weight=3.5 vs Deflection 5.0 / Prevent Crit 55.0)",
+          "Must NOT include negative cosmetic/presence drawback lines as positive query filters"
+        ]
+      }
+    },
+    {
+      "id": "e2e_08_heart_of_the_well",
+      "slot": "泉井之心暗金宝钻 (限 1 + ≥2 条有效词 + 胸甲 ES%)",
+      "bookmark_key": "jewel_heart_well",
+      "source_live_listing": "6702e9e5b43adb0d1f26d047a6c9af802e016705f182e6255887dfc12b415de2",
+      "live_ref_price": "4 divine",
+      "live_ref_stock": 136,
+      "clipboard_text": "Item Class: Jewels\nRarity: Unique\nHeart of the Well\nDiamond\n--------\nLimited to: 1\n--------\nItem Level: 82\n--------\n12% increased Critical Damage Bonus\nAdd 9% of maximum Energy Shield to your Ailment Threshold\n57% increased Energy Shield from Equipped Body Armour\n6% of Physical Damage prevented Recouped as Life\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Jewels",
+        "name": "Heart of the Well",
+        "base_type": "Diamond",
+        "rarity": "unique",
+        "limited_to": 1,
+        "must_match_stat_ids": [
+          "explicit.stat_3556824919",
+          "explicit.stat_3248607513",
+          "explicit.stat_1195319608"
+        ],
+        "assertions": [
+          "Must parse and display 'Limited to: 1' (限 1) without skipping properties with non-numeric/header text",
+          "Must match >=2 build-relevant mods (Crit Dmg 12%, ES->Ailment 9%, Body Armour ES% 57%) and ignore CI-useless 'Recouped as Life'",
+          "Must NOT price Heart of the Well solely by unique name (4 random mods drive 10x price variance)"
+        ]
+      }
+    },
+    {
+      "id": "e2e_09_timelost_emerald",
+      "slot": "失落绿宝石 (大点效果+暴伤正向定价 + 小点效果 -25% 避坑负值回归对照)",
+      "bookmark_key": "end_timelost_emerald",
+      "source_live_listing": "5e5e213c6074222d3877620bf3f8cf324003aed4b8fd1b24a53dd46455d2f345",
+      "live_ref_price": "28 divine",
+      "live_ref_stock": 118,
+      "clipboard_text": "Item Class: Jewels\nRarity: Rare\nPandemonium Sliver\nTime-Lost Emerald\n--------\nRadius: Medium\n--------\nItem Level: 83\n--------\nUpgrades Radius to Medium\n23% increased Effect of Notable Passive Skills in Radius\nSmall Passive Skills in Radius also grant 2% increased Projectile Damage\nNotable Passive Skills in Radius also grant 9% increased Critical Damage Bonus (crafted)\n",
+      "negative_pitfall_control_clipboard": "Item Class: Jewels\nRarity: Rare\nMaelström Splinter\nTime-Lost Emerald\n--------\nRadius: Large\n--------\nItem Level: 83\n--------\nUpgrades Radius to Large\n24% increased Effect of Notable Passive Skills in Radius\n25% reduced Effect of Small Passive Skills in Radius\nSmall Passive Skills in Radius also grant 2% increased Projectile Damage\nNotable Passive Skills in Radius also grant 8% increased Critical Damage Bonus\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Jewels",
+        "base_type": "Time-Lost Emerald",
+        "rarity": "nonunique",
+        "must_match_stat_ids": [
+          "explicit.stat_3891355829|1",
+          "explicit.stat_4234573345",
+          "explicit.stat_455816363",
+          "explicit.stat_2359002191"
+        ],
+        "negative_pitfall_stat_id": "explicit.stat_1060572482",
+        "assertions": [
+          "Must map 'Upgrades Radius to Medium' to option stat explicit.stat_3891355829|1 (Large -> |2)",
+          "CRITICAL REGRESSION (negative_pitfall_control_clipboard): Must parse '25% reduced Effect of Small Passive Skills in Radius' as explicit.stat_1060572482 with value=-25 (NEGATIVE, NOT +25!)",
+          "Must apply negative penalty (or explicit pitfall warning) to -25% reduced Small Passive Effect and NEVER relax negative threshold by multiplying * 0.8 in the wrong direction"
+        ]
+      }
+    },
+    {
+      "id": "e2e_10_alva_lineage_and_anoint_oil",
+      "slot": "血脉辅助 · 神主之握 (阿尔瓦通货交易所路由，Trade2 total=0)",
+      "bookmark_key": "ALVA_EXCHANGE_ONLY",
+      "source_live_listing": "poe.ninja_LineageSupportGems_2026-12-22",
+      "live_ref_price": "0.12 divine (3.30 chaos, 7d=-76.79%)",
+      "live_ref_stock": null,
+      "clipboard_text": "Item Class: Support Gems\nRarity: Gem\nDominus' Grasp\n--------\nAttack, Melee, Lineage\nCost Multiplier: 120%\n--------\nRequirements:\nLevel: 1\n--------\nSupports Attack skills.\n",
+      "companion_anoint_oil_clipboard": "Item Class: Stackable Currency\nRarity: Currency\nConcentrated Liquid Suffering\n--------\nStack Size: 1/20\n--------\nCan be combined with other Liquid Emotions at the Anointing interface to Instil Amulets or Waystones.\n",
+      "expected_valuation_conditions": {
+        "route": "alva_currency_exchange_or_ninja_cache",
+        "must_not_route_to_rare_trade2_item_search": true,
+        "ninja_category": "LineageSupportGems",
+        "ninja_item_id": "dominus-grasp",
+        "expected_price_d": 0.12,
+        "companion_oil_ninja_category": "Delirium",
+        "companion_oil_item_id": "concentrated-liquid-suffering",
+        "companion_oil_expected_price_d": 2.04,
+        "assertions": [
+          "Must route Lineage Support Gems (Dominus' Grasp) to poe.ninja LineageSupportGems economy table (NOT empty LineageSupports or rare Trade2 item query where total=0)",
+          "Must route Delirium anoint oils (Concentrated Liquid Suffering = 2.04D for Subterfuge Mask) to Delirium economy table with exact concentration tier (Concentrated != Diluted != base Liquid)",
+          "Must display 7d trend and cache timestamp; when offline, show cached timestamp and NEVER report 0 D"
+        ]
+      }
+    }
+  ],
+  "bonus_samples": [
+    {
+      "id": "e2e_bonus_11_wind_dancer_level_cap",
+      "slot": "控级精魂石 · 风舞者 L12 / 20Q / 4孔 (92敏门槛验证)",
+      "bookmark_key": "gem_wind_dancer",
+      "live_ref_price": "3 chaos",
+      "clipboard_text": "Item Class: Spirit Gems\nRarity: Gem\nWind Dancer\n--------\nBuff, Attack, Persistent, Trigger, AoE, Staged\nLevel: 12\nQuality: +20% (augmented)\nReservation: 30 Spirit\n--------\nRequirements:\nLevel: 52\nDex: 92\n--------\nSockets: G G G G\n--------\nCorrupted\n",
+      "expected_valuation_conditions": {
+        "route": "trade2_search",
+        "item_class": "Spirit Gems",
+        "type": "Wind Dancer",
+        "type_filters": {
+          "quality": {
+            "min": 20
+          }
+        },
+        "misc_filters": {
+          "gem_level": {
+            "min": 1,
+            "max": 13
+          }
+        },
+        "price_option_unlocked": true,
+        "assertions": [
+          "Must place quality=20 in type_filters.quality (official PoE2 schema), gem_level in misc_filters.gem_level",
+          "Must NOT lock price.option='divine' for low-price gems (1-3 chaos)",
+          "Must preserve Dex=92 requirement and Corrupted status independently"
+        ]
+      }
+    }
+  ]
+}

@@ -84,6 +84,7 @@ namespace Poe2AllInOne
         public string BaseTypeCn;
         public string MetadataPath;
 
+        public int RequiredDex, RequiredInt, RequiredLevel, LimitedTo;
         public int ItemLevel;
         public int AreaLevel;
         public int WaystoneTier;
@@ -182,6 +183,10 @@ namespace Poe2AllInOne
             d["base_type_cn"] = BaseTypeCn ?? "";
             d["metadata_path"] = MetadataPath ?? "";
             d["item_level"] = ItemLevel;
+            d["required_dex"]=RequiredDex;
+            d["required_int"]=RequiredInt;
+            d["required_level"]=RequiredLevel;
+            d["limited_to"]=LimitedTo;
             d["pricing_profile"]=SpecialPricing.Describe(this);
             d["area_level"] = AreaLevel;
             d["waystone_tier"] = WaystoneTier;
@@ -351,6 +356,8 @@ namespace Poe2AllInOne
     internal sealed class TradeSearchOptions
     {
         public string QualityMode="q20", ResistMode="elemental", CurrencyMode="equivalent", IndexedWindow="all";
+        public int GemLevelCap;
+        public bool IncludeRunes;
         public bool HideSuspects=false, MatchSpeedCrit=false;
         public string StatusOption = "securable"; // securable(即刻交易) | available(即刻+在线) | onlineleague(仅在线) | online | any（兼容旧配置）
         public bool UseCategory = true;           // 黄/蓝装按大类查询
@@ -411,9 +418,10 @@ namespace Poe2AllInOne
             for (int i = 0; i < headerLines.Count; i++)
             {
                 string ln = headerLines[i];
-                if (TryExtractKv(ln, new string[] { "Item Class", "物品类别", "物品種類" }, out item.ItemClassRaw))
+                string itemClass;
+                if (TryExtractKv(ln, new string[] { "Item Class", "物品类别", "物品種類" }, out itemClass))
                 {
-                    item.ItemClassRaw = TrilingualDict.StripToolboxAnnotations(item.ItemClassRaw);
+                    item.ItemClassRaw = TrilingualDict.StripToolboxAnnotations(itemClass);
                     continue;
                 }
                 string rarityRaw;
@@ -520,6 +528,15 @@ namespace Poe2AllInOne
                         item.ItemLevel = prefixedIlvl;
                         isPropSec = true;
                         continue;
+                    }
+                    if (isReqSec) {
+                        if (TryExtractKv(ln,new[]{"Dex","Dexterity","敏捷"},out val)) item.RequiredDex=ParseFirstInt(val);
+                        if (TryExtractKv(ln,new[]{"Int","Intelligence","智慧","智力"},out val)) item.RequiredInt=ParseFirstInt(val);
+                        if (TryExtractKv(ln,new[]{"Level","等级","等級"},out val)) item.RequiredLevel=ParseFirstInt(val);
+                        continue;
+                    }
+                    if (TryExtractKv(ln,new[]{"Limited to","仅限","限用","限量","僅限"},out val)) {
+                        item.LimitedTo=ParseFirstInt(val);isPropSec=true;continue;
                     }
                     if (TryExtractKv(ln,new string[]{"Radius","半径","半徑"},out val)){item.RadiusText=val.Trim();isPropSec=true;continue;}
                     if (TryExtractKv(ln, new string[] { "Area Level", "区域等级", "區域等級" }, out val))
@@ -1023,6 +1040,20 @@ namespace Poe2AllInOne
             }
         }
 
+        // Trade2 stats snapshot. The order is the official option number, starting at 1.
+        private static readonly string[] LegacyNames = { "", "Amethyst", "Basalt", "Bismuth", "Diamond", "Gold", "Granite", "Jade", "Quicksilver", "Ruby", "Sapphire", "Silver", "Stibnite", "Sulphur", "Topaz" };
+        private static readonly string[] LegacyLabels = { "", "紫晶", "玄武", "灰岩", "宝钻", "黄金", "坚岩", "翠玉", "水银", "红玉", "蓝玉", "真银", "迷雾", "硫磺", "黄玉" };
+        internal static TradeStatEntry LegacyStat(string text)
+        {
+            if (String.IsNullOrEmpty(text)) return null;
+            for(int i=1;i<LegacyNames.Length;i++) {
+                string en="Legacy of "+LegacyNames[i], cn=LegacyLabels[i]+"传承";
+                if(String.Equals(text,en,StringComparison.OrdinalIgnoreCase)||text==cn)
+                    return new TradeStatEntry { Id="explicit.stat_264262054|"+i, En=en, ZhCn=cn, Type="explicit" };
+            }
+            return null;
+        }
+
         private static ParsedMod BuildParsedMod(string text, string cat, int? tier, string modName, string affixKind, ParsedItem item, TrilingualDict dict)
         {
             ParsedMod mod = new ParsedMod();
@@ -1054,6 +1085,22 @@ namespace Poe2AllInOne
 
             List<double> nums = new List<double>();
             TradeStatEntry matched = dict != null ? dict.FindBestStatMatch(text, cat, item != null ? item.ItemClassEn : null, out nums) : null;
+            if (cat=="explicit" && matched==null) matched=LegacyStat(cleanText);
+            if (cat=="explicit" && matched==null && item!=null && SpecialPricing.Key(item)=="grip_of_kulemak") {
+                var drawback=Regex.Match(cleanText,@"^([0-9]+)% reduced (Light Radius|Presence Area of Effect)$",RegexOptions.IgnoreCase);
+                if(drawback.Success) {
+                    bool light=drawback.Groups[2].Value.StartsWith("Light",StringComparison.OrdinalIgnoreCase);
+                    matched=new TradeStatEntry{Id=light?"explicit.stat_1263695895":"explicit.stat_101878827",Type="explicit",
+                        En="#% increased "+drawback.Groups[2].Value,ZhCn=light?"照亮范围降低 #%":"存在范围降低 #%",InvertValue=true};
+                    nums=new List<double>{ParseFirstDouble(cleanText)};
+                }
+            }
+            // Trade2 publishes increased Effect. Reduced rolls use a signed lower bound.
+            bool smallPenalty = cat=="explicit" && Regex.IsMatch(cleanText, @"^\d+(?:\.\d+)?% reduced Effect of Small Passive Skills in Radius$", RegexOptions.IgnoreCase);
+            if (smallPenalty) {
+                matched=new TradeStatEntry{Id="explicit.stat_1060572482",Type="explicit",En="#% increased Effect of Small Passive Skills in Radius",ZhCn="范围内的小天赋效果提高 #%"};
+                nums=new List<double>{-Math.Abs(ParseFirstDouble(cleanText))};
+            }
             if (matched == null)
             {
                 TrilingualDict.NormalizeStatTemplate(text, out nums);
@@ -1088,6 +1135,7 @@ namespace Poe2AllInOne
             // 官方简中展示文本：优先用词典 zh_cn 模板填入实际数值（剥离 (rune)/(implicit) 与双语英文括号），
             // 词典未命中的冷门新词缀安全回退到清洗后的原文。
             mod.DisplayTextCn = BuildCnDisplayText(mod, matched, nums);
+            if (smallPenalty) mod.DisplayTextCn="范围内的小天赋效果降低 "+FormatStatNumber(Math.Abs(mod.PrimaryValue))+"%";
             // P1-1 / 新需求：暗金装备默认不再「全部不勾选」—— 超上限（266 > 250）或核心高 Roll 词缀自动勾选并锁死 Min=value；
             // 符文词缀 (rune) 仍默认不勾选。核心高 Roll 判定依赖 ModWeightEvaluator 的 ValueLabel/Score，在 Parse 末尾统一复算。
             bool isUniqueItem = item != null && item.Rarity == "Unique";
@@ -1655,6 +1703,7 @@ namespace Poe2AllInOne
             if (HasAnySubstring(tpl, new string[] { "critical damage bonus", "critical damage", "暴击伤害", "暴擊傷害" })) return false;
             if (HasAnySubstring(tpl, new string[] { "leech", "leeching", "偷取", "吸取" })) return false;
             if (HasAnySubstring(tpl, new string[] { "spell", "法术", "法術" })) return false;
+            if (m.StatIdBase=="explicit.stat_3033371881" || m.StatIdBase=="explicit.stat_210067635") return false;
             if (dpsActive)
             {
                 if (HasAnySubstring(tpl, new string[] { "physical damage", "attack speed", "accuracy rating", "critical hit chance", "critical strike chance", "added physical damage", "added fire damage", "added cold damage", "added lightning damage" })) return true;
@@ -1704,6 +1753,7 @@ namespace Poe2AllInOne
         public static void ApplyDefaultMetaFilters(ParsedItem item, TradeSearchOptions o)
         {
             if (o == null) return;
+            o.GemLevelCap=0;
             o.MinItemLevel = 0;
             o.MinQuality = 0;
             o.MinRuneSockets = 0;
@@ -1733,7 +1783,7 @@ namespace Poe2AllInOne
                 return;
             }
             // 自身带破裂/分裂词缀或标记：自动关闭「未破裂/未分裂」排除，避免把同款分裂底子全部滤掉
-            if (ItemHasFractured(item))
+            if (ItemHasFractured(item) || (item.HasCraftedMod && SpecialPricing.Key(item)=="time_lost_jewel"))
             {
                 o.ExcludeCraftedSplit = false;
             }
@@ -1913,7 +1963,9 @@ namespace Poe2AllInOne
             }
             if(useEq && opts.MatchSpeedCrit){if(item.AttacksPerSecond>0)eqInner["aps"]=MakeMinOnly(ComputeMinThreshold(item.AttacksPerSecond,opts.ValueFactor));if(item.CritChance>0)eqInner["crit"]=MakeMinOnly(ComputeMinThreshold(item.CritChance,opts.ValueFactor));}
             // P0-7：≥插槽 仅在用户填写时发送，彻底移除无条件锁死 rune_sockets.min 的旧代码
-            if (opts.MinRuneSockets > 0 && !isCurrency && !isGem)
+            if (SpecialPricing.Key(item)=="widowhail" && item.RuneSockets>=2)
+                eqInner["rune_sockets"]=MakeMinOnly(Math.Max(item.RuneSockets,opts.MinRuneSockets));
+            else if (opts.MinRuneSockets > 0 && !isCurrency && !isGem)
             {
                 eqInner["rune_sockets"] = MakeMinOnly(opts.MinRuneSockets);
             }
@@ -1930,7 +1982,7 @@ namespace Poe2AllInOne
             if (item.AreaLevel>0 && (isTablet||clsLower.Contains("logbook")))miscInner["area_level"]=MakeMinOnly(item.AreaLevel);
             if (item.GemLevel > 0)
             {
-                miscInner["gem_level"] = MakeMinOnly(item.GemLevel);
+                miscInner["gem_level"] = opts.GemLevelCap>0 ? new Dictionary<string,object>{{"min",1},{"max",opts.GemLevelCap}} : MakeMinOnly(item.GemLevel);
             }
             // v3.4 边界加固：插槽过滤按物品类型走不同 Trade2 schema 路径（以官方 /api/trade2/data/filters 为准）——
             //  - 普通装备/武器/护甲：equipment_filters.filters.rune_sockets（Augmentable Sockets）
@@ -2155,7 +2207,7 @@ namespace Poe2AllInOne
                 HashSet<string> selectedPseudo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (opts.UsePseudo && item.PseudoMods != null)
                 {
-                    foreach (KeyValuePair<string, double> pk in item.PseudoMods)
+                    foreach (KeyValuePair<string, double> pk in opts.IncludeRunes ? item.PseudoWithRunes : item.PseudoMods)
                     {
                         if (pk.Value <= 0 || !PreferredForSearch(pk.Key,opts.ResistMode)) continue;
                         double pMin = ComputeMinThreshold(pk.Value, opts.ValueFactor);
@@ -2174,7 +2226,7 @@ namespace Poe2AllInOne
                     if (string.IsNullOrEmpty(m.TradeStatId)) continue;
                     // D18-4/5：工艺（crafted）/亵渎（desecrated）等特殊类别非 T1/T2 默认禁用（要搜只能走 modOverrides 手动勾选）
                     bool highTier = IsHighTierMod(m);
-                    if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
+                    if (IsDefaultDisabledCategory(m.Category) && !highTier && !(m.Selected && SpecialPricing.Key(item)=="time_lost_jewel")) continue;
                     // v3.3.0：默认只按自动勾选的高价值 2~3 条词缀查询（不再把未勾选的 T1/T2 全量塞进查询）
                     if (string.Equals(m.Category,"rune",StringComparison.OrdinalIgnoreCase)) continue;
                     if (opts.UsePseudo && item.TotalSpirit>0 && (item.ItemClassEn??"").IndexOf("amulet",StringComparison.OrdinalIgnoreCase)>=0 && IsFlatSpirit(m)) continue;
@@ -2212,9 +2264,25 @@ namespace Poe2AllInOne
                 }
             }
 
+            // These options are published as complete stat IDs and used verbatim by calibrated Trade2 queries.
+            // Normalize after both automatic selection and manual overrides, including relaxation.
+            foreach (var filter in statFilters) {
+                string id=PriceEngine.S(filter,"id");
+                if (id!="explicit.stat_264262054" && id!="explicit.stat_3891355829") continue;
+                object v;
+                if(!filter.TryGetValue("value",out v))continue;
+                string optionId=PriceEngine.S(v as Dictionary<string,object>,"option");
+                if (optionId.Length==0)continue;
+                filter["id"]=id+"|"+optionId;
+                filter.Remove("value");
+            }
             Dictionary<string, object> statGroup = new Dictionary<string, object>();
             statGroup["type"] = "and";
             statGroup["filters"] = statFilters;
+            if (SpecialPricing.Key(item)=="heart_of_the_well" && item.LimitedTo==1 && statFilters.Count>=3) {
+                statGroup["type"]="count";
+                statGroup["value"]=MakeMinOnly(2);
+            }
             query["stats"] = new object[] { statGroup };
 
             Dictionary<string, object> sort = new Dictionary<string, object>();
@@ -2469,7 +2537,7 @@ namespace Poe2AllInOne
                     if (hadEquipment && !isUnique && !isCurrency && !isGem && !isWaystone && !isTablet) ignoredFilters.Add("equipment_filters");
                     if (hadIlvl) ignoredFilters.Add("min_item_level");
                     if (hadQuality || derivedQuality) ignoredFilters.Add("min_quality");
-                    if (hadSockets) ignoredFilters.Add("min_rune_sockets");
+                    if (hadSockets && SpecialPricing.Key(item)!="widowhail") ignoredFilters.Add("min_rune_sockets");
                     if (hadClean) ignoredFilters.Add("exclude_crafted_split");
                     stageReason = "阶段 2：移除非关键装备筛选（DPS/三防、物等、品质、插槽、未破裂/未分裂）";
                 }
@@ -2558,6 +2626,7 @@ namespace Poe2AllInOne
         {
             TradeSearchOptions ro = new TradeSearchOptions();
             if (opts == null) return ro;
+            ro.IncludeRunes=opts.IncludeRunes;ro.GemLevelCap=opts.GemLevelCap;
             ro.QualityMode=opts.QualityMode;ro.ResistMode=opts.ResistMode;ro.CurrencyMode=opts.CurrencyMode;ro.IndexedWindow=opts.IndexedWindow;ro.HideSuspects=opts.HideSuspects;ro.MatchSpeedCrit=opts.MatchSpeedCrit;
             ro.StatusOption = opts.StatusOption;
             ro.UseCategory = opts.UseCategory;
@@ -2616,7 +2685,7 @@ namespace Poe2AllInOne
             HashSet<string> selectedPseudo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (!isUnique && opts.UsePseudo && item.PseudoMods != null)
             {
-                foreach (KeyValuePair<string, double> pk in item.PseudoMods)
+                foreach (KeyValuePair<string, double> pk in opts.IncludeRunes ? item.PseudoWithRunes : item.PseudoMods)
                 {
                     if (pk.Value <= 0 || !PreferredForSearch(pk.Key,opts.ResistMode)) continue;
                     Dictionary<string, object> e = new Dictionary<string, object>();
@@ -2650,11 +2719,12 @@ namespace Poe2AllInOne
                 {
                     // D18-4/5：与主查询同口径 —— 工艺/亵渎等特殊类别非 T1/T2 默认禁用；只按已勾选词缀构造
                     bool highTier = IsHighTierMod(m);
-                    if (IsDefaultDisabledCategory(m.Category) && !highTier) continue;
+                    if (IsDefaultDisabledCategory(m.Category) && !highTier && !(m.Selected && SpecialPricing.Key(item)=="time_lost_jewel")) continue;
                     if (string.Equals(m.Category,"rune",StringComparison.OrdinalIgnoreCase)) continue;
                     if (opts.UsePseudo && item.TotalSpirit>0 && (item.ItemClassEn??"").IndexOf("amulet",StringComparison.OrdinalIgnoreCase)>=0 && IsFlatSpirit(m)) continue;
                     if (!m.Selected && !opts.IncludeLowValueMods) continue;
                     if (selectedPseudo.Count > 0 && IsModCoveredByPseudo(m, selectedPseudo)) continue;
+                    if(opts.UseEquipmentFilters && IsModSuppressedByEquipmentFilters(m,item.TotalDps>0,item.Armour>0||item.Evasion>0||item.EnergyShield>0)) continue;
                 }
                 Dictionary<string, object> e = new Dictionary<string, object>();
                 string baseId = string.IsNullOrEmpty(m.StatIdBase) ? m.TradeStatId : m.StatIdBase;
@@ -2678,7 +2748,7 @@ namespace Poe2AllInOne
                 e["pseudo"] = false;
                 e["score"] = m.ValueScore;
                 e["index"] = i;
-                e["clean_text"] = m.CleanText ?? "";
+                e["clean_text"] = m.DisplayTextCn ?? m.CleanText ?? "";
                 list.Add(e);
             }
             return list;
@@ -3183,6 +3253,9 @@ namespace Poe2AllInOne
         {
             if (o == null || opts == null) return;
             string v=PriceEngine.S(opts,"quality_mode");if(v=="raw"||v=="q20")o.QualityMode=v;
+            if(opts.ContainsKey("include_runes")) o.IncludeRunes=Bool(opts["include_runes"],false);
+            int cap;
+            if(int.TryParse(PriceEngine.S(opts,"gem_level_cap"),out cap)&&cap>0&&cap<=40)o.GemLevelCap=cap;
             v=PriceEngine.S(opts,"resist_mode");if(v=="elemental"||v=="all"||v=="individual")o.ResistMode=v;
             v=PriceEngine.S(opts,"currency_mode");if(v=="equivalent"||v=="divine"||v=="chaos"||v=="exalted")o.CurrencyMode=v;
             v=PriceEngine.S(opts,"indexed_window");if(v=="all"||v=="1d"||v=="3d"||v=="7d")o.IndexedWindow=v;

@@ -467,6 +467,18 @@ namespace Poe2AllInOne
 
     internal static class OverlayGeometry
     {
+        public static System.Drawing.Rectangle PriceBounds(System.Drawing.Rectangle work,
+            System.Drawing.Point mouse, System.Drawing.Size size, int dpi)
+        {
+            int gap=DipToPx(16,16,dpi).Width;
+            int left=mouse.X-work.Left-gap, right=work.Right-mouse.X-gap;
+            bool useRight=right>=size.Width || (left<size.Width && right>=left);
+            int width=Math.Min(size.Width,Math.Max(left,right));
+            if(width<DipToPx(800,0,dpi).Width) width=size.Width;
+            int x=useRight?mouse.X+gap:mouse.X-gap-width;
+            return ClampToWorkingArea(new System.Drawing.Rectangle(x,mouse.Y-gap,width,size.Height),work);
+        }
+
         /// <summary>
         /// Computes DPI-aware overlay bounds clamped strictly inside the target monitor WorkingArea
         /// (supports negative multi-monitor coordinates and 100%-200% PerMonitorV2 DPI scaling).

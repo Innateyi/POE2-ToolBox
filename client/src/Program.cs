@@ -186,7 +186,7 @@ namespace Poe2AllInOne
             _hotkeys.ShowMainWindowRequested += ShowMainWindow;
             _hotkeys.EscapeSwallowed += OnEscapeSwallowed;
             _hotkeys.GlobalMouseDown += OnGlobalMouseDown;
-            // P0-11：ESC 吞键门控——仅 OverlayForm.Visible && !IsPinned && 无模态校准窗 && 前台为 POE2/OverlayForm
+            // P0-11：ESC 吞键门控——仅 OverlayForm.Visible && 无模态校准窗 && 前台为 POE2/OverlayForm
             _hotkeys.EscGate = ComputeEscGate;
             _hotkeys.Start();
             _fgMonitor.Start();
@@ -543,11 +543,11 @@ namespace Poe2AllInOne
             PrewarmDictAndMarketAsync();
         }
 
-        /// <summary>P0-11：ESC 吞键门控。仅当查价悬浮窗可见、未置顶、未打开模态校准窗，且前台是 POE2 或 OverlayForm 时才吞 ESC（零进程表枚举，避免阻塞低级键盘钩子）。</summary>
+        /// <summary>P0-11：ESC 吞键门控。仅当查价悬浮窗可见、未打开模态校准窗，且前台是 POE2 或 OverlayForm 时才吞 ESC（零进程表枚举，避免阻塞低级键盘钩子）。</summary>
         private bool ComputeEscGate()
         {
             if (_calibrationOpen) return false;
-            if (!_overlay.Visible || _overlay.IsPinned) return false;
+            if (!_overlay.Visible) return false;
             IntPtr fg = IntPtr.Zero;
             try { fg = NativeMethods.GetForegroundWindow(); } catch { fg = IntPtr.Zero; }
             if (fg == IntPtr.Zero) return false;
@@ -571,6 +571,7 @@ namespace Poe2AllInOne
         {
             if (o == null) o = new TradeSearchOptions();
             Dictionary<string, object> d = new Dictionary<string, object>();
+            d["include_runes"]=o.IncludeRunes;d["gem_level_cap"]=o.GemLevelCap;
             d["quality_mode"]=o.QualityMode;d["resist_mode"]=o.ResistMode;d["currency_mode"]=o.CurrencyMode;d["indexed_window"]=o.IndexedWindow;d["hide_suspects"]=o.HideSuspects;d["match_speed_crit"]=o.MatchSpeedCrit;
             d["status_option"] = o.StatusOption ?? "securable";
             d["use_category"] = o.UseCategory;
@@ -873,6 +874,7 @@ namespace Poe2AllInOne
                     Dictionary<string, object> skelTrade = new Dictionary<string, object>();
                     skelTrade["league"] = league;
                     skelTrade["status_option"] = defOpts.StatusOption;
+                    skelTrade["query_json"] = ItemParser.BuildTrade2QueryJson(item,null,defOpts,d);
                     skelTrade["listings"] = new object[0];
                     skelTrade["trade_url"] = "https://www.pathofexile.com/trade2/search/poe2/" + Uri.EscapeDataString(league ?? "");
                     string lp0; string ls0;
@@ -1019,62 +1021,44 @@ namespace Poe2AllInOne
                 }
                 else if (act == "open_trade")
                 {
-                    // v3.4：用悬浮窗当前勾选的 mod_overrides + opts 打开官网 Trade2 精确页面。
-                    // 边界加固：若用户未改动任何词缀勾选/数值区间/顶栏元属性胶囊（query_dirty=false）且当前结果已有 search_id，
-                    // 直接复用已有 search_id 打开对应官网搜索页，不再重复调用 SearchQueryOnlyAsync（避免秒点官网撞 5 秒冷却被降级）；
-                    // 仅当筛选条件确实发生变化时才重新 POST 一次搜索。
+                    // 官网和实时搜索只能复用已验证的当前搜索。
                     string raw = msg.ContainsKey("raw_clipboard") && msg["raw_clipboard"] != null ? msg["raw_clipboard"].ToString() : "";
-                    bool hasOvKey = msg.ContainsKey("mod_overrides") && msg["mod_overrides"] != null;
-                    List<Dictionary<string, object>> ovs = hasOvKey ? new List<Dictionary<string, object>>() : null;
-                    System.Collections.ArrayList arr = hasOvKey ? msg["mod_overrides"] as System.Collections.ArrayList : null;
-                    if (arr != null)
-                    {
-                        for (int i = 0; i < arr.Count; i++)
-                        {
-                            Dictionary<string, object> m = arr[i] as Dictionary<string, object>;
-                            if (m != null) ovs.Add(m);
-                        }
-                    }
-                    TradeSearchOptions opts = ParseOptsFromMessage(msg);
-                    RememberOverlayTradeOpts(opts);
-                    TrilingualDict d = GetOrLoadDict();
-                    ParsedItem item = ItemParser.Parse(raw, d);
-                    if (!item.Valid) return;
-                    LocalMarketIndex mkt = GetOrLoadMarket();
-                    string league = !string.IsNullOrEmpty(_settings.LastKnownLeague) ? _settings.LastKnownLeague : mkt.League;
+                    string league = !string.IsNullOrEmpty(_settings.LastKnownLeague) ? _settings.LastKnownLeague : GetOrLoadMarket().League;
                     string reuseId = msg.ContainsKey("reuse_search_id") && msg["reuse_search_id"] != null ? msg["reuse_search_id"].ToString() : "";
                     bool queryDirty = ToBool(msg.ContainsKey("query_dirty") ? msg["query_dirty"] : null, true);
                     TradeFetchContext openCtx = null;
                     lock (_tradeFetchCtxLock) { openCtx = _tradeFetchCtx; }
                     bool reused = openCtx != null && TradeApiClient.CanReuseTradeSearch(reuseId, queryDirty, raw, league, openCtx.SearchId, openCtx.RawClipboard, openCtx.League);
-                    string url = "";
-                    if (reused)
-                    {
-                        url = TradeApiClient.BuildSearchUrl(league, openCtx.SearchId);
-                        Dictionary<string, object> reuseToast = new Dictionary<string, object>();
-                        reuseToast["type"] = "toast";
-                        reuseToast["message"] = "已复用当前查询结果打开官网 Trade2（未重复请求搜索接口）";
-                        try { _overlay.PostOverlayMessage(reuseToast); } catch { }
+                    if (!reused) {
+                        _overlay.PostOverlayMessage(new Dictionary<string,object>{{"type","toast"},{"message","请先按当前条件重查"}});
+                        return;
                     }
-                    else
-                    {
-                        Dictionary<string, object> qres = await _tradeClient.SearchQueryOnlyAsync(league, item, ovs, opts, d);
-                        url = qres != null && qres.ContainsKey("search_url") && qres["search_url"] != null ? qres["search_url"].ToString() : "";
-                        if (string.IsNullOrEmpty(url))
-                        {
-                            url = TradeApiClient.BuildSearchUrl(league, null);
-                            string warn = qres != null && qres.ContainsKey("warning") && qres["warning"] != null ? qres["warning"].ToString() : "已打开基础搜索页";
-                            Dictionary<string, object> toastMsg = new Dictionary<string, object>();
-                            toastMsg["type"] = "toast";
-                            toastMsg["message"] = warn;
-                            try { _overlay.PostOverlayMessage(toastMsg); } catch { }
-                        }
-                    }
+                    string url = TradeApiClient.BuildSearchUrl(league, openCtx.SearchId);
+                    if(ToBool(msg.ContainsKey("live")?msg["live"]:null,false))url+="/live";
                     Uri openUri;
                     if (Uri.TryCreate(url, UriKind.Absolute, out openUri) && openUri.Scheme == Uri.UriSchemeHttps)
                     {
                         try { Process.Start(openUri.AbsoluteUri); } catch { }
                     }
+                }
+                else if (act == "filter_sellers")
+                {
+                    TradeFetchContext ctx;
+                    Dictionary<string,object> view;
+                    lock (_tradeFetchCtxLock)
+                    {
+                        ctx = _tradeFetchCtx;
+                        if (ctx==null || ctx.Epoch!=_priceCheckSeq || PriceEngine.S(msg,"request_seq")!=ctx.Epoch.ToString(CultureInfo.InvariantCulture)
+                            || PriceEngine.S(msg,"search_id")!=ctx.SearchId) return;
+                        ctx.Options.HideSuspects = ToBool(msg["hide_suspects"],false);
+                        view=PriceEngine.View(ctx.Rows,ctx.Options,ctx.Market,DateTimeOffset.UtcNow,ctx.League);
+                    }
+                    RememberOverlayTradeOpts(ctx.Options);
+                    view["type"]="seller_view";
+                    view["request_seq"]=ctx.Epoch;
+                    view["search_id"]=ctx.SearchId;
+                    view["hide_suspects"]=ctx.Options.HideSuspects;
+                    _overlay.PostOverlayMessage(view);
                 }
                 else if (act == "fetch_more")
                 {
@@ -1100,10 +1084,13 @@ namespace Poe2AllInOne
                             var visible=(List<Dictionary<string,object>>)view["listings"];var keys=new HashSet<string>(StringComparer.Ordinal);
                             foreach(var row in delta)keys.Add(PriceEngine.Id(row));
                             more["listings"]=visible.FindAll(delegate(Dictionary<string,object> row){return keys.Contains(PriceEngine.Id(row));});
-                            more["search_id"]=ctx.SearchId;more["request_seq"]=seqBefore;
+                            more["cursor"]=offset;more["search_id"]=ctx.SearchId;more["request_seq"]=seqBefore;
                         }
                         if(!_overlay.Visible||ctx.Gate.Token.IsCancellationRequested)return;
                         more["type"] = "trade_listings_more";_overlay.PostOverlayMessage(more);
+                    } catch (Exception) {
+                        if(!ctx.Gate.Token.IsCancellationRequested && _overlay.Visible)
+                            _overlay.PostOverlayMessage(new Dictionary<string,object>{{"type","trade_listings_more"},{"request_seq",seqBefore},{"cursor",offset},{"search_id",ctx.SearchId},{"ok",false},{"warning","挂单加载失败，可重试"}});
                     } finally { if(!released)ctx.Gate.Finish(offset,offset); }
                 }
                 else if (act == "requery_trade" || act == "continue_relax")
@@ -2227,6 +2214,29 @@ namespace Poe2AllInOne
                             bool reusedSamePid = ov.IsWebViewAlive && ov.WebViewBrowserPid == ovPid;
                             rep["overlay_hot_reuse_same_pid"] = reusedSamePid;
                             if (!reusedSamePid) ok = false;
+
+                            // Exercise the price page itself, including local font loading and the pinned ESC path.
+                            IntPtr beforePrice=NativeMethods.GetForegroundWindow();
+                            var demoRows=new List<Dictionary<string,object>>();
+                            for(int n=0;n<8;n++) demoRows.Add(new Dictionary<string,object>{
+                                {"id","smoke"+n},{"amount",n+1},{"currency","exalted"},{"account","fixture"+n}});
+                            var demoTrade=PriceEngine.View(demoRows,new TradeSearchOptions(),null,DateTimeOffset.UtcNow);
+                            var demoPayload=new Dictionary<string,object>{
+                                {"request_seq",1},{"opts",new Dictionary<string,object>()},{"trade",demoTrade},
+                                {"item",new Dictionary<string,object>{{"rarity","Rare"},{"base_type_cn","冒烟验证"},{"item_class","Boots"}}}};
+                            await ov.ShowOverlayPayloadAsync("price_check",demoPayload,Cursor.Position);
+                            bool ready=false;
+                            for(int n=0;n<20 && !ready;n++) {
+                                await Task.Delay(100);
+                                ready=await ov.PricePageReadyForSmokeAsync();
+                            }
+                            rep["overlay_price_dom"]=ready;
+                            bool focusUnchanged=NativeMethods.GetForegroundWindow()==beforePrice;
+                            rep["overlay_foreground_unchanged"]=focusUnchanged;
+                            ov.SetPinned(true);
+                            ov.HandleEscapePressed();
+                            rep["overlay_pinned_esc"]=!ov.Visible;
+                            if(!ready || !focusUnchanged || ov.Visible) ok=false;
 
                             // 4b-2. 退游释放：模拟 POE2 退出后自动释放热备 WebView2 并 TrimWorkingSet
                             OverlayForm.ForceGameRunningForTests = false;

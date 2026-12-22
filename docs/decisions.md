@@ -202,3 +202,11 @@
      - **翻页 `fetch_more` 防重入/去重/汇总联动**：`loadingMore` 请求锁 + 15s 超时定时器 `fetchMoreTimer`，请求中禁用「上一页/下一页」并显示「正在加载下一批挂单…」，收到 `trade_listings_more`（或超时/报错）后解锁；`ParseListingRow` 输出挂单 `id`，前端 `mergeListingsDedup` 按 `id:` 去重（无 id 时用 `账号|上架时间|价格|币种|物品名` 复合键）；追加后调用 `renderPriceCheck(lastPayload, true)` 重算 `.price-summary-row` 的「已拉取 M / 共 N 条命中」与各币种区间/均值，并按 `next_offset` 更新 `fetched_ids` / `has_more`。
 - 理由：2K 屏下可读性与信息密度兼顾；元属性开关在顶栏一眼可见并可直接切换；分页与汇总口径与官网命中数一致；窗口高度随内容贴合避免大面积空黑。
 - 被否决：把 quality 继续发送在 `misc_filters`（官方 schema 无该键，官网页面条件与浮窗不一致）；继续固定 520×680 首屏硬塞 10 条（放大字号后必然裁切）；对传奇自动勾选 DPS/物理伤害（会误锁功能型传奇如遗孀之雹）；一次性拉取全部 100 条（fetch 桶易触发 429）。
+
+### 查价浮窗与 BD 回归（2026-12-22）
+
+- 默认查价宽度从旧默认 520 DIP 调为 996 DIP。鼠标两侧空间受限时选宽侧，按工作区和 DPI 钳制。保留用户自定义尺寸、记忆位置和跟随鼠标选择。查价模式常驻 WS_EX_NOACTIVATE，固定只阻止自动收起，ESC 仍可关闭。
+- 查价页独立使用 GlowSansSC-Normal v0.93 Regular 的 WOFF 文件。由 fontTools 将原 OTF 无损封装，许可见 client/web/GlowSans-OFL.txt。数字与冒号使用独立字形范围和 86% 缩放。游戏补丁继续使用原有 SHA256 锁定的字体。
+- 前端根据实际 query_json 恢复上下限、选项和移除态。同一游标 15 秒只提示等待，换代、关闭或匹配响应才解锁。分页、折叠卖家共用 PriceEngine.View。历史只在内存中存 15 次快照，危险词缀偏好存于数据目录隔离的 WebView2 配置。
+- 对照 end_mageblood 及官方词表，Legacy 是选项词缀。Legacy 与半径的查询保留完整 ID。失落珠宝小天赋减少 25% 使用 -25 下限，放宽至 80% 时为 -31.25。双孔遗孀保留实读孔数。受限泉井之心同时选中至少三条时用 count 最少两条。库勒马克猛攻按每点 3.5 计入放宽排序。
+- tests/fixtures/pricing_backend/bd_samples.json 是 BD 只读样本副本。10 个主样本、1 个控级技能石和 3 个变体验证共 14 次。check_bd_exe.ps1 的 -Samples 可指向外部原文件。报价随快照变化，测试验证市场 ID、类别、换算和时间，不将历史市价写入生产逻辑。

@@ -27,7 +27,8 @@ namespace Poe2AllInOne
         internal static bool HasDictionaryMod(List<string> lines,ParsedItem item,TrilingualDict dict){
             if(dict==null||lines.Count==0)return false;
             for(int i=0;i<lines.Count;i++){
-                string text=lines[i];for(int n=0;n<3 && i+n<lines.Count;n++){
+                string text=lines[i];if(ItemParser.LegacyStat(text)!=null)return true;
+                for(int n=0;n<3 && i+n<lines.Count;n++){
                     if(n>0)text+=" "+lines[i+n];List<double> ignored;
                     if(dict.FindBestStatMatch(text,"explicit",item.ItemClassEn,out ignored)!=null)return true;
                 }
@@ -42,15 +43,31 @@ namespace Poe2AllInOne
             foreach(var m in i.Mods){
                 if(m==null||string.IsNullOrEmpty(m.TradeStatId)||m.Category=="rune"||m.Category=="enchant")continue;
                 string id=m.StatIdBase??m.TradeStatId,t=(m.EnTemplate??"").ToLowerInvariant();bool select=false;
+                if(key=="time_lost_jewel" && id=="crafted.stat_2359002191")
+                    id=m.TradeStatId=m.StatIdBase="explicit.stat_2359002191";
+                if (i.Rarity=="Rare" && (id=="explicit.stat_4097332380" || id=="implicit.stat_1953405407" ||
+                    id=="explicit.stat_1953405407" || id=="explicit.stat_1441405520" || id=="explicit.stat_3033371881" ||
+                    id=="explicit.stat_1177404658" || id=="explicit.stat_2194114101" || id=="implicit.stat_2194114101" ||
+                    id=="explicit.stat_3714003708" || id=="explicit.stat_210067635")) m.Selected=true;
                 switch(key){
+                case "heart_of_the_well": select=id=="explicit.stat_3248607513"||id=="explicit.stat_1195319608"||id=="explicit.stat_3556824919";break;
                 case "prism_of_belief": select=id=="explicit.stat_448592698"&&!String.IsNullOrEmpty(m.OptionValue);break;
                 case "from_nothing":select=id=="explicit.stat_2422708892"&&!String.IsNullOrEmpty(m.OptionValue);break;
                 case "megalomaniac":select=id=="explicit.stat_2954116742"&&!String.IsNullOrEmpty(m.OptionValue);break;
                 case "widowhail":select=id=="explicit.stat_1200678966"||t.Contains("from equipped quiver");break;
                 case "ingenuity":select=t.Contains("bonuses gained from")&&t.Contains("ring");break;
-                case "grip_of_kulemak":select=m.Category=="desecrated"||m.Category=="explicit";break;
+                case "grip_of_kulemak":
+                    if (id=="explicit.stat_1263695895" || id=="explicit.stat_101878827") {m.Selected=false;continue;}
+                    // Calibrated contributions guide which condition can be dropped first.
+                    switch(id) {
+                    case "explicit.stat_3033371881":m.ValueScore=Math.Min(100,m.PrimaryValue*5);break;
+                    case "explicit.stat_2106365538":m.ValueScore=Math.Min(100,m.PrimaryValue*1.8);break;
+                    case "explicit.stat_3451259830":m.ValueScore=Math.Min(100,m.PrimaryValue*3.5);break;
+                    case "explicit.stat_1986082444":m.ValueScore=55;break;
+                    }
+                    select=m.Category=="desecrated"||m.Category=="explicit";break;
                 case "against_the_darkness":case "time_lost_jewel":select=(t.Contains("passive")&&t.Contains("radius"))||t.Contains("upgrades radius")||t.Contains("only affects passives");break;
-                case "mageblood":select=t.Contains("flask")||t.Contains("charm");break;
+                case "mageblood":select=id=="explicit.stat_264262054"||t.Contains("flask")||t.Contains("charm");break;
                 case "headhunter":select=t.Contains("rare monster")&&t.Contains("modifier");break;
                 }
                 if(select){m.Selected=true;m.MinLocked=m.PrimaryValue!=0;m.DefaultMinText=ItemParser.ComputeDefaultMinText(m);}

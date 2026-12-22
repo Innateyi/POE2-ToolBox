@@ -1515,6 +1515,11 @@ namespace Poe2AllInOne
         internal static string TranslateTradeMod(TrilingualDict dict, string hash, string enDesc, string kind)
         {
             if (dict == null || string.IsNullOrEmpty(enDesc)) return "";
+            Match reduced=Regex.Match(enDesc,@"^([0-9]+)% reduced (Effect of Small Passive Skills in Radius|Light Radius|Presence Area of Effect)$",RegexOptions.IgnoreCase);
+            if(reduced.Success) {
+                string kindName=reduced.Groups[2].Value.ToLowerInvariant();
+                return (kindName=="light radius"?"照亮范围":kindName=="presence area of effect"?"存在范围":"范围内的小天赋效果")+"降低 "+reduced.Groups[1].Value+"%";
+            }
             TradeStatEntry st = null;
             bool matchedByHash = false;
             if (!string.IsNullOrEmpty(hash))
@@ -1533,6 +1538,7 @@ namespace Poe2AllInOne
             if (st == null)
             {
                 st = dict.FindBestStatMatch(enDesc, string.IsNullOrEmpty(kind) ? "explicit" : kind, null, out matchedNums);
+                if (st == null) st=ItemParser.LegacyStat(enDesc);
                 if (st == null || string.IsNullOrEmpty(st.ZhCn)) return "";
             }
             string tpl = TrilingualDict.CleanDisplayText(st.ZhCn);
@@ -2189,8 +2195,16 @@ namespace Poe2AllInOne
                     await exchange.RefreshIfStale(category,_settings).ConfigureAwait(false);ct.ThrowIfCancellationRequested();ex=exchange.Quote(item,league,out category);
                     if(ex==null){result["source"]="exchange_unavailable";result["source_label"]="该赛季暂无可核验的交易所行情";result["exchange_quote"]=null;result["listings"]=new object[0];result["warning"]="当前联赛没有有效缓存或报价，未用其他赛季价格代替。";result["ok"]=true;return result;}
                 }
-                if(ex!=null){ct.ThrowIfCancellationRequested();if((bool)ex["stale"])exchange.ScheduleRefresh(category,_settings);
-                    return ApplyExchangeQuote(result,ex);}
+                if(ex!=null) {
+                    ct.ThrowIfCancellationRequested();
+                    // The first frame already contains the cached price. Push the refreshed quote in the live frame.
+                    if((bool)ex["stale"]) {
+                        await exchange.RefreshIfStale(category,_settings).ConfigureAwait(false);
+                        ct.ThrowIfCancellationRequested();
+                        ex=exchange.Quote(item,league,out category)??ex;
+                    }
+                    return ApplyExchangeQuote(result,ex);
+                }
             }
 
             string localPrice = "";
