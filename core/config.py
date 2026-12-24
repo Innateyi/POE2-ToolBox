@@ -49,11 +49,13 @@ OODLE_DLL: Path = BUNDLE_EXTRACTOR_DIR / "oo2core.dll"
 PATCH_BUNDLE3_DIR: Path = RUNTIME_DIR / "PatchBundle3"
 PATCH_BUNDLE3_DLL: Path = PATCH_BUNDLE3_DIR / "PatchBundle3.dll"
 
-PATCHES_1_0_0C_DIR: Path = TOOLBOX_ROOT / "patches" / "1.0.0c"
-PATCH_1_0_0C_META_PATH: Path = PATCHES_1_0_0C_DIR / "patch_meta.json"
-PATCHES_1_0_0C_ORIGINAL_DIR: Path = TOOLBOX_ROOT / "patches" / "1.0.0c_original"
-PATCH_1_0_0C_ORIGINAL_META_PATH: Path = PATCHES_1_0_0C_ORIGINAL_DIR / "patch_meta.json"
+PATCH_GAME_VERSION = "1.0.1"
+PATCH_DIR: Path = TOOLBOX_ROOT / "patches" / PATCH_GAME_VERSION
+PATCH_META_PATH: Path = PATCH_DIR / "patch_meta.json"
+PATCH_ORIGINAL_DIR: Path = TOOLBOX_ROOT / "patches" / f"{PATCH_GAME_VERSION}_original"
+PATCH_ORIGINAL_META_PATH: Path = PATCH_ORIGINAL_DIR / "patch_meta.json"
 ASSETS_FONTS_DIR: Path = TOOLBOX_ROOT / "assets" / "fonts"
+ASSETS_PRICE_DIR: Path = TOOLBOX_ROOT / "assets" / "price"
 ASSETS_RULES_DIR: Path = TOOLBOX_ROOT / "assets" / "rules"
 ASSETS_FILTER_DIR: Path = TOOLBOX_ROOT / "assets" / "filter"
 ASSETS_I18N_DIR: Path = TOOLBOX_ROOT / "assets" / "i18n"
@@ -117,7 +119,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "price_patch_island_rumours": True,
     "unique_min_listing_count": 3,
     "unique_low_confidence_mode": "tilde",
-    "filter_auto_sync": True,
+    "filter_auto_sync": False,
     "filter_palette": "neversink",
     "price_unit_style": "abbr",
     "extension_sites": "trade2,poe_ninja,pobbin,poe2scout",
@@ -314,18 +316,21 @@ def update_config(patch: dict[str, Any], config_path: Path = CONFIG_PATH) -> dic
     return fresh
 
 
-def get_patch_1_0_0c_dir(font_variant: str = "sarasa") -> Path:
+def get_patch_dir(font_variant: str = "sarasa") -> Path:
     fv = (font_variant or "sarasa").strip().lower()
     if fv == "sarasa":
-        return PATCHES_1_0_0C_DIR
+        return PATCH_DIR
     if fv == "original":
-        return PATCHES_1_0_0C_ORIGINAL_DIR
+        return PATCH_ORIGINAL_DIR
     raise ValueError(f"不支持的字体版本：{font_variant!r}（仅支持 sarasa / original）")
 
 
-def load_patch_1_0_0c_meta(font_variant: str = "sarasa") -> dict[str, Any]:
-    meta_path = get_patch_1_0_0c_dir(font_variant) / "patch_meta.json"
-    return json.loads(meta_path.read_text(encoding="utf-8"))
+def load_patch_meta(font_variant: str = "sarasa") -> dict[str, Any]:
+    meta_path = get_patch_dir(font_variant) / "patch_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta["game_version"] != PATCH_GAME_VERSION or meta["font_variant"] != (font_variant or "sarasa").strip().lower():
+        raise ValueError(f"补丁清单与目标版本或字体不匹配：{meta_path}")
+    return meta
 
 
 # =============================================================================
@@ -685,7 +690,7 @@ class GameVersionInfo:
     baseitems_row_count: int | None
     baseitems_row_size: int | None
     baseitems_metadata_sha256: str | None
-    is_1_0_0c_exact: bool
+    is_patch_exact: bool
     lock_reasons: list[str]
     version_tag: str
     manifest_path: str | None = None
@@ -709,11 +714,11 @@ def detect_game_version(
     require_baseitems_sig: bool = False,
 ) -> GameVersionInfo:
     """
-    综合判定当前游戏客户端版本指纹（对 1.0.0c 覆写锁采用 fail-closed 策略）：
+    综合判定当前游戏客户端版本指纹（对 1.0.1 覆写锁采用 fail-closed 策略）：
       1. Steam appmanifest_2694490.acf 的 buildid 与 TargetBuildID
       2. Bundles2\\_.index.bin 的精确 file_count 与 bundle_count
       3. BaseItemTypes.datc64 的 row_count / row_size / metadata_paths_sha256 结构签名
-    注：即使 patches/1.0.0c/patch_meta.json 缺失，本函数仍正常返回基础指纹（仅锁定 is_1_0_0c_exact=False），
+    注：即使 patches/1.0.1/patch_meta.json 缺失，本函数仍正常返回基础指纹（仅锁定 is_patch_exact=False），
     绝不阻塞日常物价同步、备份与跨版本增量修复。
     """
     game_dir = Path(game_dir).resolve()
@@ -736,9 +741,9 @@ def detect_game_version(
     reasons: list[str] = []
     meta: dict[str, Any] | None = None
     try:
-        meta = load_patch_1_0_0c_meta()
+        meta = load_patch_meta()
     except Exception as exc:
-        reasons.append(f"缺少或无法解析 1.0.0c patch_meta.json（已锁定禁止整包覆写）：{exc}")
+        reasons.append(f"缺少或无法解析 1.0.1 patch_meta.json（已锁定禁止整包覆写）：{exc}")
 
     if meta is not None:
         exp_buildid = str(meta["steam_buildid"])
@@ -749,20 +754,19 @@ def detect_game_version(
 
         if buildid is not None and buildid not in compat_buildids:
             compat_label = "/".join(sorted(compat_buildids))
-            reasons.append(f"Steam buildid 不匹配：当前 {buildid}，1.0.0c 兼容版本 {compat_label}")
+            reasons.append(f"Steam buildid 不匹配：当前 {buildid}，1.0.1 兼容版本 {compat_label}")
         if (
             target_buildid
             and target_buildid != "0"
             and buildid
             and target_buildid != buildid
-            and target_buildid not in compat_buildids
         ):
             reasons.append(f"检测到 Steam 存在待完成的客户端更新（TargetBuildID={target_buildid} != {buildid}）")
         if file_count != exp_file_count:
-            reasons.append(f"_.index.bin 文件总数不匹配：当前 {file_count}，1.0.0c 预期 {exp_file_count}")
+            reasons.append(f"_.index.bin 文件总数不匹配：当前 {file_count}，1.0.1 预期 {exp_file_count}")
         if exp_bundle_count is not None and bundle_count != exp_bundle_count:
             # PatchBundle3 增量写入会在 Bundles2\LibGGPK3\ 下追加外置卷（如 0.bundle.bin），使卷数严格增加对应个，
-            # 属于合法 1.0.0c 已打补丁/物价状态；仅当扣除实际存在的 LibGGPK3 卷数后仍不匹配时才判为版本变更。
+            # 属于合法 1.0.1 已打补丁/物价状态；仅当扣除实际存在的 LibGGPK3 卷数后仍不匹配时才判为版本变更。
             libggpk3_dir = game_dir / "Bundles2" / "LibGGPK3"
             libggpk3_bundles = (
                 sum(1 for p in libggpk3_dir.rglob("*.bundle.bin") if p.is_file())
@@ -770,22 +774,22 @@ def detect_game_version(
                 else 0
             )
             if not (libggpk3_bundles > 0 and bundle_count == exp_bundle_count + libggpk3_bundles):
-                reasons.append(f"_.index.bin 卷数不匹配：当前 {bundle_count}，1.0.0c 预期 {exp_bundle_count}")
+                reasons.append(f"_.index.bin 卷数不匹配：当前 {bundle_count}，1.0.1 预期 {exp_bundle_count}")
 
         if baseitems_check_error:
             reasons.append(f"BaseItemTypes 结构指纹校验失败（已安全锁定）：{baseitems_check_error}")
         elif require_baseitems_sig and (bi_rc is None or bi_rs is None or bi_msha is None):
-            reasons.append("缺少 BaseItemTypes 结构指纹，无法确认是否为 1.0.0c（已安全锁定）")
+            reasons.append("缺少 BaseItemTypes 结构指纹，无法确认是否为 1.0.1（已安全锁定）")
         else:
             if bi_rc is not None and bi_rc != int(exp_bi["row_count"]):
-                reasons.append(f"BaseItemTypes 行数不匹配：当前 {bi_rc}，1.0.0c 预期 {exp_bi['row_count']}")
+                reasons.append(f"BaseItemTypes 行数不匹配：当前 {bi_rc}，1.0.1 预期 {exp_bi['row_count']}")
             if bi_rs is not None and bi_rs != int(exp_bi["row_size"]):
-                reasons.append(f"BaseItemTypes 行宽不匹配：当前 {bi_rs}，1.0.0c 预期 {exp_bi['row_size']}")
+                reasons.append(f"BaseItemTypes 行宽不匹配：当前 {bi_rs}，1.0.1 预期 {exp_bi['row_size']}")
             if bi_msha is not None and bi_msha != str(exp_bi["metadata_paths_sha256"]):
-                reasons.append("BaseItemTypes 元数据路径指纹不匹配 1.0.0c")
+                reasons.append("BaseItemTypes 元数据路径指纹不匹配 1.0.1")
 
     is_exact = len(reasons) == 0
-    ver_name = "v1.0.0c" if is_exact else "vUpdated"
+    ver_name = "v1.0.1" if is_exact else "vUpdated"
     bid_part = f"b{buildid}" if buildid else f"f{file_count}"
     version_tag = f"{ver_name}_{bid_part}"
 
@@ -798,7 +802,7 @@ def detect_game_version(
         baseitems_row_count=bi_rc,
         baseitems_row_size=bi_rs,
         baseitems_metadata_sha256=bi_msha,
-        is_1_0_0c_exact=is_exact,
+        is_patch_exact=is_exact,
         lock_reasons=reasons,
         version_tag=version_tag,
         manifest_path=manifest_path,

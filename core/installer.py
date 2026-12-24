@@ -1,6 +1,6 @@
 """
 补丁安装与跨版本增强核心引擎：
-- 主菜单 [2]（1.0.0c 精确匹配）：一键覆盖安装 1.0.0c 终极融合完全版（硬版本锁 + 事务备份 + 完整冷读回校验 + 失败自动回滚 + 可选实时物价）
+- 主菜单 [2]（1.0.1 精确匹配）：一键覆盖安装 1.0.1 终极融合完全版（硬版本锁 + 事务备份 + 完整冷读回校验 + 失败自动回滚 + 可选实时物价）
 - 主菜单 [2]（大更新自动分流） / [3]->[6]：跨版本动态修复增强（全量通过 PatchBundle3 增量叠加，绝不覆盖新版索引）
     1. 狮尾珍珠双字重内置注入 + 动态改写 uisettings XML
     2. 第 1~6 章永久奖励地图钉动态补齐（按英文 ID / 英文原名匹配，零硬编码行号）
@@ -21,7 +21,7 @@ from . import audit, backup, bundles, config, csd, datc64, fonts, price_engine, 
 
 
 class VersionLockError(RuntimeError):
-    """检测到游戏版本不再匹配 1.0.0c 时抛出的硬版本锁异常。"""
+    """检测到游戏版本不再匹配 1.0.1 时抛出的硬版本锁异常。"""
 
 
 def _copy_atomic(src: Path, dst: Path) -> None:
@@ -29,9 +29,9 @@ def _copy_atomic(src: Path, dst: Path) -> None:
 
 
 # =============================================================================
-# 1.0.0c 终极融合完全版覆盖安装（硬版本锁 + 完整冷读回校验 + 自动回滚）
+# 1.0.1 终极融合完全版覆盖安装（硬版本锁 + 完整冷读回校验 + 自动回滚）
 # =============================================================================
-def install_1_0_0c_ultimate(
+def install_exact_patch(
     game_dir: Path,
     *,
     font_variant: str = "sarasa",
@@ -49,10 +49,10 @@ def install_1_0_0c_ultimate(
     no_proxy: bool = False,
 ) -> dict[str, Any]:
     """
-    一键覆盖安装 1.0.0c(1.0.0.5.3) 终极融合安全版（支持狮尾珍珠完全体 sarasa / 原版字体 original），
+    一键覆盖安装 1.0.1(1.0.1.2.2) 终极融合安全版（支持狮尾珍珠完全体 sarasa / 原版字体 original），
     可选随后直接叠加最新三项物价与岛屿传言。
-    无论游戏当前是 1.0.0c 官方原版还是已打 A 大 1.0.0c 补丁，均可直接备份并覆盖。
-    非 1.0.0c 版本硬锁定拒绝覆盖（采用 fail-closed 原则）！
+    无论游戏当前是 1.0.1 官方原版还是已打 A 大 1.0.1 补丁，均可直接备份并覆盖。
+    非 1.0.1 版本硬锁定拒绝覆盖（采用 fail-closed 原则）！
     """
     fv = (font_variant or "sarasa").strip().lower()
     if fv not in config.VALID_FONT_VARIANTS:
@@ -63,17 +63,17 @@ def install_1_0_0c_ultimate(
     index_bin = bundles2_dir / "_.index.bin"
     tiny_bin = bundles2_dir / "Tiny.V0.1.bundle.bin"
 
-    # 1. 核验工具箱内置 1.0.0c 底板完整性
-    patch_dir = config.get_patch_1_0_0c_dir(fv)
-    meta = config.load_patch_1_0_0c_meta(fv)
+    # 1. 核验工具箱内置 1.0.1 底板完整性
+    patch_dir = config.get_patch_dir(fv)
+    meta = config.load_patch_meta(fv)
     src_index = patch_dir / "_.index.bin"
     src_tiny = patch_dir / "Tiny.V0.1.bundle.bin"
     for label, fp in (("_.index.bin", src_index), ("Tiny.V0.1.bundle.bin", src_tiny)):
         if not fp.is_file():
-            raise FileNotFoundError(f"工具箱缺少 1.0.0c({fv}) 底板文件：{fp}")
+            raise FileNotFoundError(f"工具箱缺少 1.0.1({fv}) 底板文件：{fp}")
         exp_sha = str(meta["files"][label]["sha256"]).lower()
         if bundles.sha256_file(fp).lower() != exp_sha:
-            raise RuntimeError(f"工具箱内置 1.0.0c({fv}) 底板 SHA256 异常，已中止：{fp}")
+            raise RuntimeError(f"工具箱内置 1.0.1({fv}) 底板 SHA256 异常，已中止：{fp}")
 
     # 2 & 3. 强制版本锁判定（复用上游已检测的 version_info 避免二次冷解压；解析失败一律 fail-closed！）
     if version_info is not None:
@@ -105,10 +105,10 @@ def install_1_0_0c_ultimate(
             baseitems_check_error=bi_err,
             require_baseitems_sig=require_bi,
         )
-    if not ver.is_1_0_0c_exact:
+    if not ver.is_patch_exact:
         reason_lines = "\n".join(f"  - {r}" for r in ver.lock_reasons)
         raise VersionLockError(
-            "【硬版本锁已拦截】检测到当前游戏客户端已不再匹配 1.0.0c，严禁覆盖旧版 1.0.0c 整包！\n"
+            "【硬版本锁已拦截】检测到当前游戏客户端已不再匹配 1.0.1，严禁覆盖旧版 1.0.1 整包！\n"
             f"不匹配项：\n{reason_lines}\n"
             "建议操作：\n"
             "  1. 使用 --audit 执行大更新差异与漏译审计检测。\n"
@@ -125,7 +125,7 @@ def install_1_0_0c_ultimate(
     # 5. 写前创建版本化备份（首次基线永久保护 / 最近覆盖前）
     bkp_info = backup.create_pre_write_backup(
         game_dir,
-        operation_name="install_1_0_0c_ultimate",
+        operation_name="install_exact_patch",
         backup_root=backup_root,
         version_info=ver,
     )
@@ -148,7 +148,7 @@ def install_1_0_0c_ultimate(
         verified_entries = bundles.cold_verify_tiny_entries(bundles2_dir, meta["verify_entries"])
 
         if force_verify_failure_for_test:
-            raise RuntimeError("模拟 1.0.0c 覆盖冷读回失败（测试自动回滚）")
+            raise RuntimeError("模拟 1.0.1 覆盖冷读回失败（测试自动回滚）")
 
     except Exception as exc:
         bkp_dir = Path(bkp_info["backup_dir"])
@@ -161,9 +161,9 @@ def install_1_0_0c_ultimate(
             )
         except Exception as rb_exc:
             raise RuntimeError(
-                f"1.0.0c 终极融合版写入或冷读回校验失败（{exc}），且自动回滚失败（{rb_exc}）；请手动从 {bkp_dir} 恢复"
+                f"1.0.1 终极融合版写入或冷读回校验失败（{exc}），且自动回滚失败（{rb_exc}）；请手动从 {bkp_dir} 恢复"
             ) from exc
-        raise RuntimeError(f"1.0.0c 终极融合版写入或冷读回校验失败（已自动回滚到覆盖前备份）：{exc}") from exc
+        raise RuntimeError(f"1.0.1 终极融合版写入或冷读回校验失败（已自动回滚到覆盖前备份）：{exc}") from exc
 
     # 8. 游戏底板校验通过后再执行用户级狮尾珍珠静默自检补装（仅 sarasa 版执行，避免游戏写入失败时提前污染系统字体）
     sys_font_info = None
@@ -182,7 +182,7 @@ def install_1_0_0c_ultimate(
             keep_dir=Path(bkp_info["backup_dir"]),
         )
 
-    # 10. 缓存 1.0.0c 洁净 BaseItemTypes / EndgameMaps / Words 基线（方便后续仅清除物价层 100% 字节级无损还原）
+    # 10. 缓存 1.0.1 洁净 BaseItemTypes / EndgameMaps / Words 基线（方便后续仅清除物价层 100% 字节级无损还原）
     buildid_key = bkp_info["buildid_key"]
     try:
         clean_extracted = bundles.extract_files_batch(
@@ -224,7 +224,7 @@ def install_1_0_0c_ultimate(
         except Exception as exc:
             price_result = {
                 "status": "skipped_error",
-                "error": f"1.0.0c 终极融合底板已安装并校验通过，但物价层更新失败（稍后可选择 [3] 重试）：{exc}",
+                "error": f"1.0.1 终极融合底板已安装并校验通过，但物价层更新失败（稍后可选择 [3] 重试）：{exc}",
             }
 
     return {

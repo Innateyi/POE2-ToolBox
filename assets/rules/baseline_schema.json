@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "game_version": "1.0.1",
+  "steam_buildid": "27643583",
+  "index_file_count": 4933340,
+  "baseitemtypes_signature": {
+    "signature_version": 2,
+    "row_count": 5957,
+    "row_size": 365,
+    "metadata_paths_sha256": "85619e4ce5a6e9017eead9f2d1310f7e4a16e9e817885a6b133609df8a0d898e",
+    "fixed_rows_sha256": "5f37cf9177e3a7a7f4d5d6a4093fcb7720af735162d29a0df2e55cc48c6f2557",
+    "compatibility_sha256": "88ee5a713a12ed6da5dee421953cfbfd69e27a5421525cdeef2617a7b6c5f023"
+  },
+  "tables": {
+    "activeskills.datc64": {
+      "row_count": 1431,
+      "row_size": 348,
+      "id_col": 0,
+      "text_cols": [
+        16,
+        290
+      ]
+    },
+    "worldareas.datc64": {
+      "row_count": 558,
+      "row_size": 736,
+      "id_col": 0,
+      "text_cols": [
+        8
+      ]
+    },
+    "baseitemtypes.datc64": {
+      "row_count": 5957,
+      "row_size": 365,
+      "id_col": 0,
+      "text_cols": [
+        32
+      ]
+    },
+    "keywordpopups.datc64": {
+      "row_count": 1179,
+      "row_size": 72,
+      "id_col": 0,
+      "text_cols": [
+        8,
+        16,
+        32
+      ]
+    },
+    "passiveskills.datc64": {
+      "row_count": 10953,
+      "row_size": 500,
+      "id_col": 0,
+      "text_cols": [
+        50
+      ]
+    },
+    "mappins.datc64": {
+      "row_count": 803,
+      "row_size": 258,
+      "id_col": 0,
+      "text_cols": [
+        40,
+        48
+      ]
+    },
+    "sanctumroomtypes.datc64": {
+      "row_count": 26,
+      "row_size": 101,
+      "id_col": 0,
+      "array_cols": [
+        60
+      ]
+    },
+    "endgamemaps.datc64": {
+      "row_count": 238,
+      "row_size": 249,
+      "id_col": null,
+      "rumour_col": 227
+    },
+    "words.datc64": {
+      "row_count": 3362,
+      "row_size": 64,
+      "id_col": 4,
+      "text_cols": [
+        48
+      ]
+    },
+    "gemeffects.datc64": {
+      "row_count": 1496,
+      "row_size": 146,
+      "id_col": 0,
+      "text_cols": [
+        32
+      ]
+    },
+    "clientstrings.datc64": {
+      "row_count": 9960,
+      "row_size": 52,
+      "id_col": 0,
+      "text_cols": [
+        8
+      ]
+    },
+    "clientstrings2.datc64": {
+      "row_count": 1453,
+      "row_size": 52,
+      "id_col": 0,
+      "text_cols": [
+        8,
+        16
+      ]
+    },
+    "affinities.datc64": {
+      "row_count": 97,
+      "row_size": 184,
+      "id_col": null,
+      "text_cols": [
+        20
+      ]
+    }
+  },
+  "compatible_steam_buildids": [
+    "27643583"
+  ],
+  "index_bundle_count": 30411
+}

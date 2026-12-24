@@ -51,14 +51,13 @@ def _first_existing_dir(candidates: list[Path]) -> Path | None:
 REAL_GAME_DIR = _env_path("POE2_TEST_REAL_GAME_DIR") or _first_existing_dir([
     Path(r"E:\Program Files\steam\steamapps\common\Path of Exile 2"),
 ])
-VANILLA_1217_DIR = _env_path("POE2_TEST_VANILLA_DIR") or _first_existing_dir([
-    TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_0c",
-    TOOLBOX_ROOT / "backups" / "2026-12-17_182302_v1.0.0c_b27464856_首次基线",
-]) or (TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_0c")
-ADA_1_0_0C_DIR = _env_path("POE2_TEST_ADA_DIR") or _first_existing_dir([
-    TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_0c",
+VANILLA_DIR = _env_path("POE2_TEST_VANILLA_DIR") or _first_existing_dir([
+    TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_1",
+]) or (TOOLBOX_ROOT / "tests" / "fixtures" / "vanilla_1_0_1")
+AUTHOR_DIR = _env_path("POE2_TEST_ADA_DIR") or _first_existing_dir([
+    TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_1",
     TOOLBOX_ROOT.parent / "补丁" / "1218" / "PathOfExile2" / "Bundles2",
-]) or (TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_0c")
+]) or (TOOLBOX_ROOT / "tests" / "fixtures" / "ada_1_0_1")
 ORIG_FILES_DIR = _env_path("POE2_TEST_ORIG_FILES_DIR", TOOLBOX_ROOT / "tests" / "fixtures" / "orig_files")
 
 
@@ -80,7 +79,7 @@ def _make_steam_sandbox(
     name: str,
     *,
     source_bundles_dir: Path,
-    buildid: str = "27464856",
+    buildid: str = "27643583",
 ) -> Path:
     """在独立临时目录构造模拟 Steam 目录结构 + appmanifest_2694490.acf + Bundles2。"""
     steamapps = parent / name / "steamapps"
@@ -104,6 +103,14 @@ def _make_steam_sandbox(
         '}\n',
         encoding="utf-8",
     )
+    # 1.0.1 官版的繁中底材表位于独立卷，只有还原包的两个文件无法完成结构校验。
+    if source_bundles_dir == VANILLA_DIR:
+        name = Path("Folders/data/C5/balance.datc64.bundle.bin")
+        src = source_bundles_dir / name
+        if not src.is_file() and REAL_GAME_DIR:
+            src = REAL_GAME_DIR / "Bundles2" / name
+        (bundles2 / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, bundles2 / name)
     shutil.copy2(source_bundles_dir / "_.index.bin", bundles2 / "_.index.bin")
     shutil.copy2(source_bundles_dir / "Tiny.V0.1.bundle.bin", bundles2 / "Tiny.V0.1.bundle.bin")
     return game_dir
@@ -220,7 +227,7 @@ def test_1_zero_env_dependency(sandbox_root: Path) -> str:
 # =============================================================================
 def test_2_safety_whitelist_and_process_guard(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
-        sandbox_root, "t2_whitelist", source_bundles_dir=VANILLA_1217_DIR, buildid="27464856"
+        sandbox_root, "t2_whitelist", source_bundles_dir=VANILLA_DIR, buildid="27643583"
     )
     sb_backups = sandbox_root / "t2_backups"
     idx_path = sb_game / "Bundles2" / "_.index.bin"
@@ -300,23 +307,23 @@ def test_2_safety_whitelist_and_process_guard(sandbox_root: Path) -> str:
 
 
 # =============================================================================
-# 门禁 3：1.0.0c 完整覆盖（官版底板 + A大1.0.0c底板）与冷读回验证 + 故障自动回滚
+# 门禁 3：1.0.1 完整覆盖（官版底板 + A大1.0.1底板）与冷读回验证 + 故障自动回滚
 # =============================================================================
-def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
-    meta = config.load_patch_1_0_0c_meta()
+def test_3_install_and_cold_readback(sandbox_root: Path) -> str:
+    meta = config.load_patch_meta()
     reg_sha = bundles.sha256_file(config.ASSETS_FONTS_DIR / fonts.FONT_REG_FILENAME)
     sb_sha = bundles.sha256_file(config.ASSETS_FONTS_DIR / fonts.FONT_SB_FILENAME)
 
-    # 3A. 基于 1217 官方原版底板覆盖
+    # 3A. 基于 1.0.1 官方原版底板覆盖
     sb_vanilla = _make_steam_sandbox(
-        sandbox_root, "t3a_vanilla", source_bundles_dir=VANILLA_1217_DIR, buildid="27464856"
+        sandbox_root, "t3a_vanilla", source_bundles_dir=VANILLA_DIR, buildid="27643583"
     )
     sb_bkp_a = sandbox_root / "t3a_backups"
     sb_cache_a = sandbox_root / "t3a_cache"
     orig_idx_sha = bundles.sha256_file(sb_vanilla / "Bundles2" / "_.index.bin")
     orig_tiny_sha = bundles.sha256_file(sb_vanilla / "Bundles2" / "Tiny.V0.1.bundle.bin")
 
-    res_a = installer.install_1_0_0c_ultimate(
+    res_a = installer.install_exact_patch(
         sb_vanilla,
         backup_root=sb_bkp_a,
         cache_root=sb_cache_a,
@@ -326,7 +333,7 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     )
     assert res_a["status"] == "ok"
     bkp_name = res_a["backup"]["folder_name"]
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{6}_v1\.0\.0c_b27464856_首次基线", bkp_name), f"备份命名不规范: {bkp_name}"
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{6}_v1\.0\.1_b27643583_首次基线", bkp_name), f"备份命名不规范: {bkp_name}"
     assert res_a["backup"]["files"]["_.index.bin"]["sha256"] == orig_idx_sha
     assert res_a["backup"]["files"]["Tiny.V0.1.bundle.bin"]["sha256"] == orig_tiny_sha
 
@@ -351,15 +358,15 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     assert not datc64.inspect_sanctum_room_types(ext["data/balance/traditional chinese/sanctumroomtypes.datc64"])["needs_fix"]
     assert csd.audit_csd_missing_tc(ext["data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd"])["missing_tc_count"] == 0
 
-    # 3B. 基于真实 A 大 1.0.0c 补丁底板 + 残留 LibGGPK3 覆盖
-    assert ADA_1_0_0C_DIR.is_dir(), f"缺少 A 大 1.0.0c 素材：{ADA_1_0_0C_DIR}"
+    # 3B. 基于真实 A 大 1.0.1 补丁底板 + 残留 LibGGPK3 覆盖
+    assert AUTHOR_DIR.is_dir(), f"缺少 A 大 1.0.1 素材：{AUTHOR_DIR}"
     sb_ada = _make_steam_sandbox(
-        sandbox_root, "t3b_ada", source_bundles_dir=ADA_1_0_0C_DIR, buildid="27464856"
+        sandbox_root, "t3b_ada", source_bundles_dir=AUTHOR_DIR, buildid="27643583"
     )
     (sb_ada / "Bundles2" / "LibGGPK3").mkdir(parents=True, exist_ok=True)
     (sb_ada / "Bundles2" / "LibGGPK3" / "0.bundle.bin").write_bytes(b"stale-old-patch-bundle")
     sb_bkp_b = sandbox_root / "t3b_backups"
-    res_b = installer.install_1_0_0c_ultimate(
+    res_b = installer.install_exact_patch(
         sb_ada,
         backup_root=sb_bkp_b,
         cache_root=sandbox_root / "t3b_cache",
@@ -374,10 +381,10 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
 
     # 3E. 原版字体融合底板 (font_variant="original") 覆盖与冷回读验证
     sb_orig_font = _make_steam_sandbox(
-        sandbox_root, "t3e_orig_font", source_bundles_dir=VANILLA_1217_DIR, buildid="27464856"
+        sandbox_root, "t3e_orig_font", source_bundles_dir=VANILLA_DIR, buildid="27643583"
     )
-    meta_orig = config.load_patch_1_0_0c_meta("original")
-    res_orig = installer.install_1_0_0c_ultimate(
+    meta_orig = config.load_patch_meta("original")
+    res_orig = installer.install_exact_patch(
         sb_orig_font,
         font_variant="original",
         backup_root=sandbox_root / "t3e_backups",
@@ -394,12 +401,12 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     assert not fonts.inspect_uisettings_font_state(ext_of[fonts.BUNDLE_UI_TC])["is_sarasa_active"]
     assert len(ext_of["data/balance/languages.dat"]) == 806
 
-    # 3C. 事务性回滚验证：模拟冷读回校验失败时自动回滚回 1217 原版（含 skip_backup=True 临时回滚快照）
+    # 3C. 事务性回滚验证：模拟冷读回校验失败时自动回滚回 1.0.1 原版（含 skip_backup=True 临时回滚快照）
     sb_rb = _make_steam_sandbox(
-        sandbox_root, "t3c_rollback", source_bundles_dir=VANILLA_1217_DIR, buildid="27464856"
+        sandbox_root, "t3c_rollback", source_bundles_dir=VANILLA_DIR, buildid="27643583"
     )
     try:
-        installer.install_1_0_0c_ultimate(
+        installer.install_exact_patch(
             sb_rb,
             backup_root=sandbox_root / "t3c_backups",
             cache_root=sandbox_root / "t3c_cache",
@@ -431,7 +438,7 @@ def test_3_install_1_0_0c_and_cold_readback(sandbox_root: Path) -> str:
     assert bundles.sha256_file(sb_rb / "Bundles2" / "_.index.bin") == orig_idx_sha
     assert bundles.sha256_file(sb_rb / "Bundles2" / "Tiny.V0.1.bundle.bin") == orig_tiny_sha
 
-    return f"官版底板与A大1.0.0c底板均覆盖成功；备份命名={bkp_name}；冷解压验证双TTF/XML/地图钉/圣所4元组/CSD全部字节一致；失败自动回滚100%还原"
+    return f"官版底板与A大1.0.1底板均覆盖成功；备份命名={bkp_name}；冷解压验证双TTF/XML/地图钉/圣所4元组/CSD全部字节一致；失败自动回滚100%还原"
 
 
 def _seed_en_words_and_ugp_into_sandbox(idx_bin: Path) -> tuple[bytes, bytes]:
@@ -439,7 +446,7 @@ def _seed_en_words_and_ugp_into_sandbox(idx_bin: Path) -> tuple[bytes, bytes]:
     src_idx = (
         REAL_GAME_DIR / "Bundles2" / "_.index.bin"
         if (REAL_GAME_DIR is not None and (REAL_GAME_DIR / "Bundles2" / "_.index.bin").is_file())
-        else (VANILLA_1217_DIR / "_.index.bin")
+        else (VANILLA_DIR / "_.index.bin")
     )
     ext = bundles.extract_files_batch(
         src_idx,
@@ -470,7 +477,7 @@ def _make_offline_unique_obs(en_name: str, price_str: str, *, listing_count: int
 # =============================================================================
 def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
-        sandbox_root, "t4_price", source_bundles_dir=config.PATCHES_1_0_0C_DIR, buildid="27464856"
+        sandbox_root, "t4_price", source_bundles_dir=config.PATCH_DIR, buildid="27643583"
     )
     sb_bkp = sandbox_root / "t4_backups"
     sb_cache = sandbox_root / "t4_cache"
@@ -494,7 +501,7 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
     orig_entries = price_engine.price_patch_mod.scan_base_item_names(orig_bi)
     by_path = {e.metadata_path: e for e in orig_entries}
     essence_l_entries = [e for e in orig_entries if re.search(r"\[L[1-4]\]", e.name)]
-    assert essence_l_entries, "1.0.0c BaseItemTypes 中未找到 [L1]~[L4] 精华样本！"
+    assert essence_l_entries, "1.0.1 BaseItemTypes 中未找到 [L1]~[L4] 精华样本！"
     sample_essence = essence_l_entries[0]
 
     tablet_paths = {f"Metadata/Items/TowerAugment/{k}Augment" for k in price_engine.tablet_refs_mod.TYPES}
@@ -731,14 +738,14 @@ def test_4_price_idempotency_and_migration(sandbox_root: Path) -> str:
 # =============================================================================
 def test_5_major_update_version_lock(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
-        sandbox_root, "t5_verlock", source_bundles_dir=VANILLA_1217_DIR, buildid="99999999"
+        sandbox_root, "t5_verlock", source_bundles_dir=VANILLA_DIR, buildid="99999999"
     )
     idx_sha_before = bundles.sha256_file(sb_game / "Bundles2" / "_.index.bin")
     tiny_sha_before = bundles.sha256_file(sb_game / "Bundles2" / "Tiny.V0.1.bundle.bin")
     sb_bkp = sandbox_root / "t5_backups"
 
     try:
-        installer.install_1_0_0c_ultimate(
+        installer.install_exact_patch(
             sb_game,
             backup_root=sb_bkp,
             apply_prices=False,
@@ -748,12 +755,12 @@ def test_5_major_update_version_lock(sandbox_root: Path) -> str:
         raise AssertionError("buildid=99999999 未触发硬版本锁拦截！")
     except installer.VersionLockError as exc:
         msg = str(exc)
-        assert "99999999" in msg and "[2]" in msg and "[3]" in msg, f"错误提示不清晰：{msg}"
+        assert "99999999" in msg and "[2]" in msg and "跨版本" in msg, f"错误提示不清晰：{msg}"
 
     assert bundles.sha256_file(sb_game / "Bundles2" / "_.index.bin") == idx_sha_before
     assert bundles.sha256_file(sb_game / "Bundles2" / "Tiny.V0.1.bundle.bin") == tiny_sha_before
     assert not sb_bkp.exists()
-    return "buildid=99999999 成功触发硬版本锁 VersionLockError，拒绝覆盖旧 1.0.0c 整包且零字节写入"
+    return "buildid=99999999 成功触发硬版本锁 VersionLockError，拒绝覆盖旧 1.0.1 整包且零字节写入"
 
 
 # =============================================================================
@@ -768,7 +775,7 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
     # - 含英文未汉化词条的 worldareas / baseitemtypes / passiveskills / activeskills / keywordpopups
     # - 刻意破坏行宽的不兼容 endgamemaps.datc64（验证安全跳过不崩溃！）
     sb_game = _make_steam_sandbox(
-        sandbox_root, "t6_major_update", source_bundles_dir=VANILLA_1217_DIR, buildid="99999999"
+        sandbox_root, "t6_major_update", source_bundles_dir=VANILLA_DIR, buildid="99999999"
     )
     sb_bkp = sandbox_root / "t6_backups"
     sb_reports = sandbox_root / "t6_reports"
@@ -800,7 +807,7 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
         src_index_for_orig = (
             REAL_GAME_DIR / "Bundles2" / "_.index.bin"
             if (REAL_GAME_DIR is not None and (REAL_GAME_DIR / "Bundles2" / "_.index.bin").is_file())
-            else (VANILLA_1217_DIR / "_.index.bin")
+            else (VANILLA_DIR / "_.index.bin")
         )
         extracted_fallback = bundles.extract_files_batch(
             src_index_for_orig,
@@ -907,7 +914,7 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
     assert bundles.sha256_file(idx_bin) == idx_sha_pre_audit, "选项 [4] 只读审计不得修改任何游戏文件！"
     assert Path(rep_before["report_files"]["txt"]).is_file()
     assert Path(rep_before["report_files"]["json"]).is_file()
-    assert rep_before["version"]["is_1_0_0c_exact"] is False
+    assert rep_before["version"]["is_patch_exact"] is False
     assert "endgamemaps.datc64" in rep_before["schema_changed_tables"]
     assert rep_before["sanctum_room_types"]["needs_fix"] is True
     assert rep_before["fonts"]["uisettings_tc"]["is_sarasa_active"] is False
@@ -978,7 +985,7 @@ def test_6_cross_version_repair_and_audit(sandbox_root: Path) -> str:
 # =============================================================================
 def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
-        sandbox_root, "t7_restore", source_bundles_dir=config.PATCHES_1_0_0C_DIR, buildid="27464856"
+        sandbox_root, "t7_restore", source_bundles_dir=config.PATCH_DIR, buildid="27643583"
     )
     sb_bkp = sandbox_root / "t7_backups"
     sb_cache = sandbox_root / "t7_cache"
@@ -1092,7 +1099,7 @@ def test_7_restore_baseline_and_clear_price_layer(sandbox_root: Path) -> str:
 # =============================================================================
 def test_8_backup_rolling_retention(sandbox_root: Path) -> str:
     sb_game = _make_steam_sandbox(
-        sandbox_root, "t8_rolling", source_bundles_dir=config.PATCHES_1_0_0C_DIR, buildid="27464856"
+        sandbox_root, "t8_rolling", source_bundles_dir=config.PATCH_DIR, buildid="27643583"
     )
     sb_bkp = sandbox_root / "t8_backups"
     sb_cache = sandbox_root / "t8_cache"
@@ -1275,7 +1282,7 @@ def test_10_updater_filter_whitelist(sandbox_root: Path) -> str:
         "assets/filter/docs/本地过滤器与自定义语音指南.md",
         "assets/filter/AA音效/神圣石.mp3",
         "assets/rules/missing_translations.json",
-        "patches/1.0.0c/patch_meta.json",
+        "patches/1.0.1/patch_meta.json",
     ]
     for rel in allowed_cases:
         assert updater.normalize_allowed_update_path(rel) is not None, f"合法白名单路径被误拒：{rel}"
@@ -1314,7 +1321,7 @@ def main() -> int:
     tests = [
         ("1. 零环境依赖验证", test_1_zero_env_dependency),
         ("2. 安全白名单负向测试与进程锁", test_2_safety_whitelist_and_process_guard),
-        ("3. 1.0.0c 完整覆盖（官版+A大）与冷读回/回滚", test_3_install_1_0_0c_and_cold_readback),
+        ("3. 1.0.1 完整覆盖（官版+A大）与冷读回/回滚", test_3_install_and_cold_readback),
         ("4. 通货物价 [价格] 两轮幂等/旧=1D迁移/离线缓存", test_4_price_idempotency_and_migration),
         ("5. 大更新版本锁测试 (buildid=99999999)", test_5_major_update_version_lock),
         ("6. 跨版本动态修复 [3] + 大更新只读审计 [4]", test_6_cross_version_repair_and_audit),

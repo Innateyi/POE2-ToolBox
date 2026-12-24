@@ -5391,6 +5391,9 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
     unique_words_csv = args.out_dir / "unique_word_prices_detail.csv"
     unique_words_missing_csv = args.out_dir / "missing_unique_word_prices.csv"
     progress("写出价格明细 CSV")
+    # On daily refresh the source table may already contain yesterday's markup.
+    for row in rows:
+        row["name"] = strip_existing_price(row.get("name") or "")
     write_csv(prices_csv, rows, ["metadata_path", "name", "price", "new_name"])
     write_csv(
         matched_csv,
@@ -5502,7 +5505,8 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
 
     # The ordinary market and latest tablet season can differ. Never feed
     # optional prices into the samples used by the existing price tiers.
-    colorize = not args.no_colorize_price and args.mode == "append"
+    colorize = (not args.no_colorize_price and args.mode == "append"
+                and any(color != "inherit" for color in args.price_palette))
     unique_colors = tablet_colors = None
     if colorize:
         unique_colors = replace(compute_price_color_thresholds(

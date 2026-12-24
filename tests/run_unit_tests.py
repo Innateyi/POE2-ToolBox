@@ -342,7 +342,7 @@ def test_7_backup_cross_version_guard(tmp: Path) -> str:
         game_dir=str(g_old), client_platform="steam", buildid="27464856", target_buildid="27464856",
         index_bundle_count=100, index_file_count=500,
         baseitems_row_count=None, baseitems_row_size=None, baseitems_metadata_sha256=None,
-        is_1_0_0c_exact=True, lock_reasons=[], version_tag="1.0.0c_b27464856", manifest_path=None,
+        is_patch_exact=True, lock_reasons=[], version_tag="1.0.0c_b27464856", manifest_path=None,
     )
     meta = backup.create_pre_write_backup(
         g_old, operation_name="unit_test", backup_root=bkp_root, version_info=ver_old
@@ -848,14 +848,11 @@ def test_11_cli_json_error_envelopes(tmp: Path) -> str:
         last = evs[-1]
         assert last["type"] == "error" and last.get("code"), f"{flag} 末行应为 NDJSON error 事件: {last}"
 
-    # Verify --backup-list, --get-config, --set-config, --sync-filters, --restore-sfx, --uninstall-filters NDJSON!
+    # Verify --backup-list, --get-config, --set-config NDJSON!
     for args_tail, exp_task in (
         (["--backup-list"], "backup_list"),
         (["--get-config"], "get_config"),
         (["--set-config", '{"font_variant":"original","price_patch_tablets":true}'], "set_config"),
-        (["--sync-filters", "--snapshot-only"], "sync_filters"),
-        (["--restore-sfx", "神圣石"], "restore_sfx"),
-        (["--uninstall-filters"], "uninstall_filters"),
     ):
         proc = subprocess.run(
             [
@@ -884,15 +881,15 @@ def test_11_cli_json_error_envelopes(tmp: Path) -> str:
 
     saved_cfg = config.load_config(sb_cfg)
     assert saved_cfg["font_variant"] == "original" and saved_cfg["price_patch_tablets"] is True
-    return "全部 CLI NDJSON 子命令(--self-check/--audit/--status/--backup-list/--get|set-config/--sync-filters/--restore-sfx/--uninstall-filters)流式帧与错误封包全通过"
+    return "全部 CLI NDJSON 子命令(--self-check/--audit/--status/--backup-list/--get|set-config)流式帧与错误封包全通过"
 
 
 # =============================================================================
-# 12. 1219 Safe Patch Fusion Invariants (Dual-Font Sarasa & Original)
+# 12. 1.0.1 Safe Patch Fusion Invariants (Dual-Font Sarasa & Original)
 # =============================================================================
-def test_12_1219_patch_fusion_invariants(tmp: Path) -> str:
-    sarasa_dir = config.get_patch_1_0_0c_dir("sarasa")
-    orig_dir = config.get_patch_1_0_0c_dir("original")
+def test_12_current_patch_fusion_invariants(tmp: Path) -> str:
+    sarasa_dir = config.get_patch_dir("sarasa")
+    orig_dir = config.get_patch_dir("original")
     assert (sarasa_dir / "_.index.bin").is_file() and (orig_dir / "_.index.bin").is_file()
 
     shade_csds = [
@@ -920,8 +917,11 @@ def test_12_1219_patch_fusion_invariants(tmp: Path) -> str:
     ext_s = bundles.extract_files_batch(sarasa_dir / "_.index.bin", core_paths)
     # 1. Locked invariants
     assert len(ext_s["data/balance/languages.dat"]) == 806, "languages.dat 必须为 806B (13语言)"
-    assert len(ext_s["data/balance/traditional chinese/sanctumroomtypes.datc64"]) == 8596
-    assert not datc64.inspect_sanctum_room_types(ext_s["data/balance/traditional chinese/sanctumroomtypes.datc64"])["needs_fix"]
+    assert len(ext_s["data/balance/traditional chinese/sanctumroomtypes.datc64"]) == 8618
+    rooms = datc64.inspect_sanctum_room_types(ext_s["data/balance/traditional chinese/sanctumroomtypes.datc64"])
+    assert rooms["healthy_four_tuple_rows"] == 26 and not rooms["needs_fix"]
+    pins = datc64.DatC64Editor(ext_s["data/balance/traditional chinese/mappins.datc64"])
+    assert sum("[<" in pins.get_str(i, 40) for i in range(pins.rc)) == 70
     mp_txt = ext_s["data/balance/traditional chinese/mappins.datc64"].decode("utf-16-le", errors="ignore")
     for tok in ("巨白鲨", "全局护甲", "驱灵仪式", "约马克"):
         assert tok in mp_txt, f"mappins 缺失 {tok}"
@@ -930,7 +930,7 @@ def test_12_1219_patch_fusion_invariants(tmp: Path) -> str:
     w_st = price_engine.inspect_words_price_state(ext_s["data/balance/traditional chinese/words.datc64"])
     assert bi_st["patched_count"] == 0, f"融合底板 baseitemtypes 残留物价标签: {bi_st}"
     assert w_st["patched_count"] == 0, f"融合底板 words 残留物价标签: {w_st}"
-    # 3. 1219 1.0.0.5.3 terms & fixes
+    # 3. 1.0.1 terms & fixes
     for sc in shade_csds:
         t = csd.decode_csd(ext_s[sc])
         assert "[Shade|幽影]" in t and "[shade|幽影]" not in t, f"{sc} 未修复 [Shade|幽影]"
@@ -971,7 +971,7 @@ def test_12_1219_patch_fusion_invariants(tmp: Path) -> str:
     )
     assert len(ext_o["data/balance/languages.dat"]) == 806
     assert not fonts.inspect_uisettings_font_state(ext_o["metadata/ui/uisettings.traditional chinese.xml"])["is_sarasa_active"]
-    return "1219 双字体安全融合底板([Shade|幽影]/塔赫亚/血兽/驱灵仪式/[Reservation|保留]/0物价残留/806B/4元组/原版字体)校验全通过"
+    return "1.0.1 双字体安全融合底板([Shade|幽影]/塔赫亚/血兽/驱灵仪式/[Reservation|保留]/0物价残留/806B/4元组/原版字体)校验全通过"
 
 
 # =============================================================================
@@ -1352,7 +1352,7 @@ def test_19_deep_audit_m1_and_palette_regressions(tmp: Path) -> str:
         config_path=ro_data / "config.json",
     )
     assert not (ro_data / "config.json").exists(), "只读 run_status 不应自动创建 config.json"
-    assert "filter_palette" in (st.get("config") or {}), "run_status.config 缺少 filter_palette"
+    assert "filters" not in st and "filter_palette" not in st["config"]
     assert "extension_sites" in (st.get("config") or {}), "run_status.config 缺少 extension_sites"
     assert "extension_runtime" in (st.get("dictionary") or {}), "run_status.dictionary 缺少 extension_runtime"
 
@@ -1702,7 +1702,7 @@ def test_21_staged_host_update_and_rich_price_strip(tmp: Path) -> str:
 # 22. [Round 7] affinities.datc64 97 条亲和补译 · 双底板冷读回校验
 # =============================================================================
 def test_22_affinities_97_translation_and_patch_verify(tmp: Path) -> str:
-    expect_sha = "a057fffc216192c8991894c46dc2473ff1ca619cd1557c11b31766dedda42005"
+    expect_sha = "92ebeb8ea0a3f8192b12d40ff695acac97def45db4d6ff2d374cf2a0a5d1fe66"
     mt = json.loads((config.ASSETS_RULES_DIR / "missing_translations.json").read_text(encoding="utf-8"))
     tbl = mt["tables"]["affinities.datc64"]
     assert tbl.get("ref_id_col") is None and tbl.get("ref_val_cols") == [20], tbl.keys()
@@ -1721,12 +1721,12 @@ def test_22_affinities_97_translation_and_patch_verify(tmp: Path) -> str:
     assert tiers == {"Lesser": 19, "Moderate": 59, "Greater": 19}, tiers
     assert ("低阶损耗亲和" in want_cn) and ("高阶损耗亲和" in want_cn), "缺少损耗亲和译名"
 
-    schema = json.loads((config.ASSETS_RULES_DIR / "baseline_1_0_0c_schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((config.ASSETS_RULES_DIR / "baseline_schema.json").read_text(encoding="utf-8"))
     at = schema["tables"]["affinities.datc64"]
     assert at["row_count"] == 97 and at["row_size"] == 184 and at["text_cols"] == [20] and at["id_col"] is None, at
 
     inner = "data/balance/traditional chinese/affinities.datc64"
-    for rel in ("patches/1.0.0c", "patches/1.0.0c_original"):
+    for rel in ("patches/1.0.1", "patches/1.0.1_original"):
         pdir = config.TOOLBOX_ROOT / rel
         meta = json.loads((pdir / "patch_meta.json").read_text(encoding="utf-8"))
         assert len(meta.get("files") or {}) == 2, f"{rel} 应仅含 2 个 bundle 键"
@@ -1790,7 +1790,7 @@ def test_23_cn_price_suffix_render_and_strip(tmp: Path) -> str:
     for raw, exp in strip_cases:
         got = price_labels.strip_existing_price(raw)
         assert got == exp, f"strip_existing_price({raw!r}) => {got!r}, expected {exp!r}"
-    return "物价补丁默认强制 D/C/E 简写（无中文后缀、无内联杂色标记）且离线旧缓存中文单位自动归一化、历史中文与彩色标签无损剥离全通过"
+    return "物价补丁默认强制 D/C/E 简写（无中文后缀、仅价格着色）且离线旧缓存中文单位自动归一化、历史中文与彩色标签无损剥离全通过"
 
 
 # =============================================================================
@@ -2127,13 +2127,13 @@ def test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope(tmp: Path) -> s
     # 28B. P0-1：build_affinities_hotpatch_entry 严格校验 EN/TC 行数行宽（en_190 必须 None），仅对含未译英文的表原地补译
     from core import bundles
     inner = "data/balance/traditional chinese/affinities.datc64"
-    raw_tc = bundles.extract_files_batch(config.TOOLBOX_ROOT / "patches" / "1.0.0c_original" / "_.index.bin", [inner])[inner]
+    raw_tc = bundles.extract_files_batch(config.TOOLBOX_ROOT / "patches" / "1.0.1_original" / "_.index.bin", [inner])[inner]
     rc, rl, _ = datc64.parse_datc64(raw_tc)
     assert (rc, rl) == (97, 184), (rc, rl)
-    patched_tc = bundles.extract_files_batch(config.TOOLBOX_ROOT / "patches" / "1.0.0c" / "_.index.bin", [inner])[inner]
+    patched_tc = bundles.extract_files_batch(config.TOOLBOX_ROOT / "patches" / "1.0.1" / "_.index.bin", [inner])[inner]
     assert datc64.parse_datc64(patched_tc)[:2] == (97, 184), datc64.parse_datc64(patched_tc)[:2]
-    expect_sha = "a057fffc216192c8991894c46dc2473ff1ca619cd1557c11b31766dedda42005"
-    assert hashlib.sha256(patched_tc).hexdigest() == expect_sha, "1.0.0c 已汉化 97×184 底板指纹变化"
+    expect_sha = "92ebeb8ea0a3f8192b12d40ff695acac97def45db4d6ff2d374cf2a0a5d1fe66"
+    assert hashlib.sha256(patched_tc).hexdigest() == expect_sha, "1.0.1 已汉化 97×184 底板指纹变化"
 
     # (a) en_190（行宽 190 != 184）+ 真实 tc_pat（97×184）→ 必须直接返回 None，且不得走底板提取回退
     bad_rows = 190
@@ -2154,7 +2154,7 @@ def test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope(tmp: Path) -> s
     assert got_bad is None, f"(a) en_190(rl=190)+真实 tc_pat 必须返回 None，实际 {len(got_bad) if got_bad else got_bad} bytes"
     assert not extract_calls, f"(a) 行宽不符必须立即拒绝，不得跌落到补丁底板提取: {extract_calls}"
 
-    # (b) en_aff=None + 真实已汉化 tc_pat（或 1.0.0c_original 已汉化 TC 表）→ 必须返回 None
+    # (b) en_aff=None + 真实已汉化 tc_pat（或 1.0.1_original 已汉化 TC 表）→ 必须返回 None
     assert price_engine.build_affinities_hotpatch_entry(None, patched_tc) is None, "(b) en_aff=None + 真实 tc_pat 必须返回 None"
     assert price_engine.build_affinities_hotpatch_entry(None, raw_tc) is None, "(b) en_aff=None + 已汉化 TC 原表必须返回 None"
 
@@ -2190,7 +2190,7 @@ def test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope(tmp: Path) -> s
     zh_fix = sum(1 for i in range(rc) if any("\u4e00" <= ch <= "\u9fff" for ch in (ed_fix.get_str(i, 20) or "")))
     assert zh_fix == rc, f"(c) 补译后 97 行应全部为中文，实际 {zh_fix}"
     if real_en_from_game:
-        assert got_fix == patched_tc, "(c) 真实英文表原地补译结果应与 1.0.0c 补丁底板逐字节一致"
+        assert got_fix == patched_tc, "(c) 真实英文表原地补译结果应与 1.0.1 补丁底板逐字节一致"
     assert price_engine.build_affinities_hotpatch_entry(en_real, patched_tc) is None, "(d) 行数行宽一致但 TC 已是中文 → 必须返回 None（绝不重写）"
 
     # (e) strict_aligned=True 时，连 preferred_col 也必须满足 >=90% UTF-16LE 起始边界（防止列漂移后旧偏移单行偶发碰撞）
@@ -2276,32 +2276,32 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     expected = {
         "ShiweiPearlSC-Regular.ttf": (
             False,
-            13717884,
-            "1c684b83c0533f1afec71fdd5132f902a912567fef9429d06433f3072693616a",
-            517,
-            256,
-            (2324, 2323, 2323),
+            13717896,
+            "4714e2ada03c2fb64b1bc4430ef1005394625b77d5fa01a9a853e282d394fc97",
+            427,
+            179,
+            (1887, 1886, 1886),
         ),
         "ShiweiPearlSC-SemiBold.ttf": (
             True,
-            13718036,
-            "d63ce501195683eb995a4bac3bfed3149c673df74ecb6a0fb184414f5e62b897",
-            517,
-            256,
-            (2324, 2323, 2323),
+            13718048,
+            "808c35ef46e7bd4eab69e250335c3d8895e0255593f9aede48fa77c92353e4cf",
+            427,
+            179,
+            (1887, 1886, 1886),
         ),
     }
-    meta = json.loads((config.PATCH_1_0_0C_META_PATH).read_text(encoding="utf-8"))
+    meta = json.loads((config.PATCH_META_PATH).read_text(encoding="utf-8"))
     ver_entries = meta["verify_entries"]
-    metrics_report = json.loads((TOOLBOX_ROOT / "reports" / "shiwei_pearl_metrics_2026_12_22.json").read_text(encoding="utf-8"))
+    metrics_report = json.loads((TOOLBOX_ROOT / "tests" / "shiwei_pearl_metrics.json").read_text(encoding="utf-8"))
     assert metrics_report.get("source_sha256") == "4040d89c14ad845003921b4e8d1940164de81bef4305d2d573179b2b0c0c3141", metrics_report.get("source_sha256")
-    assert metrics_report.get("digit_scale") == 0.86, metrics_report.get("digit_scale")
+    assert metrics_report.get("digit_scale") == 0.71, metrics_report.get("digit_scale")
     for fname, (expect_sb, exp_size, exp_sha, exp_digit0, exp_colon, exp_clocks) in expected.items():
         fp = config.ASSETS_FONTS_DIR / fname
         assert fp.is_file(), f"缺少狮尾珍珠字体资产：{fp}"
         data = fp.read_bytes()
         assert len(data) == exp_size, f"{fname} 大小异常：{len(data)} != {exp_size}"
-        assert hashlib.sha256(data).hexdigest() == exp_sha, f"{fname} SHA256 与 v3.3.0 狮尾珍珠基线不一致"
+        assert hashlib.sha256(data).hexdigest() == exp_sha, f"{fname} SHA256 与 v4.1.1 狮尾珍珠基线不一致"
         fonts.validate_sarasa_ttf(fp, expect_semibold=expect_sb, expected_sha256=exp_sha)
 
         tbl = _tables(data)
@@ -2324,17 +2324,27 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
         maxp_off = tbl["maxp"][0]
         num_glyphs, = struct.unpack_from(">H", data, maxp_off + 4)
         assert num_glyphs == 46739, f"字形数异常：{num_glyphs}"
-        # 数字 0 与冒号收窄至 86% 防裁切（Regular/SemiBold: 517/256）
+        # 数字与冒号分别收窄，保留时钟末位空隙
         from fontTools.ttLib import TTFont as _TTFont
         tt = _TTFont(str(fp), lazy=True)
+        assert tt["gasp"].version == 1 and tt["gasp"].gaspRange == {65535: 10}
         hmtx = tt["hmtx"]
         cm = tt.getBestCmap()
         assert int(hmtx[cm[ord("0")]][0]) == exp_digit0, f"{fname} digit0 advance 异常"
         assert int(hmtx[cm[ord(":")]][0]) == exp_colon, f"{fname} colon advance 异常"
-        # 时钟组合 00:00 / 20:58 / 23:58 宽度（86% 收窄防 HUD 时钟裁切）
+        # 时钟组合 00:00 / 20:58 / 23:58 宽度（HUD 防裁切）
         clock_units = tuple(
             sum(int(hmtx[cm[ord(ch)]][0]) for ch in text) for text in ("00:00", "20:58", "23:58")
         )
+        for char in "0123456789:":
+            glyph = tt["glyf"][cm[ord(char)]]
+            assert 0 <= glyph.xMin < glyph.xMax <= hmtx[cm[ord(char)]][0]
+            assert 0 <= glyph.yMin < glyph.yMax <= 730
+        for minute in range(1440):
+            text = f"{minute // 60:02d}:{minute % 60:02d}"
+            advances = [hmtx[cm[ord(ch)]][0] for ch in text]
+            assert sum(advances) <= 1890
+            assert sum(round(29 * adv / upm) for adv in advances) <= 53
         assert clock_units == exp_clocks, f"{fname} 时钟宽度异常：{clock_units} != {exp_clocks}"
         tt.close()
 
@@ -2357,22 +2367,22 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
         assert before_m["os2_win"] == {"ascent": 880, "descent": 240}, before_m["os2_win"]
         assert rt["before"]["cjk"]["center_avg"] == 377.15 and rt["after"]["cjk"]["center_avg"] == 377.15, rt["before"]["cjk"]
         dc0 = rt["digit_changes"]["0"]
-        assert dc0["old_advance"] == 601 and dc0["new_advance"] == 517, dc0
+        assert dc0["old_advance"] == 601 and dc0["new_advance"] == 427, dc0
         dc_colon = rt["digit_changes"][":"]
-        assert dc_colon["old_advance"] == 298 and dc_colon["new_advance"] == 256, dc_colon
+        assert dc_colon["old_advance"] == 298 and dc_colon["new_advance"] == 179, dc_colon
         assert rt["clocks_before"]["00:00"]["units"] == 2702 and rt["clocks_after"]["00:00"]["units"] == exp_clocks[0], rt["clocks_before"]
         assert rt["clocks_after"]["20:58"]["units"] == exp_clocks[1]
         assert rt["clocks_after"]["23:58"]["units"] == exp_clocks[2]
-        assert rt["digit_scale"] == 0.86 and rt["out_of_win_glyph_count"] == 841, (rt["digit_scale"], rt["out_of_win_glyph_count"])
+        assert rt["digit_scale"] == 0.71 and rt["out_of_win_glyph_count"] == 841, (rt["digit_scale"], rt["out_of_win_glyph_count"])
 
         slot = "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf" if not expect_sb else "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"
         ent = ver_entries.get(slot)
         assert ent and ent["sha256"] == exp_sha and ent["size"] == exp_size, f"{slot} patch_meta 未同步狮尾珍珠字体哈希：{ent}"
 
-    # 1.0.0c_original 保持纯原版：不携带字体槽，保持零改动
-    orig_meta = json.loads((config.PATCH_1_0_0C_ORIGINAL_META_PATH).read_text(encoding="utf-8"))
+    # 1.0.1_original 保持纯原版：不携带字体槽，保持零改动
+    orig_meta = json.loads((config.PATCH_ORIGINAL_META_PATH).read_text(encoding="utf-8"))
     for slot in ("art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf", "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf"):
-        assert slot not in orig_meta["verify_entries"], "1.0.0c_original 不应包含字体槽"
+        assert slot not in orig_meta["verify_entries"], "1.0.1_original 不应包含字体槽"
     assert orig_meta.get("font_variant") == "original"
 
     # 缺失资产时不再自动下载纯字体（避免时钟溢出/上下削边回归）
@@ -2406,7 +2416,7 @@ def test_29_hybrid_font_metrics_and_patch_slots(tmp: Path) -> str:
     st_legacy = fonts.check_system_sarasa_status(user_fonts_dir=fake_user, check_registry=False)
     assert st_legacy["installed"] is True and st_legacy["bundle_match"] is True, st_legacy
 
-    return "狮尾珍珠双字重度量(hhea/typo 937/-63/0, win 937/183, USE_TYPO_METRICS)、精确下移 57 修正偏上、数字/冒号 86% 收窄防裁切、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
+    return "狮尾珍珠双字重度量(hhea/typo 937/-63/0, win 937/183, USE_TYPO_METRICS)、精确下移 57 修正偏上、灰度平滑与数字/冒号 71%/60% 收窄防裁切、patch_meta 哈希、系统字体哈希自检与防回归护栏全通过"
 
 
 # =============================================================================
@@ -2540,8 +2550,8 @@ def test_30_v323_font_rename_fallback_and_cli_gates(tmp: Path) -> str:
             return {"version_tag": "1.0.0c"}
 
     orig_resolve_game = cli_mod._resolve_game_dir_strict
-    orig_detect = cli_mod._detect_exact_1_0_0c_for_routing
-    orig_install = installer.install_1_0_0c_ultimate
+    orig_detect = cli_mod._detect_exact_patch_for_routing
+    orig_install = installer.install_exact_patch
 
     def _fake_install(gdir, **kw):
         captured["install_system_font"] = kw.get("install_system_font")
@@ -2549,8 +2559,8 @@ def test_30_v323_font_rename_fallback_and_cli_gates(tmp: Path) -> str:
         return {"status": "ok", "steps": {}}
 
     cli_mod._resolve_game_dir_strict = lambda *a, **kw: (tmp / "fake_game", None)
-    cli_mod._detect_exact_1_0_0c_for_routing = lambda gdir: (True, _DummyVer())
-    installer.install_1_0_0c_ultimate = _fake_install
+    cli_mod._detect_exact_patch_for_routing = lambda gdir: (True, _DummyVer())
+    installer.install_exact_patch = _fake_install
     try:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -2571,8 +2581,8 @@ def test_30_v323_font_rename_fallback_and_cli_gates(tmp: Path) -> str:
         assert captured.get("install_system_font") is True, captured
     finally:
         cli_mod._resolve_game_dir_strict = orig_resolve_game
-        cli_mod._detect_exact_1_0_0c_for_routing = orig_detect
-        installer.install_1_0_0c_ultimate = orig_install
+        cli_mod._detect_exact_patch_for_routing = orig_detect
+        installer.install_exact_patch = orig_install
 
     # ---- 30F. --export-dict 行为级：--sandbox-output 显式隔离 / 只读安装目录明确回退 ----
     orig_export = dict_exporter.export_trilingual_dictionary
@@ -2869,10 +2879,10 @@ def test_31_v324_fontcache_fallback_and_asset_lock(tmp: Path) -> str:
     fonts._stop_font_cache_service = orig_stop
     fonts._start_font_cache_service = orig_start
     expected_files = {
-        "assets/fonts/ShiweiPearlSC-Regular.ttf": "1c684b83c0533f1afec71fdd5132f902a912567fef9429d06433f3072693616a",
-        "assets/fonts/ShiweiPearlSC-SemiBold.ttf": "d63ce501195683eb995a4bac3bfed3149c673df74ecb6a0fb184414f5e62b897",
-        "patches/1.0.0c/Tiny.V0.1.bundle.bin": "f04aefa47fc1ba61ee8d9daeedef01f8efa57944ca1f783e32d94825dbbb821a",
-        "patches/1.0.0c/_.index.bin": "0bcf3d276aca215f2680c87928ab788e68dbdd704082750a42692d83c05bb4f8",
+        "assets/fonts/ShiweiPearlSC-Regular.ttf": "4714e2ada03c2fb64b1bc4430ef1005394625b77d5fa01a9a853e282d394fc97",
+        "assets/fonts/ShiweiPearlSC-SemiBold.ttf": "808c35ef46e7bd4eab69e250335c3d8895e0255593f9aede48fa77c92353e4cf",
+        "patches/1.0.1/Tiny.V0.1.bundle.bin": "1026ae40b48843656062e8cf9cdbbd69fbb94d631dbaa3aaadf404d5f87488af",
+        "patches/1.0.1/_.index.bin": "3a05c0f11d5566b50f29a49ab600fab6728c45347ab83e973ae70b89d8da007a",
     }
     for rel, exp in expected_files.items():
         fp = config.TOOLBOX_ROOT / rel
@@ -2901,7 +2911,7 @@ def main() -> int:
         ("9. 过滤器合成物价全阶梯/WCAG/151项四源音频覆盖", test_9_filter_synthetic_prices_and_wcag),
         ("10. 过滤引擎损坏 JSON 拒绝与暂存防污染", test_10_filter_engine_edge_cases),
         ("11. CLI NDJSON 协议帧与沙箱全子命令验证", test_11_cli_json_error_envelopes),
-        ("12. 1219 双字体融合底板不变量与 0 物价残留校验", test_12_1219_patch_fusion_invariants),
+        ("12. 1.0.1 双字体融合底板不变量与 0 物价残留校验", test_12_current_patch_fusion_invariants),
         ("13. 碑牌出站主机白名单与零 metadata/items/ 护栏", test_13_tablet_host_whitelist_and_no_metadata_items),
         ("14. 统一 bracket 渲染、[~价格] 护栏与全格式剥离", test_14_price_labels_bracket_tilde_and_strip),
         ("15. retired_official_sha256s 旧官方替换与自改音频保护", test_15_retired_sfx_upgrade_and_custom_protection),
@@ -2918,7 +2928,7 @@ def main() -> int:
         ("26. [Round 7] 危险词缀规则 · 词缀权重 · Sparkline 7d/30d 落盘", test_26_waystone_mod_rules_and_sparkline_history),
         ("27. [Review v2] 简中价格解析 12神圣/3.57混沌/5崇高/<1神圣/~1.5神圣 · audit 重点表含 affinities.datc64", test_27_cn_price_parse_and_audit_focus_tables),
         ("28. [Review v3/v4] Sparkline 平稳/极小序列 0.01 缩放 · affinities 行宽不符拒绝+未译英文原地补译 · 四源 151 音效文档门禁 · 召喚物 3 字切片 · charm scope", test_28_review_v3_sparkline_affinity_sfx_doc_and_charm_scope),
-        ("29. [v3.3.0] 狮尾珍珠字体度量(hhea/typo 937/-63/0 · win 937/183 · USE_TYPO_METRICS) · 精确下移 57 修正偏上 · 数字/冒号 86% 收窄 · patch_meta 字体槽同步 · 1.0.0c_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
+        ("29. [v3.3.0] 狮尾珍珠字体度量(hhea/typo 937/-63/0 · win 937/183 · USE_TYPO_METRICS) · 精确下移 57 修正偏上 · 灰度平滑与数字/冒号 71%/60% 收窄 · patch_meta 字体槽同步 · 1.0.1_original 零改动", test_29_hybrid_font_metrics_and_patch_slots),
         ("30. [v3.2.3] WinError 5 改名回退/失败回滚/残留清理 · --no-system-font/--sandbox-output 门禁 · 只读回退 · --repair-system-font · system_font 状态", test_30_v323_font_rename_fallback_and_cli_gates),
         ("31. [v3.2.4] FontCache 停/启回退 mock · 非真实目录/非管理员/未允许跳过 · CLI 透传 · 字体与底板哈希未变", test_31_v324_fontcache_fallback_and_asset_lock),
     ]

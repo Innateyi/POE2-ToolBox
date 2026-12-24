@@ -1,0 +1,10 @@
+{
+  "price_color": "inherit",
+  "price_thresholds": {
+    "t0_mega_divine": 3.0,
+    "t0_divine": 1.0,
+    "t1_chaos": 5.0,
+    "t2_chaos": 1.0,
+    "t3_mid_chaos": 0.25
+  }
+}

@@ -1,24 +1,30 @@
 # POE2 补丁工具箱
 
-[下载 Windows 64 位便携包](https://github.com/Innateyi/POE2-ToolBox/releases/latest/download/POE2-ToolBox-win-x64.zip) · [发布说明与文件校验值](https://github.com/Innateyi/POE2-ToolBox/releases/latest)
+适配国际服 1.0.1（1.0.1.2.2），Steam 构建 27643583。
 
-完整解压后双击 `POE2补丁工具箱.bat`。查价由玩家自行使用 POE Overlay II，工具箱不启动桌面助手、悬浮窗或浏览器扩展。
+1. 等待游戏更新完成，退出游戏。从 [GitHub Release](https://github.com/Innateyi/POE2-ToolBox/releases/latest) 下载 POE2-ToolBox-win-x64.zip，完整解压到新目录。
+2. 运行 POE2补丁工具箱.bat，首次安装或游戏更新后选 2。日常同步物价直接回车。
+3. 进入游戏，选择简体中文。补丁沿用原繁体中文语言槽（zh-TW）。
 
-| 选项 | 操作 |
-| --- | --- |
-| 1 | 从 GitHub 更新脚本、规则、过滤资源及匹配的补丁包 |
-| 2 | 一键部署或更新功能、实时物价、汉化、狮尾珍珠圆、5 档 AA 过滤器及 151 项掉落音效 |
-| 3 或回车 | 只更新在线物价，沿用原有标价设置 |
-| 4 | 确认后还原 Steam 原版文件，清理工具箱过滤器和音效 |
+| 操作 | 功能 |
+|---|---|
+| 1 | 更新工具箱脚本、规则与补丁资源 |
+| 2 | 安装功能补丁、汉化、狮尾珍珠字体与实时物价（支持 1.0.1 精确底板与跨版本增量修复） |
+| 3 或回车 | 仅同步通货、底材、暗金和碑牌物价（默认） |
+| 4 | 还原原版客户端（无原版备份时启动 Steam 验证，不触碰第三方过滤器） |
+| 5 | 仅清除物价标记（保留功能补丁、汉化与字体） |
 | 0 | 退出 |
 
-操作游戏文件前请先退出游戏。首次部署后在游戏内选择繁体中文和所需的 AA 过滤器。完整说明见 [使用说明](README_使用说明.txt)。
+- **功能补丁与字体**：包含汉化修复、永久奖励地图钉、异界地图字号修复、狮尾珍珠双字重字体及岛屿传言。
+- **物价显示**：采用 `物品名 [价格]`（单位 D/C/E），标价默认跟随物品名字色，无独立杂色标签，兼容深色与浅色第三方过滤器底色；任务物品不标价，行情拉取不完整时保留原标价。
+- **不干涉过滤器**：已移除过滤器与音效管理，不会在游戏文档目录生成、修改或删除你的第三方过滤器（如剑心过滤等）与音效。
 
-还原会比对当前 Steam 内容清单与游戏索引、Tiny 文件。旧助手的首次备份可能已有补丁，无法通过比对时会调用 Steam 完整性验证。系统备用字体、用户配置和自定义文件保留。工具箱无法核实原版时会停止清理。
+命令行支持 `--apply-patch`、`--price-only`、`--daily-sync`、`--clean-price`、`--status`、`--self-check`、`--update`、`--game-dir` 等参数。
 
-## 开发与发布
+## 1.0.1 补丁重建
 
-- 命令行版入口为 `core/cli.py`。旧桌面工程和扩展源码留在仓库内，便携包不包含这些程序。
-- 完整便携包需要本机的 runtime、字体和补丁二进制，单独下载源码缺少这些文件。
-- 运行 `python -B scripts/build_cli.py` 生成便携 ZIP。运行 `python -B tests/test_cli.py` 和 `python -B tests/run_unit_tests.py` 验证，完整字体测试需要 fontTools。
-- GitHub 更新读取 `version.json` 中的仓库和分支，远端需使用 `edition=cli`。底板变更时，需将与分支 `patch_meta.json` 匹配的 `_.index.bin` 和 `Tiny.V0.1.bundle.bin` 一起放入最新 Release。部署时会从补丁包提取并校验更新后的双字重字体。更换运行时需重新分发便携包。
+在 Windows 上使用 Python 3.13、项目运行时与两款内置字体。向 scripts/build_patch_1_0_1.py 依次传入官版还原包、作者原版字体双切简体 0 查价包和同版本干净客户端的 Bundles2 目录。脚本核对源文件摘要，重建原字体版和狮尾珍珠版，刷新英文物价映射。原字体版同样包含功能补丁，不能代替官方还原包。
+
+## 开发
+
+命令行入口为 `core/cli.py`（兼容旧入口 `core/price_cli.py`），物价配置位于 `assets/price/`。运行 `python -B tests/test_cli.py`、`python -B tests/run_unit_tests.py` 和 `python -B scripts/build_cli.py` 验证并打包便携版。

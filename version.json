@@ -1,9 +1,9 @@
 {
-  "toolbox_version": "4.0.0",
-  "game_version": "1.0.0c",
-  "release_date": "2026-12-22",
+  "toolbox_version": "4.3.0",
+  "game_version": "1.0.1",
+  "release_date": "2026-12-24",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "命令行版，支持 GitHub 更新、全套补丁部署、每日物价同步和原版还原。",
+  "notes": "适配国际服 1.0.1（1.0.1.2.2），同步功能补丁、汉化与物价映射，保留狮尾珍珠双字重和第三方过滤器。",
   "edition": "cli"
 }

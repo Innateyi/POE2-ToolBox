@@ -322,9 +322,15 @@ _DEFAULT_T0_DIVINE = Decimal("10")
 _DEFAULT_HIGH_C_CHAOS = Decimal("10")
 _MIN_DYNAMIC_SAMPLE_SIZE = 8
 
-# Wire order: low (E / POE1 <1C), C, high C, D, top D. Keep automatic
-# entries as native game styles, including the two-layer top price.
-DEFAULT_PALETTE = ("auto",) * 5
+# Plain prices inherit the current item name color on the ground and in the stash.
+# v4.0.0 的更新器尚未包含 assets/price，首次更新后也应能启动。
+_CONFIG_PATH = SCRIPT_DIR.parents[1] / "assets/price/price_config.json"
+_MARKET = json.loads(_CONFIG_PATH.read_text("utf-8")) if _CONFIG_PATH.is_file() else {
+    "price_color": "inherit",
+    "price_thresholds": {"t0_mega_divine": 3, "t0_divine": 1, "t1_chaos": 5, "t2_chaos": 1, "t3_mid_chaos": 0.25},
+}
+_LEVELS = _MARKET["price_thresholds"]
+DEFAULT_PALETTE = (_MARKET["price_color"],) * 6
 _NATIVE_STYLES = ((), ("cold",), ("prophecy",), ("rare",), ("fire", "gradient:rare"))
 
 # Untradeable quest items must never receive market price suffixes; they often
@@ -372,9 +378,9 @@ def is_plain_price_metadata_path(metadata_path: str) -> bool:
 
 def parse_price_palette(value: str) -> tuple[str, ...]:
     fields = value.split(",")
-    if len(fields) != 5 or any(not re.fullmatch(r"auto|[0-9a-fA-F]{6}", item) for item in fields):
-        raise ValueError("配色需提供五档，以逗号分隔，每档使用 auto 或六位十六进制颜色")
-    return tuple(item if item == "auto" else item.upper() for item in fields)
+    if len(fields) not in (5, 6) or any(not re.fullmatch(r"auto|inherit|[0-9a-fA-F]{6}", item) for item in fields):
+        raise ValueError("配色需提供六档或旧版五档，以逗号分隔，每档使用 inherit、auto 或六位十六进制颜色")
+    return tuple(item if item in ("auto", "inherit") else item.upper() for item in fields)
 
 
 @dataclass(frozen=True)
@@ -474,89 +480,34 @@ def compute_price_color_thresholds(
     divine_exalted: Decimal | int | float | str | None = None,
     chaos_exalted: Decimal | int | float | str | None = None,
 ) -> PriceColorThresholds:
-    """Compute dynamic D/C color boundaries from full-market prices and live D/C/E rates."""
-    de = _parse_decimal_rate(divine_exalted)
-    ce = _parse_decimal_rate(chaos_exalted)
-    dc = (de / ce) if (de > 0 and ce > 0 and de > ce) else Decimal("0")
-
-    d_values: list[float] = []
-    c_values: list[float] = []
-    for row in price_rows:
-        if is_price_excluded_metadata_path(row.get("metadata_path", "")):
-            continue
-        price = (row.get("price") or "").strip()
-        match = _COLOR_PRICE_RE.fullmatch(price)
-        if not match:
-            continue
-        number_text, unit = match.groups()
-        unit = normalize_price_unit(unit)
-        if number_text == "<1":
-            continue
-        try:
-            numeric = float(Decimal(number_text))
-        except (InvalidOperation, ValueError):
-            continue
-        if numeric <= 0 or not math.isfinite(numeric):
-            continue
-        if unit == "D":
-            d_values.append(numeric)
-        elif unit == "C":
-            c_values.append(numeric)
-
-    used_market = False
-    used_rates = False
-
-    if len(d_values) >= _MIN_DYNAMIC_SAMPLE_SIZE:
-        t0_divine = max(_log_percentile(d_values, 0.85), Decimal("3"))
-        used_market = True
-    elif de > 0:
-        rate_t0 = min(25.0, max(3.0, math.sqrt(float(de)) * 0.8))
-        t0_divine = Decimal(f"{rate_t0:.2f}").normalize()
-        used_rates = True
-    else:
-        t0_divine = _DEFAULT_T0_DIVINE
-
-    if dc > Decimal("1"):
-        dc_float = float(dc)
-        geo_c = Decimal(f"{math.sqrt(dc_float):.4f}").normalize()
-        cap_c = Decimal(f"{dc_float * 0.85:.4f}").normalize()
-        rate_c = max(geo_c, Decimal(f"{dc_float * 0.25:.4f}").normalize())
-        if len(c_values) >= _MIN_DYNAMIC_SAMPLE_SIZE:
-            high_c_chaos = min(cap_c, max(_log_percentile(c_values, 0.80), geo_c))
-            used_market = True
-            used_rates = True
-        else:
-            high_c_chaos = min(cap_c, rate_c)
-            used_rates = True
-    else:
-        if len(c_values) >= _MIN_DYNAMIC_SAMPLE_SIZE:
-            high_c_chaos = max(_log_percentile(c_values, 0.80), Decimal("2"))
-            used_market = True
-        else:
-            high_c_chaos = _DEFAULT_HIGH_C_CHAOS
-
-    if used_market and used_rates:
-        source = "dynamic-market+rates"
-    elif used_market:
-        source = "dynamic-market"
-    elif used_rates:
-        source = "dynamic-rates"
-    else:
-        source = "default"
-
+    """Use the same economic boundaries for every item category."""
     return PriceColorThresholds(
-        t0_divine=t0_divine,
-        high_c_chaos=high_c_chaos,
-        divine_exalted=de,
-        chaos_exalted=ce,
-        source=source,
+        t0_divine=Decimal(str(_LEVELS["t0_mega_divine"])),
+        high_c_chaos=Decimal(str(_LEVELS["t1_chaos"])),
+        divine_exalted=_parse_decimal_rate(divine_exalted),
+        chaos_exalted=_parse_decimal_rate(chaos_exalted),
+        source="price_config",
     )
+
+
+def _market_rank(unit: str, value: Decimal, active: PriceColorThresholds) -> int:
+    de, ce = active.divine_exalted, active.chaos_exalted
+    dc = de / ce if de > 0 and ce > 0 else Decimal("25")
+    if unit == "E":
+        chaos = value / ce if ce > 0 else Decimal(0)
+    else:
+        chaos = value * dc if unit == "D" else value
+    limits = [Decimal(str(_LEVELS[key])) for key in
+              ("t3_mid_chaos", "t2_chaos", "t1_chaos", "t0_divine", "t0_mega_divine")]
+    return sum(chaos >= x for x in (*limits[:3], limits[3] * dc, limits[4] * dc))
 
 
 def style_price(clean: str, unit: str, value: Decimal, active: PriceColorThresholds,
                 *, csd: bool = False) -> str:
     """Select the tier before applying overrides. Only CSD doubles braces."""
-    if unit == "E" or (active.divine_chaos is not None and value <= 0):
+    if len(active.palette) == 6 and active.divine_chaos is None:
+        tier = _market_rank(unit, Decimal("0.5") if "<1" in clean else value, active)
+    elif unit == "E" or (active.divine_chaos is not None and value <= 0):
         tier = 0
     elif unit == "C":
         tier = 2 if value >= active.high_c_chaos else 1
@@ -570,7 +521,9 @@ def style_price(clean: str, unit: str, value: Decimal, active: PriceColorThresho
     else:
         return clean
     color = active.palette[tier]
-    tags = _NATIVE_STYLES[tier]
+    if color == "inherit":
+        return clean
+    tags = _NATIVE_STYLES[min(tier, 4)]
     if color != "auto":
         r, g, b = bytes.fromhex(color)
         tags = (f"rgb({r},{g},{b})",)

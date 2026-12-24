@@ -650,3 +650,31 @@ def apply_missing_translations(
         "val_cols": active_val_cols,
         "translated": translated,
     }
+
+
+def enlarge_map_prompts(data: bytes) -> bytes:
+    """Raise atlas reveal hints to the local SmallNormal size without touching quest names."""
+    table = DatC64Editor(data, "clientstrings.datc64")
+    if table.rl != 52:
+        raise ValueError(f"不支持的 ClientStrings 行宽 {table.rl}")
+    key = re.compile(
+        r"Endgame(?:RevealTooFarFromCompletedNode|OceanRevealNeed(?:ToKillOlroth|QuestLogbook[1-4]|Logbook)"
+        r"|ForestRevealNeed(?:ToRevealQuestFirst|QuestAudience|Audience)"
+        r"|BreachCityRevealNeed(?:ToRevealQuestFirst|QuestBreachstone|Breachstone|sTwoBreachstones))"
+    )
+    seen = set()
+    for i in range(table.rc):
+        name = table.get_str(i, 0)
+        if not key.fullmatch(name):
+            continue
+        seen.add(name)
+        text = table.get_str(i, 8)
+        if re.fullmatch(r"<size:34>\{[^{}]+\}", text):
+            continue
+        if not text or any(c in text for c in "<>{}"):
+            raise ValueError(f"地图提示格式变化，停止写入 {name}")
+        text = text.replace("揭示次内容", "揭示此内容")
+        table.set_str(i, 8, f"<size:34>{{{text}}}")
+    if len(seen) != 14:
+        raise ValueError(f"异界揭示提示不完整，共 {len(seen)} 项")
+    return table.to_bytes() if table.edits_applied else data

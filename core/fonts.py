@@ -4,7 +4,7 @@ POE2 字体底板管理模块（v3.3.0 起换装「狮尾珍珠完全体 Swei XD
    - 源字体：D://code//POE2//字体//狮尾珍珠完全体.ttf（只读，绝不覆盖源文件）；
    - D 槽（正文）= ShiweiPearlSC-Regular.ttf，E 槽（标题）= ShiweiPearlSC-SemiBold.ttf（同源轮廓）；
    - 垂直度量按汉字视觉中心下移 DELTA（约 UPEM 的 6%），hhea/typo 总行高不变，修正 POE2 名牌/黑框文字偏上；
-   - 数字 0-9 与冒号 ':' 按安全比例（默认 86%）收窄 advanceWidth 与轮廓 X，防止时钟/HUD/查价数字裁切；
+   - 数字 0-9 与冒号 ':' 按安全比例（数字 71%、冒号 60%，启用 gasp 平滑）收窄 advanceWidth 与轮廓 X，防止时钟/HUD/查价数字裁切；
    - assets/fonts 系统兜底与 bundle 注入版字节完全一致，即使系统字体同名遮蔽也保持一致；
    - name 表家族名 Shiwei Pearl SC / Shiwei Pearl SC SemiBold，与 XML/系统字体注册一致。
 2. 纯 Python TrueType 校验（验证 \\x00\\x01\\x00\\x00 文件头与 name 表家族名）
@@ -42,8 +42,8 @@ FONT_SB_FILENAME = "ShiweiPearlSC-SemiBold.ttf"
 LEGACY_FONT_FILENAMES = ("SarasaUiSC-Regular.ttf", "SarasaUiSC-SemiBold.ttf")
 
 # v3.3.0 内置字体产物 SHA256（由 scripts/build_shiwei_pearl_font.py 生成并在此锁定）
-FONT_REG_SHA256 = "1c684b83c0533f1afec71fdd5132f902a912567fef9429d06433f3072693616a"
-FONT_SB_SHA256 = "d63ce501195683eb995a4bac3bfed3149c673df74ecb6a0fb184414f5e62b897"
+FONT_REG_SHA256 = "4714e2ada03c2fb64b1bc4430ef1005394625b77d5fa01a9a853e282d394fc97"
+FONT_SB_SHA256 = "808c35ef46e7bd4eab69e250335c3d8895e0255593f9aede48fa77c92353e4cf"
 EXPECTED_FONT_SHA256 = {
     FONT_REG_FILENAME: FONT_REG_SHA256,
     FONT_SB_FILENAME: FONT_SB_SHA256,
@@ -757,6 +757,28 @@ def _replace_typeface_in_xml_attrs(xml_text: str, old_name: str, new_name: str) 
     return out
 
 
+def _bind_ui_digits(text: str) -> str:
+    """只补齐继承自默认 UI 的四个数字样式，保留已有的同名配置。"""
+    root = ET.fromstring(text)
+    if root.tag != "Props" or root.get("id") != "PathOfExile":
+        return text
+    extra = []
+    for name in ("UltimatumRewardCount", "UltimatumTimerLabel"):
+        if root.find(f"./Font[@id='{name}']") is None:
+            extra.append(f'\t<Font id="{name}" typeface="{SARASA_REG_TYPEFACE}" size="30"/>')
+    if root.find("./Props[@id='DeathRecapPanel']") is None:
+        extra.extend([
+            '\t<Props id="DeathRecapPanel">',
+            f'\t\t<Font id="DamageValue" typeface="{SARASA_REG_TYPEFACE}" size="28"/>',
+            f'\t\t<Font id="DamagePopup" typeface="{SARASA_REG_TYPEFACE}" size="22"/>',
+            '\t</Props>',
+        ])
+    if not extra:
+        return text
+    pos = text.rindex("</Props>")
+    return text[:pos] + "\r\n".join(extra) + "\r\n" + text[pos:]
+
+
 def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -> bytes:
     """
     动态安全改写 uisettings.traditional chinese.xml 或 uisettings.console.xml：
@@ -773,7 +795,7 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
     is_console = "console" in label.lower()
     state = inspect_uisettings_font_state(raw, is_console=is_console)
     if state["is_sarasa_active"]:
-        return b"\xff\xfe" + text.encode("utf-16-le")
+        return b"\xff\xfe" + _bind_ui_digits(text).encode("utf-16-le")
 
     new_text = text
 
@@ -898,6 +920,7 @@ def patch_uisettings_xml_for_sarasa(raw: bytes, label: str = "uisettings.xml") -
                     count=1,
                 )
 
+    new_text = _bind_ui_digits(new_text)
     # 校验最终 XML 合法性与槽位完整
     ET.fromstring(new_text)
     if f'typeface="{SARASA_REG_TYPEFACE}"' not in new_text:

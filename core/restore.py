@@ -8,14 +8,19 @@ import re
 import shutil
 import time
 
-from . import backup, config, filter_engine, safety
+from . import backup, config, safety
 
 FILES = ("_.index.bin", "Tiny.V0.1.bundle.bin")
-# 本机 1.0.0c 两个 Steam 构建共用的内容清单。仅在清单 ID 完全相同时可兜底。
-KNOWN_DEPOT = "2694491_4620350677933730975"
-KNOWN_HASHES = {
-    "_.index.bin": "ac4dee26c8ddfcccaf692904818587e539de0358",
-    "Tiny.V0.1.bundle.bin": "dd73e2e21706fcb8839e39bfb2ada4b4daa910ee",
+# 仅在 Steam 清单 ID 完全一致且本地清单不可用时兜底。
+KNOWN_DEPOTS = {
+    "2694491_4620350677933730975": {
+        "_.index.bin": "ac4dee26c8ddfcccaf692904818587e539de0358",
+        "Tiny.V0.1.bundle.bin": "dd73e2e21706fcb8839e39bfb2ada4b4daa910ee",
+    },
+    "2694491_929911663210155425": {
+        "_.index.bin": "0e145b8f4cfa0b6da249114d1ebe21ce8ff65776",
+        "Tiny.V0.1.bundle.bin": "01429eab7ee3f8b8436b8ad2813ca291c8e6e1e8",
+    },
 }
 
 
@@ -59,7 +64,7 @@ def original_hashes(game_dir: Path) -> dict[str, str]:
             hashes = _depot_hashes(path.read_bytes())
             if hashes:
                 return hashes
-    return KNOWN_HASHES.copy() if key == KNOWN_DEPOT else {}
+    return KNOWN_DEPOTS.get(key, {}).copy()
 
 
 def matches(folder: Path, hashes: dict[str, str]) -> bool:
@@ -141,10 +146,3 @@ def restore_original(game: Path, *, backup_root: Path, cache_root: Path,
                                        backup_root=backup_root / "original")
     print("客户端原版文件校验通过。")
     (cache_root / "price_layer_state.json").unlink(missing_ok=True)
-    result = filter_engine.uninstall_managed_filters_and_audio(
-        filter_dir=filter_dir, config_path=config_path, cache_root=cache_root,
-    )
-    print(f"已移除 {len(result['removed_filters'])} 档过滤器和 {result['removed_sfx_count']} 项音效。")
-    kept = result["preserved_custom_filters"] + result["preserved_custom_sfx"]
-    if kept:
-        print(f"保留 {len(kept)} 个自定义文件。")

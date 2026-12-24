@@ -60,6 +60,26 @@ class ConsoleTest(unittest.TestCase):
         self.launch.assert_called_once()
         self.assertTrue(restore.matches(self.data, restore.original_hashes(self.game)))
 
+    def test_version_lock_uses_current_build_and_table_signature(self):
+        manifest = self.root / "steamapps/appmanifest_2694490.acf"
+        meta = config.load_patch_meta()
+        self.assertEqual(meta["game_version"], "1.0.1")
+        self.assertEqual(meta["compatible_steam_buildids"], ["27643583"])
+        signature = meta["baseitemtypes_signature"]
+        self.assertEqual((signature["row_count"], signature["row_size"]), (5957, 365))
+        with patch.object(config, "read_index_header_counts", return_value=(30411, 4933340)):
+            for build, target, sig, expected in [
+                ("27643583", "27643583", signature, True),
+                ("27491293", "27643583", signature, False),
+                ("27643583", "99999999", signature, False),
+                ("27643583", "0", dict(signature, row_count=5921), False),
+                ("27643583", "0", dict(signature, metadata_paths_sha256="0"*64), False),
+                ("27643583", "0", None, False),
+            ]:
+                manifest.write_text(f'"appid" "2694490"\n"buildid" "{build}"\n"TargetBuildID" "{target}"\n')
+                version = config.detect_game_version(self.game, baseitems_sig=sig, require_baseitems_sig=True)
+                self.assertEqual(version.is_patch_exact, expected, version)
+
     def test_bad_depot_and_cancel_leave_files_alone(self):
         (self.root / "depotcache/2694491_20.manifest").write_bytes(b"unknown")
         with self.assertRaisesRegex(RuntimeError, "清单"):
@@ -87,34 +107,67 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(changed.read_bytes(), b"changed")
         self.assertEqual(sound.read_bytes(), b"mine")
 
-    def test_default_price_only(self):
-        meta = {"status": "ready", "price": {"mode": "online", "matched_items": 1, "league": "test"},
-                "island_rumours": {"status": "disabled"}}
-        entries = {price_engine.BUNDLE_AFFINITIES_TC: b"translation", price_engine.BUNDLE_TC_BASEITEMS: b"price"}
-        with patch("builtins.input", side_effect=["", "0"]), \
-                patch.object(price_engine, "build_price_and_rumour_entries", return_value=(entries, meta)) as build, \
-                patch.object(cli.bundles, "apply_patch_entries_transactional", return_value={}) as apply, \
-                patch.object(filter_engine, "install_filters_and_audio") as filters:
-            cli.main(self.args)
-        self.assertFalse(build.call_args.kwargs["include_island_rumours"])
-        self.assertEqual(apply.call_args.args[1], {price_engine.BUNDLE_TC_BASEITEMS: b"price"})
-        filters.assert_not_called()
-
-    def test_deploy_includes_filters_even_if_auto_sync_disabled(self):
-        config.update_config({"filter_auto_sync": False, "font_variant": "original"},
-                             config_path=self.options["config_path"])
-        with patch("builtins.input", side_effect=["2", "0"]), \
-                patch.object(cli, "_detect_exact_1_0_0c_for_routing", return_value=(True, None)), \
-                patch.object(cli.installer, "install_1_0_0c_ultimate", return_value={"price_result": {}}) as install, \
-                patch.object(filter_engine, "install_filters_and_audio", return_value={
-                    "filters_total": 5, "sfx_total": 151, "sfx_user_preserved": [],
-                    "price_source": "test", "fetched_at": "test",
-                }) as filters:
-            cli.main(self.args)
+    def test_install_from_menu_preserves_external_filters(self):
+        config.update_config({"filter_auto_sync": True}, config_path=self.options["config_path"])
+        self.enterContext(patch.object(cli, "_detect_exact_patch_for_routing", return_value=(True, None)))
+        self.enterContext(patch.object(cli.fonts, "sync_patch_fonts"))
+        install = self.enterContext(patch.object(cli.installer, "install_exact_patch",
+                                                return_value={"price_result": {"status": "ok"}}))
+        with patch("builtins.input", side_effect=["2", "0"]):
+            self.assertEqual(cli.main(self.args), 0)
+        install.assert_called_once()
         self.assertTrue(install.call_args.kwargs["apply_prices"])
         self.assertEqual(install.call_args.kwargs["font_variant"], "sarasa")
-        filters.assert_called_once()
-        self.assertEqual(filters.call_args.kwargs["filter_dir"], self.options["filter_dir"])
+        self.assertFalse(self.options["filter_dir"].exists())
+
+    def test_price_only_commands_and_menu(self):
+        meta = {"status": "ready", "price": {"mode": "online", "matched_items": 618, "league": "test",
+                "prices_csv_sha256": "abc"}, "island_rumours": {"status": "disabled"}}
+        entries = {price_engine.BUNDLE_AFFINITIES_TC: b"translation", price_engine.BUNDLE_TC_BASEITEMS: b"price",
+                   price_engine.BUNDLE_TC_ENDGAMEMAPS: b"maps", price_engine.BUNDLE_TC_WORDS: b"unique"}
+        config.update_config({"filter_auto_sync": True}, config_path=self.options["config_path"])
+        self.enterContext(patch.object(filter_engine, "generate_and_validate_filters", side_effect=AssertionError))
+        with patch.object(price_engine, "build_price_and_rumour_entries", return_value=(entries, meta)) as build, \
+                patch.object(cli.bundles, "apply_patch_entries_transactional", return_value={}) as apply:
+            for flag in ("", "--daily-sync", "--price-only"):
+                with patch("builtins.input", side_effect=["", "0"]):
+                    self.assertEqual(cli.main(self.args[:4] + ([flag] if flag else [])), 0)
+                self.assertFalse(build.call_args.kwargs["include_island_rumours"])
+                self.assertEqual(apply.call_args.args[1], {price_engine.BUNDLE_TC_BASEITEMS:b"price",
+                                                          price_engine.BUNDLE_TC_WORDS:b"unique"})
+            self.assertEqual(apply.call_count, 3)
+        self.assertFalse(self.options["filter_dir"].exists())
+
+    def test_reject_incomplete_market_before_game_write(self):
+        meta = dict(status="ready", price=dict(mode="online", league="season"))
+        with patch.object(price_engine, "build_price_and_rumour_entries",
+                          return_value=({price_engine.BUNDLE_TC_BASEITEMS:b"price"}, meta)), \
+                patch.object(cli.bundles, "apply_patch_entries_transactional") as apply:
+            self.assertEqual(cli.main(self.args[:4] + ["--price-only"]), 1)
+        apply.assert_not_called()
+
+    def test_matching_tiers_and_clean_prices(self):
+        vendor = price_engine.price_patch_mod
+        labels = price_engine.price_labels_mod
+        colors = vendor.compute_price_color_thresholds([], 200, 10)
+        for price in ("1E", "<1E", "2.5E", "0.25C", "1C", "~0.5D", "3D", "600E"):
+            self.assertEqual(vendor.format_colored_price(price, colors), price)
+            name = f"物品 [<rgb(189,40,73)>{{{price}}}]"
+            for _ in range(2):
+                base = vendor.strip_existing_price_suffix(name, "=")
+                self.assertEqual(base, "物品")
+                self.assertEqual(labels.format_unique_price_name(labels.strip_existing_price(name), price),
+                                 f"物品 [{price}]")
+                name = vendor.append_price_suffix(base, "=", price)
+                self.assertEqual(name, f"物品 [{price}]")
+        self.assertTrue(vendor.is_price_excluded_metadata_path("Metadata/Items/QuestItems/X"))
+        self.assertTrue(vendor.is_plain_price_metadata_path("Metadata/Items/MapFragments/CurrencyBreachFragment"))
+
+    def test_filter_options_are_unavailable(self):
+        for flag in ("--sync-filters", "--restore-sfx", "--filter-palette"):
+            with self.assertRaises(SystemExit):
+                cli.main([flag])
+        self.assertEqual(price_engine.price_patch_mod.DEFAULT_PALETTE, ("inherit",)*6)
 
     def test_cli_update_ignores_desktop_and_old_versions(self):
         local = dict(edition="cli", toolbox_version="4.0.0")
@@ -131,7 +184,7 @@ class ConsoleTest(unittest.TestCase):
             z.writestr("main/assets/i18n/poe2_trilingual_dict.json", b"{}")
             z.writestr("main/assets/filter/sound_manifest.json", b"{}")
         staged = updater._stage_and_validate_code_zip(archive, self.root / "stage", cli_only=True)
-        self.assertEqual(set(staged), set(updater._REQUIRED_CORE_FILES) | {"assets/filter/sound_manifest.json"})
+        self.assertEqual(set(staged), set(updater._REQUIRED_CORE_FILES))
 
 
 if __name__ == "__main__":

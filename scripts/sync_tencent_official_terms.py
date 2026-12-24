@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 按腾讯服（国服）1.0.0.5.3 官方简体译名，补译游戏内残留英文、把繁体残留转为简体，
-并同步官方物品/传奇/天赋译名，写入 patches/1.0.0c 与 patches/1.0.0c_original 两个底板。
+并同步官方物品/传奇/天赋译名，写入 patches/1.0.1 与 patches/1.0.1_original 两个底板。
 
 数据文件：assets/rules/tencent_official_terms.json（译名来源见该文件 sources 字段）
   - baseitemtypes.datc64 / words.datc64 / passiveskills.datc64：poexd-data-dist 1.0.0.5.3
@@ -188,7 +188,7 @@ def _verify_table(path: str, data: bytes, rule: dict, trad_cfg: dict | None) -> 
 
 
 def _sync_variant(variant: str, terms: dict, *, check_only: bool) -> dict[str, object]:
-    patch_dir = config.get_patch_1_0_0c_dir(variant)
+    patch_dir = config.get_patch_dir(variant)
     meta_path = patch_dir / "patch_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     idx_path = patch_dir / "_.index.bin"

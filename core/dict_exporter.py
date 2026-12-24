@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-POE2 三语词典导出器（EN / 1.0.0.5.3 简体 zh-CN / 原版繁体 zh-TW）：
+POE2 三语词典导出器（EN / 1.0.1.2.2 简体 zh-CN / 原版繁体 zh-TW）：
 - 数据来源：
   1. 英文 (EN)：只读提取自游戏目录 Bundles2\\_.index.bin（data/balance/*.datc64 与 .csd）
-  2. 简体 (zh-CN)：提取自仓库内已融合的 patches/1.0.0c/（1.0.0.5.3 零封号安全版）
+  2. 简体 (zh-CN)：提取自仓库内已融合的 patches/1.0.1/（1.0.1.2.2）
   3. 繁体 (zh-TW)：优先读取洁净原版游戏目录；若游戏目录已打简体补丁，则只读扫描 Steam
      Bundles2\\Folders\\data\\ 未被覆盖的原版繁体卷空隙，并辅以官方 pathofexile.tw/api/trade2/data/stats 校验补全
 - 对齐官方 https://www.pathofexile.com/api/trade2/data/stats，生成 trade_stat_ids 与
@@ -136,7 +136,7 @@ def build_runtime_i18n_doc(dict_doc: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": 2,
         "runtime_compact": True,
-        "game_version": dict_doc.get("game_version", "1.0.0c"),
+        "game_version": dict_doc.get("game_version", "1.0.1"),
         "localization_version": dict_doc.get("localization_version", ""),
         "buildid": dict_doc.get("buildid", ""),
         "generated_at": dict_doc.get("generated_at", ""),
@@ -509,7 +509,7 @@ def strip_minion_suffix_zh(text: str) -> str:
 def export_trilingual_dictionary(
     *,
     game_dir: Path | None = None,
-    patch_dir: Path = config.PATCHES_1_0_0C_DIR,
+    patch_dir: Path = config.PATCH_DIR,
     output_path: Path = DEFAULT_DICT_OUTPUT,
     schema_output_path: Path = DEFAULT_SCHEMA_OUTPUT,
     match_report_path: Path = DEFAULT_STAT_MATCH_REPORT,
@@ -522,7 +522,7 @@ def export_trilingual_dictionary(
     no_proxy: bool = False,
 ) -> dict[str, Any]:
     """
-    Build the complete EN / zh-CN (1.0.0.5.3) / zh-TW (vanilla) trilingual dictionary
+    Build the complete EN / zh-CN (1.0.1.2.2) / zh-TW (vanilla) trilingual dictionary
     and align CSD stat templates with official api/trade2/data/stats.
     """
     gdir = (
@@ -541,7 +541,7 @@ def export_trilingual_dictionary(
 
     acf = config.parse_steam_appmanifest(gdir)
     buildid = str(acf.get("buildid") or "unknown") if acf else "unknown"
-    patch_meta = config.load_patch_1_0_0c_meta("sarasa")
+    patch_meta = config.load_patch_meta("sarasa")
 
     table_names = [
         "baseitemtypes.datc64",
@@ -557,7 +557,7 @@ def export_trilingual_dictionary(
         "mappins.datc64",
     ]
 
-    # 1. Extract EN tables from game_dir (read-only) and CN tables from patches/1.0.0c/
+    # 1. Extract EN tables from game_dir (read-only) and CN tables from patches/1.0.1/
     en_ext = bundles.extract_files_batch(game_idx, [f"data/balance/{t}" for t in table_names], allow_missing=True)
     en_tables = {t: en_ext[f"data/balance/{t}"] for t in table_names if f"data/balance/{t}" in en_ext}
 
@@ -1466,8 +1466,8 @@ def export_trilingual_dictionary(
     _cheat_sheet_payload = build_cheat_sheet_tab4(base_items, passives)
     dict_doc: dict[str, Any] = {
         "schema_version": DICT_SCHEMA_VERSION,
-        "game_version": "1.0.0c",
-        "localization_version": str(patch_meta.get("source_localization_version") or "1.0.0c(1.0.0.5.3)_20261219"),
+        "game_version": "1.0.1",
+        "localization_version": str(patch_meta.get("source_localization_version") or "1.0.1(1.0.1.2.2)_20261224"),
         "buildid": buildid,
         "generated_at": generated_at,
         "counts": {
@@ -1796,7 +1796,7 @@ def validate_trilingual_dict_schema(doc: Any) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Export POE2 EN/zh-CN/zh-TW Trilingual Dictionary")
     parser.add_argument("--game-dir", type=Path, default=None)
-    parser.add_argument("--patch-dir", type=Path, default=config.PATCHES_1_0_0C_DIR)
+    parser.add_argument("--patch-dir", type=Path, default=config.PATCH_DIR)
     parser.add_argument("--out", type=Path, default=DEFAULT_DICT_OUTPUT)
     parser.add_argument("--schema-out", type=Path, default=None)
     parser.add_argument("--match-report", type=Path, default=DEFAULT_STAT_MATCH_REPORT)

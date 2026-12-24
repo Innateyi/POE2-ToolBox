@@ -14,8 +14,8 @@
      OS/2.sTypoAscender += DELTA, OS/2.sTypoDescender += DELTA
      OS/2.usWinAscent += DELTA, OS/2.usWinDescent = max(0, usWinDescent - DELTA)
    可用 --y-shift <整数> 覆盖 DELTA 二次微调。
-3. 数字防裁切：0-9 与 ':' 按安全比例 --digit-scale（默认 0.86，沿用 GlowSansSC 时期验证比例）
-   同步收窄水平 advanceWidth 与轮廓 X（左右留白等比缩放），避免右上角时钟/HUD/查价数字裁切。
+3. 数字保持现有高度，宽度按原始 71% 居中，冒号单独取 60%，为 HUD 末位留出空隙。
+   gasp 表为全字号启用灰度平滑与对称平滑，避免小字退回单色。
 4. 越界轮廓最小纵向归一化（仅超出 usWin 安全窗口的冷门字形；常用汉字/数字/标点零缩放）。
 5. name 表家族名改为 Shiwei Pearl SC / Shiwei Pearl SC SemiBold（XML/系统字体注册一致）。
 
@@ -32,7 +32,7 @@ import sys
 import time
 from pathlib import Path
 
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._n_a_m_e import NameRecord
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +42,8 @@ if str(ROOT) not in sys.path:
 from core import fonts  # noqa: E402
 
 DEFAULT_SRC = Path(r"D:\code\POE2\字体\狮尾珍珠完全体.ttf")
-DEFAULT_DIGIT_SCALE = 0.86
+DEFAULT_DIGIT_SCALE = 0.71
+COLON_SCALE = 0.60
 USE_TYPO_METRICS_BIT = 0x80
 
 # 汉字样本：覆盖 UI 常用字、任务/地名与高笔画字
@@ -193,7 +194,7 @@ def rewrite_name_table(font: TTFont, *, family: str, family_zh: str, subfamily: 
 
 
 def scale_digit_glyphs(font: TTFont, scale: float) -> dict:
-    """收窄 0-9 与 ':' 的水平 advance 与轮廓 X（围绕原 advance 中心等比缩放，左右留白同步）。"""
+    """收窄 0-9 与 ':' 的水平 advance 与轮廓 X（在新字宽内居中，缩短字高并留出下沿）。"""
     cmap = font.getBestCmap()
     glyf = font["glyf"]
     hmtx = font["hmtx"]
@@ -206,13 +207,17 @@ def scale_digit_glyphs(font: TTFont, scale: float) -> dict:
         if getattr(gl, "numberOfContours", 0) == -1:
             raise ValueError(f"数字/冒号字形 {gname} 为复合字形，暂不支持水平缩放")
         old_adv, old_lsb = hmtx.metrics[gname]
-        new_adv = max(1, int(round(old_adv * scale)))
+        x_scale = COLON_SCALE if ch == ":" else scale
+        new_adv = max(1, int(round(old_adv * x_scale)))
         coords = gl.coordinates
-        cx = old_adv / 2.0
+        cx = (gl.xMin + gl.xMax) / 2.0
         for i in range(len(coords)):
             x, y = coords[i]
-            coords[i] = (int(round(cx + (x - cx) * scale)), int(y))
+            # 旧实现绕原字宽中心缩放，最右轮廓可越过新字宽。
+            coords[i] = (round(new_adv / 2 + (x - cx) * x_scale), round(0.84 * y + 85))
         gl.recalcBounds(glyf)
+        if gl.xMin < 0 or gl.xMax > new_adv:
+            raise ValueError(f"{ch} 超出字宽")
         new_lsb = int(gl.xMin) if getattr(gl, "numberOfContours", 0) != 0 else 0
         hmtx.metrics[gname] = (new_adv, new_lsb)
         changed[ch] = {
@@ -303,8 +308,13 @@ def build_variant(src: Path, out_path: Path, *, expect_semibold: bool, y_shift: 
     os2.usMaxContext = 0
     os2.usWeightClass = 600 if expect_semibold else 500
 
+    # GASP_DOGRAY | GASP_SYMMETRIC_SMOOTHING。无指令字体不强制网格拟合。
+    font["gasp"] = gasp = newTable("gasp")
+    gasp.version = 1
+    gasp.gaspRange = {0xFFFF: 0x000A}
+
     # 5) name 表家族名
-    version_str = "Version 1.0.0; Shiwei Pearl SC (Swei XD Pearl CJK SC) POE2"
+    version_str = "Version 1.0.1; Shiwei Pearl SC (Swei XD Pearl CJK SC) POE2"
     if expect_semibold:
         rewrite_name_table(
             font,
@@ -383,6 +393,7 @@ def build_variant(src: Path, out_path: Path, *, expect_semibold: bool, y_shift: 
             "hhea_line_height_after": after["metrics"]["hhea"]["ascent"] - after["metrics"]["hhea"]["descent"],
         },
         "digit_scale": digit_scale,
+        "colon_scale": COLON_SCALE,
         "digit_changes": digit_change,
         "clocks_before": before["digits"]["clocks"],
         "clocks_after": after["digits"]["clocks"],
@@ -403,8 +414,8 @@ def main() -> int:
     ap.add_argument("--y-shift", type=int, default=None,
                     help="垂直下移量（字体单位）；不传时按汉字视觉中心与 win 行框中心自动计算（约 +57）")
     ap.add_argument("--digit-scale", type=float, default=DEFAULT_DIGIT_SCALE,
-                    help=f"数字 0-9 与 ':' 水平缩放比例（默认 {DEFAULT_DIGIT_SCALE}）")
-    ap.add_argument("--report", default=str(ROOT / "reports" / "shiwei_pearl_metrics_2026_12_22.json"))
+                    help=f"数字 0-9 水平缩放比例（默认 {DEFAULT_DIGIT_SCALE}）")
+    ap.add_argument("--report", default=str(ROOT / "reports" / "shiwei_pearl_metrics_2026_12_23.json"))
     ap.add_argument("--only", choices=("regular", "semibold"), default=None)
     args = ap.parse_args()
 

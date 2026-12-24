@@ -1,0 +1,157 @@
+{
+  "game_version": "1.0.1",
+  "steam_buildid": "27643583",
+  "index_file_count": 4933340,
+  "baseitemtypes_signature": {
+    "signature_version": 2,
+    "row_count": 5957,
+    "row_size": 365,
+    "metadata_paths_sha256": "85619e4ce5a6e9017eead9f2d1310f7e4a16e9e817885a6b133609df8a0d898e",
+    "fixed_rows_sha256": "5f37cf9177e3a7a7f4d5d6a4093fcb7720af735162d29a0df2e55cc48c6f2557",
+    "compatibility_sha256": "88ee5a713a12ed6da5dee421953cfbfd69e27a5421525cdeef2617a7b6c5f023"
+  },
+  "compatible_steam_buildids": [
+    "27643583"
+  ],
+  "index_bundle_count": 30411,
+  "patch_id": "1.0.1_1.0.1.2.2_ultimate_safe_original",
+  "font_variant": "original",
+  "steam_appid": "2694490",
+  "source_localization_version": "1.0.1(1.0.1.2.2)",
+  "verify_entries": {
+    "metadata/ui/uisettings.traditional chinese.xml": {
+      "size": 14924,
+      "sha256": "e027f20c7a8d8b4a72a1bf83320c89dc5266de3c01dc9f47518f850ed3ea4871"
+    },
+    "metadata/ui/uisettings.console.xml": {
+      "size": 19732,
+      "sha256": "c6a48f7259fcfd3e9ce08ecf3194d2ef290a3d54f8415452306d8a2c1a7666a9"
+    },
+    "data/balance/languages.dat": {
+      "size": 806,
+      "sha256": "0784b45fdd9d525d56de39fd0b2f3845356818aa46fc79397ecce4e9b2c25c94"
+    },
+    "data/statdescriptions/sentinel_stat_descriptions.csd": {
+      "size": 72196,
+      "sha256": "5c525a7798e24fbb481f0fbdb3bc4ba9763818dea8042412491d3cb8f7f5ce4b"
+    },
+    "data/statdescriptions/stat_descriptions.csd": {
+      "size": 6379280,
+      "sha256": "14c083d192a730213c8da2a18b2dbf446ff4ed80c25a84e5c619209f5c2b159f"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
+      "size": 7288,
+      "sha256": "5d88fa88658e8191dba1bbac83f4d90e8fe2bf03c26dbdfa6c30e2952b33d284"
+    },
+    "data/balance/traditional chinese/mappins.datc64": {
+      "size": 459548,
+      "sha256": "8cc764c38c91ee2fafe15e5e20e18b8073e56f17f93d99f6fff6d6e21e211937"
+    },
+    "data/balance/traditional chinese/sanctumroomtypes.datc64": {
+      "size": 8618,
+      "sha256": "7316723020534de74f8b7fa6d58f82a0daf9352e13e30de44b838b742556126c"
+    },
+    "data/balance/traditional chinese/baseitemtypes.datc64": {
+      "size": 3172099,
+      "sha256": "ef048d2ec4ac09b29142eeda20080205359c9694418c6aac3437259e4ff814de"
+    },
+    "data/balance/traditional chinese/endgamemaps.datc64": {
+      "size": 95046,
+      "sha256": "f195dda4bb514c567fc638778110b3fcd9331663300dd27b095deb69fe91322a"
+    },
+    "data/balance/traditional chinese/acts.datc64": {
+      "size": 4432,
+      "sha256": "8b5df949b7fe6b5c3822a9beff3133750424a60cd0fff67252453c520e28304e"
+    },
+    "data/balance/traditional chinese/cosmeticspaneltab.datc64": {
+      "size": 1774,
+      "sha256": "ab450d813ac606f849816ff2cb316e8ebf66ba6e40dd3d2b3eb1dcb5931d925a"
+    },
+    "data/balance/traditional chinese/memorylinetype.datc64": {
+      "size": 4522,
+      "sha256": "0751034c15cf8907e7c376d29634e4b52c0c4e69da616e191fa64f355e20ca8f"
+    },
+    "data/balance/traditional chinese/races.datc64": {
+      "size": 2794,
+      "sha256": "1c8e3b87b2e4ef3edbb8f5f896274f829ecd7f367909cf05e844fb1432b39148"
+    },
+    "data/balance/traditional chinese/ritualrunetypes.datc64": {
+      "size": 7026,
+      "sha256": "ac3a04cfb74592fac247bad929032c6d843f9eaa3bb8a2468d6e9ff58c25ad8a"
+    },
+    "data/balance/traditional chinese/characterpaneltabs.datc64": {
+      "size": 3529,
+      "sha256": "78d105f7fcfb9c25de00eaa1cc188015bfc1d581b808c04b3d89871fc2d6660b"
+    },
+    "data/balance/traditional chinese/gemeffects.datc64": {
+      "size": 700352,
+      "sha256": "746db325c74be89b542129a845beb46f3aad0375c494c204bb8f32e3417c7282"
+    },
+    "data/balance/traditional chinese/worldareas.datc64": {
+      "size": 538086,
+      "sha256": "58a2b53277e5049468e1670c5a04c45de4f33699a41da37dd74c7ea127751eda"
+    },
+    "data/balance/traditional chinese/words.datc64": {
+      "size": 494566,
+      "sha256": "25b280951da5857fe6846cf907e5f6bf83a2577541454ad86d5b42a56baa13f4"
+    },
+    "data/balance/traditional chinese/affinities.datc64": {
+      "size": 24608,
+      "sha256": "92ebeb8ea0a3f8192b12d40ff695acac97def45db4d6ff2d374cf2a0a5d1fe66"
+    },
+    "data/balance/traditional chinese/betrayaltraitorrewards.datc64": {
+      "size": 27028,
+      "sha256": "9c3fd34bdef4cbd112a82bc56e0c7779313f0551b556d5ed660a81ac7a7095e2"
+    },
+    "data/balance/traditional chinese/leagueinfo.datc64": {
+      "size": 385910,
+      "sha256": "de5d4c0629436d47654bba7a540d0957eebf3d3ee3383f2f9906d1d49b88f1db"
+    },
+    "data/balance/traditional chinese/essencemods.datc64": {
+      "size": 20034,
+      "sha256": "2683f2086e2e582c5fa0212e406b17a089ac73b5df72990df54baf16a4b2c028"
+    },
+    "data/balance/traditional chinese/passiveskills.datc64": {
+      "size": 6420326,
+      "sha256": "a8ccf4c514ea7d4753ef80850c9bbfe468fcce2dfdab98998f35b1d873c0314d"
+    },
+    "data/balance/traditional chinese/clientstrings.datc64": {
+      "size": 2409390,
+      "sha256": "9f3f3900801f8fadf5e71e2ccb70a2d19766d0821bc28ab4ca48e422dbe33b20"
+    },
+    "data/balance/traditional chinese/flavourtext.datc64": {
+      "size": 1101878,
+      "sha256": "c0f9bb952e8a293d6fc011234d15b282a1095f69abe5968a1a2f191d48b128c8"
+    },
+    "data/balance/traditional chinese/mtxtypes.datc64": {
+      "size": 4927176,
+      "sha256": "6255d2279e00395b6bcb112f5626c2809c497a50cca4ea2b0dcc13af6387c86c"
+    },
+    "data/balance/traditional chinese/npctalkdialoguetextaudio.datc64": {
+      "size": 11927706,
+      "sha256": "d7286d17d43dc951d54d868447b77b17d78bcfd0a60c58f610aa14ca31403754"
+    },
+    "data/balance/traditional chinese/npctextaudio.datc64": {
+      "size": 14824671,
+      "sha256": "b9f2279fa5e672043783b6b30d00c4f8dd649ebe09ee05a5be4be2caf630eda8"
+    },
+    "data/balance/traditional chinese/mods.datc64": {
+      "size": 15571454,
+      "sha256": "6c1e5ce1ecd7e5b1e98bc7c2c39fd89792ea784e91a2a7ba97eeeb9263465b5c"
+    },
+    "data/balance/traditional chinese/keywordpopups.datc64": {
+      "size": 804574,
+      "sha256": "0e0f93c3a6cc618622fac836850ec8a443a6cf5f09a3561ad859d2b9b6273ac5"
+    }
+  },
+  "files": {
+    "_.index.bin": {
+      "size": 142915926,
+      "sha256": "1e5339637a84b229293bde28645998a352ad9ed97bad61570d8c860d5a8a6ffe"
+    },
+    "Tiny.V0.1.bundle.bin": {
+      "size": 32395580,
+      "sha256": "eaf82d2f37916ad890f7ff3a34318c3bb28b8253361b16733e19c0928c2c82f0"
+    }
+  }
+}

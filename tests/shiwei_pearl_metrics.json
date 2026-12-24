@@ -1,0 +1,294 @@
+{
+  "generated_by": "scripts/build_shiwei_pearl_font.py",
+  "source_sha256": "4040d89c14ad845003921b4e8d1940164de81bef4305d2d573179b2b0c0c3141",
+  "y_shift_arg": null,
+  "digit_scale": 0.71,
+  "targets": {
+    "regular": {
+      "file": "ShiweiPearlSC-Regular.ttf",
+      "size": 13717896,
+      "sha256": "4714e2ada03c2fb64b1bc4430ef1005394625b77d5fa01a9a853e282d394fc97",
+      "before": {
+        "metrics": {
+          "upm": 1000,
+          "hhea": {
+            "ascent": 880,
+            "descent": -120,
+            "lineGap": 0
+          },
+          "os2_typo": {
+            "ascender": 880,
+            "descender": -120,
+            "lineGap": 0
+          },
+          "os2_win": {
+            "ascent": 880,
+            "descent": 240
+          },
+          "fsSelection": "0x0",
+          "use_typo_metrics": false,
+          "usWeightClass": 500,
+          "os2_version": 1
+        },
+        "cjk": {
+          "count": 96,
+          "missing": "",
+          "center_avg": 377.15,
+          "center_min": 342.5,
+          "center_max": 396.5,
+          "yMin_avg": -68.48,
+          "yMax_avg": 822.77
+        }
+      },
+      "after": {
+        "metrics": {
+          "upm": 1000,
+          "hhea": {
+            "ascent": 937,
+            "descent": -63,
+            "lineGap": 0
+          },
+          "os2_typo": {
+            "ascender": 937,
+            "descender": -63,
+            "lineGap": 0
+          },
+          "os2_win": {
+            "ascent": 937,
+            "descent": 183
+          },
+          "fsSelection": "0xc0",
+          "use_typo_metrics": true,
+          "usWeightClass": 500,
+          "os2_version": 4
+        },
+        "cjk": {
+          "count": 96,
+          "missing": "",
+          "center_avg": 377.15,
+          "center_min": 342.5,
+          "center_max": 396.5,
+          "yMin_avg": -68.48,
+          "yMax_avg": 822.77
+        }
+      },
+      "delta": {
+        "computed_from_cjk_vs_win_center": 57,
+        "applied_y_shift": 57,
+        "upm_ratio": 0.057,
+        "hhea_center_before": 380.0,
+        "hhea_center_after": 437.0,
+        "win_center_before": 320.0,
+        "win_center_after": 377.0,
+        "cjk_center_after_minus_win_center": 0.15,
+        "hhea_line_height_before": 1000,
+        "hhea_line_height_after": 1000
+      },
+      "digit_scale": 0.71,
+      "digit_changes": {
+        "0": {
+          "glyph": "zero",
+          "old_advance": 601,
+          "new_advance": 427,
+          "old_lsb": 22,
+          "new_lsb": 15,
+          "old_xMin": 22,
+          "new_xMin": 15,
+          "new_xMax": 412,
+          "new_width": 397
+        },
+        ":": {
+          "glyph": "colon",
+          "old_advance": 298,
+          "new_advance": 179,
+          "old_lsb": 72,
+          "new_lsb": 43,
+          "old_xMin": 72,
+          "new_xMin": 43,
+          "new_xMax": 136,
+          "new_width": 93
+        }
+      },
+      "clocks_before": {
+        "00:00": {
+          "units": 2702,
+          "em": 2.702
+        },
+        "20:58": {
+          "units": 2701,
+          "em": 2.701
+        },
+        "23:58": {
+          "units": 2701,
+          "em": 2.701
+        },
+        "22:13": {
+          "units": 2700,
+          "em": 2.7
+        }
+      },
+      "clocks_after": {
+        "00:00": {
+          "units": 1887,
+          "em": 1.887
+        },
+        "20:58": {
+          "units": 1886,
+          "em": 1.886
+        },
+        "23:58": {
+          "units": 1886,
+          "em": 1.886
+        },
+        "22:13": {
+          "units": 1885,
+          "em": 1.885
+        }
+      },
+      "out_of_win_glyph_count": 841
+    },
+    "semibold": {
+      "file": "ShiweiPearlSC-SemiBold.ttf",
+      "size": 13718048,
+      "sha256": "808c35ef46e7bd4eab69e250335c3d8895e0255593f9aede48fa77c92353e4cf",
+      "before": {
+        "metrics": {
+          "upm": 1000,
+          "hhea": {
+            "ascent": 880,
+            "descent": -120,
+            "lineGap": 0
+          },
+          "os2_typo": {
+            "ascender": 880,
+            "descender": -120,
+            "lineGap": 0
+          },
+          "os2_win": {
+            "ascent": 880,
+            "descent": 240
+          },
+          "fsSelection": "0x0",
+          "use_typo_metrics": false,
+          "usWeightClass": 500,
+          "os2_version": 1
+        },
+        "cjk": {
+          "count": 96,
+          "missing": "",
+          "center_avg": 377.15,
+          "center_min": 342.5,
+          "center_max": 396.5,
+          "yMin_avg": -68.48,
+          "yMax_avg": 822.77
+        }
+      },
+      "after": {
+        "metrics": {
+          "upm": 1000,
+          "hhea": {
+            "ascent": 937,
+            "descent": -63,
+            "lineGap": 0
+          },
+          "os2_typo": {
+            "ascender": 937,
+            "descender": -63,
+            "lineGap": 0
+          },
+          "os2_win": {
+            "ascent": 937,
+            "descent": 183
+          },
+          "fsSelection": "0xc0",
+          "use_typo_metrics": true,
+          "usWeightClass": 600,
+          "os2_version": 4
+        },
+        "cjk": {
+          "count": 96,
+          "missing": "",
+          "center_avg": 377.15,
+          "center_min": 342.5,
+          "center_max": 396.5,
+          "yMin_avg": -68.48,
+          "yMax_avg": 822.77
+        }
+      },
+      "delta": {
+        "computed_from_cjk_vs_win_center": 57,
+        "applied_y_shift": 57,
+        "upm_ratio": 0.057,
+        "hhea_center_before": 380.0,
+        "hhea_center_after": 437.0,
+        "win_center_before": 320.0,
+        "win_center_after": 377.0,
+        "cjk_center_after_minus_win_center": 0.15,
+        "hhea_line_height_before": 1000,
+        "hhea_line_height_after": 1000
+      },
+      "digit_scale": 0.71,
+      "digit_changes": {
+        "0": {
+          "glyph": "zero",
+          "old_advance": 601,
+          "new_advance": 427,
+          "old_lsb": 22,
+          "new_lsb": 15,
+          "old_xMin": 22,
+          "new_xMin": 15,
+          "new_xMax": 412,
+          "new_width": 397
+        },
+        ":": {
+          "glyph": "colon",
+          "old_advance": 298,
+          "new_advance": 179,
+          "old_lsb": 72,
+          "new_lsb": 43,
+          "old_xMin": 72,
+          "new_xMin": 43,
+          "new_xMax": 136,
+          "new_width": 93
+        }
+      },
+      "clocks_before": {
+        "00:00": {
+          "units": 2702,
+          "em": 2.702
+        },
+        "20:58": {
+          "units": 2701,
+          "em": 2.701
+        },
+        "23:58": {
+          "units": 2701,
+          "em": 2.701
+        },
+        "22:13": {
+          "units": 2700,
+          "em": 2.7
+        }
+      },
+      "clocks_after": {
+        "00:00": {
+          "units": 1887,
+          "em": 1.887
+        },
+        "20:58": {
+          "units": 1886,
+          "em": 1.886
+        },
+        "23:58": {
+          "units": 1886,
+          "em": 1.886
+        },
+        "22:13": {
+          "units": 1885,
+          "em": 1.885
+        }
+      },
+      "out_of_win_glyph_count": 841
+    }
+  }
+}

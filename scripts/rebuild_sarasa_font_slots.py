@@ -1,12 +1,12 @@
 """
-重建 patches/1.0.0c（更纱混合字体版）底板：
-- 以 patches/1.0.0c_original（纯原版字体底板）为干净基底（绝不改动 1.0.0c_original）
+重建 patches/1.0.1（狮尾珍珠双字重版）底板：
+- 以 patches/1.0.1_original（纯原版字体底板）为干净基底（绝不改动 1.0.1_original）
 - 注入 2 个字体槽（狮尾珍珠完全体 Shiwei Pearl SC 正文/标题）与 2 个字体版 XML
-- 同步 patch_meta.json 的 files / verify_entries，并做完整冷读回校验（32 项）
+- 同步 patch_meta.json 的 files / verify_entries，并做完整冷读回校验（33 项）
 - 纯 Python Oodle 重压缩，不依赖外部 PatchBundle3 / 游戏进程
 
 用法：
-  python scripts/rebuild_sarasa_font_slots.py           # 重建并写回 patches/1.0.0c
+  python scripts/rebuild_sarasa_font_slots.py           # 重建并写回 patches/1.0.1
   python scripts/rebuild_sarasa_font_slots.py --check   # 只读校验现有底板与 meta 是否一致
 """
 from __future__ import annotations
@@ -27,11 +27,11 @@ from core import bundles, config, fonts, safety  # noqa: E402
 
 TINY_FILE = "Tiny.V0.1.bundle.bin"
 TINY_BUNDLE_NAME = "Tiny.V0.1"
-SARASA_PATCH_ID = "1.0.0c_1.0.0.5.3_ultimate_safe_sarasa"
+SARASA_PATCH_ID = "1.0.1_1.0.1.2.2_ultimate_safe_sarasa"
 
 EXPECTED_XML_SHA = {
-    fonts.BUNDLE_UI_TC: "d47b748bcf2a6d994f9aef956fb675a18eff81f47d771d9c61fe4a79320aaca0",
-    fonts.BUNDLE_UI_CONSOLE: "c7fc91e54bfc77db94306da2d099c4446ee7745e0dd4d9b5c3bfbf1eff185a43",
+    fonts.BUNDLE_UI_TC: "16104dea44b91bbfc30ee6d46d2d3cd6d775c8f95af85d8de21bf33f7e605008",
+    fonts.BUNDLE_UI_CONSOLE: "3320d5fd0c794fbc6db2adbe60b471a83d7654a4efb465c268dc7a40e53bfff1",
 }
 
 
@@ -98,16 +98,18 @@ def build_target_meta(orig_meta: dict, entries_meta: dict[str, dict], idx_bytes:
 
 
 def rebuild(check_only: bool = False) -> dict:
-    orig_dir = config.get_patch_1_0_0c_dir("original")
-    dst_dir = config.get_patch_1_0_0c_dir("sarasa")
+    orig_dir = config.get_patch_dir("original")
+    dst_dir = config.get_patch_dir("sarasa")
+    if not check_only:
+        dst_dir.mkdir(exist_ok=True, parents=True)
     orig_meta_path = orig_dir / "patch_meta.json"
     orig_meta = json.loads(orig_meta_path.read_text(encoding="utf-8"))
     if orig_meta.get("font_variant") != "original":
-        raise RuntimeError("基底 1.0.0c_original patch_meta font_variant 非 original")
+        raise RuntimeError("基底 1.0.1_original patch_meta font_variant 非 original")
     orig_verify = dict(orig_meta.get("verify_entries", {}))
     for slot in (fonts.BUNDLE_FONT_SLOT_D, fonts.BUNDLE_FONT_SLOT_E):
         if slot in orig_verify:
-            raise RuntimeError(f"基底 1.0.0c_original 不应包含字体槽：{slot}")
+            raise RuntimeError(f"基底 1.0.1_original 不应包含字体槽：{slot}")
 
     orig_idx_bytes = (orig_dir / "_.index.bin").read_bytes()
     orig_tiny_bytes = (orig_dir / TINY_FILE).read_bytes()
@@ -175,23 +177,23 @@ def rebuild(check_only: bool = False) -> dict:
         if path == fonts.BUNDLE_UI_CONSOLE and got != EXPECTED_XML_SHA[path]:
             raise RuntimeError(f"Console XML 哈希偏离预期：{got}")
 
-    # 临时目录冷读回校验全部 32 项
+    # 临时目录冷读回校验全部 33 项
     with tempfile.TemporaryDirectory(prefix="poe2_font_slots_verify_") as tmp:
         tmp_dir = Path(tmp)
         (tmp_dir / "_.index.bin").write_bytes(new_idx_bytes)
         (tmp_dir / TINY_FILE).write_bytes(new_tiny_bytes)
         verified = bundles.cold_verify_tiny_entries(tmp_dir, meta["verify_entries"])
-    if len(verified) != 32:
+    if len(verified) != 33:
         raise RuntimeError(f"冷读回校验条目数异常：{len(verified)}")
 
     if check_only:
         dst_meta = json.loads((dst_dir / "patch_meta.json").read_text(encoding="utf-8"))
         if dst_meta != meta:
-            raise RuntimeError("patches/1.0.0c patch_meta.json 与按原版基底重建结果不一致，请运行不带 --check 的重建")
+            raise RuntimeError("patches/1.0.1 patch_meta.json 与按原版基底重建结果不一致，请运行不带 --check 的重建")
         if bundles.sha256_file(dst_dir / "_.index.bin") != meta["files"]["_.index.bin"]["sha256"]:
-            raise RuntimeError("patches/1.0.0c _.index.bin 与重建结果不一致")
+            raise RuntimeError("patches/1.0.1 _.index.bin 与重建结果不一致")
         if bundles.sha256_file(dst_dir / TINY_FILE) != meta["files"][TINY_FILE]["sha256"]:
-            raise RuntimeError(f"patches/1.0.0c {TINY_FILE} 与重建结果不一致")
+            raise RuntimeError(f"patches/1.0.1 {TINY_FILE} 与重建结果不一致")
         action = "check-ok"
     else:
         _atomic_replace_bytes(dst_dir / "_.index.bin", new_idx_bytes)
@@ -202,7 +204,7 @@ def rebuild(check_only: bool = False) -> dict:
 
     orig_snapshot_after = _snapshot_dir(orig_dir)
     if orig_snapshot_before != orig_snapshot_after:
-        raise RuntimeError("1.0.0c_original 在重建过程中发生变化，已中止！")
+        raise RuntimeError("1.0.1_original 在重建过程中发生变化，已中止！")
 
     return {
         "status": "ok",

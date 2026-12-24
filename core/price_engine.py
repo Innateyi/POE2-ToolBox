@@ -2,7 +2,7 @@
 POE2 国际服三项实时物价（通货/底材 + 暗金 + 整块先驱/暗金碑牌）+ 岛屿传言引擎：
 - 严格白名单：仅修改 data/balance/traditional chinese/{baseitemtypes,words,endgamemaps}.datc64
 - 强制 --no-tablet-affixes，绝不生成任何 metadata/items/ 文件，彻底删除第三方裸 IP 接口
-- 格式统一为 `物品名 [价格]`（5 档动态彩色），低挂单/多变体暗金支持 `[~价格]` 置信度护栏
+- 格式统一为 `物品名 [价格]`（跟随物品名字色），低挂单/多变体暗金支持 `[~价格]` 置信度护栏
 - 不可交易任务物品跳过标价；异界图鉴快捷揭示物品使用纯文本 `[价格]`
 - 优先 poe.ninja（通货/暗金/碑牌全走官方公开接口），缺失补 poe2scout；断网走同赛季已验证缓存
 - 在 cache/clean_price_baseline/<buildid>/ 缓存 baseitemtypes/endgamemaps/words 三表洁净基线，
@@ -373,6 +373,7 @@ def sanitize_prices_csv_anomalies(
     divine_exalted: str = "",
     chaos_exalted: str = "",
     item_metadata_map_path: Path | None = None,
+    en_baseitems_bytes: bytes | None = None,
 ) -> list[dict[str, Any]]:
     """
     对拉取到的 prices.csv 执行极端异常值护栏清洗（原地原子写回）：
@@ -381,13 +382,15 @@ def sanitize_prices_csv_anomalies(
       2. 常见基础碎片/卷轴防操纵上限（> 0.5D 一律剔除异常报价）。
     返回被清洗的异常条目清单。
     """
-    meta_path = item_metadata_map_path or (config.ASSETS_FILTER_DIR / "item_metadata_map.json")
+    meta_path = item_metadata_map_path or (config.ASSETS_PRICE_DIR / "item_metadata_map.json")
     en_by_mp: dict[str, str] = {}
     if meta_path.is_file():
         try:
             en_by_mp = json.loads(meta_path.read_text(encoding="utf-8")).get("en_by_metadata") or {}
         except Exception:
             en_by_mp = {}
+    if not en_by_mp and en_baseitems_bytes:
+        en_by_mp = {item.metadata_path: item.name for item in price_patch_mod.scan_base_item_names(en_baseitems_bytes)}
     if not en_by_mp:
         return []
 
@@ -692,7 +695,7 @@ def apply_prices_csv_to_baseitems_bytes(
     chaos_exalted: str = "",
 ) -> tuple[bytes, dict[str, Any]]:
     """
-    使用 poe2_name_price_patch 对 BaseItemTypes.datc64 应用 `物品名 [价格]`（D/C/E 简写，无内联杂色标签，自动继承过滤器标签高对比字色与仓库原生标题色）。
+    使用 poe2_name_price_patch 对 BaseItemTypes.datc64 应用 `物品名 [价格]`（D/C/E 简写，价格沿用名称颜色，任务与地图提示沿用例外规则）。
     - 保留尾部换行符与 [L1]~[L4] 精华阶位标签
     - 自动剥离旧 `=价格` 与旧 ` [价格]` 防止叠字
     - 严禁修改表结构签名（row_count / row_size / metadata_paths_sha256）
@@ -851,7 +854,7 @@ def fetch_live_market_prices(
     调用内置便携 Python + build_poe2scout_price_patch.py 拉取国际服三项实时物价：
     - 通货/底材（BaseItemTypes）、暗金（Words）、整块先驱/暗金碑牌（poe.ninja only）
     - 强制 --no-tablet-affixes，绝不生成任何 metadata/items/ 路径
-    - 暗金/通货/碑牌统一 `物品名 [价格]` 5 档动态彩色；暗金支持低挂单/多变体 `[~价格]` 护栏
+    - 暗金/通货/碑牌统一 `物品名 [价格]`（跟随物品名字色）；暗金支持低挂单/多变体 `[~价格]` 护栏
     - 成功后自动保存同赛季已验证缓存供断网兜底
     """
     can_words = bool(en_words_bytes and tc_words_bytes and unique_gold_prices_bytes)
@@ -892,8 +895,8 @@ def fetch_live_market_prices(
             "--unique-min-listing-count", str(max(0, int(unique_min_listing_count))),
             "--unique-low-confidence-mode", str(unique_low_confidence_mode or "tilde"),
             "--no-tablet-affixes",
-            "--mode", "append",
             "--no-colorize-price",
+            "--mode", "append",
             "--price-unit-style", _resolve_price_unit_style(config_path),
             "--en-baseitems", str(en_dat),
             "--tc-baseitems", str(tc_dat),
@@ -964,10 +967,21 @@ def fetch_live_market_prices(
         chaos_ex = _normalize_rate_str(display_rates.get("chaos") or "")
 
         prices_csv = out_dir / "prices.csv"
+        if poe_ninja_league and resolved_ninja_league.casefold() != poe_ninja_league.casefold():
+            raise RuntimeError("返回赛季与所选赛季不符，保留原行情")
+        if enable_currency:
+            prior = load_verified_season_price_cache(resolved_ninja_league, cache_root=cache_root)
+            minimum = max(300, int((prior or {}).get("matched_items", 0) * 0.7))
+            if (not prices_csv.is_file() or matched < minimum or resolved_ninja_league == "unknown"
+                    or not (float(div_ex or 0) > float(chaos_ex or 0) > 0)):
+                raise RuntimeError(f"行情不完整，匹配 {matched} 项，最低要求 {minimum}，已保留原数据")
+        if (eff_uniques and unique_patched_cnt < 100) or (eff_tablets and tablet_bases_cnt < 4):
+            raise RuntimeError("暗金或碑牌行情不完整，已保留原数据")
         anomalies: list[dict[str, Any]] = []
         if enable_currency and prices_csv.is_file():
             anomalies = sanitize_prices_csv_anomalies(
                 prices_csv,
+                en_baseitems_bytes=en_baseitems_bytes,
                 divine_exalted=div_ex,
                 chaos_exalted=chaos_ex,
             )
@@ -981,7 +995,7 @@ def fetch_live_market_prices(
             )
             if eff_tablets and whole_tablets.get("base_prices"):
                 patched_bytes, _ = price_builder_mod.price_tablet_names(
-                    patched_bytes, whole_tablets["base_prices"], None
+                    patched_bytes, whole_tablets["base_prices"]
                 )
         else:
             patched_bytes = patched_dat.read_bytes()
@@ -1009,6 +1023,7 @@ def fetch_live_market_prices(
         return {
             "patched_baseitems_bytes": patched_bytes,
             "patched_words_bytes": patched_words_bytes,
+            "prices_csv_sha256": bundles.sha256_file(prices_csv) if enable_currency else "",
             "league": resolved_ninja_league,
             "scout_league": resolved_scout_league,
             "matched_items": matched,
@@ -1080,7 +1095,7 @@ def build_affinities_hotpatch_entry(en_aff: bytes | None, tc_aff: bytes | None) 
     1) 优先：用 assets/rules/missing_translations.json 的 affinities.datc64 规则，
        通过 datc64.apply_missing_translations 在当前 TC 表上「原地按列」安全补译 ——
        仅当表中仍存在严格等于英文原串的未译单元格时才产生新字节；已是中文则直接返回 None。
-    2) 回退：规则缺失/无法原地补译时，才使用补丁底板 patches/1.0.0c 中已补译的 affinities.datc64，
+    2) 回退：规则缺失/无法原地补译时，才使用补丁底板 patches/1.0.1 中已补译的 affinities.datc64，
        但必须同时满足：① row_count 与 row_size（行宽）与当前 TC 表（及 EN 表）完全一致；
        ② 当前 TC 表的文本列中确实仍存在规则表里的未译英文原串（已全是中文则直接返回 None，
        绝不盲目整表覆盖）。
@@ -1128,7 +1143,7 @@ def build_affinities_hotpatch_entry(en_aff: bytes | None, tc_aff: bytes | None) 
     try:
         if not rule or not _affinities_has_untranslated_en(tc_aff, rule):
             return None
-        patch_idx = config.PATCHES_1_0_0C_DIR / "_.index.bin"
+        patch_idx = config.PATCH_DIR / "_.index.bin"
         if patch_idx.is_file():
             ext = bundles.extract_files_batch(patch_idx, [BUNDLE_AFFINITIES_TC], allow_missing=True)
             patched = ext.get(BUNDLE_AFFINITIES_TC)
@@ -1245,7 +1260,7 @@ def build_price_and_rumour_entries(
                 elif v:
                     norm_tb[k] = {"metadata_path": k, "price": str(v)}
             working_bi, tablet_base_rows = price_builder_mod.price_tablet_names(
-                working_bi, norm_tb, None
+                working_bi, norm_tb
             )
             if tablet_base_rows:
                 bi_changed = True
@@ -1271,8 +1286,6 @@ def build_price_and_rumour_entries(
                     p_outw,
                     label_mode="bracket",
                     tablet_prices=offline_tablet_unique_prices,
-                    color_thresholds=None,
-                    tablet_colors=None,
                     unique_min_listing_count=min_listings,
                     unique_low_confidence_mode=low_conf_mode,
                 )
@@ -1340,6 +1353,7 @@ def build_price_and_rumour_entries(
             price_info = {
                 "mode": "online",
                 "league": live["league"],
+                "prices_csv_sha256": live.get("prices_csv_sha256"),
                 "matched_items": live["matched_items"],
                 "unique_words_patched": live["unique_words_patched"],
                 "tablet_bases_patched": live["tablet_bases_patched"],
@@ -1435,13 +1449,14 @@ def update_daily_prices(
     enable_uniques: bool | None = None,
     enable_tablets: bool | None = None,
     prices_only: bool = False,
+    before_write: Callable[[dict[str, Any]], None] | None = None,
     skip_backup: bool = False,
     process_names_override: Iterable[str] | None = None,
     force_online_failure_for_test: bool = False,
     proxy: str | None = None,
     no_proxy: bool = False,
 ) -> dict[str, Any]:
-    """选项 [1]：每日一键更新三项实时物价（通货/暗金/整块碑牌，`物品名 [价格]` 5档彩色）+ 岛屿传言。"""
+    """每日一键更新三项实时物价（通货/暗金/整块碑牌，`物品名 [价格]` 跟随物品名字色）+ 岛屿传言。"""
     game_dir = Path(game_dir).resolve()
     safety.assert_safe_to_write(game_dir, process_names_override=process_names_override)
 
@@ -1470,12 +1485,14 @@ def update_daily_prices(
         no_proxy=no_proxy,
     )
     if prices_only:
-        entries.pop(BUNDLE_AFFINITIES_TC, None)
+        entries = {k: v for k, v in entries.items() if k in (BUNDLE_TC_BASEITEMS, BUNDLE_TC_WORDS)}
     clean_bi = meta.pop("_clean_tc_bi", None)
     clean_em = meta.pop("_clean_tc_em", None)
     clean_words = meta.pop("_clean_tc_words", None)
     if meta.get("status") != "ready":
         return meta
+    if before_write is not None:
+        before_write(meta["price"])
     if not entries:
         updated_at = datetime.now().isoformat(timespec="seconds")
         try:
@@ -1559,6 +1576,7 @@ def clear_price_layer_only(
     *,
     backup_root: Path = config.BACKUPS_DIR,
     cache_root: Path = config.CACHE_DIR,
+    prices_only: bool = False,
     process_names_override: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """
@@ -1599,7 +1617,7 @@ def clear_price_layer_only(
             "sha256": bundles.sha256_bytes(stripped_bi),
         }
 
-    tc_em = extracted.get(BUNDLE_TC_ENDGAMEMAPS)
+    tc_em = None if prices_only else extracted.get(BUNDLE_TC_ENDGAMEMAPS)
     if tc_em is not None:
         stripped_em, em_info = strip_island_rumour_safe(tc_em)
         restored_exact_em = False

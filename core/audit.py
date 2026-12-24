@@ -152,7 +152,7 @@ def run_audit(
     if not index_bin.is_file():
         raise FileNotFoundError(f"找不到 Bundles2\\_.index.bin：{index_bin}")
 
-    baseline = json.loads((config.ASSETS_RULES_DIR / "baseline_1_0_0c_schema.json").read_text(encoding="utf-8"))
+    baseline = json.loads((config.ASSETS_RULES_DIR / "baseline_schema.json").read_text(encoding="utf-8"))
     csd_rules = json.loads((config.ASSETS_RULES_DIR / "csd_missing_blocks.json").read_text(encoding="utf-8"))
     core_tables: dict[str, dict[str, Any]] = baseline["tables"]
 
@@ -305,8 +305,8 @@ def run_audit(
     reasons: list[str] = []
     if missing_tables:
         reasons.append(f"有 {len(missing_tables)} 张核心表未能从 Bundles2 提取（{', '.join(missing_tables[:6])}）")
-    if not ver.is_1_0_0c_exact:
-        reasons.append("客户端版本已非 1.0.0c（严禁覆盖旧版 1.0.0c 整包）")
+    if not ver.is_patch_exact:
+        reasons.append("客户端版本已非 1.0.1（严禁覆盖旧版 1.0.1 整包）")
     if schema_changed_tables:
         reasons.append(f"有 {len(schema_changed_tables)} 张核心表结构（行数/行宽）发生变化：{', '.join(schema_changed_tables[:6])}")
     if total_focus_untranslated > 30:
@@ -320,7 +320,7 @@ def run_audit(
     if not font_state["uisettings_console"].get("missing") and not font_state["uisettings_console"].get("is_sarasa_active"):
         reasons.append("游戏手柄/控制台 UI 配置（Console XML）尚未启用狮尾珍珠完全体")
 
-    needs_new_fusion = (not ver.is_1_0_0c_exact) and (
+    needs_new_fusion = (not ver.is_patch_exact) and (
         bool(schema_changed_tables) or total_focus_untranslated > 30 or total_csd_missing_tc > 10
     )
     if needs_new_fusion:
@@ -329,19 +329,19 @@ def run_audit(
             "现阶段可直接运行主菜单 [2] 一键安装/修复（将自动切换为跨版本动态增量修复，安全注入狮尾珍珠完全体、补齐兼容修复与实时物价），"
             "待新版 A 大汉化发布后再结合本审计清单制作新版终极融合包。"
         )
-    elif not ver.is_1_0_0c_exact:
+    elif not ver.is_patch_exact:
         recommendation = (
             "【无需整包重做，直接用 [2] + [1] 即可】虽然游戏版本号已更新，但核心表结构与汉化完整度良好，"
             "主菜单 [2] 会自动以跨版本增量模式修复增强，日常回车运行 [1] 同步物价与过滤器即可。"
         )
     elif reasons:
         recommendation = (
-            "【当前为 1.0.0c，建议补齐优化】检出部分缺失项（见下方清单）。"
-            "可直接运行主菜单 [2] 一键覆盖 1.0.0c 终极融合完全版（或在 [3] -> [6] 中执行增量修复）。"
+            "【当前为 1.0.1，建议补齐优化】检出部分缺失项（见下方清单）。"
+            "可直接运行主菜单 [2] 一键覆盖 1.0.1 终极融合完全版。"
         )
     else:
         recommendation = (
-            "【状态完美，无需重新制作融合补丁】1.0.0c 核心表完整、圣所 4 元组正常、狮尾珍珠完全体已生效，"
+            "【状态完美，无需重新制作融合补丁】1.0.1 核心表完整、圣所 4 元组正常、狮尾珍珠完全体已生效，"
             "日常只需直接回车运行 [1] 同步实时物价、岛屿传言与过滤器即可。"
         )
 
@@ -403,7 +403,7 @@ def format_audit_report_text(rep: dict[str, Any]) -> str:
         f"客户端平台    ：{ver['client_platform']}",
         f"Steam BuildID ：{ver['buildid'] or '(未检测到 Steam 清单)'}",
         f"索引文件总数  ：{ver['index_file_count']}（卷数：{ver['index_bundle_count']}）",
-        f"1.0.0c 精确锁 ：{'匹配 (1.0.0c)' if ver['is_1_0_0c_exact'] else '不匹配（将自动跳过旧整包覆写，改走跨版本增量修复）'}",
+        f"1.0.1 精确锁 ：{'匹配 (1.0.1)' if ver['is_patch_exact'] else '不匹配（将自动跳过旧整包覆写，改走跨版本增量修复）'}",
     ]
     if ver.get("lock_reasons"):
         for r in ver["lock_reasons"]:

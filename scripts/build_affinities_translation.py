@@ -3,16 +3,16 @@
 """
 离线构建 affinities.datc64（97 条亲和名称）简体中文补译资产：
 
-1. 读取游戏当前 1.0.0c 英文表 data/balance/affinities.datc64（97 行，列 20 为名称），
+1. 读取游戏当前 1.0.1 英文表 data/balance/affinities.datc64（97 行，列 20 为名称），
    按 档位(Lesser/Moderate/Greater) + 概念词 生成并写入 assets/rules/missing_translations.json 的
    tables["affinities.datc64"]（en/cn 成对，ref_val_cols=[20]，ref_id_col=None）。
 2. 用 core.datc64.apply_missing_translations 把补译应用到繁体中文表
    data/balance/traditional chinese/affinities.datc64（只回填仍等于英文原串的单元格）。
-3. 把新的条目追加进 patches/1.0.0c 与 patches/1.0.0c_original 的 Tiny.V0.1.bundle.bin，
+3. 把新的条目追加进 patches/1.0.1 与 patches/1.0.1_original 的 Tiny.V0.1.bundle.bin，
    并把 _.index.bin 中该路径的哈希记录改指向 Tiny.V0.1（用 core.bundles 的纯 Python Oodle 重压缩，
    参数与旧底板一致，不产生 LibGGPK3 外置卷）；先写临时目录做完整冷读回校验，通过后再原子覆盖。
 4. 同步 patch_meta.json 的 files 哈希与 verify_entries，以及
-   assets/rules/baseline_1_0_0c_schema.json 的 tables["affinities.datc64"]。
+   assets/rules/baseline_schema.json 的 tables["affinities.datc64"]。
 
 运行：python scripts/build_affinities_translation.py [--check]
        --check 仅校验当前三个落点是否一致，不写任何文件。
@@ -112,7 +112,7 @@ CONCEPT_CN = {
 }
 
 MISSING_TRANSLATIONS_PATH = config.ASSETS_RULES_DIR / "missing_translations.json"
-BASELINE_SCHEMA_PATH = config.ASSETS_RULES_DIR / "baseline_1_0_0c_schema.json"
+BASELINE_SCHEMA_PATH = config.ASSETS_RULES_DIR / "baseline_schema.json"
 PATCH_VARIANTS = ("sarasa", "original")
 
 
@@ -245,7 +245,7 @@ def _entry_in_tiny(idx_raw: bytes, tiny_raw: bytes, path_hash: int, expected: by
 
 
 def _patch_one_patch_base(variant: str, patched_tc: bytes, entries: list[dict[str, object]]) -> dict[str, object]:
-    patch_dir = config.get_patch_1_0_0c_dir(variant)
+    patch_dir = config.get_patch_dir(variant)
     meta_path = patch_dir / "patch_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     idx_path = patch_dir / "_.index.bin"
@@ -331,7 +331,7 @@ def bundles_meta_size_off(idx_raw: bytes, bundle_index: int) -> int:
 
 
 def _check_variant(variant: str, patched_tc: bytes, entries: list[dict[str, object]]) -> None:
-    patch_dir = config.get_patch_1_0_0c_dir(variant)
+    patch_dir = config.get_patch_dir(variant)
     meta = json.loads((patch_dir / "patch_meta.json").read_text(encoding="utf-8"))
     idx_path = patch_dir / "_.index.bin"
     tiny_path = patch_dir / TINY_FILE
@@ -399,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         # 用已写入底板的表做真实校验
         for variant in PATCH_VARIANTS:
-            patch_dir = config.get_patch_1_0_0c_dir(variant)
+            patch_dir = config.get_patch_dir(variant)
             got = bundles.extract_files_batch(patch_dir / "_.index.bin", [TC_PATH], allow_missing=False).get(TC_PATH)
             # 表内容校验（命名集合）
             ed = datc64.DatC64Editor(got, TABLE_NAME)

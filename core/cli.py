@@ -32,10 +32,11 @@ from core import (  # noqa: E402
     bundles,
     config,
     dict_exporter,
-    filter_engine,
+    price_cli,
     fonts,
     installer,
     price_engine,
+    restore,
     safety,
     updater,
 )
@@ -61,34 +62,6 @@ def _prompt_confirm_mirror_code(mirror_label: str, url: str) -> bool:
     return ans in ("y", "yes")
 
 
-def _print_filter_install_result(fres: dict[str, Any], *, heading: str = "过滤器与中文语音同步完成") -> None:
-    upd_cnt = len(fres.get("filters_updated") or [])
-    unch_cnt = len(fres.get("filters_unchanged") or [])
-    preserved = fres.get("sfx_user_preserved") or []
-    leg_f = fres.get("legacy_filters_removed") or []
-    leg_s = int(fres.get("legacy_sfx_removed") or 0)
-    sfx_folder = fres.get("sfx_folder") or "AA音效"
-    print(f"\n[完成] {heading}！")
-    print(f"  目标目录  ：{fres['target_dir']}")
-    print(f"  行情来源  ：{fres['price_source']}（赛季={fres['league']}，时间={fres['fetched_at']}）")
-    print(f"  5 档过滤  ：共 {fres['filters_total']} 档（更新 {upd_cnt} 档，内容一致跳过 {unch_cnt} 档）")
-    sfx_line = (
-        f"  中文语音  ：{sfx_folder}/ 共 {fres['sfx_total']} 项"
-        f"（新复制/更新 {fres['sfx_copied']} 项，未变跳过 {fres['sfx_skipped']} 项"
-    )
-    if preserved:
-        sfx_line += f"，保护用户自改 {len(preserved)} 项"
-    sfx_line += "）"
-    print(sfx_line)
-    if preserved:
-        preview = "、".join(preserved[:6]) + (" 等" if len(preserved) > 6 else "")
-        print(f"  自改保护  ：已跳过覆盖您自定义的语音文件：{preview}")
-    if leg_f or leg_s:
-        print(f"  旧版清理  ：已平滑清理旧版 POE2_Mix 过滤 {len(leg_f)} 档与旧 mix_sfx 官方音频 {leg_s} 项")
-    print(f"  自动校验  ：语法/WCAG/1.0.0c底材/模拟掉落 {fres['sim_passed']}/{fres['sim_total']} 项全部通过（0 错误）")
-    print("  使用提示  ：游戏内按 ESC -> 选项 -> 游戏 -> 物品过滤器，点击刷新后选择 AA_1~AA_5 对应档位即可生效。")
-
-
 def _system_font_summary(st: dict[str, Any]) -> dict[str, Any]:
     """提炼系统字体状态（--status / --self-check / GUI 修复入口共用）。"""
     return {
@@ -111,7 +84,7 @@ def run_self_check(
     auto_fix_system_font: bool = True,
     allow_font_download: bool = False,
 ) -> dict[str, Any]:
-    """检查便携 Python / .NET 8 / BundleExtractor / PatchBundle3 / 1.0.0c 底板 / 规则库 / 过滤器 / 字体 / 游戏目录。"""
+    """检查便携 Python / .NET 8 / BundleExtractor / PatchBundle3 / 1.0.1 底板 / 规则库 / 字体 / 游戏目录。"""
     checks: dict[str, Any] = {}
 
     # 1. 便携运行时存在性与最小可运行验证（隔离 DOTNET_ROOT，零系统 PATH 依赖）
@@ -151,39 +124,31 @@ def run_self_check(
     rt_checks["dotnet_runtime_exec"] = {"ok": dotnet_ok, "detail": dotnet_ver}
     checks["runtime"] = rt_checks
 
-    # 2. 1.0.0c 底板、规则库与过滤器资产完整性
+    # 2. 1.0.1 底板、规则库资产完整性
     patch_ok = (
-        (config.PATCHES_1_0_0C_DIR / "_.index.bin").is_file()
-        and (config.PATCHES_1_0_0C_DIR / "Tiny.V0.1.bundle.bin").is_file()
-        and config.PATCH_1_0_0C_META_PATH.is_file()
+        (config.PATCH_DIR / "_.index.bin").is_file()
+        and (config.PATCH_DIR / "Tiny.V0.1.bundle.bin").is_file()
+        and config.PATCH_META_PATH.is_file()
     )
     rules_files = [
         "mappins_rewards.json",
         "csd_missing_blocks.json",
         "missing_translations.json",
-        "baseline_1_0_0c_schema.json",
+        "baseline_schema.json",
     ]
     rules_ok = all((config.ASSETS_RULES_DIR / f).is_file() for f in rules_files)
-    filter_assets = filter_engine.inspect_filter_assets()
-    filter_installed = filter_engine.inspect_installed_filters(
-        filter_dir=filter_dir,
-        cache_root=cache_root,
-        config_path=config_path,
-    )
     patch_orig_ok = (
-        (config.PATCHES_1_0_0C_ORIGINAL_DIR / "_.index.bin").is_file()
-        and (config.PATCHES_1_0_0C_ORIGINAL_DIR / "Tiny.V0.1.bundle.bin").is_file()
-        and config.PATCH_1_0_0C_ORIGINAL_META_PATH.is_file()
+        (config.PATCH_ORIGINAL_DIR / "_.index.bin").is_file()
+        and (config.PATCH_ORIGINAL_DIR / "Tiny.V0.1.bundle.bin").is_file()
+        and config.PATCH_ORIGINAL_META_PATH.is_file()
     )
     dict_present = (config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json").is_file()
     checks["assets"] = {
-        "patch_1_0_0c_present": patch_ok,
-        "patch_1_0_0c_original_present": patch_orig_ok,
+        "patch_present": patch_ok,
+        "patch_original_present": patch_orig_ok,
         "rules_present": rules_ok,
         "trilingual_dict_present": dict_present,
-        "filter_assets": filter_assets,
     }
-    checks["filter"] = filter_installed
 
     # 3. 狮尾珍珠字体资产校验与用户级系统字体自检/静默补装
     font_check: dict[str, Any] = {}
@@ -237,7 +202,6 @@ def run_self_check(
         and dotnet_ok
         and patch_ok
         and rules_ok
-        and bool(filter_assets.get("ok"))
         and bool(font_check.get("assets_valid"))
         and (not explicit_game_invalid)
     )
@@ -257,7 +221,7 @@ def run_self_check(
 def _print_self_check(res: dict[str, Any]) -> None:
     print()
     print(_hr("="))
-    print("【环境、游戏路径、过滤器与字体自检结果】")
+    print("【环境、游戏路径、字体自检结果】")
     tb = res.get("toolbox") or {}
     if tb:
         print(f"  工具箱版本        ：{tb.get('version')} ({tb.get('release_date')}) | GitHub={tb.get('github_repo')}@{tb.get('github_branch')}")
@@ -266,20 +230,8 @@ def _print_self_check(res: dict[str, Any]) -> None:
     print(f"  便携 .NET 8       ：{'正常' if rt['dotnet_runtime_exec']['ok'] else '异常'} ({rt['dotnet_runtime_exec']['detail']})")
     print(f"  BundleExtractor   ：{'正常' if rt['BundleExtractor']['exists'] else '缺失'}")
     print(f"  PatchBundle3      ：{'正常' if rt['PatchBundle3.dll']['exists'] else '缺失'}")
-    print(f"  1.0.0c 安全底板   ：{'正常' if res['assets']['patch_1_0_0c_present'] else '缺失'}")
+    print(f"  1.0.1 安全底板   ：{'正常' if res['assets']['patch_present'] else '缺失'}")
     print(f"  跨版本 JSON 规则库：{'正常' if res['assets']['rules_present'] else '缺失'}")
-    fa = (res["assets"].get("filter_assets") or {})
-    sfx_folder = fa.get("sfx_folder") or "AA音效"
-    print(
-        f"  内置过滤器与语音  ：{'正常' if fa.get('ok') else '缺失/损坏'} "
-        f"({sfx_folder} {fa.get('sfx_count', 0)}/{fa.get('expected_sfx_count', 151)} 项)"
-    )
-    fi = res.get("filter") or {}
-    print(f"  过滤器部署目录    ：{fi.get('target_dir', '未知')}")
-    print(
-        f"  本地过滤器状态    ：{fi.get('installed_filters', 0)}/{fi.get('expected_filters', 5)} 档 | "
-        f"{sfx_folder} {fi.get('installed_sfx', 0)}/{fi.get('expected_sfx', 151)} 项"
-    )
     fc = res["fonts"]
     print(f"  内置狮尾珍珠 TTF  ：{'校验通过 (TrueType+name表)' if fc.get('assets_valid') else '缺失/异常: ' + fc.get('assets_error', '')}")
     sf = res.get("system_font") or {}
@@ -295,7 +247,7 @@ def _print_self_check(res: dict[str, Any]) -> None:
         print(f"  游戏目录          ：{gc['path']}")
         print(
             f"  版本指纹          ：{ver.get('version_tag', '未知')} | 索引文件数={ver.get('index_file_count')} | "
-            f"1.0.0c精确锁={'通过' if ver.get('is_1_0_0c_exact') else '非1.0.0c'}"
+            f"1.0.1精确锁={'通过' if ver.get('is_patch_exact') else '非1.0.1'}"
         )
         procs = gc.get("blocking_processes") or []
         print(f"  进程占用检查      ：{'检测到运行中：' + ', '.join(procs) if procs else '已全部退出（可安全写入）'}")
@@ -307,8 +259,8 @@ def _print_self_check(res: dict[str, Any]) -> None:
 # =============================================================================
 # 极简 4 项主菜单核心操作
 # =============================================================================
-def _detect_exact_1_0_0c_for_routing(game_dir: Path) -> tuple[bool, config.GameVersionInfo]:
-    """智能分流前探测客户端是否精确匹配 1.0.0c（含 BaseItemTypes 结构指纹，异常时 fail-closed）。"""
+def _detect_exact_patch_for_routing(game_dir: Path) -> tuple[bool, config.GameVersionInfo]:
+    """智能分流前探测客户端是否精确匹配 1.0.1（含 BaseItemTypes 结构指纹，异常时 fail-closed）。"""
     index_bin = game_dir / "Bundles2" / "_.index.bin"
     bi_sig = None
     bi_err: str | None = None
@@ -333,7 +285,7 @@ def _detect_exact_1_0_0c_for_routing(game_dir: Path) -> tuple[bool, config.GameV
         baseitems_check_error=bi_err,
         require_baseitems_sig=True,
     )
-    return bool(ver.is_1_0_0c_exact), ver
+    return bool(ver.is_patch_exact), ver
 
 
 def _make_console_progress_cb(prefix: str = "下载进度") -> Any:
@@ -379,9 +331,9 @@ def _print_update_check_result(res: dict[str, Any]) -> None:
         if rel.get("html_url"):
             print(f"  Release 链接      ：{rel.get('html_url')}")
     else:
-        print("  最新 Release      ：暂无（已自动基于主分支检查源码、规则库与过滤器更新）")
+        print("  最新 Release      ：暂无（已自动基于主分支检查源码、规则库更新）")
 
-    print(f"  源码/规则/过滤包  ：{'【有可用更新】' if res.get('code_update_available') else '无需更新'} — {res.get('code_update_reason')}")
+    print(f"  源码/规则包  ：{'【有可用更新】' if res.get('code_update_available') else '无需更新'} — {res.get('code_update_reason')}")
     if bins.get("available") and not res.get("update_blocked"):
         if bins.get("needs_download"):
             need_names = ", ".join(list(bins.get("missing", [])) + list(bins.get("mismatched", [])))
@@ -397,7 +349,7 @@ def _print_update_check_result(res: dict[str, Any]) -> None:
 
 
 def _update_scripts(args: argparse.Namespace, config_path: Path, cache_root: Path, backup_root: Path) -> int:
-    print("正在检查 GitHub 上的脚本、规则、补丁和过滤资源…", flush=True)
+    print("正在检查 GitHub 上的脚本、规则、补丁资源…", flush=True)
     options = dict(config_path=config_path, repo_override=args.repo, mirror_override=args.mirror,
                    proxy_override=updater.DIRECT_PROXY_SENTINEL if args.no_proxy else args.proxy)
     check = updater.check_for_updates(**options, branch_override=args.branch, cache_root=cache_root)
@@ -428,77 +380,49 @@ def _update_scripts(args: argparse.Namespace, config_path: Path, cache_root: Pat
     return updater.RESTART_EXIT_CODE if restart else 0
 
 
-def _show_prices(result: dict[str, Any]) -> bool:
-    info = result.get("price") or {}
-    if result.get("status") not in ("ok", "ready") or info.get("mode") != "online":
-        reason = result.get("online_error") or result.get("error") or result.get("reason") or "没有启用在线物价"
-        print(f"[物价未同步] {reason}")
-        return False
-    print(f"物价已同步 · {info['league']} · 通货及底材 {info['matched_items']} 条"
-          f" · 暗金 {info.get('unique_words_patched', 0)} 条 · 碑牌 {info.get('tablet_bases_patched', 0)} 条")
-    return True
-
-
-def _deploy(game: Path, args: argparse.Namespace, paths: dict, reports_dir: Path) -> None:
-    print("正在核对游戏版本、备份并部署补丁…", flush=True)
-    fonts.sync_patch_fonts(config.PATCHES_1_0_0C_DIR)
-    exact, version = _detect_exact_1_0_0c_for_routing(game)
-    options = dict(paths, font_variant="sarasa", install_system_font=not args.no_system_font,
-                   apply_prices=True, proxy=args.proxy, no_proxy=args.no_proxy)
+def _deploy(game, args, paths, reports, progress):
+    cfg = config.load_config(paths["config_path"])
+    font_variant = (args.font or str(cfg.get("font_variant") or "sarasa")).strip().lower()
+    if font_variant not in ("sarasa", "original"):
+        font_variant = "sarasa"
+    progress(10, "正在识别客户端版本…")
+    exact, version = _detect_exact_patch_for_routing(game)
+    if font_variant == "sarasa":
+        fonts.sync_patch_fonts(config.PATCH_DIR)
+    options = dict(paths, font_variant=font_variant, apply_prices=not args.no_prices,
+                   install_system_font=(font_variant == "sarasa" and not args.no_system_font),
+                   proxy=args.proxy, no_proxy=args.no_proxy)
     if exact:
-        result = installer.install_1_0_0c_ultimate(game, version_info=version, **options)
-        print("功能、汉化和狮尾珍珠圆已写入并通过校验。")
-        prices = result["price_result"] or {}
-        system_font = result.get("system_font") or {}
+        progress(30, "已匹配 1.0.1，正在备份并安装功能补丁…")
+        result = installer.install_exact_patch(game, version_info=version, **options)
+        mode = "1.0.1_ultimate"
     else:
-        print("当前版本不适用整包，将仅部署兼容的增量修改。")
-        steps = installer.apply_cross_version_enhancements(game, reports_dir=reports_dir, **options)["steps"]
-        for key, label in (("fonts", "字体"), ("sanctum", "圣所"), ("mappins", "地图钉")):
-            step = steps[key] or {}
-            if str(step.get("status", "")).startswith("skipped"):
-                print(f"[已跳过] {label} {step.get('error') or step.get('reason') or step['status']}")
-        print(f"增量补译 {steps['missing_translations']['total_translated']} 条。")
-        prices = steps["prices"] or {}
-        system_font = (steps["fonts"] or {}).get("system_font") or {}
-    if system_font.get("error"):
-        print(f"[提示] 系统备用字体安装失败 {system_font['error']}")
-    if not _show_prices(prices):
-        print("其他已写入的补丁保留，稍后选择 [3] 重试物价。")
-    print("正在生成并校验过滤器和音效…", flush=True)
-    filters = filter_engine.install_filters_and_audio(
-        filter_dir=args.filter_dir, config_path=paths["config_path"], cache_root=paths["cache_root"],
-        expected_league=(prices.get("price") or {}).get("league"), palette=args.filter_palette,
-    )
-    custom = filters.get("custom_filters", [])
-    if custom:
-        print("保留同名自定义过滤器，未覆盖 " + "、".join(custom))
-    print(f"已部署 {filters['filters_total'] - len(custom)} 档过滤器和 {filters['sfx_total']} 项音效"
-          f"（保留自定义音效 {len(filters['sfx_user_preserved'])} 项）。")
-    print(f"过滤器行情来自 {filters['price_source']}，时间 {filters['fetched_at']}。")
+        progress(30, "正在执行跨版本增量修复…")
+        result = installer.apply_cross_version_enhancements(game, reports_dir=reports, **options)
+        mode = "cross_version"
+    progress(100, "功能补丁已安装并校验。")
+    price = result.get("price_result") or result.get("steps", {}).get("prices") or {}
+    if options["apply_prices"] and price.get("status") not in ("ok", "ready"):
+        reason = price.get("error") or price.get("reason") or price.get("online_error") or "行情不可用"
+        progress(100, f"物价未同步，可选 [3] 重试。{reason}")
+    return {"mode": mode, "font_variant": font_variant, "apply_prices": options["apply_prices"], **result}
 
 
 def interactive_loop(args: argparse.Namespace) -> int:
-    from core import restore
-
     cache, backups, reports, cfg = _resolve_sandbox_paths(args)
     paths = dict(cache_root=cache, backup_root=backups, config_path=cfg)
-    game = args.game_dir or config.resolve_or_detect_game_dir(config_path=cfg, persist=False)
+    game = args.game_dir or config.resolve_or_detect_game_dir(cfg, persist=False)
+    version = json.loads(config.VERSION_PATH.read_text("utf-8"))["toolbox_version"]
     while True:
-        print(f"\n  POE2 补丁工具箱    v{updater.load_local_version()['toolbox_version']}")
-        print(_hr("-", 62))
-        print(f"  游戏目录  {game or '未定位'}")
-        print("  [1] 从 GitHub 更新脚本和补丁资源")
-        print("  [2] 一键部署或更新全部补丁")
-        print("      功能、物价、汉化、狮尾珍珠圆、过滤器和掉落音效")
-        print("  [3] 每日仅更新物价（默认回车）")
-        print("  [4] 还原原版客户端，移除工具箱过滤器和音效")
-        print("  [0] 退出")
-        print(_hr("-", 62))
         try:
+            print(f"\n  POE2 补丁工具箱 v{version}    {game or '未定位游戏目录'}")
+            print("  [1] 更新工具箱与补丁资源")
+            print("  [2] 安装功能补丁、汉化、字体和物价")
+            print("  [3] 仅同步物价（默认回车）")
+            print("  [4] 还原原版客户端")
+            print("  [5] 仅清除物价标记")
+            print("  [0] 退出")
             choice = input("请选择 [3] ").strip().lower() or "3"
-        except (EOFError, KeyboardInterrupt):
-            return 0
-        try:
             if choice in ("0", "q", "exit"):
                 return 0
             if choice == "1":
@@ -506,8 +430,8 @@ def interactive_loop(args: argparse.Namespace) -> int:
                 if code:
                     return code
                 continue
-            if choice not in ("2", "3", "4"):
-                print("请输入 0 到 4。")
+            if choice not in ("2", "3", "4", "5"):
+                print("请选择菜单中的编号。")
                 continue
             if not config.is_valid_poe2_bundles2_dir(game):
                 raw = input("请粘贴游戏根目录，回车取消 ").strip().strip('"')
@@ -517,20 +441,25 @@ def interactive_loop(args: argparse.Namespace) -> int:
                 if not config.is_valid_poe2_bundles2_dir(game):
                     raise ValueError("目录中没有 Bundles2/_.index.bin。")
                 config.update_config({"game_dir": str(game)}, config_path=cfg)
+            if choice == "4":
+                if input("确认还原原版客户端？无原版备份时将启动 Steam 验证 [y/N] ").strip().lower() in ("y", "yes"):
+                    restore.restore_original(game, **paths, filter_dir=None)
+                continue
+            if choice == "5":
+                if input("确认仅清除物价标记？[y/N] ").strip().lower() in ("y", "yes"):
+                    price_cli.clear(game, paths)
+                    print("物价标记已清除。")
+                continue
             safety.assert_processes_exited(game)
             if choice == "2":
-                _deploy(game, args, paths, reports)
-            elif choice == "3":
-                print("正在获取最新赛季物价…", flush=True)
-                _show_prices(price_engine.update_daily_prices(
-                    game, **paths, prices_only=True, proxy=args.proxy, no_proxy=args.no_proxy,
-                ))
-            elif input("确认还原？无原版备份时将启动 Steam 验证 [y/N] ").strip().lower() in ("y", "yes"):
-                restore.restore_original(game, **paths, filter_dir=args.filter_dir)
-        except EOFError:
+                _deploy(game, args, paths, reports, lambda _, msg: print(msg, flush=True))
+                continue
+            print("正在获取赛季物价…", flush=True)
+            info = price_cli.sync(game, args, paths)["price"]
+            print(f"已同步 {info['league']} · 通货及底材 {info.get('matched_items', 0)} 条"
+                  f" · 暗金 {info.get('unique_words_patched', 0)} 条 · 碑牌 {info.get('tablet_bases_patched', 0)} 条")
+        except (KeyboardInterrupt, EOFError):
             return 0
-        except KeyboardInterrupt:
-            print("\n已停止。")
         except Exception as exc:
             print(f"[操作未完成] {exc}")
 
@@ -692,7 +621,7 @@ def run_status(
     backup_root: Path = config.BACKUPS_DIR,
     config_path: Path = config.CONFIG_PATH,
 ) -> dict[str, Any]:
-    """只读采集客户端总览所需的全部状态（补丁是否仍生效/字体版本/物价快照时间/过滤器与自改音效/词库/备份）。"""
+    """只读采集客户端总览所需的全部状态（补丁是否仍生效/字体版本/物价快照时间/词库/备份）。"""
     cfg = config.load_config(config_path)
     resolved_game: Path | None = None
     game_error: str | None = None
@@ -720,7 +649,7 @@ def run_status(
 
     if resolved_game is not None:
         try:
-            is_exact, ver = _detect_exact_1_0_0c_for_routing(resolved_game)
+            is_exact, ver = _detect_exact_patch_for_routing(resolved_game)
             game_status["version"] = ver.to_dict()
             game_status["buildid_compatible"] = bool(is_exact)
         except Exception as exc:
@@ -728,7 +657,7 @@ def run_status(
 
         game_status["blocking_processes"] = safety.find_blocking_processes(resolved_game)
 
-        # Read-only check if our 1219 safe patch is currently active in Bundles2
+        # Read-only check if the current patch is currently active in Bundles2
         index_bin = resolved_game / "Bundles2" / "_.index.bin"
         probe_paths = [
             "data/balance/languages.dat",
@@ -743,11 +672,11 @@ def run_status(
             sarasa_meta: dict[str, Any] = {}
             orig_meta: dict[str, Any] = {}
             try:
-                sarasa_meta = config.load_patch_1_0_0c_meta("sarasa")
+                sarasa_meta = config.load_patch_meta("sarasa")
             except Exception:
                 sarasa_meta = {}
             try:
-                orig_meta = config.load_patch_1_0_0c_meta("original")
+                orig_meta = config.load_patch_meta("original")
             except Exception:
                 orig_meta = {}
             sarasa_ver = sarasa_meta.get("verify_entries") or {}
@@ -767,16 +696,14 @@ def run_status(
             exp_ui_orig = str((orig_ver.get("metadata/ui/uisettings.traditional chinese.xml") or {}).get("sha256") or "").lower()
 
             mp_has_reward_marker = False
-            mp_has_1219_marker = False
             if mp_bytes:
                 mp_text = mp_bytes.decode("utf-16-le", errors="ignore")
                 mp_has_reward_marker = ("巨白鲨" in mp_text) or ("驱灵仪式" in mp_text)
-                mp_has_1219_marker = ("驱灵仪式" in mp_text) and ("约马克" in mp_text)
 
             lang_ok = bool(lang_bytes and len(lang_bytes) == 806 and (not exp_lang_sha or lang_sha == exp_lang_sha))
-            mp_1219_ok = bool((exp_mp_sha and mp_sha == exp_mp_sha) or mp_has_1219_marker)
+            mp_current = bool(exp_mp_sha and mp_sha == exp_mp_sha)
             patch_active = bool(lang_ok and mp_has_reward_marker)
-            patch_is_latest_1219 = bool(lang_ok and mp_1219_ok)
+            patch_is_current = bool(game_status.get("buildid_compatible") and lang_ok and mp_current)
 
             font_variant = "unknown"
             if ui_bytes:
@@ -792,17 +719,17 @@ def run_status(
                         font_variant = "sarasa" if (has_new_font or has_sarasa_font) else "original"
 
             game_status["patch_active"] = patch_active
-            game_status["patch_is_latest_1219"] = patch_is_latest_1219
-            game_status["needs_reinstall"] = not patch_is_latest_1219
+            game_status["patch_is_current"] = patch_is_current
+            game_status["needs_reinstall"] = not patch_is_current
             game_status["active_font_variant"] = font_variant
             game_status["patch_checks"] = {
                 "languages_806b": lang_ok,
                 "mappins_rewards": mp_has_reward_marker,
-                "mappins_1219": mp_1219_ok,
+                "mappins_current": mp_current,
                 "tiny_bundle_present": (resolved_game / "Bundles2" / "Tiny.V0.1.bundle.bin").is_file(),
             }
             patch_label = str(sarasa_meta.get("game_version") or "最新").strip()
-            if patch_is_latest_1219:
+            if patch_is_current:
                 game_status["patch_status_reason"] = f"安全融合补丁生效中（适配 {patch_label}）"
             elif patch_active:
                 game_status["patch_status_reason"] = f"检测到旧版工具箱补丁，建议一键升级至最新安全融合补丁（{patch_label}）"
@@ -827,11 +754,6 @@ def run_status(
             game_status["patch_probe_error"] = str(exc)
 
     price_status = price_engine.get_price_layer_status(cache_root=cache_root)
-    filter_status = filter_engine.inspect_installed_filters(
-        filter_dir=filter_dir,
-        cache_root=cache_root,
-        config_path=config_path,
-    )
     backups_list = backup.list_backups(backup_root=backup_root)
     local_ver = updater.load_local_version()
     dict_main = _inspect_dict_meta(config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json")
@@ -864,8 +786,6 @@ def run_status(
         "game": game_status,
         "system_font": _system_font_summary(fonts.check_system_sarasa_status(assets_fonts_dir=config.ASSETS_FONTS_DIR)),
         "price_layer": price_status,
-        "filters": filter_status,
-        "custom_sfx": filter_status.get("custom_sfx", []),
         "backups_count": len(backups_list),
         "dictionary": {
             "assets": dict_main,
@@ -880,8 +800,6 @@ def run_status(
             "price_patch_island_rumours": bool(cfg.get("price_patch_island_rumours", True)),
             "unique_min_listing_count": min_listing_cnt,
             "unique_low_confidence_mode": str(cfg.get("unique_low_confidence_mode", "tilde")),
-            "filter_auto_sync": bool(cfg.get("filter_auto_sync", True)),
-            "filter_palette": str(cfg.get("filter_palette", "neversink")),
             "price_unit_style": str(cfg.get("price_unit_style", "abbr")),
             "extension_sites": str(cfg.get("extension_sites", "trade2,poe_ninja,pobbin,poe2scout")),
             "proxy_mode": str(cfg.get("proxy_mode", "system")),
@@ -1073,7 +991,7 @@ def _print_status_human(st: dict[str, Any]) -> None:
         print(f"  目录错误      ：{g['error']}")
     else:
         ver = g.get("version") or {}
-        print(f"  版本与兼容    ：{ver.get('version_tag', '未知')} | 1.0.0c精确锁={'通过' if g.get('buildid_compatible') else '跨版本'}")
+        print(f"  版本与兼容    ：{ver.get('version_tag', '未知')} | 1.0.1精确锁={'通过' if g.get('buildid_compatible') else '跨版本'}")
         print(f"  补丁状态      ：{'已生效' if g.get('patch_active') else '未生效/需重装'}（{g.get('patch_status_reason', '')}）")
         print(f"  激活字体      ：{g.get('active_font_variant', 'unknown')}")
     pl = st.get("price_layer") or {}
@@ -1082,12 +1000,6 @@ def _print_status_human(st: dict[str, Any]) -> None:
         print(f"  物价快照      ：{pl.get('updated_at')} ({pl.get('league')}){stale}")
     else:
         print("  物价快照      ：尚未生成或已清除")
-    fl = st.get("filters") or {}
-    print(
-        f"  过滤与音效    ：{fl.get('installed_filters', 0)}/{fl.get('expected_filters', 5)} 档 | "
-        f"{fl.get('sfx_folder', 'AA音效')} {fl.get('installed_sfx', 0)}/{fl.get('expected_sfx', 151)} 项 | "
-        f"自改语音={len(st.get('custom_sfx') or [])} 项"
-    )
     sys_font_status = fonts.check_system_sarasa_status(assets_fonts_dir=config.ASSETS_FONTS_DIR)
     print(f"  系统字体状态  ：{'正常' if sys_font_status.get('installed') else '需修复'}"
           + ("（版本不匹配，请点「修复系统字体」）" if sys_font_status.get("bundle_match") is False else ""))
@@ -1109,30 +1021,25 @@ def _print_net_diag_human(diag: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="POE2 补丁工具箱")
     parser.add_argument("--game-dir", type=Path, default=None, help="指定游戏目录（覆盖 config.json）")
-    parser.add_argument("--filter-dir", type=Path, default=None, help="指定本地过滤器目录（覆盖 config.json）")
+    parser.add_argument("--filter-dir", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--data-dir", type=Path, default=None, help="指定用户数据目录（安装版默认 %%LOCALAPPDATA%%\\POE2-ToolBox；沙箱测试请指向仓库内临时目录）")
     parser.add_argument("--cache-root", type=Path, default=None, help="指定缓存目录（沙箱测试隔离用，默认 <数据目录>/cache）")
     parser.add_argument("--backup-root", type=Path, default=None, help="指定备份目录（默认 <数据目录>/backups，传入 --cache-root 时默认隔离在 cache_root/backups）")
     parser.add_argument("--config-path", type=Path, default=None, help="指定配置文件路径（沙箱测试隔离用，默认 <数据目录>/config.json）")
 
     # 核心子命令（M1.6 定稿）
-    parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照/过滤器/自改音效综合状态")
+    parser.add_argument("--status", action="store_true", help="非交互查询补丁/版本/物价快照综合状态")
     parser.add_argument("--apply-patch", action="store_true", help="非交互安装或修复安全融合补丁（自动分流精确底板覆写 / 跨版本增量）")
     parser.add_argument("--font", choices=("sarasa", "original"), default=None, help="配合 --apply-patch 选择字体版本（sarasa=狮尾珍珠完全体（Shiwei Pearl SC） / original=原版字体）")
     parser.add_argument("--no-prices", action="store_true", help="配合 --apply-patch 仅安装汉化补丁，不叠加实时物价层")
     parser.add_argument("--no-system-font", action="store_true", help="配合 --apply-patch 禁用写入用户级系统字体目录（沙箱测试/只读环境显式开关）")
     parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统狮尾珍珠字体（自动处理 WinError 5 占用改名回退）")
     parser.add_argument("--sandbox-output", action="store_true", help="配合 --export-dict 显式启用沙箱输出隔离（不写 assets/i18n 与扩展目录）")
-    parser.add_argument("--daily-sync", action="store_true", help="非交互执行每日一键同步（三项实时物价 + 岛屿传言 + 5档过滤与151项音效）")
+    parser.add_argument("--daily-sync", action="store_true", help="非交互同步物价")
     parser.add_argument("--price-only", action="store_true", help="非交互仅更新物价")
-    parser.add_argument("--clean-price", action="store_true", help="非交互无损清除物价与岛屿传言层（三表字节级还原）")
+    parser.add_argument("--clean-price", action="store_true", help="非交互无损清除物价标记")
     parser.add_argument("--export-dict", action="store_true", help="非交互导出简/繁/英三语词典并校验 Schema 与 stats 对齐率")
     parser.add_argument("--sync-extension", action="store_true", help="配合 --export-dict 将三语词典同步写入 extension/dist/data/")
-    parser.add_argument("--sync-filters", action="store_true", help="非交互生成、校验并一键部署 5 档 AA 过滤器与 151 项中文语音")
-    parser.add_argument("--uninstall-filters", action="store_true", help="非交互卸载托管的 5 档 AA 过滤器与官方语音（保留自改语音）")
-    parser.add_argument("--restore-sfx", type=str, default=None, metavar="NAME", help="将指定单条官方语音（如 神圣石 或 神圣石.mp3）恢复到过滤器目录")
-    parser.add_argument("--snapshot-only", action="store_true", help="配合 --sync-filters / --daily-sync 使用内置行情快照生成过滤器")
-    parser.add_argument("--filter-palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="过滤器配色方案（覆盖 config.json 的 filter_palette；默认 neversink 经典优化版）")
     parser.add_argument("--backup-list", action="store_true", help="非交互列出所有版本化备份（含永久保护基线标记）")
     parser.add_argument("--restore", type=str, default=None, metavar="ID", help="非交互恢复指定备份（支持目录名、1起编号或 baseline）")
     parser.add_argument("--net-diag", action="store_true", help="非交互并发测速诊断官网/poe.ninja/poe2scout/poe2db/github 连通性")
@@ -1143,9 +1050,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-check", action="store_true", help="非交互执行环境与资产自检并退出")
     parser.add_argument("--audit", action="store_true", help="非交互执行只读大更新审计并退出")
     parser.add_argument("--check-update", action="store_true", help="非交互从 GitHub 检查最新版本并退出")
-    parser.add_argument("--update", action="store_true", help="非交互一键从 GitHub 更新源码、规则库、过滤资源与新版 Release 底板")
+    parser.add_argument("--update", action="store_true", help="非交互一键从 GitHub 更新源码、规则库与新版 Release 底板")
     parser.add_argument("--force", action="store_true", help="配合 --update 强制重下源码，或配合 --restore 允许跨版本强制还原")
-    parser.add_argument("--code-only", action="store_true", help="配合 --update 仅更新主分支源码、规则与过滤资源，跳过 Release 底板 .bin 同步")
+    parser.add_argument("--code-only", action="store_true", help="配合 --update 仅更新主分支源码、规则，跳过 Release 底板 .bin 同步")
     parser.add_argument("--allow-mirror-code", action="store_true", help="配合 --update 允许在 GitHub 直连失败时通过第三方镜像下载可执行源码包")
     parser.add_argument("--defer-host-binaries", action="store_true", help="配合 --update/--rollback-update 将运行中宿主 .exe/DLL 暂存待重启替换")
     parser.add_argument("--rollback-update", action="store_true", help="非交互回滚上一次工具箱自更新")
@@ -1167,10 +1074,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.status:
         with _NdjsonEmitter(as_json=args.json, task="status") as em:
             try:
-                em.progress(10, "正在探测游戏目录、补丁与过滤器状态...")
+                em.progress(10, "正在探测游戏目录、补丁状态...")
                 st = run_status(
                     game_dir=args.game_dir,
-                    filter_dir=args.filter_dir,
                     cache_root=cache_root,
                     backup_root=backup_root,
                     config_path=config_path,
@@ -1189,10 +1095,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.self_check:
         with _NdjsonEmitter(as_json=args.json, task="self_check") as em:
             try:
-                em.progress(15, "正在检查便携运行时、补丁底板、规则库、过滤器与字体...")
+                em.progress(15, "正在检查便携运行时、补丁底板、规则库、字体...")
                 res = run_self_check(
                     game_dir=args.game_dir,
-                    filter_dir=args.filter_dir,
                     cache_root=cache_root,
                     config_path=config_path,
                     auto_fix_system_font=False,
@@ -1241,110 +1146,24 @@ def main(argv: list[str] | None = None) -> int:
                 gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
                 if not gdir:
                     return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="补丁安装失败")
-                cfg = config.load_config(config_path)
-                font_variant = (args.font or str(cfg.get("font_variant") or "sarasa")).strip().lower()
-                if font_variant not in ("sarasa", "original"):
-                    font_variant = "sarasa"
-                em.progress(10, f"正在识别客户端版本（目标字体：{font_variant}）...")
-                is_exact, ver = _detect_exact_1_0_0c_for_routing(gdir)
-                apply_prices = not bool(args.no_prices)
-                if is_exact:
-                    em.progress(30, "匹配 1.0.0c 安全底板，正在备份并写入融合补丁...")
-                    res = installer.install_1_0_0c_ultimate(
-                        gdir,
-                        font_variant=font_variant,
-                        backup_root=backup_root,
-                        cache_root=cache_root,
-                        config_path=config_path,
-                        apply_prices=apply_prices,
-                        install_system_font=(font_variant == "sarasa" and not args.no_system_font),
-                        version_info=ver,
-                        proxy=args.proxy,
-                        no_proxy=args.no_proxy,
-                    )
-                    mode = "1.0.0c_ultimate"
-                else:
-                    em.progress(30, "检测到新版本客户端，正在执行跨版本增量安全修复...")
-                    res = installer.apply_cross_version_enhancements(
-                        gdir,
-                        font_variant=font_variant,
-                        backup_root=backup_root,
-                        cache_root=cache_root,
-                        reports_dir=reports_dir,
-                        config_path=config_path,
-                        apply_prices=apply_prices,
-                        install_system_font=(font_variant == "sarasa" and not args.no_system_font),
-                        proxy=args.proxy,
-                        no_proxy=args.no_proxy,
-                    )
-                    mode = "cross_version"
-                em.progress(100, "补丁写入与冷解压 SHA256 校验全部通过")
-                out_payload = {"mode": mode, "font_variant": font_variant, "apply_prices": apply_prices, **res}
+                paths = dict(backup_root=backup_root, cache_root=cache_root, config_path=config_path)
+                progress_cb = em.progress if args.json else (lambda _, msg: print(msg, flush=True))
+                out_payload = _deploy(gdir, args, paths, reports_dir, progress_cb)
                 if not args.json:
-                    print(f"[完成] 补丁安装成功（模式={mode}，字体={font_variant}）")
                     return 0
                 return em.result(out_payload, ok=True)
             except Exception as exc:
                 return em.error("APPLY_PATCH_FAILED", str(exc), prefix="补丁安装失败")
 
-    # ---- 4. --daily-sync ----
-    if args.daily_sync:
-        with _NdjsonEmitter(as_json=args.json, task="daily_sync") as em:
+    if args.price_only or args.daily_sync:
+        with _NdjsonEmitter(as_json=args.json, task="daily_sync" if args.daily_sync else "price_only") as em:
             try:
                 gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
                 if not gdir:
                     return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="每日同步失败")
-                em.progress(15, "正在拉取最新三项物价（通货/暗金/先驱碑牌）与岛屿传言...")
-                pres = price_engine.update_daily_prices(
-                    gdir,
-                    backup_root=backup_root,
-                    cache_root=cache_root,
-                    config_path=config_path,
-                    proxy=args.proxy,
-                    no_proxy=args.no_proxy,
-                )
-                if pres.get("status") != "ok":
-                    return em.error("PRICE_SYNC_FAILED", str(pres.get("reason") or pres), prefix="每日同步失败")
-                em.progress(65, "物价写入完成，正在生成、校验并部署 5 档过滤器与 151 项音效...")
-                fres: dict[str, Any] | None = None
-                if filter_engine.is_auto_sync_enabled(config_path):
-                    fres = filter_engine.install_filters_and_audio(
-                        filter_dir=args.filter_dir,
-                        cache_root=cache_root,
-                        config_path=config_path,
-                        snapshot_only=args.snapshot_only,
-                        quiet=True,
-                        palette=args.filter_palette,
-                    )
-                em.progress(100, "每日一键同步全部完成")
-                payload = {"price_sync": pres, "filter_sync": fres}
-                if not args.json:
-                    print("[完成] 每日一键同步（实时三项物价 + 岛屿传言 + 过滤器与 151 项音效）已完成！")
-                    if fres:
-                        _print_filter_install_result(fres)
-                    return 0
-                return em.result(payload, ok=True)
-            except Exception as exc:
-                return em.error("DAILY_SYNC_FAILED", str(exc), prefix="每日同步失败")
-
-    # ---- 5. --price-only ----
-    if args.price_only:
-        with _NdjsonEmitter(as_json=args.json, task="price_only") as em:
-            try:
-                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
-                if not gdir:
-                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="物价更新失败")
-                em.progress(20, "正在拉取 poe.ninja / poe2scout 三项实时物价并写入游戏...")
-                pres = price_engine.update_daily_prices(
-                    gdir, prices_only=True,
-                    backup_root=backup_root,
-                    cache_root=cache_root,
-                    config_path=config_path,
-                    proxy=args.proxy,
-                    no_proxy=args.no_proxy,
-                )
-                if pres.get("status") != "ok":
-                    return em.error("PRICE_UPDATE_FAILED", str(pres.get("reason") or pres), prefix="物价更新失败")
+                em.progress(20, "正在获取赛季物价…")
+                pres = price_cli.sync(gdir, args, dict(backup_root=backup_root, cache_root=cache_root,
+                                                       config_path=config_path))
                 em.progress(100, "实时物价更新完成")
                 if not args.json:
                     pinfo = pres.get("price") or {}
@@ -1361,9 +1180,9 @@ def main(argv: list[str] | None = None) -> int:
                 gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path)
                 if not gdir:
                     return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="清除物价层失败")
-                em.progress(25, "正在无损清除三张表物价与岛屿传言层...")
+                em.progress(25, "正在无损清除物价标记...")
                 res = price_engine.clear_price_layer_only(
-                    gdir,
+                    gdir, prices_only=True,
                     backup_root=backup_root,
                     cache_root=cache_root,
                 )
@@ -1426,64 +1245,6 @@ def main(argv: list[str] | None = None) -> int:
                 return em.result(res, ok=True)
             except Exception as exc:
                 return em.error("EXPORT_DICT_FAILED", str(exc), prefix="三语词典导出失败")
-
-    # ---- 8. --sync-filters ----
-    if args.sync_filters:
-        with _NdjsonEmitter(as_json=args.json, task="sync_filters") as em:
-            try:
-                em.progress(20, "正在生成、全量校验并部署 5 档 AA 过滤器与 151 项四源语音...")
-                fres = filter_engine.install_filters_and_audio(
-                    filter_dir=args.filter_dir,
-                    cache_root=cache_root,
-                    config_path=config_path,
-                    snapshot_only=args.snapshot_only,
-                    quiet=True,
-                    palette=args.filter_palette,
-                )
-                em.progress(100, "过滤器与 151 项语音同步完成")
-                if not args.json:
-                    _print_filter_install_result(fres)
-                    return 0
-                return em.result(fres, ok=True)
-            except Exception as exc:
-                return em.error("SYNC_FILTERS_FAILED", str(exc), prefix="过滤器部署失败")
-
-    # ---- 9. --uninstall-filters ----
-    if args.uninstall_filters:
-        with _NdjsonEmitter(as_json=args.json, task="uninstall_filters") as em:
-            try:
-                em.progress(30, "正在安全卸载托管过滤器与官方语音（保留用户自改语音）...")
-                ures = filter_engine.uninstall_managed_filters_and_audio(
-                    filter_dir=args.filter_dir,
-                    cache_root=cache_root,
-                    config_path=config_path,
-                )
-                em.progress(100, "过滤器卸载完成")
-                if not args.json:
-                    print(f"[完成] 过滤器卸载状态：{ures['status']}（移除过滤 {len(ures['removed_filters'])} 档，语音 {ures['removed_sfx_count']} 项）")
-                    return 0
-                return em.result(ures, ok=True)
-            except Exception as exc:
-                return em.error("UNINSTALL_FILTERS_FAILED", str(exc), prefix="过滤器卸载失败")
-
-    # ---- 10. --restore-sfx <name> ----
-    if args.restore_sfx is not None:
-        with _NdjsonEmitter(as_json=args.json, task="restore_sfx") as em:
-            try:
-                em.progress(30, f"正在恢复官方语音：{args.restore_sfx}...")
-                rres = filter_engine.restore_single_sfx(
-                    args.restore_sfx,
-                    filter_dir=args.filter_dir,
-                    cache_root=cache_root,
-                    config_path=config_path,
-                )
-                em.progress(100, f"语音 {rres['filename']} 已恢复官方版")
-                if not args.json:
-                    print(f"[完成] 已恢复官方语音：{rres['filename']} ({rres['source_pack']}) -> {rres['target_path']}")
-                    return 0
-                return em.result(rres, ok=True)
-            except Exception as exc:
-                return em.error("RESTORE_SFX_FAILED", str(exc), prefix="恢复官方语音失败")
 
     # ---- 11. --backup-list ----
     if args.backup_list:
@@ -1671,7 +1432,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 out: dict[str, Any] = {"check": chk}
                 if args.force or chk.get("code_update_available"):
-                    em.progress(45, "正在下载并校验程序、规则与过滤更新...")
+                    em.progress(45, "正在下载并校验程序、规则更新...")
                     out["code_update"] = updater.apply_code_and_rules_update(
                         chk,
                         config_path=config_path,
@@ -1706,7 +1467,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.json:
                     _print_update_check_result(chk)
                     cu = out["code_update"]
-                    print(f"[源码/规则/过滤更新] 状态={cu['status']}，更新={len(cu['updated_files'])}，新增={len(cu['added_files'])}")
+                    print(f"[源码/规则更新] 状态={cu['status']}，更新={len(cu['updated_files'])}，新增={len(cu['added_files'])}")
                     if "patch_bins_update" in out:
                         print(f"[底板 .bin 同步] 状态={out['patch_bins_update']['status']}，文件={out['patch_bins_update']['downloaded']}")
                     return 0

@@ -204,6 +204,7 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
     判定相对工具箱根目录的路径是否属于自更新安全白名单。
     允许：
       - core/**/*.py（排除 __pycache__）
+      - assets/price/price_config.json、assets/price/item_metadata_map.json
       - assets/rules/*.json
       - assets/filter/*.json
       - assets/filter/docs/*.md
@@ -254,6 +255,8 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
             return clean
         return None
 
+    if clean in ("assets/price/item_metadata_map.json", "assets/price/price_config.json"):
+        return clean
     if parts[0].lower() == "assets" and len(parts) >= 3 and parts[1].lower() == "filter":
         if len(parts) == 3 and low.endswith(".json"):
             return clean
@@ -278,7 +281,7 @@ def load_local_version(toolbox_root: Path = config.TOOLBOX_ROOT) -> dict[str, An
     vpath = Path(toolbox_root) / "version.json"
     defaults: dict[str, Any] = {
         "toolbox_version": "0.0.0",
-        "game_version": "1.0.0c",
+        "game_version": "1.0.1",
         "release_date": "",
         "github_repo": DEFAULT_GITHUB_REPO,
         "github_branch": DEFAULT_GITHUB_BRANCH,
@@ -699,7 +702,9 @@ def _cli_update_block(local: dict, remote: dict | None) -> str:
 
 
 def _cli_file(rel: str) -> bool:
-    return (rel.startswith(("core/", "assets/filter/", "assets/rules/"))
+    if rel == "core/filter_engine.py" or rel.startswith("core/filter_vendor/"):
+        return False
+    return (rel.startswith(("core/", "assets/price/", "assets/rules/"))
             or (rel.startswith("patches/") and "_original/" not in rel)
             or rel in ("POE2补丁工具箱.bat", "README.md", "README_使用说明.txt", "version.json"))
 
@@ -712,7 +717,7 @@ def _inspect_local_patch_bins(
     if not remote_patch_meta:
         return {"available": False, "needs_download": False, "reason": "远程未提供 patch_meta.json"}
 
-    game_ver = str(remote_patch_meta.get("game_version") or "1.0.0c").strip()
+    game_ver = str(remote_patch_meta.get("game_version") or "1.0.1").strip()
     try:
         target_dir = _safe_patch_subdir(toolbox_root, game_ver)
     except UpdateValidationError as exc:
@@ -863,7 +868,7 @@ def check_for_updates(
     except Exception as exc:
         api_warnings.append(f"分支提交 API 不可达：{exc}")
 
-    # 3. 拉取远程 version.json 与 patches/1.0.0c/patch_meta.json（走 raw，支持镜像回退！）
+    # 3. 拉取远程 version.json 与 patches/1.0.1/patch_meta.json（走 raw，支持镜像回退！）
     remote_version: dict[str, Any] | None = None
     try:
         remote_version = _http_get_json(
@@ -879,9 +884,9 @@ def check_for_updates(
     except Exception as exc:
         api_warnings.append(f"读取远程 version.json 失败：{exc}")
 
-    target_game_ver = str((remote_version or {}).get("game_version") or local_ver.get("game_version") or "1.0.0c").strip()
+    target_game_ver = str((remote_version or {}).get("game_version") or local_ver.get("game_version") or "1.0.1").strip()
     if not _is_safe_game_version(target_game_ver):
-        target_game_ver = "1.0.0c"
+        target_game_ver = "1.0.1"
 
     remote_patch_meta: dict[str, Any] | None = None
     try:
@@ -973,23 +978,6 @@ def check_for_updates(
             except Exception:
                 pass
 
-    if not code_update_available and (toolbox_root / "core" / "filter_engine.py").is_file():
-        filter_dir_local = toolbox_root / "assets" / "filter"
-        try:
-            from . import filter_engine as _fe
-            f_status = _fe.inspect_filter_assets(filter_dir_local)
-            filter_assets_ready = bool(f_status.get("ok"))
-        except Exception:
-            sfx_dir_local = filter_dir_local / "AA音效"
-            filter_assets_ready = (
-                all((filter_dir_local / fn).is_file() for fn in ("filter_config.json", "sound_manifest.json", "item_metadata_map.json", "price_snapshot.json"))
-                and sfx_dir_local.is_dir()
-                and any(sfx_dir_local.glob("*.mp3"))
-            )
-        if not filter_assets_ready:
-            code_update_available = True
-            code_update_reason = "本地内置过滤器资产（JSON 或 AA音效 MP3）不完整，需补全同步"
-
     # 5. 检查大体积底板 .bin 是否需要从 Release 同步
     local_bins_status = _inspect_local_patch_bins(toolbox_root, remote_patch_meta)
     release_has_bins = bool(
@@ -1003,6 +991,12 @@ def check_for_updates(
     if blocked:
         code_update_available = patch_bins_update_available = False
         code_update_reason = blocked
+    elif is_cli and remote_ver_str == local_ver_str and any(
+        not (toolbox_root / "assets" / "price" / name).is_file()
+        for name in ("price_config.json", "item_metadata_map.json")
+    ):
+        code_update_available = True
+        code_update_reason = "补全旧版更新器未下载的物价配置和物品映射。"
     elif is_cli and remote_sha and not applied_sha and not code_update_available:
         code_update_available = True
         code_update_reason = "首次核对 GitHub 命令行版脚本和资源。"
@@ -1577,7 +1571,8 @@ def apply_code_and_rules_update(
         staged = _stage_and_validate_code_zip(zip_path, staging_dir, cli_only=cli_only)
         if cli_only:
             required = {"version.json", "core/restore.py", "core/installer.py", "core/price_engine.py",
-                        "core/backup.py", "core/filter_engine.py", "POE2补丁工具箱.bat"}
+                        "core/backup.py", "core/price_cli.py", "assets/price/price_config.json",
+                        "assets/price/item_metadata_map.json", "POE2补丁工具箱.bat"}
             if not required.issubset(staged):
                 raise UpdateValidationError("更新包缺少命令行版必要文件。")
             blocked = _cli_update_block(local_ver_before, json.loads(staged["version.json"].read_text("utf-8")))
@@ -1839,7 +1834,7 @@ def apply_release_patch_bins_update(
         raise UpdateError("当前 GitHub Release 未提供底板 .bin 附件或缺少 patch_meta.json。")
 
     assets = release.get("assets") or {}
-    game_ver = str(remote_meta.get("game_version") or "1.0.0c").strip()
+    game_ver = str(remote_meta.get("game_version") or "1.0.1").strip()
     target_dir = _safe_patch_subdir(toolbox_root, game_ver)
 
     files_spec = remote_meta.get("files") or {}
@@ -1937,7 +1932,7 @@ def export_release_assets(
     output_dir: Path,
     *,
     toolbox_root: Path = config.TOOLBOX_ROOT,
-    game_version: str = "1.0.0c",
+    game_version: str = "1.0.1",
 ) -> dict[str, Any]:
     """
     为作者准备可直接拖入 GitHub Release 的 3 个标准附件（patch_meta.json + _.index.bin + Tiny.V0.1.bundle.bin）

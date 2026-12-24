@@ -22,21 +22,13 @@ if not exist "%POE_PY%" (
 )
 
 :RUN_CLI
-rem 将整段启动与退出码分派包裹在单个括号块内：cmd.exe 会一次性预解析进内存，
-rem 即使自更新原地替换了 POE2补丁工具箱.bat 也不会因文件字节偏移变化导致语法错乱。
 (
-    "%POE_PY%" "%TOOLBOX_DIR%\core\cli.py" %*
-    set "EXIT_CODE=!ERRORLEVEL!"
-    if "!EXIT_CODE!"=="42" (
-        echo.
-        echo [工具箱已完成更新，正在自动重新加载新版模块...]
-        echo.
-        goto RUN_CLI
-    )
-    if not "!EXIT_CODE!"=="0" (
-        echo.
-        echo [工具箱异常退出，退出码：!EXIT_CODE!]
-        pause
-    )
-    exit /b !EXIT_CODE!
+"%POE_PY%" "%TOOLBOX_DIR%\core\cli.py" %*
+set "EXIT_CODE=!ERRORLEVEL!"
+if "!EXIT_CODE!"=="42" goto RUN_CLI
+if not "!EXIT_CODE!"=="0" (
+    echo [补丁工具箱] 操作未完成，退出码 !EXIT_CODE!
+    pause
+)
+exit /b !EXIT_CODE!
 )

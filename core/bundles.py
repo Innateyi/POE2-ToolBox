@@ -173,7 +173,7 @@ def extract_files_batch(
 
 
 # =============================================================================
-# 2. 纯 Python Oodle 解压与完整冷读回（用于 1.0.0c 整包深度校验）
+# 2. 纯 Python Oodle 解压与完整冷读回（用于 1.0.1 整包深度校验）
 # =============================================================================
 def decompress_bundle_oodle(bundle_path: Path, oodle_dll: Path = config.OODLE_DLL) -> tuple[dict[str, int], bytes]:
     """统一复用 config.decompress_oodle_bundle（带完整 60B 头部与 chunk 越界校验）。"""

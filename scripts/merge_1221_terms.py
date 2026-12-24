@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 把 1221 参考补丁中确认值得吸收的术语改进（sentinel_stat_descriptions.csd 14 行）
-按行级三路合并进 patches/1.0.0c 与 patches/1.0.0c_original 两个底板：
+按行级三路合并进 patches/1.0.1 与 patches/1.0.1_original 两个底板：
 
 1. 以我方补丁内的 CSD 原文为基底，只替换 14 行 `# "..."` 描述文本，其余字节（BOM / CRLF / 制表符）原样保留；
 2. 新条目追加到 Tiny.V0.1.bundle.bin 末尾并把 _.index.bin 对应记录改指向新偏移（与
@@ -181,7 +181,7 @@ def _atomic_replace_bytes(path: Path, data: bytes) -> None:
 
 
 def _patch_variant(variant: str, *, check_only: bool) -> dict[str, object]:
-    patch_dir = config.get_patch_1_0_0c_dir(variant)
+    patch_dir = config.get_patch_dir(variant)
     meta_path = patch_dir / "patch_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     idx_path = patch_dir / "_.index.bin"
