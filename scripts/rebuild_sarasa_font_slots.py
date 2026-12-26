@@ -2,7 +2,7 @@
 重建 patches/1.0.1（狮尾珍珠双字重版）底板：
 - 以 patches/1.0.1_original（纯原版字体底板）为干净基底（绝不改动 1.0.1_original）
 - 注入 2 个字体槽（狮尾珍珠完全体 Shiwei Pearl SC 正文/标题）与 2 个字体版 XML
-- 同步 patch_meta.json 的 files / verify_entries，并做完整冷读回校验（33 项）
+- 同步 patch_meta.json 的 files / verify_entries，并做完整冷读回校验
 - 纯 Python Oodle 重压缩，不依赖外部 PatchBundle3 / 游戏进程
 
 用法：
@@ -177,14 +177,15 @@ def rebuild(check_only: bool = False) -> dict:
         if path == fonts.BUNDLE_UI_CONSOLE and got != EXPECTED_XML_SHA[path]:
             raise RuntimeError(f"Console XML 哈希偏离预期：{got}")
 
-    # 临时目录冷读回校验全部 33 项
+    # 覆盖原版全部校验项及字体版额外注入的文件。
     with tempfile.TemporaryDirectory(prefix="poe2_font_slots_verify_") as tmp:
         tmp_dir = Path(tmp)
         (tmp_dir / "_.index.bin").write_bytes(new_idx_bytes)
         (tmp_dir / TINY_FILE).write_bytes(new_tiny_bytes)
         verified = bundles.cold_verify_tiny_entries(tmp_dir, meta["verify_entries"])
-    if len(verified) != 33:
-        raise RuntimeError(f"冷读回校验条目数异常：{len(verified)}")
+    expected = orig_verify.keys() | entries.keys()
+    if verified.keys() != expected:
+        raise RuntimeError(f"冷读回校验条目不匹配：{verified.keys() ^ expected}")
 
     if check_only:
         dst_meta = json.loads((dst_dir / "patch_meta.json").read_text(encoding="utf-8"))

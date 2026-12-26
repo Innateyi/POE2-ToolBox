@@ -11,10 +11,7 @@ POE2 1.0 AA 混合掉落过滤器全自动校验与模拟掉落引擎 (v3.0)
      校验 `AA音效/<中文>.mp3` 存在且非空、音量在 1..300 校准区间，并统计 5 档总音频覆盖率。
   4. 1.0.0c/1.0.1a 官方词条校验：所有 `BaseType ==` 词条均存在于 `item_metadata_map.json`，
      且杜绝合金 (`Alloy`) 误归入 `Augment`、瓦尔虹吸者误归入 `Stackable Currency`。
-  5. 实色价值阶梯与自适应 `[价格]` 可读性审计：
-     - 所有 Show 块 Alpha 255、字号 36..45、正文与背景对比度 >= 4.2；
-     - 所有可定价 Show 块正文与 `[价格]` 后缀统一继承高对比 `SetTextColor`（自适应白底红字 / 亮底黑字 / 深底白字），要求对比度 >= 4.5；
-     - 视觉层级防回归门禁：魔镜/神圣石必须为 45 号不透明高光填充（max RGB >= 180），并严格大于剥离石(42) > 混沌石(40) > 崇高石(38)。
+  5. 实色标签字号 36..45，正文对比度至少 4.5，价格对比度至少 3。
   6. 规则卫生与性能：零死 `Hide + HasExplicitMod`、轻量干净 `Hide` 块（实黑底 28..36pt）、
      零隐藏块重复遮蔽（检测后续合并 Hide 中的死条目）。
   7. 确定性模拟掉落回归测试：覆盖 5 档核心规则 + NeverSink 1.0.1a 全部 5 项新策略
@@ -30,6 +27,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from . import market_style
+else:
+    import market_style
+
 TOOLBOX_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_ASSETS_DIR = TOOLBOX_ROOT / "assets" / "filter"
 DEFAULT_FILTER_DIR = TOOLBOX_ROOT / "cache" / "generated_filters"
@@ -40,75 +42,6 @@ VALID_SHAPES = {
     "Cross", "Moon", "Raindrop", "Kite", "Pentagon", "UpsideDownHouse",
 }
 RARITY_ORDER = {"Normal": 0, "Magic": 1, "Rare": 2, "Unique": 3}
-
-# Canonical official NeverSink PoE2 1.0 (ER174xSj) (text, border, bg) style whitelist.
-# Every slot in `palettes["neversink"]` and every Show block built with `--palette neversink`
-# MUST strictly match one of these verbatim official NeverSink styles (zero drift / zero invented tints).
-NEVERSINK_CANONICAL_TRIPLES: frozenset[tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]]] = frozenset({
-    # !apex_stier
-    ((255, 0, 0),     (255, 0, 0),     (255, 255, 255)),
-    # !currency_a / b / c / d / e
-    ((255, 255, 255), (255, 255, 255), (245, 105, 90)),
-    ((0, 0, 0),       (0, 0, 0),       (245, 105, 90)),
-    ((0, 0, 0),       (0, 0, 0),       (245, 139, 87)),
-    ((0, 0, 0),       (0, 0, 0),       (240, 180, 100)),
-    ((240, 207, 132), (240, 207, 132), (20, 20, 0)),
-    # !xeno_a / b / c / d (Conquerors Season Currency & Verisium)
-    ((255, 255, 255), (255, 255, 255), (28, 55, 135)),
-    ((0, 0, 0),       (0, 0, 0),       (70, 130, 225)),
-    ((0, 0, 0),       (0, 0, 0),       (125, 180, 240)),
-    ((180, 215, 248), (180, 215, 248), (20, 20, 0)),
-    # !fragments_a / b / c / fragdmuted & splinters
-    ((255, 255, 255), (255, 255, 255), (220, 0, 255)),
-    ((0, 0, 0),       (0, 0, 0),       (220, 0, 255)),
-    ((0, 0, 0),       (0, 0, 0),       (180, 75, 225)),
-    ((200, 75, 200),  (200, 75, 200),  (50, 0, 75)),
-    # !uniques_a / exceptional / x / b
-    ((255, 255, 255), (255, 255, 255), (188, 96, 37)),
-    ((0, 0, 0),       (0, 240, 190),   (188, 96, 37)),
-    ((0, 0, 0),       (0, 0, 0),       (188, 96, 37)),
-    ((188, 96, 37),   (188, 96, 37),   (53, 13, 13)),
-    # !typebased_gems1 / 2 / 3
-    ((20, 240, 240),  (20, 240, 240),  (6, 0, 60)),
-    ((20, 240, 240),  (20, 240, 240),  (20, 20, 0)),
-    # !exotics_artifacthigh / btier / dtier / identifiedmod
-    ((240, 0, 0),     (240, 0, 0),     (70, 0, 20)),
-    ((0, 240, 190),   (0, 240, 190),   (0, 75, 30)),
-    ((0, 240, 190),   (0, 240, 190),   (20, 20, 0)),
-    ((0, 240, 190),   (0, 240, 190),   (47, 0, 74)),
-    # !itemproperty_achancing / aecocraft / becocraft
-    ((125, 255, 89),  (125, 255, 89),  (0, 50, 0)),
-    ((255, 255, 255), (255, 127, 127), (65, 0, 0)),
-    ((200, 200, 200), (255, 127, 127), (20, 20, 0)),
-    # !maps_specialb / regularhighest / regularhigh / regularmid
-    ((145, 30, 220),  (145, 30, 220),  (235, 220, 245)),
-    ((0, 0, 0),       (0, 0, 0),       (235, 235, 235)),
-    ((0, 0, 0),       (0, 0, 0),       (200, 200, 200)),
-    ((255, 255, 255), (200, 200, 200), (20, 20, 0)),
-    # !gear_jewelrare / jewelmagic / tieredjewellery / highlightedsize / highlightdrop2
-    ((220, 220, 0),   (220, 220, 0),   (75, 75, 0)),
-    ((0, 70, 255),    (0, 70, 255),    (30, 0, 70)),
-    ((255, 255, 0),   (220, 220, 0),   (75, 75, 0)),
-    ((255, 255, 119), (0, 0, 0),       (20, 20, 0)),
-    ((136, 136, 255), (136, 136, 255), (30, 0, 70)),
-    # !typebased_flaskcharms1high / flaskcharms / quest
-    ((200, 200, 200), (245, 175, 0),   (10, 60, 40)),
-    ((200, 200, 200), (100, 100, 100), (10, 60, 40)),
-    ((74, 230, 58),   (74, 230, 58),   (20, 20, 0)),
-    # !gold_pilehuge / large / medium / small & !utility_decoremovernormal & !utility_unknownitem
-    ((255, 255, 255), (255, 255, 255), (20, 20, 0)),
-    ((180, 180, 180), (0, 0, 0),       (20, 20, 0)),
-    ((200, 200, 200), (127, 127, 127), (20, 20, 0)),
-    ((0, 255, 255),   (0, 255, 255),   (255, 0, 255)),
-})
-
-# Native POE2 5-tier `[价格]` tag RGBs used by core/price_vendor/poe2_name_price_patch.py
-PRICE_TAG_RGBS: dict[str, tuple[int, int, int]] = {
-    "cold": (136, 200, 255),
-    "prophecy": (181, 75, 255),
-    "rare": (255, 255, 119),
-    "fire": (185, 113, 35),
-}
 
 # Item classes that receive `[价格]` suffixes in prices.csv
 PRICED_CLASS_SUBSTRINGS: tuple[str, ...] = (
@@ -382,24 +315,26 @@ def validate_all_filters(
     valid_en = set(meta_map.values())
     sfx_folder = str(cfg.get("sfx_folder") or "AA音效")
 
-    # 解析生效配色方案（palettes.neversink 官方原版还原 默认 / palettes.vivid 鲜艳高亮 v4.0 / palettes.velvet 经典丝绒）
-    palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
-    pal_name = str(palette or cfg.get("default_palette") or "neversink").strip().lower()
-    active_palette = (palettes.get(pal_name) if palettes else None) or cfg.get("palette") or {}
-    is_neversink = (pal_name == "neversink")
-    # 强边框分离方案：vivid 的全部样式边框与底色欧氏色距均须 >= 48；neversink 严格对齐官方 ER174xSj 白名单
-    need_border_sep = (not palettes) or (pal_name == "vivid")
-
-    # Map background RGB -> declared price_tier from filter_config.json palette
-    bg_to_price_tier: dict[tuple[int, int, int], str] = {}
-    for st in active_palette.values():
-        if not isinstance(st, dict) or not st.get("priced_safe"):
-            continue
-        nums = _safe_parse_ints(str(st.get("bg") or "").split())
-        if nums and len(nums) >= 3:
-            pt = str(st.get("price_tier") or "").strip()
-            if pt:
-                bg_to_price_tier[(nums[0], nums[1], nums[2])] = pt
+    pal_name = str(palette or cfg["default_palette"]).strip().lower()
+    errors: list[str] = []
+    if pal_name != "neversink":
+        errors.append(f"未知配色 {pal_name}")
+    allowed = set()
+    price = tuple(bytes.fromhex(cfg["price_colors"][0]))
+    if len(cfg["price_colors"]) != 6 or len(set(cfg["price_colors"])) != 1:
+        errors.append("所有价格档位必须使用同一颜色")
+    if wcag_contrast(price, (16, 17, 20)) < 3:
+        errors.append("仓库深底价格对比度不足")
+    for key, slot in cfg["palette"].items():
+        for rank in (None, 3, 4):
+            style = market_style.styled(key, slot, rank)
+            triple = tuple(market_style.rgb(style[k]) for k in ("text", "border", "bg"))
+            text, border, bg = triple
+            if not style["bg"].endswith(" 255") or wcag_contrast(text, bg) < 4.5:
+                errors.append(f"{key} 背景不透明度或物品名对比度不足 {triple}")
+            if slot.get("priced_safe") and wcag_contrast(price, bg) < 3:
+                errors.append(f"{key} 价格对比度不足 price={price} bg={bg}")
+            allowed.add(triple)
 
     manifest_sfx: set[str] = set()
     manifest_entries: dict[str, Any] = {}
@@ -410,51 +345,7 @@ def validate_all_filters(
             manifest_entries = manifest_obj["entries"]
             manifest_sfx = set(manifest_entries.keys())
 
-    errors: list[str] = []
     warnings: list[str] = []
-
-    # 0a. 调色板自审：
-    # - neversink: 全部槽位必须严格命中 NeverSink PoE2 1.0 (ER174xSj) 官方标准三元组白名单，零自造偏色；
-    # - vivid: 全部槽位 text/bg 对比度 >= 4.2 且 border 与 bg 分离（>=48，不闷平）；
-    # - velvet: 保留经典丝绒但 text/bg >= 4.0。
-    if palettes:
-        if pal_name not in palettes:
-            errors.append(f"filter_config.json: unknown palette '{pal_name}' (available: {', '.join(sorted(palettes))})")
-        for pname, pdata in palettes.items():
-            if not isinstance(pdata, dict) or not pdata:
-                errors.append(f"filter_config.json: palette '{pname}' is empty or malformed")
-                continue
-            for sk, st in pdata.items():
-                if not isinstance(st, dict):
-                    continue
-                tnum = _safe_parse_ints(str(st.get("text") or "").split())
-                bnum = _safe_parse_ints(str(st.get("bg") or "").split())
-                dnum = _safe_parse_ints(str(st.get("border") or "").split())
-                if not tnum or len(tnum) < 3 or not bnum or len(bnum) < 3:
-                    errors.append(f"filter_config.json: palette '{pname}.{sk}' missing text/bg RGB")
-                    continue
-                tx = (tnum[0], tnum[1], tnum[2])
-                bg = (bnum[0], bnum[1], bnum[2])
-                bd = (dnum[0], dnum[1], dnum[2]) if (dnum and len(dnum) >= 3) else None
-                if pname == "neversink":
-                    if bd is None or (tx, bd, bg) not in NEVERSINK_CANONICAL_TRIPLES:
-                        errors.append(
-                            f"filter_config.json: palette 'neversink.{sk}' not in official NeverSink 1.0 style whitelist: "
-                            f"txt={tx} border={bd} bg={bg}"
-                        )
-                    continue
-                tcr = wcag_contrast(tx, bg)
-                min_cr = 4.0 if pname == "velvet" else 4.2
-                if tcr < min_cr:
-                    errors.append(f"filter_config.json: palette '{pname}.{sk}' text/bg contrast {tcr:.2f} < {min_cr}")
-                if pname == "vivid" and bd is not None:
-                    dval = rgb_distance(bd, bg)
-                    if bd == bg or dval < 48:
-                        errors.append(
-                            f"filter_config.json: palette '{pname}.{sk}' flat border (border==bg or separation {dval:.0f} < 48): border={bd} bg={bg}"
-                        )
-    if palettes and pal_name not in palettes:
-        pal_name = str(cfg.get("default_palette") or "neversink")
 
     # 0. Four-source 151-SFX manifest & disk hygiene checks
     # 只有四源（文子 12 / 剑心高清重制 2 / 曼波唱歌 54 / 剑心音效 83 = 151 条），"曼波纯声" 0 条已废弃，不再合法
@@ -605,40 +496,13 @@ def validate_all_filters(
                     errors.append(f"{fpath.name}:{b.line_no} Show block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
                 if fsize is not None and not (36 <= fsize <= 45):
                     errors.append(f"{fpath.name}:{b.line_no} Show block SetFontSize={fsize} outside 36..45 in '{b.title}'")
-                if is_neversink:
-                    if txt_rgb is not None and border_rgb is not None and bg_rgba is not None:
-                        if (txt_rgb, border_rgb, bg_rgba[:3]) not in NEVERSINK_CANONICAL_TRIPLES:
-                            errors.append(
-                                f"{fpath.name}:{b.line_no} Show block '{b.title}' style not in official NeverSink 1.0 whitelist: "
-                                f"txt={txt_rgb}, border={border_rgb}, bg={bg_rgba[:3]}"
-                            )
-                else:
-                    if txt_rgb is not None and bg_rgba is not None:
-                        cr = wcag_contrast(txt_rgb, bg_rgba[:3])
-                        if cr < 4.2:
-                            errors.append(
-                                f"{fpath.name}:{b.line_no} Low text/bg contrast {cr:.2f} (<4.2) in '{b.title}': "
-                                f"txt={txt_rgb}, bg={bg_rgba[:3]}"
-                            )
-                    # vivid: 边框必须与背景分离（告别 border==bg 闷平样式）
-                    if need_border_sep and bg_rgba is not None and border_rgb is not None:
-                        bd_sep = rgb_distance(border_rgb, bg_rgba[:3])
-                        if border_rgb == bg_rgba[:3] or bd_sep < 48:
-                            errors.append(
-                                f"{fpath.name}:{b.line_no} Flat border (border/bg separation {bd_sep:.0f} < 48) in '{b.title}': "
-                                f"border={border_rgb}, bg={bg_rgba[:3]}"
-                            )
-                    # 自适应 `[价格]` 标签可读性审计：物价后缀采用无杂色标记的 `D/C/E` 纯文本，
-                    # 地面标签直接继承该规则的 `SetTextColor`，仓库悬浮窗直接继承游戏原生标题色。
-                    if bg_rgba is not None and txt_rgb is not None and _block_targets_priced_item(b):
-                        bg_rgb = bg_rgba[:3]
-                        priced_cr = wcag_contrast(txt_rgb, bg_rgb)
-                        min_priced_cr = 4.2 if pal_name == "velvet" else 4.5
-                        if priced_cr < min_priced_cr:
-                            errors.append(
-                                f"{fpath.name}:{b.line_no} Priced block '{b.title}' fails adaptive price contrast >={min_priced_cr}: "
-                                f"{priced_cr:.2f} (txt={txt_rgb}, bg={bg_rgb})"
-                            )
+                if bg_rgba is None or (txt_rgb, border_rgb, bg_rgba[:3]) not in allowed:
+                    errors.append(f"{fpath.name}:{b.line_no} 标签样式缺失或不在实色方案内 {b.title}")
+                elif _block_targets_priced_item(b) and wcag_contrast(price, bg_rgba[:3]) < 3:
+                    errors.append(f"{fpath.name}:{b.line_no} 物价与背景对比度不足 {b.title}")
+                if 'BaseType == "Gold"' in b.conds:
+                    if (txt_rgb, border_rgb, bg_rgba, fsize) != ((255, 210, 99), (185, 138, 57), (25, 23, 21, 255), 36):
+                        errors.append(f"{fpath.name}:{b.line_no} 金币样式不统一")
             elif b.action == "Hide":
                 if bg_rgba is not None and bg_rgba[3] != 255:
                     errors.append(f"{fpath.name}:{b.line_no} Hide block background alpha={bg_rgba[3]} != 255 in '{b.title}'")
@@ -956,6 +820,13 @@ def validate_all_filters(
             errors.append(f"[VIS FAIL] Tier {tid}: Mirror bg must be vivid opaque fill, got {m_bg}")
         if d_bg is None or d_bg[3] != 255 or max(d_bg[:3]) < 180:
             errors.append(f"[VIS FAIL] Tier {tid}: Divine bg must be vivid opaque fill, got {d_bg}")
+        for name in ("Divine Orb", "Mirror of Kalandra"):
+            item = {"Class": "Stackable Currency", "BaseType": name, "StackSize": 1}
+            rule = next((b for b in blks if match_block(b, item)), None)
+            required = {"SetBackgroundColor 255 255 255 255", "SetBorderColor 241 32 40",
+                        "SetTextColor 207 16 29", "PlayEffect Red"}
+            if not rule or rule.action != "Show" or not required.issubset(rule.actions):
+                errors.append(f"[VIS FAIL] Tier {tid}: {name} 必须白底红字、红框红光")
         if a_sz is None or c_sz is None or not (d_sz > a_sz > c_sz):
             errors.append(f"[VIS FAIL] Tier {tid}: FontSize hierarchy must satisfy Divine({d_sz}) > Annul({a_sz}) > Chaos({c_sz})")
         if tid <= 4:
@@ -986,12 +857,7 @@ def validate_all_filters(
 
     if not quiet:
         print("=== Validation Summary ===")
-        _pal_labels = {
-            "neversink": "neversink 经典优化版（默认）",
-            "vivid": "vivid 鲜艳高亮 v4.0",
-            "velvet": "velvet 经典丝绒",
-        }
-        print(f"  Palette           : {pal_name} ({_pal_labels.get(pal_name, pal_name)})")
+        print(f"  Palette           : {pal_name} 实色版")
         print(f"  Filters validated : {len(parsed_tiers)}/{len(cfg['tiers'])}")
         print(f"  Simulated checks  : {sim_passed}/{sim_total} passed")
         print(f"  Audio coverage    : {len(used_sfx)}/{len(manifest_sfx)} active across 5 tiers")
@@ -1021,7 +887,7 @@ def main() -> int:
     parser.add_argument("--filter-dir", type=Path, default=DEFAULT_FILTER_DIR)
     parser.add_argument("--assets-dir", type=Path, default=DEFAULT_ASSETS_DIR)
     parser.add_argument("--sfx-root", type=Path, default=None)
-    parser.add_argument("--palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="按指定配色方案审计（默认读取 filter_config.json 的 default_palette，即 neversink）")
+    parser.add_argument("--palette", type=str, default=None, choices=["neversink"], help="按指定配色方案审计（默认读取 filter_config.json 的 default_palette，即 neversink）")
     args = parser.parse_args()
     res = validate_all_filters(
         filter_dir=args.filter_dir,

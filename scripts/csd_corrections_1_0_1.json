@@ -1,0 +1,133 @@
+{
+  "data/statdescriptions/sentinel_stat_descriptions.csd": {
+    "1 sentinel_tagged_monsters_drop_x_sentinel_rewards": {
+      "before": [
+        "1",
+        "# \"{}赋能的怪物掉落{}个护卫奖励\""
+      ],
+      "after": [
+        "\t1",
+        "\t\t# \"被赋能的怪物掉落 {} 个护卫奖励\""
+      ]
+    }
+  },
+  "data/statdescriptions/skill_stat_descriptions.csd": {
+    "1 base_maximum_active_block_distance_for_non_projectiles": {
+      "before": [
+        "3",
+        "# gem_quality \"可以[Block|格挡]来自 {0} 米内敌人的非[Projectile|投射物][Hit|伤害]\" divide_by_ten_1dp_if_required 1",
+        "# \"可以[Block|格挡]来自 {0} 米内敌人的[Hit|伤害]\" divide_by_ten_1dp_if_required 1",
+        "# \"可以[Block|格挡]来自 {0} 米内敌人的[Hit|伤害]\" divide_by_ten_1dp_if_required 1"
+      ],
+      "after": [
+        "\t3",
+        "\t\t# gem_quality \"非[Projectile|投射物]伤害的最大[Block|格挡]距离 {0:+d} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t10 \"可以[Block|格挡]来自 {0} 米内敌人的[Hit|伤害]\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"可以[Block|格挡]来自 {0} 米内敌人的[Hit|伤害]\" divide_by_ten_1dp_if_required 1"
+      ]
+    },
+    "1 base_maximum_active_block_distance_for_projectiles": {
+      "before": [
+        "3",
+        "# gem_quality \"可以[Block|格挡]来自 {0} 米内敌人的[Projectile|投射物][Hit|伤害]\" divide_by_ten_1dp_if_required 1",
+        "10 \"可以[Block|格挡]来自 {0} 米内敌人的[Projectile|投射物][Hit|伤害]\" divide_by_ten_1dp_if_required 1",
+        "# \"可以[Block|格挡]来自 {0} 米内敌人的[Projectile|投射物][Hit|伤害]\" divide_by_ten_1dp_if_required 1"
+      ],
+      "after": [
+        "\t3",
+        "\t\t# gem_quality \"[Projectile|投射物]伤害的最大[Block|格挡]距离 {0:+d} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t10 \"可以[Block|格挡]来自 {0} 米内敌人的[Projectile|投射物][Hit|伤害]\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"可以[Block|格挡]来自 {0} 米内敌人的[Projectile|投射物][Hit|伤害]\" divide_by_ten_1dp_if_required 1"
+      ]
+    }
+  },
+  "data/statdescriptions/specific_skill_stat_descriptions/cloud_of_vipers.csd": {
+    "1 cloud_of_vipers_vine_duration_ms": {
+      "before": [
+        "2",
+        "# table_only \"蝰蛇附着持续时间最长为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "1000 \"蝰蛇附着持续时间最长为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "after": [
+        "\t3",
+        "\t\t# table_only \"蝰蛇最长附着时间@{0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t1000 \"蝰蛇最多附着 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"蝰蛇最多附着 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    }
+  },
+  "data/statdescriptions/specific_skill_stat_descriptions/toxic_domain_pustule.csd": {
+    "1 active_skill_base_area_of_effect_radius": {
+      "before": [
+        "6",
+        "10 gem_quality \"{0:+d} 米孢芽[DetonationTime|引爆]范围\" divide_by_ten_1dp_if_required 1",
+        "# gem_quality \"{0:+d} 米孢芽[DetonationTime|引爆]范围\" divide_by_ten_1dp_if_required 1",
+        "10 \"孢芽[DetonationTime|引爆]范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "# \"孢芽[DetonationTime|引爆]范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "10 \"孢芽[DetonationTime|引爆]范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "# \"孢芽[DetonationTime|引爆]范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "after": [
+        "\t4",
+        "\t\t10 gem_quality \"{0:+d} 米孢芽[DetonationTime|引爆]范围\" divide_by_ten_1dp_if_required 1",
+        "\t\t# gem_quality \"{0:+d} 米孢芽[DetonationTime|引爆]范围\" divide_by_ten_1dp_if_required 1",
+        "\t\t10 \"孢芽[DetonationTime|引爆]范围为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"孢芽[DetonationTime|引爆]范围为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ]
+    }
+  },
+  "data/statdescriptions/specific_skill_stat_descriptions/triggered_corrupting_cry.csd": {
+    "1 support_corrupting_cry_corrupted_blood_inflicted_on_uniques_+%_final": {
+      "before": [
+        "1",
+        "1|# \"对[Rarity|传奇]敌人施加的[CorruptedBlood|腐化之血]总增 {0}%\""
+      ],
+      "after": [
+        "\t2",
+        "\t\t1|# \"对[Rarity|传奇]敌人施加的[CorruptedBlood|腐化之血]总增 {0}%\"",
+        "\t\t#|-1 \"对[Rarity|传奇]敌人施加的[CorruptedBlood|腐化之血]总降 {0}%\" negate 1"
+      ]
+    }
+  },
+  "data/statdescriptions/specific_skill_stat_descriptions/whispers_of_the_damned.csd": {
+    "1 dark_whispers_cry_share_%_damage": {
+      "before": [
+        "1",
+        "1|# table_only \"羁绊目标受到[Chaos|混沌]伤害时，使其他羁绊目标失去等同于受到伤害 {0}% 的生命\""
+      ],
+      "after": [
+        "\t2",
+        "\t\t1|# table_only \"羁绊目标受到[Chaos|混沌]伤害时的生命损失@{0}%\"",
+        "\t\t1|# \"羁绊目标受到[Chaos|混沌]伤害时，其他羁绊目标失去等同于该伤害 {0}% 的生命\""
+      ]
+    }
+  },
+  "data/statdescriptions/specific_skill_stat_descriptions/perfect_squall/statset_1.csd": {
+    "1 base_skill_effect_duration": {
+      "before": [
+        "2",
+        "1000 \"飑风持续时间为 0 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "# \"飑风持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "after": [
+        "\t2",
+        "\t\t1000 \"飑风持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"飑风持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    }
+  },
+  "data/statdescriptions/specific_skill_stat_descriptions/perfect_squall/statset_2.csd": {
+    "1 base_skill_effect_duration": {
+      "before": [
+        "2",
+        "1000 \"飑风持续时间为 0 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "# \"飑风持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "after": [
+        "\t2",
+        "\t\t1000 \"飑风持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t# \"飑风持续时间为 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ]
+    }
+  }
+}

@@ -1,9 +1,9 @@
 {
-  "toolbox_version": "4.3.0",
+  "toolbox_version": "4.4.0",
   "game_version": "1.0.1",
-  "release_date": "2026-12-24",
+  "release_date": "2026-12-26",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "适配国际服 1.0.1（1.0.1.2.2），同步功能补丁、汉化与物价映射，保留狮尾珍珠双字重和第三方过滤器。",
+  "notes": "新增每日动态物价 5 档过滤器（POE2_1..5，poe.ninja+poe2scout 与游戏内物价补丁同源复用 + poe2way 全服白底/卓越底材实时分档 + 65 条纯正小结巴高燃语音）及 POE Overlay II 汉化补丁。",
   "edition": "cli"
 }

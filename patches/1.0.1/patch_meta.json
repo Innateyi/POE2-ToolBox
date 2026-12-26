@@ -19,57 +19,201 @@
   "steam_appid": "2694490",
   "source_localization_version": "1.0.1(1.0.1.2.2)",
   "verify_entries": {
-    "metadata/ui/uisettings.traditional chinese.xml": {
-      "size": 14946,
-      "sha256": "16104dea44b91bbfc30ee6d46d2d3cd6d775c8f95af85d8de21bf33f7e605008"
-    },
-    "metadata/ui/uisettings.console.xml": {
-      "size": 20120,
-      "sha256": "3320d5fd0c794fbc6db2adbe60b471a83d7654a4efb465c268dc7a40e53bfff1"
-    },
     "data/balance/languages.dat": {
       "size": 806,
       "sha256": "0784b45fdd9d525d56de39fd0b2f3845356818aa46fc79397ecce4e9b2c25c94"
     },
-    "data/statdescriptions/sentinel_stat_descriptions.csd": {
-      "size": 72196,
-      "sha256": "5c525a7798e24fbb481f0fbdb3bc4ba9763818dea8042412491d3cb8f7f5ce4b"
+    "data/balance/traditional chinese/achievementitems.datc64": {
+      "size": 55274,
+      "sha256": "a55ed0109267a98d63c8d08d8e85793c304966bec55c5b53e9223948b1c6ee85"
     },
-    "data/statdescriptions/stat_descriptions.csd": {
-      "size": 6379280,
-      "sha256": "14c083d192a730213c8da2a18b2dbf446ff4ed80c25a84e5c619209f5c2b159f"
+    "data/balance/traditional chinese/achievements.datc64": {
+      "size": 35832,
+      "sha256": "72351a21372f373d709f6dba35c060307883f98e8cc0029693a3214327282cb9"
     },
-    "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
-      "size": 7288,
-      "sha256": "5d88fa88658e8191dba1bbac83f4d90e8fe2bf03c26dbdfa6c30e2952b33d284"
-    },
-    "data/balance/traditional chinese/mappins.datc64": {
-      "size": 459548,
-      "sha256": "8cc764c38c91ee2fafe15e5e20e18b8073e56f17f93d99f6fff6d6e21e211937"
-    },
-    "data/balance/traditional chinese/sanctumroomtypes.datc64": {
-      "size": 8618,
-      "sha256": "7316723020534de74f8b7fa6d58f82a0daf9352e13e30de44b838b742556126c"
-    },
-    "data/balance/traditional chinese/baseitemtypes.datc64": {
-      "size": 3172099,
-      "sha256": "ef048d2ec4ac09b29142eeda20080205359c9694418c6aac3437259e4ff814de"
-    },
-    "data/balance/traditional chinese/endgamemaps.datc64": {
-      "size": 95046,
-      "sha256": "f195dda4bb514c567fc638778110b3fcd9331663300dd27b095deb69fe91322a"
+    "data/balance/traditional chinese/activeskills.datc64": {
+      "size": 2014086,
+      "sha256": "c71e795a2404db6b864cc4971ad28b4d09603ca943a5ca2d2f11020157349957"
     },
     "data/balance/traditional chinese/acts.datc64": {
       "size": 4432,
       "sha256": "8b5df949b7fe6b5c3822a9beff3133750424a60cd0fff67252453c520e28304e"
     },
+    "data/balance/traditional chinese/affinities.datc64": {
+      "size": 24608,
+      "sha256": "92ebeb8ea0a3f8192b12d40ff695acac97def45db4d6ff2d374cf2a0a5d1fe66"
+    },
+    "data/balance/traditional chinese/archnemesismods.datc64": {
+      "size": 40789,
+      "sha256": "11c7aecf5ccde42edecd0236d64c0b95a420f76f1ceb1a7ce3b25c03c0025fa8"
+    },
+    "data/balance/traditional chinese/backenderrors.datc64": {
+      "size": 155536,
+      "sha256": "00b02d4e65afe96f0b50626a3995a680d100199908b7d616f392564043047fe2"
+    },
+    "data/balance/traditional chinese/baseitemtypes.datc64": {
+      "size": 3172097,
+      "sha256": "1dc09e2f122c9448da0ae8a1821500758ff708e818bb1c292fd6546495b23df3"
+    },
+    "data/balance/traditional chinese/betrayaltraitorrewards.datc64": {
+      "size": 27028,
+      "sha256": "9c3fd34bdef4cbd112a82bc56e0c7779313f0551b556d5ed660a81ac7a7095e2"
+    },
+    "data/balance/traditional chinese/blightcraftingitems.datc64": {
+      "size": 1360,
+      "sha256": "3328a287d8d47c2bfb55e988962b880a094916dad88edfff6d7293bc33928b61"
+    },
+    "data/balance/traditional chinese/buffdefinitions.datc64": {
+      "size": 2075593,
+      "sha256": "199fc1fe0454a339b735463ab8f44413589ac4a0543e8bceb83d97d2a62ac56f"
+    },
+    "data/balance/traditional chinese/characterpaneldescriptionmodes.datc64": {
+      "size": 1614,
+      "sha256": "c7d3e8b8c347bae8235f1901f72686e8ea79addc9abdb4e22fe1cf925b915bbc"
+    },
+    "data/balance/traditional chinese/characterpaneltabs.datc64": {
+      "size": 3529,
+      "sha256": "78d105f7fcfb9c25de00eaa1cc188015bfc1d581b808c04b3d89871fc2d6660b"
+    },
+    "data/balance/traditional chinese/charactertextaudio.datc64": {
+      "size": 8857028,
+      "sha256": "f5f79c2fd5027a6de6761fc01e05520c2a12edc8aa0d43c555793d9a2b3f7626"
+    },
+    "data/balance/traditional chinese/chests.datc64": {
+      "size": 813718,
+      "sha256": "9466626ce07fcd871affbeff7d8bb98b21daa0cf0df3d92a62623273e3ec9d83"
+    },
+    "data/balance/traditional chinese/clientstrings.datc64": {
+      "size": 2418208,
+      "sha256": "6feb639eb43de12a0404b2ba63a9e8c3b8d7466cb1954976369fe1d4a774b896"
+    },
+    "data/balance/traditional chinese/clientstrings2.datc64": {
+      "size": 314306,
+      "sha256": "e742c721249e1897104421d8da6e2f88d251e4082106f81a692e1fdcbc9b14ff"
+    },
+    "data/balance/traditional chinese/commands.datc64": {
+      "size": 10906,
+      "sha256": "01dc4474f96feac5f68fd5429528f707dbb756c4145a400afa9c7c826b1b1300"
+    },
+    "data/balance/traditional chinese/conquerorsatlasrecruits.datc64": {
+      "size": 17476,
+      "sha256": "a489123be26201e5e47dd17259b0ce2393ae0dec31a6cabd58bcd0ab3e77114d"
+    },
+    "data/balance/traditional chinese/conquerorstrooptypes.datc64": {
+      "size": 117480,
+      "sha256": "04ade1a4b715e62d36159d92957b5465f5527f4b4e3178d5e1ce5b11cc1888a9"
+    },
+    "data/balance/traditional chinese/conquerorstroopveterancy.datc64": {
+      "size": 454,
+      "sha256": "efaaf7044a053baa7b95539195eddb5531bb08e56908b1c36e0ffb2fa7c94b29"
+    },
     "data/balance/traditional chinese/cosmeticspaneltab.datc64": {
       "size": 1774,
       "sha256": "ab450d813ac606f849816ff2cb316e8ebf66ba6e40dd3d2b3eb1dcb5931d925a"
     },
+    "data/balance/traditional chinese/currencyitems.datc64": {
+      "size": 606539,
+      "sha256": "3cf4ce6be913972d65f9b708acb2c45588fb43b0324e2cf3f845376d2cf9b0db"
+    },
+    "data/balance/traditional chinese/endgamemapcontent.datc64": {
+      "size": 57469,
+      "sha256": "176a1725605bdee0ed8d43c30a832232d92175283fec3ef630d3787387f77109"
+    },
+    "data/balance/traditional chinese/endgamemapobjectives.datc64": {
+      "size": 9976,
+      "sha256": "bbad879b2e8e5ef05a0390672b3b3bed9e8eafdd0f330f671cdeacbe88b4f2eb"
+    },
+    "data/balance/traditional chinese/endgamemaps.datc64": {
+      "size": 95046,
+      "sha256": "f195dda4bb514c567fc638778110b3fcd9331663300dd27b095deb69fe91322a"
+    },
+    "data/balance/traditional chinese/endgameplayerhideoutrewards.datc64": {
+      "size": 243364,
+      "sha256": "441514219ce65f67a2306a7f92c823960eed0cff624f909e5603b070498f0f71"
+    },
+    "data/balance/traditional chinese/endgamequickactionbuttons.datc64": {
+      "size": 3340,
+      "sha256": "dc3dbf213b0496e84cd589ad50cab255fcfb51b4eb8bc55f1ff2c2ca9167fb56"
+    },
+    "data/balance/traditional chinese/essencemods.datc64": {
+      "size": 20034,
+      "sha256": "2683f2086e2e582c5fa0212e406b17a089ac73b5df72990df54baf16a4b2c028"
+    },
+    "data/balance/traditional chinese/flavourtext.datc64": {
+      "size": 1102084,
+      "sha256": "380a7d6d8089e919277e3636abc581994a4c0c90885fbd5c46090da920beae09"
+    },
+    "data/balance/traditional chinese/gemeffects.datc64": {
+      "size": 701856,
+      "sha256": "b6480fd843d55f4b0bb328f468fc3db5415b84a6383a64b856323c554599c3fd"
+    },
+    "data/balance/traditional chinese/keywordpopups.datc64": {
+      "size": 804632,
+      "sha256": "5313988ce6828997ff08171d3df723995ac23ced251227bba301cf63859ca512"
+    },
+    "data/balance/traditional chinese/leagueinfo.datc64": {
+      "size": 386686,
+      "sha256": "17c8642788cf7e5a901a663f7b49f9d476633049f710594da5f131e1ec463c97"
+    },
+    "data/balance/traditional chinese/mappins.datc64": {
+      "size": 459748,
+      "sha256": "17d260a0ec87236f2bb64ce77d28799b7b2bb7e4e1832ae56abca8769154365f"
+    },
     "data/balance/traditional chinese/memorylinetype.datc64": {
       "size": 4522,
       "sha256": "0751034c15cf8907e7c376d29634e4b52c0c4e69da616e191fa64f355e20ca8f"
+    },
+    "data/balance/traditional chinese/minimapicons.datc64": {
+      "size": 128010,
+      "sha256": "d14e97fa8438cb931e7fdaa56cae99c098da62e5ba6112b8f0f2fe4aa5436e0c"
+    },
+    "data/balance/traditional chinese/mods.datc64": {
+      "size": 15571578,
+      "sha256": "528a0742fca81a721886513a9828851b30a6414ffb6191d50e394f03b698596f"
+    },
+    "data/balance/traditional chinese/monstervarieties.datc64": {
+      "size": 6285232,
+      "sha256": "16901feeb5d371b7ef827d2fd6a4e85400cde3f10dbd801a797e37859312d425"
+    },
+    "data/balance/traditional chinese/mtxtypes.datc64": {
+      "size": 4928780,
+      "sha256": "4a039e91e38d3565e1ed66595d22f46a44692e13971f3d8ccdd519bc549ad278"
+    },
+    "data/balance/traditional chinese/music.datc64": {
+      "size": 201250,
+      "sha256": "b61ede529dbfc235e93c6e6d43ac927cdeb5757e121d552ed266e4eb4ff38b62"
+    },
+    "data/balance/traditional chinese/musiccategories.datc64": {
+      "size": 777,
+      "sha256": "c75852f399d4f882988afe01409edb47dcfcc20a60e302584de34c2bb6195313"
+    },
+    "data/balance/traditional chinese/npctalk.datc64": {
+      "size": 1589656,
+      "sha256": "444868b75ffec2db9955c11a0b32fe2c9fbe07a63048af9a24c8137831e0b48d"
+    },
+    "data/balance/traditional chinese/npctalkdialoguetextaudio.datc64": {
+      "size": 11927902,
+      "sha256": "9d82c8b927439acfa70947ac8e04f017ef2cbf0e7971ad72267f2146593a7578"
+    },
+    "data/balance/traditional chinese/npctextaudio.datc64": {
+      "size": 14825127,
+      "sha256": "f0d064b7b3c06b1f106d9b7786715cf3fcc351db74e1714b2b5f64ff39b120f3"
+    },
+    "data/balance/traditional chinese/passiveskills.datc64": {
+      "size": 6420326,
+      "sha256": "70211a8e4ca011e6c7e1affbbd98e50a898d6669b98b1676512db0cf22d0f309"
+    },
+    "data/balance/traditional chinese/playertradewhisperformats.datc64": {
+      "size": 1208,
+      "sha256": "5c2fb3bdcdc8dd60c1989eb3e8d64a1053a2eb16492c88ca2a1677d7cc2a1cdf"
+    },
+    "data/balance/traditional chinese/quest.datc64": {
+      "size": 38159,
+      "sha256": "c65de021d517a08c0a13d4deac67e44320b8927fd86b5287a8d0ec5a785ac370"
+    },
+    "data/balance/traditional chinese/queststates.datc64": {
+      "size": 815817,
+      "sha256": "5d35d38fd6af09b16516d444ec5ba6855cbc67358a0ad4f2abb1aaa5270a6ec2"
     },
     "data/balance/traditional chinese/races.datc64": {
       "size": 2794,
@@ -79,69 +223,221 @@
       "size": 7026,
       "sha256": "ac3a04cfb74592fac247bad929032c6d843f9eaa3bb8a2468d6e9ff58c25ad8a"
     },
-    "data/balance/traditional chinese/characterpaneltabs.datc64": {
-      "size": 3529,
-      "sha256": "78d105f7fcfb9c25de00eaa1cc188015bfc1d581b808c04b3d89871fc2d6660b"
+    "data/balance/traditional chinese/sanctumroomtypes.datc64": {
+      "size": 8618,
+      "sha256": "7316723020534de74f8b7fa6d58f82a0daf9352e13e30de44b838b742556126c"
     },
-    "data/balance/traditional chinese/gemeffects.datc64": {
-      "size": 700352,
-      "sha256": "746db325c74be89b542129a845beb46f3aad0375c494c204bb8f32e3417c7282"
-    },
-    "data/balance/traditional chinese/worldareas.datc64": {
-      "size": 538086,
-      "sha256": "58a2b53277e5049468e1670c5a04c45de4f33699a41da37dd74c7ea127751eda"
+    "data/balance/traditional chinese/supportgemfamily.datc64": {
+      "size": 34416,
+      "sha256": "7acc406f45e2aeb08051a553fb0d752bad136445d329f7e77229171089c35fb0"
     },
     "data/balance/traditional chinese/words.datc64": {
-      "size": 494566,
-      "sha256": "25b280951da5857fe6846cf907e5f6bf83a2577541454ad86d5b42a56baa13f4"
+      "size": 494798,
+      "sha256": "3d13bfd4c7b5e8531ef7fed8e868334821519d51305738253049426875b8aa3f"
     },
-    "data/balance/traditional chinese/affinities.datc64": {
-      "size": 24608,
-      "sha256": "92ebeb8ea0a3f8192b12d40ff695acac97def45db4d6ff2d374cf2a0a5d1fe66"
+    "data/balance/traditional chinese/worldareas.datc64": {
+      "size": 538168,
+      "sha256": "3c77d66e456df1d7855e427ef0f046bcd590296fe50210ec9d2c0d27013c1e4a"
     },
-    "data/balance/traditional chinese/betrayaltraitorrewards.datc64": {
-      "size": 27028,
-      "sha256": "9c3fd34bdef4cbd112a82bc56e0c7779313f0551b556d5ed660a81ac7a7095e2"
+    "data/statdescriptions/active_skill_gem_stat_descriptions.csd": {
+      "size": 158468,
+      "sha256": "5ca7f5d645424de3f6d4f88dad27ccb70866c486d4e9631416af2a11341203b4"
     },
-    "data/balance/traditional chinese/leagueinfo.datc64": {
-      "size": 385910,
-      "sha256": "de5d4c0629436d47654bba7a540d0957eebf3d3ee3383f2f9906d1d49b88f1db"
+    "data/statdescriptions/atlas_stat_descriptions.csd": {
+      "size": 896030,
+      "sha256": "61c948474af7ea64b49b831103296f0bb0ffa9e3a8dbed9506481affcca1a04d"
     },
-    "data/balance/traditional chinese/essencemods.datc64": {
-      "size": 20034,
-      "sha256": "2683f2086e2e582c5fa0212e406b17a089ac73b5df72990df54baf16a4b2c028"
+    "data/statdescriptions/atlas_variant_stat_descriptions.csd": {
+      "size": 54024,
+      "sha256": "14a98a1d9f4bcb4edb0e6ff18b3b13dcdbd724db7cbf61fa9fab77fc7a0f7cd0"
     },
-    "data/balance/traditional chinese/passiveskills.datc64": {
-      "size": 6420326,
-      "sha256": "a8ccf4c514ea7d4753ef80850c9bbfe468fcce2dfdab98998f35b1d873c0314d"
+    "data/statdescriptions/chest_stat_descriptions.csd": {
+      "size": 70362,
+      "sha256": "154e06ebf9deca8b3b65b9627ae360e2cd0b37a2ac30dc8fefcc9d120eb45283"
     },
-    "data/balance/traditional chinese/clientstrings.datc64": {
-      "size": 2409390,
-      "sha256": "9f3f3900801f8fadf5e71e2ccb70a2d19766d0821bc28ab4ca48e422dbe33b20"
+    "data/statdescriptions/gem_stat_descriptions.csd": {
+      "size": 986816,
+      "sha256": "285f7b2aaa2f3836ba727a6117bcd4cfcfda041168ca7508125a5004abad9571"
     },
-    "data/balance/traditional chinese/flavourtext.datc64": {
-      "size": 1101878,
-      "sha256": "c0f9bb952e8a293d6fc011234d15b282a1095f69abe5968a1a2f191d48b128c8"
+    "data/statdescriptions/meta_gem_stat_descriptions.csd": {
+      "size": 31524,
+      "sha256": "d7e58f6cff2713ef97cc8024b613534648f81ba80ffd56e0a05850d7ef33e3b4"
     },
-    "data/balance/traditional chinese/mtxtypes.datc64": {
-      "size": 4927176,
-      "sha256": "6255d2279e00395b6bcb112f5626c2809c497a50cca4ea2b0dcc13af6387c86c"
+    "data/statdescriptions/passive_skill_stat_descriptions.csd": {
+      "size": 166350,
+      "sha256": "28a9d396bbd5221895816555f88bef8b92e52b6783fc011f6cb0aef57a5e95f7"
     },
-    "data/balance/traditional chinese/npctalkdialoguetextaudio.datc64": {
-      "size": 11927706,
-      "sha256": "d7286d17d43dc951d54d868447b77b17d78bcfd0a60c58f610aa14ca31403754"
+    "data/statdescriptions/sentinel_stat_descriptions.csd": {
+      "size": 71896,
+      "sha256": "081fe29c850b51490888c431e8fdecbff604b1bd1f76618a8056c393892ab39c"
     },
-    "data/balance/traditional chinese/npctextaudio.datc64": {
-      "size": 14824671,
-      "sha256": "b9f2279fa5e672043783b6b30d00c4f8dd649ebe09ee05a5be4be2caf630eda8"
+    "data/statdescriptions/skill_stat_descriptions.csd": {
+      "size": 1140206,
+      "sha256": "e24556e4eb69fcf1373d88704f6b2a99a683b52a111e5da585807e89679dabba"
     },
-    "data/balance/traditional chinese/mods.datc64": {
-      "size": 15571454,
-      "sha256": "6c1e5ce1ecd7e5b1e98bc7c2c39fd89792ea784e91a2a7ba97eeeb9263465b5c"
+    "data/statdescriptions/specific_skill_stat_descriptions/blade_vortex/statset_1.csd": {
+      "size": 8662,
+      "sha256": "89c55247a720f2368525f2a7db10f52cc13fb7e71b1ccd0e72cd14e4569b930e"
     },
-    "data/balance/traditional chinese/keywordpopups.datc64": {
-      "size": 804574,
-      "sha256": "0e0f93c3a6cc618622fac836850ec8a443a6cf5f09a3561ad859d2b9b6273ac5"
+    "data/statdescriptions/specific_skill_stat_descriptions/cloud_of_vipers.csd": {
+      "size": 5158,
+      "sha256": "20b341a8750b2e2982f359e024006b9ea251e57cb40c20d0bad9d9362dc211b2"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/concussive_trap/statset_0.csd": {
+      "size": 3082,
+      "sha256": "6bf1a4c3e11f4a8b341d432d458581afed1e1b401e793b25fb35575fb25fd97c"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/concussive_trap/statset_2.csd": {
+      "size": 3760,
+      "sha256": "86ed719c0990889a4ee5429353397fffda6f3ee8ed68297ad4e546a1c471271a"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/contagion.csd": {
+      "size": 4564,
+      "sha256": "e2866a8cad7ea2acf17430a8e1f6a15528ce28acd0e9dc7f9a16cc1703f71e5c"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/covenant_of_beidat.csd": {
+      "size": 6178,
+      "sha256": "515b9b1ec16e89d68cf984a74a987668d72b982db9ddd7250eaed561d1387ea0"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/create_shadow_illusion.csd": {
+      "size": 4762,
+      "sha256": "10a00234ef49b53b2597e61fba16b7ade05fe42b8ef81a08a8c9fe8771e068a8"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/create_void_illusion.csd": {
+      "size": 4318,
+      "sha256": "3f00fde82deace5fad949766ca6a0d103594f7d78b9faba688282a1947b7dcf3"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/detonate.csd": {
+      "size": 1754,
+      "sha256": "9510d8c7f9ac9de1d282bf870c81188b1fe6c5f263126f920335e20a48509025"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/duplicity.csd": {
+      "size": 1552,
+      "sha256": "1282ab67bd63268dd6a8cb90c5e2beb5f938c1ba3deee81b69adc5c3fad85507"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/empowered_medallion.csd": {
+      "size": 1832,
+      "sha256": "68ead06ca3ce27f7a954f84ccf75a70f1050029202404e283053a2e7868f9dc4"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/eviscerate.csd": {
+      "size": 7288,
+      "sha256": "5d88fa88658e8191dba1bbac83f4d90e8fe2bf03c26dbdfa6c30e2952b33d284"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/falling_thunder.csd": {
+      "size": 6522,
+      "sha256": "43e08a666633756c0626398536db6e137a090842cf010a28075cdc33d4f6f380"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/forge_of_the_redblade.csd": {
+      "size": 6996,
+      "sha256": "2027b99198fd1604244256ebe2ca50b584092297d32615640a6b0ab472684df5"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/frozen_locus/statset_0.csd": {
+      "size": 4870,
+      "sha256": "38ef16daf346acdffc8c806c251769bcd01ebd3089bea9ee8f660c15888efd2c"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/herald_of_plague.csd": {
+      "size": 3844,
+      "sha256": "10c47ecc3a6d6364cfdc7bf2afe3b2b2db8809e1799e776f4e042f82a6baedc1"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/imbued_attacks.csd": {
+      "size": 2240,
+      "sha256": "c2ba9c061ea4153978599b2038ee8f10b3c576a73f598c810b7f3b90dbf73be0"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/kinetic_overload.csd": {
+      "size": 2686,
+      "sha256": "ecb3d3d67c6ba13d8623795339d80e7a0257d45b9b450b70086a262b32a290e6"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/mana_tempest.csd": {
+      "size": 7956,
+      "sha256": "5924868ecbdeb844adcbb3704a52723105450edd5dab0c94c394b4002f59e246"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/meta_arcane_archery.csd": {
+      "size": 1288,
+      "sha256": "ab30d1753f771c0e12b414ee609c21e4d64b9921e82b235cc7ae0414f3fc5a47"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/molten_blast/statset_0.csd": {
+      "size": 3752,
+      "sha256": "d9b46fa5eb9d77414f8d03260036ae4ecc1c80f709b86d03b8f4d0ee64d7dca5"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/nightmare.csd": {
+      "size": 1956,
+      "sha256": "bf6092bf241342112b5b4ec528d8dfeb69f5f7ae6657e74255989157b312b6f2"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/perfect_squall/statset_1.csd": {
+      "size": 6184,
+      "sha256": "0a67fe214d14de6ab448406b6bb3bec40f1b0d758b3829181b8a801bc455eec1"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/perfect_squall/statset_2.csd": {
+      "size": 8702,
+      "sha256": "e7e24e15490089950b3e3deafa306538e4421cfe4391c2a1b6b3360121ef5e80"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/shield_wall.csd": {
+      "size": 6276,
+      "sha256": "e8a6440b7769809c258ccd66d58308a4eb8379841c0a56d95ca2c4bcfea394af"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/spirit_of_the_fox.csd": {
+      "size": 2840,
+      "sha256": "dcf22c8c43b7c11008e2b46f53e2ba303600234b81e10b21ba875ade0dccc3cb"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/sulphite_grenade.csd": {
+      "size": 8480,
+      "sha256": "0b7a113cdd1d669f11d6acb51b88c3f0dc181230c3dca4b022917dbb7cd6ac8d"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/the_flawed_edict.csd": {
+      "size": 3046,
+      "sha256": "75a5bd59a3d6d9ed496f7acd12bfef5d6bc69d099900361c3eedb22c6d887c62"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/thrashing_vines.csd": {
+      "size": 11196,
+      "sha256": "2a299d4739b555321d6606911ff1fbc1ec183e3879dda4def209ddf02d0d1781"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/toxic_domain_pustule.csd": {
+      "size": 11732,
+      "sha256": "8c4047f240346c2b9259631f1dfe38d1575fbef5d35dc60119d86383719fc7e6"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_corrupting_cry.csd": {
+      "size": 5534,
+      "sha256": "7ac25284afa798e6422f3aabaaf83d0c57ac800e19884e09afb2e17108d19d00"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_explosive_growth.csd": {
+      "size": 3644,
+      "sha256": "0321a60d0b221e5b4b8bb2c00547912a482898e395b62bbc87d198237032a526"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_miniature_bell.csd": {
+      "size": 3722,
+      "sha256": "45da70f5d84a2e0ccf53c49d6585ee24f73f409896325996c94f1ca1292a1f87"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_pillar_of_flame.csd": {
+      "size": 3380,
+      "sha256": "455540b1b1b75a06aefa375ac4aeec437e975214b7b69f55c7d6bcfbbefbba97"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_volatile_shades_explosion.csd": {
+      "size": 2122,
+      "sha256": "f29ae3bb38af2d0c9481624095feb523ff3e11ff2768d4439d8d9f2f541e766e"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/triggered_winnowing_flame_pillars.csd": {
+      "size": 3122,
+      "sha256": "415c8d0c945332373cdcc630d709249285a7162d554fe4598febc15d1d24f831"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/whispers_of_the_damned.csd": {
+      "size": 9236,
+      "sha256": "6483cd487cf88bc7b0b108f20504282f1fa1a0ee5cc579f43103a083061edcf7"
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/witch_hunter_mark.csd": {
+      "size": 6236,
+      "sha256": "413deb05643e57a5af922776ac18e61cf8d134bab911a57a3ae034ca08ccc6a1"
+    },
+    "data/statdescriptions/stat_descriptions.csd": {
+      "size": 6384302,
+      "sha256": "d12931b0ffe46e90ca21f2adeee2415177013c9ab0dac1e56e0a594cec972def"
+    },
+    "metadata/ui/uisettings.console.xml": {
+      "size": 20120,
+      "sha256": "3320d5fd0c794fbc6db2adbe60b471a83d7654a4efb465c268dc7a40e53bfff1"
+    },
+    "metadata/ui/uisettings.traditional chinese.xml": {
+      "size": 14946,
+      "sha256": "16104dea44b91bbfc30ee6d46d2d3cd6d775c8f95af85d8de21bf33f7e605008"
     },
     "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf": {
       "size": 13717896,
@@ -154,12 +450,12 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142916000,
-      "sha256": "3a05c0f11d5566b50f29a49ab600fab6728c45347ab83e973ae70b89d8da007a"
+      "size": 142916044,
+      "sha256": "c9da0fd8e3abd0fff85ede3dc428e7fcc88edf23ebdbca8ddda1897ab1adfa0c"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 49807016,
-      "sha256": "1026ae40b48843656062e8cf9cdbbd69fbb94d631dbaa3aaadf404d5f87488af"
+      "size": 49857801,
+      "sha256": "b613f9fff464745af187f451de02b9502eb33d00b4815ddf525ceb7375acd9b2"
     }
   }
 }

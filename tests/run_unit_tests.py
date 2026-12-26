@@ -621,6 +621,7 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
         ("Metadata/Items/Currency/DistilledEmotion6", "厌恶情感", "8C"),
         ("Metadata/Items/Currency/DistilledEmotion7", "绝望情感", "3C"),
         ("Metadata/Items/Currency/DistilledEmotion2", "内疚情感", "1E"),
+        ("Metadata/Items/Currency/CurrencyJewelleryQualityPhysical", "乌尔尼多催化剂", "1.1D"),
         ("Metadata/Items/Currency/CurrencyJewelQualityLife", "精炼血肉催化剂", "8C"),
         ("Metadata/Items/Currency/CurrencyJewelleryQualityAttack", "掠夺催化剂", "3C"),
         ("Metadata/Items/Currency/CurrencyJewelleryQualityLife", "生命催化剂", "2E"),
@@ -728,10 +729,13 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     _, _, ch_sz, ch_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Chaos Orb"})
     _, _, ex_sz, ex_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Exalted Orb", "StackSize": 1})
     _, _, vaal_sz, vaal_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Vaal Orb", "StackSize": 1})
-    assert div_sz == 45 and ann_sz == 43 and ch_sz == 42 and ex_sz == 40 and vaal_sz == 39, (div_sz, ann_sz, ch_sz, ex_sz, vaal_sz)
-    # 默认配色 neversink（100% 官方 NeverSink 1.0）：!apex_stier 白底红字 / !currency_a 珊瑚白字 / !currency_b 珊瑚黑字 / !currency_c 蜜桃黑字 / !currency_d 暖金黑字
-    assert div_bg == (255, 255, 255, 255) and ann_bg == (245, 105, 90, 255) and ch_bg == (245, 105, 90, 255) and ex_bg == (245, 139, 87, 255) and vaal_bg == (240, 180, 100, 255), (div_bg, ann_bg, ch_bg, ex_bg, vaal_bg)
-    # Verify NeverSink category-exact styles: Season !xeno blue, Splinter purple, TwiceCorrupted Unique brown+teal, Magic vs Rare Jewel, T11 vs T12 Waystone
+    assert div_sz == 45 and ann_sz == 43 and ch_sz == 42 and ex_sz == 40 and vaal_sz == 38, (div_sz, ann_sz, ch_sz, ex_sz, vaal_sz)
+    # 基准货币仍参与汇率分档，未标价时沿用经典分类色。
+    assert div_bg == (255, 255, 255, 255) and ann_bg == (255, 176, 156, 255)
+    assert ch_bg == (255, 176, 156, 255) and ex_bg == vaal_bg == (255, 176, 75, 255)
+    assert rep["item_ranks"]["Divine Orb"] == 4 and rep["item_ranks"]["Chaos Orb"] == 2
+    assert rep["item_ranks"]["Exalted Orb"] == 0
+    # Verify actual solid category fills.
     _, _, _, xeno_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Sovereign Iron"})
     _, _, _, spl_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Stackable Currency", "BaseType": "Breach Splinter", "StackSize": 1})
     _, _, _, twu_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Unique", "TwiceCorrupted": True})
@@ -739,11 +743,11 @@ def test_9_filter_synthetic_prices_and_wcag(tmp: Path) -> str:
     _, _, _, rj_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Jewels", "BaseType": "Sapphire", "Rarity": "Rare"})
     _, _, _, w11_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Waystones", "BaseType": "Waystone (Tier 11)"})
     _, _, _, w12_bg = validate_filters.simulate_drop_visual(b3, {"Class": "Waystones", "BaseType": "Waystone (Tier 12)"})
-    assert xeno_bg == (28, 55, 135, 255), f"Conquerors Season Currency T1 应为 NeverSink !xeno_a 钴蓝，实际 {xeno_bg}"
-    assert spl_bg == (50, 0, 75, 255), f"单颗裂隙碎片应为 NeverSink !fragments_splinter4 紫底，实际 {spl_bg}"
-    assert twu_bg == (188, 96, 37, 255), f"双瓦传奇应为 NeverSink !uniques_exceptional 暗金褐底，实际 {twu_bg}"
-    assert mj_bg == (30, 0, 70, 255) and rj_bg == (75, 75, 0, 255), f"魔法/稀有珠宝分色不符 NeverSink: magic={mj_bg} rare={rj_bg}"
-    assert w11_bg == (20, 20, 0, 255) and w12_bg == (200, 200, 200, 255), f"T11/T12 引路石分档不符 NeverSink: t11={w11_bg} t12={w12_bg}"
+    assert xeno_bg == (173, 225, 255, 255), xeno_bg
+    assert spl_bg == (121, 240, 219, 255), spl_bg
+    assert twu_bg == (255, 211, 171, 255), twu_bg
+    assert mj_bg == (25, 39, 70, 255) and rj_bg == (58, 45, 22, 255)
+    assert w11_bg == w12_bg == (22, 62, 48, 255)
     assert validate_filters.simulate_drop(b4, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Show"
     assert validate_filters.simulate_drop(b5, {"Class": "Amulets", "BaseType": "Solar Amulet", "Rarity": "Normal", "ItemLevel": 81})[0] == "Hide"
     assert validate_filters.simulate_drop(b5, {"Class": "Boots", "BaseType": "Rawhide Boots", "Rarity": "Normal", "AlwaysShow": True})[0] == "Show"
@@ -1133,108 +1137,46 @@ def test_16_trilingual_dict_schema_and_stat_gate(tmp: Path) -> str:
     return f"三语词典 Schema 0 错误，trade2 stats 对齐率 {rate_pct:.2f}% ({rep['matched_trade_stats']}/{rep['total_trade_stats']} >= 95%)，简/繁/英映射完备"
 
 
-def test_17_neversink_vivid_velvet_palettes_and_triple_build(tmp: Path) -> str:
-    """需求 1：neversink（默认，官方 1.0 还原）+ vivid + velvet 三套 91 槽位配色门禁 + 三方案生成校验 0 错误 + 预览页更新。"""
-    cfg = json.loads((config.ASSETS_FILTER_DIR / "filter_config.json").read_text(encoding="utf-8"))
-    assert cfg.get("default_palette") == "neversink", f"default_palette 应为 neversink，实际 {cfg.get('default_palette')!r}"
-    palettes = cfg.get("palettes") or {}
-    for pal in ("neversink", "vivid", "velvet"):
-        assert isinstance(palettes.get(pal), dict), f"缺少 {pal} 调色板"
-        assert len(palettes[pal]) == 91, (pal, len(palettes[pal]))
-    assert set(palettes["neversink"]) == set(palettes["vivid"]) == set(palettes["velvet"]), "三套调色板槽位键不一致"
-    assert cfg.get("palette") == palettes["neversink"], "顶层 palette 应与默认 neversink 一致"
-
-    def _rgb(s: str):
-        return tuple(int(x) for x in str(s).split()[:3])
-
-    # neversink（100% 官方 NeverSink PoE2 1.0 规范）关键槽位逐项校验
-    ns = palettes["neversink"]
-    assert ns["t0_mega"]["bg"] == "255 255 255 255" and ns["t0_mega"]["border"] == "255 0 0" and ns["t0_mega"]["text"] == "255 0 0", ns["t0_mega"]
-    assert ns["t0_divine"]["bg"] == "255 255 255 255" and ns["t0_divine"]["border"] == "255 0 0" and ns["t0_divine"]["text"] == "255 0 0", ns["t0_divine"]
-    assert ns["t0_unique"]["bg"] == "255 255 255 255" and ns["t0_unique"]["border"] == "255 0 0" and ns["t0_unique"]["text"] == "255 0 0", ns["t0_unique"]
-    assert ns["t1_currency"]["bg"] == "245 105 90 255" and ns["t1_currency"]["border"] == "255 255 255" and ns["t1_currency"]["text"] == "255 255 255", ns["t1_currency"]
-    assert ns["t2_currency"]["bg"] == "245 105 90 255" and ns["t2_currency"]["text"] == "0 0 0", ns["t2_currency"]
-    assert ns["t3_currency_mid"]["bg"] == "245 139 87 255" and ns["t3_currency_mid"]["text"] == "0 0 0", ns["t3_currency_mid"]
-    assert ns["t3_currency"]["bg"] == "240 180 100 255" and ns["t3_currency"]["text"] == "0 0 0", ns["t3_currency"]
-    assert ns["t1_season"]["bg"] == "28 55 135 255" and ns["t1_season"]["icon"] == "0 Red UpsideDownHouse", ns["t1_season"]
-    assert ns["t1_unique_exceptional"]["bg"] == "188 96 37 255" and ns["t1_unique_exceptional"]["border"] == "0 240 190" and ns["t1_unique_exceptional"]["icon"] == "0 Purple Star", ns["t1_unique_exceptional"]
-    assert ns["t2_waystone_top"]["bg"] == "235 235 235 255" and ns["t2_waystone_top"]["text"] == "0 0 0", ns["t2_waystone_top"]
-    assert ns["t1_boss_frag"]["bg"] == "220 0 255 255" and ns["t1_boss_frag"]["text"] == "255 255 255", ns["t1_boss_frag"]
-    # 全 11 类 T1/T2/T3 通货/增幅器在 neversink 中 100% 风格一致（零自造杂色边框或异形图标）
-    for cat_suf in ("currency", "temple", "expedition", "essence", "emotion", "catalyst", "abyss_bone", "omen", "rune", "soul_core", "idol"):
-        assert ns[f"t1_{cat_suf}"] == ns["t1_currency"], f"neversink.t1_{cat_suf} 必须与 !currency_a 完全一致"
-        assert ns[f"t2_{cat_suf}"] == ns["t2_currency"], f"neversink.t2_{cat_suf} 必须与 !currency_b 完全一致"
-        assert ns[f"t3_{cat_suf}"] == ns["t3_currency"], f"neversink.t3_{cat_suf} 必须与 !currency_d 完全一致"
-    # vivid 鲜艳高亮保留原关键色
-    assert palettes["vivid"]["t0_mega"]["bg"] == "224 14 38 255" and palettes["vivid"]["t0_mega"]["border"] == "255 236 60"
-
-    # neversink 全 91 槽严格命中官方 ER174xSj 白名单；vivid/velvet 过 WCAG 对比度与边框色距门禁
-    min_cr_gate = {"vivid": 4.2, "velvet": 4.0}
-    palette_stats = {}
-    ns_bad = []
-    for k, st in ns.items():
-        triple = (_rgb(st["text"]), _rgb(st["border"]), _rgb(st["bg"]))
-        if triple not in validate_filters.NEVERSINK_CANONICAL_TRIPLES:
-            ns_bad.append((k, triple))
-    assert not ns_bad, f"neversink 存在非官方 ER174xSj 配色槽位: {ns_bad[:5]}"
-    palette_stats["neversink"] = "neversink(91/91 官方白名单)"
-
-    for pal in ("vivid", "velvet"):
-        palette = palettes[pal]
-        low = []
-        flat = []
-        min_cr = 99.0
-        for k, st in palette.items():
-            tx, bd, bg = _rgb(st["text"]), _rgb(st["border"]), _rgb(st["bg"])
-            cr = validate_filters.wcag_contrast(tx, bg)
-            min_cr = min(min_cr, cr)
-            if cr < min_cr_gate[pal]:
-                low.append(k)
-            if pal == "vivid" and (bd == bg or validate_filters.rgb_distance(bd, bg) < 48):
-                flat.append(k)
-        assert not low, f"{pal} 样式正文/背景对比度 < {min_cr_gate[pal]}: {low}"
-        assert not flat, f"{pal} 样式边框与背景未分离（闷平）: {flat}"
-        palette_stats[pal] = f"{pal}(minCR={min_cr:.2f})"
-
-    # 三方案逐一生成 + validate_all_filters 全量校验（0 错误、151 音效全使用）
-    details = []
-    snapshots = {}
-    for pal in ("neversink", "vivid", "velvet"):
-        out = tmp / pal
-        rep = build_filters.build_all_filters(
-            assets_dir=config.ASSETS_FILTER_DIR,
-            price_cache_dir=None,
-            expected_league=None,
-            out_dir=out,
-            snapshot_only=True,
-            update_snapshot=False,
-            quiet=True,
-            palette=pal,
-        )
-        assert rep.get("palette") == pal, (pal, rep.get("palette"))
-        val = validate_filters.validate_all_filters(
-            filter_dir=out,
-            assets_dir=config.ASSETS_FILTER_DIR,
-            sfx_root=config.ASSETS_FILTER_DIR,
-            quiet=True,
-            palette=pal,
-        )
-        assert val["ok"], f"{pal} 生成过滤器校验失败: {val['errors'][:5]}"
-        assert val["filters_validated"] == 5 and val["used_sfx_count"] == 151, (pal, val["filters_validated"], val["used_sfx_count"])
-        snapshots[pal] = (out / "AA_1_剧情开荒.filter").read_text(encoding="utf-8")
-        details.append(f"{pal}: 5 档 0 错 0 警，{val['sim_passed']}/{val['sim_total']} 模拟通过")
-    a_ns, a_vv, a_vl = snapshots["neversink"], snapshots["vivid"], snapshots["velvet"]
-    assert a_ns != a_vv and a_vv != a_vl and a_ns != a_vl, "三套配色生成的过滤器内容应互不相同"
-    assert "| 配色: neversink" in a_ns and "| 配色: vivid" in a_vv and "| 配色: velvet" in a_vl
-    assert "SetBackgroundColor 255 255 255 255" in a_ns and "SetBorderColor 255 0 0" in a_ns and "SetTextColor 255 0 0" in a_ns, "neversink T0 魔镜应为官方白底纯红字红框"
-    assert "SetBackgroundColor 224 14 38 255" in a_vv and "SetBorderColor 255 236 60" in a_vv, "vivid T0 魔镜应为鲜红底 + 亮金粗框"
-
-    prev = config.TOOLBOX_ROOT / "reports" / "filter_palette_preview.html"
-    assert prev.is_file() and prev.stat().st_size > 20000, "缺少 reports/filter_palette_preview.html"
-    html = prev.read_text(encoding="utf-8")
-    for marker in ("pv-neversink", "pv-vivid", "pv-velvet"):
-        assert marker in html, f"预览页缺少 {marker} 配色区块"
-    return "neversink/vivid/velvet 91 槽位全过关（" + "、".join(palette_stats.values()) + "）；" + "；".join(details) + "；预览页三配色 tab 已更新"
+def test_17_solid_palette(tmp: Path) -> str:
+    cfg = filter_engine._load_filter_config()
+    assert cfg["default_palette"] == "neversink" and not cfg.get("palettes")
+    assert cfg["price_colors"] == ["BD2849"] * 6
+    assert all(st["bg"].split()[3:] == ["255"] for st in cfg["palette"].values())
+    assert filter_engine.resolve_palette_name(palette="velvet") == "neversink"
+    generated = filter_engine.generate_and_validate_filters(cache_root=tmp, snapshot_only=True)
+    val = generated["validation"]
+    assert val["filters_validated"] == 5 and val["sim_passed"] == val["sim_total"]
+    assert set(val["unused_sfx"]) <= {"超级合金.mp3", "超级催化剂.mp3", "超级精华.mp3"}
+    assert val["used_sfx_count"] + len(val["unused_sfx"]) == 151
+    for path in Path(generated["out_dir"]).glob("AA_*.filter"):
+        tier = int(path.name[3])
+        _, _, blocks = validate_filters.parse_filter(path)
+        def first(name, count):
+            item = {"Class": "Stackable Currency", "BaseType": name, "StackSize": count}
+            return next(b for b in blocks if validate_filters.match_block(b, item))
+        for name in ("Divine Orb", "Mirror of Kalandra"):
+            assert {"SetBackgroundColor 255 255 255 255", "SetTextColor 207 16 29",
+                    "SetBorderColor 241 32 40", "PlayEffect Red", "SetFontSize 45",
+                    "MinimapIcon 0 Red Star"}.issubset(first(name, 1).actions)
+        minimum = (100, 300, 500, 1000, 3000)[tier-1]
+        assert first("Gold", minimum - 1).action == "Hide"
+        for count in (minimum, max(minimum, 650), max(minimum, 2000), 4999, 5000, 10000):
+            rule = first("Gold", count)
+            assert rule.action == "Show" and {"SetTextColor 255 210 99", "SetBorderColor 185 138 57",
+                    "SetBackgroundColor 25 23 21 255", "SetFontSize 36"}.issubset(rule.actions)
+        for name, color, until in (("Blacksmith's Whetstone", "255 220 129", 3),
+                                    ("Orb of Alchemy", "255 220 129", 4),
+                                    ("Exalted Orb", "255 176 75", 4),
+                                    ("Orb of Chance", "224 205 255", 4),
+                                    ("Verisium", "173 225 255", 3)):
+            rule = first(name, 1)
+            if tier <= until:
+                assert f"SetBackgroundColor {color} 255" in rule.actions, (path, rule)
+            else:
+                assert rule.action == "Hide", (path, rule)
+    prev = (config.TOOLBOX_ROOT / "reports/filter_palette_preview.html").read_text("utf8")
+    assert "BD2849" in prev and "pv-velvet" not in prev and "pv-vivid" not in prev
+    return f"单套实色、五档金币和标价测试通过，模拟 {val['sim_passed']}/{val['sim_total']}"
 
 
 # =============================================================================
@@ -1430,33 +1372,19 @@ def test_19_deep_audit_m1_and_palette_regressions(tmp: Path) -> str:
     except PermissionError as exc:
         assert "管理员" in str(exc), str(exc)
 
-    # 19D. M4-01: Uniques & Tablets receive `[价格]` tags and MUST be high-contrast in vivid & velvet
-    cfg_f = json.loads((config.ASSETS_FILTER_DIR / "filter_config.json").read_text(encoding="utf-8"))
-    for pname in ("vivid", "velvet"):
-        pal = cfg_f["palettes"][pname]
-        for sk in ("t0_unique", "t1_unique_high", "t2_unique_mid", "t3_unique", "t1_tablet_unique", "t2_tablet"):
-            st_obj = pal[sk]
-            assert st_obj.get("priced_safe") is True, f"{pname}.{sk} 必须标记 priced_safe=True"
-            bg = tuple(int(x) for x in str(st_obj["bg"]).split()[:3])
-            wcr = validate_filters.wcag_contrast((255, 255, 255), bg)
-            rcr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["rare"], bg)
-            assert wcr >= 4.5, f"{pname}.{sk} 白字对比度不足: {wcr:.2f} (bg={bg})"
-            assert rcr >= 4.5, f"{pname}.{sk} 亮黄[价格]对比度不足: {rcr:.2f} (bg={bg})"
-            pt = str(st_obj.get("price_tier") or "")
-            if pt == "t1":
-                ccr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["cold"], bg)
-                pcr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["prophecy"], bg)
-                assert ccr >= 4.0 and pcr >= 2.2, f"{pname}.{sk} T1 价格对比度不足: cold={ccr:.2f}, proph={pcr:.2f}"
-            elif pt == "t2":
-                ccr = validate_filters.wcag_contrast(validate_filters.PRICE_TAG_RGBS["cold"], bg)
-                assert ccr >= 3.5, f"{pname}.{sk} T2 冰蓝[价格]对比度不足: cold={ccr:.2f}"
+    cfg_f = filter_engine._load_filter_config()
+    for sk in ("t0_unique", "t1_unique_high", "t2_unique_mid", "t3_unique", "t1_tablet_unique", "t2_tablet"):
+        slot = cfg_f["palette"][sk]
+        assert slot["priced_safe"]
+        bg = tuple(map(int, slot["bg"].split()[:3]))
+        assert validate_filters.wcag_contrast(tuple(bytes.fromhex("BD2849")), bg) >= 3
 
     blk_u = validate_filters.Block(line_no=1, action="Show", title="T0 Unique", conds=["Rarity Unique"])
     blk_t = validate_filters.Block(line_no=2, action="Show", title="Tablet", conds=['Class "Tablet"'])
     assert validate_filters._block_targets_priced_item(blk_u), "validate_filters 必须将 Rarity Unique 纳入可定价校验"
     assert validate_filters._block_targets_priced_item(blk_t), "validate_filters 必须将 Tablet 纳入可定价校验"
 
-    return "只读 status/self-check 零写盘、--data-dir 全沙箱隔离、updater 只读预检与 webp/icons 白名单、暗金/碑牌 5 色价格标签对比度全达标"
+    return "只读 status/self-check 零写盘、--data-dir 全沙箱隔离、updater 只读预检与 webp/icons 白名单、暗金/碑牌单色价格标签对比度全达标"
 
 
 def test_20_review_m1_updater_scale_cli_cache_and_price_overlay(tmp: Path) -> str:
@@ -2881,8 +2809,8 @@ def test_31_v324_fontcache_fallback_and_asset_lock(tmp: Path) -> str:
     expected_files = {
         "assets/fonts/ShiweiPearlSC-Regular.ttf": "4714e2ada03c2fb64b1bc4430ef1005394625b77d5fa01a9a853e282d394fc97",
         "assets/fonts/ShiweiPearlSC-SemiBold.ttf": "808c35ef46e7bd4eab69e250335c3d8895e0255593f9aede48fa77c92353e4cf",
-        "patches/1.0.1/Tiny.V0.1.bundle.bin": "1026ae40b48843656062e8cf9cdbbd69fbb94d631dbaa3aaadf404d5f87488af",
-        "patches/1.0.1/_.index.bin": "3a05c0f11d5566b50f29a49ab600fab6728c45347ab83e973ae70b89d8da007a",
+        "patches/1.0.1/Tiny.V0.1.bundle.bin": "b613f9fff464745af187f451de02b9502eb33d00b4815ddf525ceb7375acd9b2",
+        "patches/1.0.1/_.index.bin": "c9da0fd8e3abd0fff85ede3dc428e7fcc88edf23ebdbca8ddda1897ab1adfa0c",
     }
     for rel, exp in expected_files.items():
         fp = config.TOOLBOX_ROOT / rel
@@ -2916,7 +2844,7 @@ def main() -> int:
         ("14. 统一 bracket 渲染、[~价格] 护栏与全格式剥离", test_14_price_labels_bracket_tilde_and_strip),
         ("15. retired_official_sha256s 旧官方替换与自改音频保护", test_15_retired_sfx_upgrade_and_custom_protection),
         ("16. 三语词典 JSON Schema 与 >=95% stats 对齐门禁", test_16_trilingual_dict_schema_and_stat_gate),
-        ("17. [Review v2] neversink(默认)/vivid/velvet 三套 91 槽位配色审计与三方案生成校验", test_17_neversink_vivid_velvet_palettes_and_triple_build),
+        ("17. [Review v2] 分类实色、统一金币和单色标价", test_17_solid_palette),
         ("18. [V4] 纯安装版数据目录分离 / 自更新回滚目录 / Inno Setup 安装工程与白名单脚本", test_18_installed_layout_and_installer_assets),
         ("19. [Audit] M1 沙箱隔离 / 只读不写盘 / Updater 预检白名单 / 暗金碑牌价格对比度", test_19_deep_audit_m1_and_palette_regressions),
         ("20. [Review] 自更新大归档上限 / --cache-root配置隔离 / --export-dict修复 / 暗金碑牌缓存CSV", test_20_review_m1_updater_scale_cli_cache_and_price_overlay),

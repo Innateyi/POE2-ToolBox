@@ -24,11 +24,11 @@
   "files": {
     "_.index.bin": {
       "size": 142933366,
-      "sha256": "9f1b6aad90060e1afdfd50062cdf48e724c1a413c1c9a8b71551fe819df835ef"
+      "sha256": "402ac06ba4fb993a2e4929d97b059a2102ee2f6d73f9754d856a764f665cd204"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 40784296,
-      "sha256": "f373a8f650878ea3b2a60246a44c389d6285a3f78be6d05cd0eedc9f319c32da"
+      "size": 41357051,
+      "sha256": "bbd4486bf9eee6e0e6ad1c4002bd6722012b1702e69bad141227232ee3b24d65"
     }
   },
   "verify_entries": {
@@ -97,8 +97,8 @@
       "sha256": "a85e660b738e406f8f109744f28e229158f250ef9bb1429f648cff446d2b4345"
     },
     "data/balance/traditional chinese/worldareas.datc64": {
-      "size": 537654,
-      "sha256": "c6ee7545cc6b6ec87478adb882428900d95bd9f25ab2c6ed84f44c507b095f7a"
+      "sha256": "2198d242ad416c5230969e79a86090cd2bb6ddf0afe3f31a5b8aa028c7c48862",
+      "size": 538676
     },
     "data/balance/traditional chinese/words.datc64": {
       "size": 491610,
@@ -129,8 +129,8 @@
       "sha256": "f2a81ef89395d486779117a3a2080317d7b0d83597581a7843bdbe1cba6e34df"
     },
     "data/balance/traditional chinese/clientstrings.datc64": {
-      "size": 2406190,
-      "sha256": "0307f1e5ac2e17bc1ca468ab8fe61c8d50dbcb348e0cdce95e2a2c324458b34a"
+      "size": 2406840,
+      "sha256": "fa4231d8dd6ea8e6d212bef411cafaa9758314c20f2500d633b45d73813ba46f"
     },
     "data/balance/traditional chinese/flavourtext.datc64": {
       "size": 1102018,

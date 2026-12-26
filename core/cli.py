@@ -35,6 +35,8 @@ from core import (  # noqa: E402
     price_cli,
     fonts,
     installer,
+    market_filter_engine,
+    overlay_patch,
     price_engine,
     restore,
     safety,
@@ -143,11 +145,16 @@ def run_self_check(
         and config.PATCH_ORIGINAL_META_PATH.is_file()
     )
     dict_present = (config.ASSETS_I18N_DIR / "poe2_trilingual_dict.json").is_file()
+    overlay_assets_ok = (
+        (config.ASSETS_OVERLAY_DIR / overlay_patch.DICT_NAME).is_file()
+        and (config.ASSETS_OVERLAY_DIR / overlay_patch.TRANSLATOR_NAME).is_file()
+    )
     checks["assets"] = {
         "patch_present": patch_ok,
         "patch_original_present": patch_orig_ok,
         "rules_present": rules_ok,
         "trilingual_dict_present": dict_present,
+        "overlay_patch_assets_present": overlay_assets_ok,
     }
 
     # 3. 狮尾珍珠字体资产校验与用户级系统字体自检/静默补装
@@ -408,6 +415,223 @@ def _deploy(game, args, paths, reports, progress):
     return {"mode": mode, "font_variant": font_variant, "apply_prices": options["apply_prices"], **result}
 
 
+def _print_overlay_status_human(st: dict[str, Any]) -> None:
+    print()
+    print("  【POE Overlay 汉化补丁】")
+    ver = f" v{st['overlay_version']}" if st.get("overlay_version") else ""
+    print(f"  安装目录：{st.get('overlay_dir') or '未检测到'}{ver}")
+    run_str = f"运行中（{len(st.get('running_pids') or [])} 个进程）" if st.get("running") else "未运行"
+    print(f"  补丁状态：{st.get('state_label', '')}  |  软件：{run_str}")
+    dm = st.get("dict_meta") or {}
+    if dm.get("counts"):
+        c = dm["counts"]
+        cdn_tag = f" · CDN 补全于 {dm['cdn_merged_at']}" if dm.get("cdn_merged_at") else " · 离线词典"
+        print(
+            f"  当前词典：底材 {c.get('base_items', 0)} · 暗金 {c.get('uniques', 0)} · "
+            f"词缀 {c.get('stat_by_id', 0)}{cdn_tag}"
+        )
+
+
+def _overlay_menu_loop(args: argparse.Namespace, cfg_path: Path, backup_root: Path) -> None:
+    overlay_dir = args.overlay_dir
+    while True:
+        st = overlay_patch.inspect_overlay_status(
+            overlay_dir=overlay_dir,
+            backup_root=backup_root,
+            config_path=cfg_path,
+        )
+        _print_overlay_status_human(st)
+        print("  [1] 安装 / 更新汉化补丁（默认回车）")
+        print("  [2] 还原 PoE Overlay 原版")
+        print("  [3] 重新指定 PoE Overlay 目录")
+        print("  [0] 返回主菜单")
+        sub = input("请选择 [1] ").strip().lower() or "1"
+        if sub in ("0", "q", "b", "back"):
+            return
+        if sub == "3":
+            raw = input("请粘贴 PoE Overlay II Standalone 安装目录，回车取消 ").strip().strip('"')
+            if not raw:
+                continue
+            cand = Path(raw).resolve()
+            if not overlay_patch.is_valid_overlay_dir(cand):
+                print(f"[操作未完成] 目录无效（未找到 {overlay_patch.PLUGIN_DIR_REL / overlay_patch.PLUGIN_HOST_NAME}）。")
+                continue
+            overlay_dir = cand
+            config.update_config({"overlay_dir": str(cand)}, config_path=cfg_path)
+            print(f"已保存目录：{cand}")
+            continue
+        if sub not in ("1", "2"):
+            print("请选择菜单中的编号。")
+            continue
+
+        target_dir = Path(st["overlay_dir"]) if st.get("detected") and st.get("overlay_dir") else None
+        if target_dir is None:
+            raw = input("未自动找到 PoE Overlay II Standalone，请粘贴安装目录，回车取消 ").strip().strip('"')
+            if not raw:
+                continue
+            cand = Path(raw).resolve()
+            if not overlay_patch.is_valid_overlay_dir(cand):
+                print(f"[操作未完成] 目录无效（未找到 {overlay_patch.PLUGIN_DIR_REL / overlay_patch.PLUGIN_HOST_NAME}）。")
+                continue
+            target_dir = cand
+            overlay_dir = cand
+
+        if sub == "2":
+            if input("确认还原 PoE Overlay II 为原版并移除汉化补丁？[y/N] ").strip().lower() not in ("y", "yes"):
+                continue
+
+        relaunch = False
+        if overlay_patch.find_overlay_processes():
+            ans = input("检测到 PoE Overlay II 正在运行，是否自动关闭并在完成后重启？[Y/n] ").strip().lower()
+            if ans in ("", "y", "yes"):
+                print("正在关闭 PoE Overlay II…", flush=True)
+                stop_res = overlay_patch.stop_overlay_processes()
+                if not stop_res.get("stopped"):
+                    print(f"[提示] 部分进程未能自动退出（PID: {stop_res.get('remaining_pids')}），将继续写入文件，完成后请手动重启软件。")
+                else:
+                    relaunch = True
+
+        if sub == "1":
+            print("正在部署 POE Overlay 汉化补丁（离线词典 + 尝试在线增量补全）…", flush=True)
+            res = overlay_patch.install_overlay_patch(
+                target_dir,
+                backup_root=backup_root,
+                config_path=cfg_path,
+                fetch_cdn=not args.overlay_no_cdn,
+                proxy=args.proxy,
+                no_proxy=args.no_proxy,
+            )
+            c = res.get("dict_counts") or {}
+            cdn = res.get("cdn_delta") or {}
+            if cdn.get("ok"):
+                cdn_msg = (
+                    f"在线补齐词缀 +{cdn.get('added_stat_by_id', 0)} / "
+                    f"句式 +{cdn.get('added_en_patterns', 0)} / 静态 +{cdn.get('added_static_ids', 0)}"
+                )
+            elif cdn.get("attempted"):
+                cdn_msg = "在线增量拉取未连通，已自动使用离线词典"
+            else:
+                cdn_msg = "已使用离线词典"
+            print(
+                f"安装完成（v{res['patch_version']}）· 底材 {c.get('base_items', 0)} · "
+                f"暗金 {c.get('uniques', 0)} · 词缀 {c.get('stat_by_id', 0)}（{cdn_msg}）"
+            )
+            if relaunch:
+                overlay_patch.start_overlay_process(target_dir)
+                print("已自动重启 PoE Overlay II。")
+            elif overlay_patch.find_overlay_processes():
+                print("提示：请重启 PoE Overlay II 使补丁生效。")
+            print("说明：类似装备卡片重启后立即变中文；市场左侧筛选器缓存约 55 分钟自动刷新（或在软件设置中切一次区服再切回国际服可立即刷新）。")
+        else:
+            res = overlay_patch.restore_overlay_patch(target_dir, backup_root=backup_root)
+            print(f"已还原 PoE Overlay II 原版（恢复来源：{res['restored_from']}）。")
+            if relaunch:
+                overlay_patch.start_overlay_process(target_dir)
+                print("已自动重启 PoE Overlay II。")
+            elif overlay_patch.find_overlay_processes():
+                print("提示：请重启 PoE Overlay II 使还原生效。")
+
+
+def _print_market_filter_summary(res: dict[str, Any], *, compact: bool = False) -> None:
+    league = str(res.get("league") or "unknown")
+    div_c = float(res.get("divine_chaos") or 0.0)
+    div_ex = float(res.get("divine_exalted") or 0.0)
+    srcs = res.get("sources") or {}
+    counts = res.get("counts") or {}
+    filters = res.get("deployed_filters") or []
+    custom_kept = res.get("sfx_preserved_custom") or []
+    legacy_rm = res.get("legacy_removed") or []
+    warnings = res.get("warnings") or []
+    diff = res.get("diff") or {}
+    highlights = res.get("highlights") or {}
+
+    if compact:
+        warn_note = f"（提醒：{'；'.join(warnings)}）" if warnings else ""
+        diff_note = ""
+        if diff.get("compared"):
+            diff_note = f" · 较上次升档 {diff.get('promoted_count', 0)} / 降档 {diff.get('demoted_count', 0)}"
+        print(
+            f"已联动更新每日动态物价过滤（{league} · 1D={div_c:.1f}C={div_ex:.0f}E）· "
+            f"{len(filters)} 档(POE2_1..5) · 传奇 {counts.get('uniques', 0)} · "
+            f"白底 {counts.get('normal_bases', 0)} · 卓越 {counts.get('exceptional_bases', 0)}"
+            f"{diff_note}"
+            + (f" · 已清理旧 NeverSink {len(legacy_rm)} 档" if legacy_rm else "")
+            + warn_note
+        )
+        return
+
+    print(
+        f"[完成] 每日动态物价过滤器同步成功：{league} | "
+        f"1D = {div_c:.1f}C = {div_ex:.1f}E"
+    )
+    print(
+        f"       行情源：通货/传奇={srcs.get('currency_uniques', 'cache')} · "
+        f"市集底材={srcs.get('bases', 'cache')}（模式：{res.get('fetch_mode')}）"
+    )
+    print(
+        f"       覆盖量：通货材料 {counts.get('currencies', 0)} · 碑牌 {counts.get('tablets', 0)} · "
+        f"传奇 {counts.get('uniques', 0)} · 普通白底 {counts.get('normal_bases', 0)} · 卓越底材 {counts.get('exceptional_bases', 0)}"
+    )
+    if warnings:
+        print(f"       [提醒] {'；'.join(warnings)}")
+    if res.get("online_error"):
+        print(f"       [离线回退] 在线源暂不可达（{res['online_error']}），已自动沿用同赛季本地缓存。")
+    print(f"       目标目录：{res.get('target_dir')}")
+    print(f"       已部署 5 档：{', '.join(filters)}")
+    if legacy_rm:
+        print(f"       已自动迁移清理旧 NeverSink 托管过滤：{', '.join(legacy_rm)}")
+    print(
+        f"       小结巴音效：共 {res.get('sfx_total', 0)} 条"
+        f"（新写入 {res.get('sfx_copied', 0)} · 已最新 {res.get('sfx_skipped_same', 0)}"
+        + (f" · 已自动清理旧退役音频 {res.get('sfx_retired_removed', 0)} 条" if res.get("sfx_retired_removed") else "")
+        + (f" · 保护用户自改 {len(custom_kept)} 条" if custom_kept else "")
+        + "）"
+    )
+    if diff.get("compared"):
+        print(
+            f"       档位变动（比对 {diff['compared']} 项）："
+            f"升档 {diff.get('promoted_count', 0)} 项 · 降档 {diff.get('demoted_count', 0)} 项"
+        )
+        for item in (diff.get("promoted_top") or [])[:5]:
+            print(f"         [升] {item['key']}: {item['old']} -> {item['new']}")
+        for item in (diff.get("demoted_top") or [])[:5]:
+            print(f"         [降] {item['key']}: {item['old']} -> {item['new']}")
+    top_norm = (highlights.get("normal_bases") or [])[:4]
+    if top_norm:
+        print("       今日高价白底 Top：" + " | ".join(f"{x['name']}={x['price']}({x['tier']})" for x in top_norm))
+    top_exc = (highlights.get("exceptional_bases") or [])[:4]
+    if top_exc:
+        print("       今日高价卓越 Top：" + " | ".join(f"{x['name']}={x['price']}({x['tier']})" for x in top_exc))
+    if res.get("report_path"):
+        print(f"       完整日报：{res['report_path']}")
+    print("       提示：游戏内 ESC -> 选项 -> 游戏 -> 物品过滤器，点刷新即可选择 POE2_1_剧情开荒 ~ POE2_5_终局打宝。")
+
+
+def _run_market_filter_linked_silent(
+    args: argparse.Namespace,
+    *,
+    cache_root: Path,
+    reports_dir: Path,
+    config_path: Path,
+    expected_league: str | None = None,
+) -> dict[str, Any]:
+    """联动 [3] 仅同步物价的容错同步入口：网络或本地异常仅温和提示，绝不阻塞物价同步。"""
+    try:
+        return market_filter_engine.sync_market_filters(
+            filter_dir=args.filter_dir,
+            cache_root=cache_root,
+            reports_dir=reports_dir,
+            config_path=config_path,
+            expected_league=expected_league,
+            trade_fallback=bool(getattr(args, "trade_fallback", False)),
+            reuse_price_cache_max_age_s=600,
+            proxy=args.proxy,
+            no_proxy=args.no_proxy,
+        )
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 def interactive_loop(args: argparse.Namespace) -> int:
     cache, backups, reports, cfg = _resolve_sandbox_paths(args)
     paths = dict(cache_root=cache, backup_root=backups, config_path=cfg)
@@ -418,9 +642,11 @@ def interactive_loop(args: argparse.Namespace) -> int:
             print(f"\n  POE2 补丁工具箱 v{version}    {game or '未定位游戏目录'}")
             print("  [1] 更新工具箱与补丁资源")
             print("  [2] 安装功能补丁、汉化、字体和物价")
-            print("  [3] 仅同步物价（默认回车）")
+            print("  [3] 仅同步物价（默认回车，顺带更新每日动态物价过滤器 POE2_1..5）")
             print("  [4] 还原原版客户端")
             print("  [5] 仅清除物价标记")
+            print("  [6] POE Overlay 汉化补丁")
+            print("  [7] 更新每日动态物价过滤器（POE2_1..5 · 按每日市价分档）")
             print("  [0] 退出")
             choice = input("请选择 [3] ").strip().lower() or "3"
             if choice in ("0", "q", "exit"):
@@ -429,6 +655,23 @@ def interactive_loop(args: argparse.Namespace) -> int:
                 code = _update_scripts(args, cfg, cache, backups)
                 if code:
                     return code
+                continue
+            if choice == "6":
+                _overlay_menu_loop(args, cfg, backups)
+                continue
+            if choice == "7":
+                print("正在拉取今日国际服通货/传奇/市集底材行情并生成 5 档动态物价过滤器…", flush=True)
+                mf_res = market_filter_engine.sync_market_filters(
+                    filter_dir=args.filter_dir,
+                    cache_root=cache,
+                    reports_dir=reports,
+                    config_path=cfg,
+                    trade_fallback=bool(getattr(args, "trade_fallback", False)),
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                    progress_cb=lambda _, msg: print(f"  {msg}", flush=True),
+                )
+                _print_market_filter_summary(mf_res, compact=False)
                 continue
             if choice not in ("2", "3", "4", "5"):
                 print("请选择菜单中的编号。")
@@ -458,6 +701,18 @@ def interactive_loop(args: argparse.Namespace) -> int:
             info = price_cli.sync(game, args, paths)["price"]
             print(f"已同步 {info['league']} · 通货及底材 {info.get('matched_items', 0)} 条"
                   f" · 暗金 {info.get('unique_words_patched', 0)} 条 · 碑牌 {info.get('tablet_bases_patched', 0)} 条")
+            print("正在顺带更新每日动态物价过滤器（POE2_1..5）…", flush=True)
+            mf_res = _run_market_filter_linked_silent(
+                args,
+                cache_root=cache,
+                reports_dir=reports,
+                config_path=cfg,
+                expected_league=info.get("league"),
+            )
+            if mf_res.get("ok"):
+                _print_market_filter_summary(mf_res, compact=True)
+            else:
+                print(f"[提示] 每日动态物价过滤联动跳过：{mf_res.get('error')}")
         except (KeyboardInterrupt, EOFError):
             return 0
         except Exception as exc:
@@ -1046,6 +1301,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--get-config", action="store_true", help="非交互输出当前合并默认项后的配置 JSON")
     parser.add_argument("--set-config", type=str, default=None, metavar="JSON", help="非交互合并更新 config.json 中的指定键值")
 
+    # POE Overlay II 汉化补丁子命令
+    parser.add_argument("--overlay-dir", type=Path, default=None, help="指定 PoE Overlay II Standalone 安装目录")
+    parser.add_argument("--overlay-status", action="store_true", help="非交互查询 PoE Overlay II 汉化补丁状态")
+    parser.add_argument("--overlay-patch", action="store_true", help="非交互安装或更新 PoE Overlay II 汉化补丁")
+    parser.add_argument("--overlay-restore", action="store_true", help="非交互还原 PoE Overlay II 原版")
+    parser.add_argument("--overlay-no-cdn", action="store_true", help="配合 --overlay-patch 仅使用离线精简词典，不拉取在线 CDN 增量")
+    parser.add_argument("--overlay-restart", action="store_true", help="配合 --overlay-patch / --overlay-restore 自动关闭并重启运行中的 PoE Overlay II")
+
+    # 每日动态物价过滤器子命令（POE2_1..5，保留旧 --sync-ns-filter 兼容别名）
+    parser.add_argument("--sync-market-filter", "--sync-ns-filter", dest="sync_market_filter", action="store_true", help="非交互拉取今日全品类物价并生成 5 档动态物价过滤器（POE2_1..5）")
+    parser.add_argument("--market-filter-offline", "--ns-filter-offline", dest="market_filter_offline", action="store_true", help="配合 --sync-market-filter 跳过联网拉取，仅使用同赛季本地缓存或内置快照生成")
+    parser.add_argument("--trade-fallback", action="store_true", help="当 poe2way 底材源不可达且无同赛季缓存时，启用保守礼让的官方 Trade2 兜底采样")
+
     # 原有子命令完整保留
     parser.add_argument("--self-check", action="store_true", help="非交互执行环境与资产自检并退出")
     parser.add_argument("--audit", action="store_true", help="非交互执行只读大更新审计并退出")
@@ -1164,14 +1432,51 @@ def main(argv: list[str] | None = None) -> int:
                 em.progress(20, "正在获取赛季物价…")
                 pres = price_cli.sync(gdir, args, dict(backup_root=backup_root, cache_root=cache_root,
                                                        config_path=config_path))
-                em.progress(100, "实时物价更新完成")
+                em.progress(80, "正在联动更新每日动态物价过滤器（POE2_1..5）…")
+                mf_res = _run_market_filter_linked_silent(
+                    args,
+                    cache_root=cache_root,
+                    reports_dir=reports_dir,
+                    config_path=config_path,
+                    expected_league=(pres.get("price") or {}).get("league"),
+                )
+                pres["market_filter"] = mf_res
+                em.progress(100, "实时物价与每日动态物价过滤同步完成")
                 if not args.json:
                     pinfo = pres.get("price") or {}
                     print(f"[完成] 实时物价更新成功：赛季={pinfo.get('league')}，通货={pinfo.get('matched_items', 0)}")
+                    if mf_res.get("ok"):
+                        _print_market_filter_summary(mf_res, compact=True)
+                    else:
+                        print(f"[提示] 每日动态物价过滤联动跳过：{mf_res.get('error')}")
                     return 0
                 return em.result(pres, ok=True)
             except Exception as exc:
                 return em.error("PRICE_UPDATE_FAILED", str(exc), prefix="物价更新失败")
+
+    # ---- 5.5 --sync-market-filter ----
+    if args.sync_market_filter:
+        with _NdjsonEmitter(as_json=args.json, task="sync_market_filter") as em:
+            try:
+                progress_cb = em.progress if args.json else (lambda _, msg: print(f"  {msg}", flush=True))
+                res = market_filter_engine.sync_market_filters(
+                    filter_dir=args.filter_dir,
+                    cache_root=cache_root,
+                    reports_dir=reports_dir,
+                    config_path=config_path,
+                    offline=bool(args.market_filter_offline),
+                    trade_fallback=bool(args.trade_fallback),
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                    progress_cb=progress_cb,
+                )
+                em.progress(100, "每日动态物价 5 档过滤同步完成")
+                if not args.json:
+                    _print_market_filter_summary(res, compact=False)
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("MARKET_FILTER_SYNC_FAILED", str(exc), prefix="每日动态物价过滤同步失败")
 
     # ---- 6. --clean-price ----
     if args.clean_price:
@@ -1337,6 +1642,107 @@ def main(argv: list[str] | None = None) -> int:
                 return em.result({"config_path": str(config_path), "config": saved}, ok=True)
             except Exception as exc:
                 return em.error("SET_CONFIG_FAILED", str(exc), prefix="保存配置失败")
+
+    # ---- 14.5 --overlay-status / --overlay-patch / --overlay-restore ----
+    if args.overlay_status:
+        with _NdjsonEmitter(as_json=args.json, task="overlay_status") as em:
+            try:
+                st = overlay_patch.inspect_overlay_status(
+                    overlay_dir=args.overlay_dir,
+                    backup_root=backup_root,
+                    config_path=config_path,
+                )
+                if not args.json:
+                    _print_overlay_status_human(st)
+                    return 0 if st.get("detected") else 1
+                return em.result(st, ok=bool(st.get("detected")))
+            except Exception as exc:
+                return em.error("OVERLAY_STATUS_FAILED", str(exc), prefix="Overlay 状态探测失败")
+
+    if args.overlay_patch:
+        with _NdjsonEmitter(as_json=args.json, task="overlay_patch") as em:
+            try:
+                target = overlay_patch.detect_overlay_dir(
+                    config_path=config_path,
+                    override=args.overlay_dir,
+                )
+                if target is None:
+                    return em.error(
+                        "OVERLAY_DIR_NOT_FOUND",
+                        "未检测到 PoE Overlay II Standalone 安装目录，请通过 --overlay-dir 指定。",
+                        prefix="Overlay 补丁安装失败",
+                    )
+                restarted = False
+                if args.overlay_restart and overlay_patch.find_overlay_processes():
+                    em.progress(15, "正在关闭运行中的 PoE Overlay II…")
+                    stop_res = overlay_patch.stop_overlay_processes()
+                    restarted = bool(stop_res.get("stopped"))
+                em.progress(45, "正在写入精简中文词典与代理汉化模块…")
+                res = overlay_patch.install_overlay_patch(
+                    target,
+                    backup_root=backup_root,
+                    config_path=config_path,
+                    fetch_cdn=not args.overlay_no_cdn,
+                    proxy=args.proxy,
+                    no_proxy=args.no_proxy,
+                )
+                if restarted:
+                    em.progress(90, "正在重新启动 PoE Overlay II…")
+                    overlay_patch.start_overlay_process(target)
+                res["restarted"] = restarted
+                em.progress(100, "POE Overlay 汉化补丁安装完成")
+                if not args.json:
+                    c = res.get("dict_counts") or {}
+                    cdn = res.get("cdn_delta") or {}
+                    cdn_note = (
+                        f"在线补全 +{cdn.get('added_stat_by_id', 0)} 词缀"
+                        if cdn.get("ok")
+                        else ("离线词典（在线补全未连通）" if cdn.get("attempted") else "离线词典")
+                    )
+                    print(
+                        f"[完成] 已安装 POE Overlay 汉化补丁 v{res['patch_version']} -> {res['overlay_dir']}\n"
+                        f"       底材 {c.get('base_items', 0)} · 暗金 {c.get('uniques', 0)} · 词缀 {c.get('stat_by_id', 0)}（{cdn_note}）"
+                    )
+                    if restarted:
+                        print("       已自动重启 PoE Overlay II。")
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("OVERLAY_PATCH_FAILED", str(exc), prefix="Overlay 补丁安装失败")
+
+    if args.overlay_restore:
+        with _NdjsonEmitter(as_json=args.json, task="overlay_restore") as em:
+            try:
+                target = overlay_patch.detect_overlay_dir(
+                    config_path=config_path,
+                    override=args.overlay_dir,
+                )
+                if target is None:
+                    return em.error(
+                        "OVERLAY_DIR_NOT_FOUND",
+                        "未检测到 PoE Overlay II Standalone 安装目录，请通过 --overlay-dir 指定。",
+                        prefix="Overlay 还原失败",
+                    )
+                restarted = False
+                if args.overlay_restart and overlay_patch.find_overlay_processes():
+                    em.progress(20, "正在关闭运行中的 PoE Overlay II…")
+                    stop_res = overlay_patch.stop_overlay_processes()
+                    restarted = bool(stop_res.get("stopped"))
+                em.progress(60, "正在还原原版 plugin-host.cjs 并清理补丁文件…")
+                res = overlay_patch.restore_overlay_patch(target, backup_root=backup_root)
+                if restarted:
+                    em.progress(90, "正在重新启动 PoE Overlay II…")
+                    overlay_patch.start_overlay_process(target)
+                res["restarted"] = restarted
+                em.progress(100, "PoE Overlay II 已还原为原版")
+                if not args.json:
+                    print(f"[完成] 已还原 PoE Overlay II 原版：{res['overlay_dir']}（来源：{res['restored_from']}）")
+                    if restarted:
+                        print("       已自动重启 PoE Overlay II。")
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("OVERLAY_RESTORE_FAILED", str(exc), prefix="Overlay 还原失败")
 
     # ---- 15. --audit ----
     if args.audit:

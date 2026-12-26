@@ -23,22 +23,22 @@
   },
   "files": {
     "_.index.bin": {
-      "size": 142933335,
-      "sha256": "0bcf3d276aca215f2680c87928ab788e68dbdd704082750a42692d83c05bb4f8"
+      "size": 142933336,
+      "sha256": "1f76493050b444909641b2677628938a0029211ff3a25187a80132d9a427586e"
     },
     "Tiny.V0.1.bundle.bin": {
-      "size": 58155491,
-      "sha256": "f04aefa47fc1ba61ee8d9daeedef01f8efa57944ca1f783e32d94825dbbb821a"
+      "size": 58744050,
+      "sha256": "a38e3f4f0c0774665ab950aa5347df7464af16fe4acb7bbc54b5ea98a044e558"
     }
   },
   "verify_entries": {
     "metadata/ui/uisettings.traditional chinese.xml": {
-      "size": 14312,
-      "sha256": "d47b748bcf2a6d994f9aef956fb675a18eff81f47d771d9c61fe4a79320aaca0"
+      "size": 14946,
+      "sha256": "16104dea44b91bbfc30ee6d46d2d3cd6d775c8f95af85d8de21bf33f7e605008"
     },
     "metadata/ui/uisettings.console.xml": {
-      "size": 19486,
-      "sha256": "c7fc91e54bfc77db94306da2d099c4446ee7745e0dd4d9b5c3bfbf1eff185a43"
+      "size": 20120,
+      "sha256": "3320d5fd0c794fbc6db2adbe60b471a83d7654a4efb465c268dc7a40e53bfff1"
     },
     "data/balance/traditional chinese/mappins.datc64": {
       "size": 411868,
@@ -97,8 +97,8 @@
       "sha256": "a85e660b738e406f8f109744f28e229158f250ef9bb1429f648cff446d2b4345"
     },
     "data/balance/traditional chinese/worldareas.datc64": {
-      "size": 537654,
-      "sha256": "c6ee7545cc6b6ec87478adb882428900d95bd9f25ab2c6ed84f44c507b095f7a"
+      "sha256": "2198d242ad416c5230969e79a86090cd2bb6ddf0afe3f31a5b8aa028c7c48862",
+      "size": 538676
     },
     "data/balance/traditional chinese/words.datc64": {
       "size": 491610,
@@ -129,8 +129,8 @@
       "sha256": "f2a81ef89395d486779117a3a2080317d7b0d83597581a7843bdbe1cba6e34df"
     },
     "data/balance/traditional chinese/clientstrings.datc64": {
-      "size": 2406190,
-      "sha256": "0307f1e5ac2e17bc1ca468ab8fe61c8d50dbcb348e0cdce95e2a2c324458b34a"
+      "size": 2406840,
+      "sha256": "fa4231d8dd6ea8e6d212bef411cafaa9758314c20f2500d633b45d73813ba46f"
     },
     "data/balance/traditional chinese/flavourtext.datc64": {
       "size": 1102018,
@@ -153,12 +153,12 @@
       "sha256": "e3be5f4736453b05d83d3780b1d659657d243426f8960644639444cabd46608c"
     },
     "art/2dart/fonts/fzfwzhuziaoldmincho-d.ttf": {
-      "size": 13717884,
-      "sha256": "1c684b83c0533f1afec71fdd5132f902a912567fef9429d06433f3072693616a"
+      "size": 13717896,
+      "sha256": "4714e2ada03c2fb64b1bc4430ef1005394625b77d5fa01a9a853e282d394fc97"
     },
     "art/2dart/fonts/fzfwzhuziaoldmincho-e.ttf": {
-      "size": 13718036,
-      "sha256": "d63ce501195683eb995a4bac3bfed3149c673df74ecb6a0fb184414f5e62b897"
+      "size": 13718048,
+      "sha256": "808c35ef46e7bd4eab69e250335c3d8895e0255593f9aede48fa77c92353e4cf"
     }
   },
   "font_variant": "sarasa",

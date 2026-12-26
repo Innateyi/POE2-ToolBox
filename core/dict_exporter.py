@@ -246,7 +246,7 @@ def normalize_stat_relaxed(text: str) -> str:
 # =============================================================================
 # 2. Index Path Decoding & Vanilla Steam zh-TW Gap Extractor (Strictly Read-Only)
 # =============================================================================
-def _decode_index_all_paths(index_bin: Path) -> tuple[list[tuple[str, int]], dict[int, tuple[int, int, int]], dict[int, str]]:
+def _decode_index_all_paths(index_bin: Path, *, prefix: str = "") -> tuple[list[tuple[str, int]], dict[int, tuple[int, int, int]], dict[int, str]]:
     _, raw = bundles.decompress_bundle_oodle(index_bin)
     pos = 0
     bc, = struct.unpack_from("<I", raw, pos); pos += 4
@@ -292,6 +292,8 @@ def _decode_index_all_paths(index_bin: Path) -> tuple[list[tuple[str, int]], dic
                 bases.append(full)
             else:
                 fl = full.lower()
+                if prefix and not fl.startswith(prefix):
+                    continue
                 h = bundles.murmur64a(fl.encode("utf-8"))
                 if h in fmap:
                     h2p[h] = fl

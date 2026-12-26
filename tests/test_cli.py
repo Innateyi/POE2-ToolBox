@@ -127,8 +127,19 @@ class ConsoleTest(unittest.TestCase):
                    price_engine.BUNDLE_TC_ENDGAMEMAPS: b"maps", price_engine.BUNDLE_TC_WORDS: b"unique"}
         config.update_config({"filter_auto_sync": True}, config_path=self.options["config_path"])
         self.enterContext(patch.object(filter_engine, "generate_and_validate_filters", side_effect=AssertionError))
+        mf_stub = {
+            "ok": True, "league": "test", "fetch_mode": "offline_cache",
+            "divine_exalted": 300.0, "chaos_exalted": 12.0, "divine_chaos": 25.0,
+            "sources": {"currency_uniques": "poe.ninja", "bases": "poe2way"},
+            "counts": {"currencies": 600, "uniques": 400, "normal_bases": 900, "exceptional_bases": 2000},
+            "deployed_filters": ["POE2_1_剧情开荒.filter", "POE2_2_异界拓荒.filter", "POE2_3_异界进阶.filter",
+                                 "POE2_4_高效速刷.filter", "POE2_5_终局打宝.filter"],
+            "legacy_removed": [], "sfx_total": 65, "sfx_preserved_custom": [],
+            "warnings": [], "online_error": None, "diff": {"compared": 0}, "highlights": {},
+        }
         with patch.object(price_engine, "build_price_and_rumour_entries", return_value=(entries, meta)) as build, \
-                patch.object(cli.bundles, "apply_patch_entries_transactional", return_value={}) as apply:
+                patch.object(cli.bundles, "apply_patch_entries_transactional", return_value={}) as apply, \
+                patch.object(cli.market_filter_engine, "sync_market_filters", return_value=mf_stub) as mf_sync:
             for flag in ("", "--daily-sync", "--price-only"):
                 with patch("builtins.input", side_effect=["", "0"]):
                     self.assertEqual(cli.main(self.args[:4] + ([flag] if flag else [])), 0)
@@ -136,7 +147,30 @@ class ConsoleTest(unittest.TestCase):
                 self.assertEqual(apply.call_args.args[1], {price_engine.BUNDLE_TC_BASEITEMS:b"price",
                                                           price_engine.BUNDLE_TC_WORDS:b"unique"})
             self.assertEqual(apply.call_count, 3)
+            self.assertEqual(mf_sync.call_count, 3)
         self.assertFalse(self.options["filter_dir"].exists())
+
+    def test_market_filter_menu_7_and_cli_flag(self):
+        # 1. 非交互 --sync-market-filter --market-filter-offline（以及旧 --sync-ns-filter 兼容别名）
+        self.assertEqual(cli.main(self.args + ["--sync-market-filter", "--market-filter-offline"]), 0)
+        fdir = self.options["filter_dir"]
+        for fname in cli.market_filter_engine.get_managed_filter_filenames():
+            self.assertTrue((fdir / fname).is_file(), fname)
+        self.assertEqual(len(list((fdir / "小结巴音效").glob("*.mp3"))), 65)
+
+        # 2. 交互主菜单 [7] 单步直达（断网自动回退本地/内置快照）
+        with patch.object(cli.market_filter_engine.mfd, "fetch_ninja_scout_market_live", side_effect=RuntimeError("offline")), \
+                patch("builtins.input", side_effect=["7", "0"]):
+            self.assertEqual(cli.main(self.args), 0)
+
+        # 3. [3] 联动时即使每日动态过滤同步抛异常也绝不阻塞物价同步
+        meta = {"status": "ready", "price": {"mode": "online", "matched_items": 100, "league": "test",
+                "prices_csv_sha256": "abc"}, "island_rumours": {"status": "disabled"}}
+        entries = {price_engine.BUNDLE_TC_BASEITEMS: b"price", price_engine.BUNDLE_TC_WORDS: b"unique"}
+        with patch.object(price_engine, "build_price_and_rumour_entries", return_value=(entries, meta)), \
+                patch.object(cli.bundles, "apply_patch_entries_transactional", return_value={}), \
+                patch.object(cli.market_filter_engine, "sync_market_filters", side_effect=RuntimeError("boom")):
+            self.assertEqual(cli.main(self.args + ["--price-only"]), 0)
 
     def test_reject_incomplete_market_before_game_write(self):
         meta = dict(status="ready", price=dict(mode="online", league="season"))
@@ -162,6 +196,11 @@ class ConsoleTest(unittest.TestCase):
                 self.assertEqual(name, f"物品 [{price}]")
         self.assertTrue(vendor.is_price_excluded_metadata_path("Metadata/Items/QuestItems/X"))
         self.assertTrue(vendor.is_plain_price_metadata_path("Metadata/Items/MapFragments/CurrencyBreachFragment"))
+
+    def test_cross_league_filter_rejected(self):
+        with self.assertRaisesRegex(ValueError, "同赛季"):
+            filter_engine.generate_and_validate_filters(cache_root=self.options["cache_root"],
+                config_path=self.options["config_path"], expected_league="Different Season", snapshot_only=True)
 
     def test_filter_options_are_unavailable(self):
         for flag in ("--sync-filters", "--restore-sfx", "--filter-palette"):

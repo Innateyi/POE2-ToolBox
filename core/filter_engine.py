@@ -585,22 +585,8 @@ def _cleanup_legacy_artifacts(
     return removed_legacy_filters, removed_legacy_sfx, removed_legacy_dirs
 
 
-VALID_PALETTE_NAMES: tuple[str, ...] = ("neversink", "vivid", "velvet")
-
-
 def resolve_palette_name(config_path: Path = config.CONFIG_PATH, palette: str | None = None) -> str:
-    """解析生效配色方案。显式参数优先，其次 config.json 的 filter_palette，默认 neversink（NeverSink 经典优化版）。"""
-    if palette:
-        p = str(palette).strip().lower()
-        if p in VALID_PALETTE_NAMES:
-            return p
-    try:
-        cfg = config.load_config(config_path)
-        p = str(cfg.get("filter_palette") or "").strip().lower()
-        if p in VALID_PALETTE_NAMES:
-            return p
-    except Exception:
-        pass
+    """Old configurations may still refer to discontinued palettes."""
     return "neversink"
 
 
@@ -617,7 +603,7 @@ def generate_and_validate_filters(
     palette: str | None = None,
 ) -> dict[str, Any]:
     """
-    先在独立临时暂存目录生成 5 档 AA 混合过滤器并运行全量校验（语法/1.0.0c底材/WCAG全5色物价对比度/确定性模拟掉落），
+    先在独立临时暂存目录生成 5 档 AA 混合过滤器并运行全量校验（语法/1.0.0c底材/物价与底色对比度/确定性模拟掉落），
     确认 0 错误后才原子晋升到 cache/generated_filters/，绝不把校验失败的半成品写入缓存！
     """
     assets_dir = Path(assets_dir)
@@ -698,6 +684,54 @@ def generate_and_validate_filters(
     }
 
 
+def _copy_filters(gen_res, gen_dir, target_dir, prev_filters):
+    # 1. 原子部署 5 档托管过滤器（仅写入 AA_*.filter，不动用户自建过滤）
+    filters_updated: list[str] = []
+    filters_unchanged: list[str] = []
+    custom_filters: list[str] = []
+    managed_filter_hashes: dict[str, str] = {}
+    for finfo in gen_res["build"]["files"]:
+        fname = finfo["filename"]
+        src_f = gen_dir / fname
+        dst_f = target_dir / fname
+        src_sha = _file_sha256(src_f)
+        current = _file_sha256(dst_f) if dst_f.is_file() else None
+        if current == src_sha:
+            filters_unchanged.append(fname)
+        elif current and current != prev_filters.get(fname):
+            custom_filters.append(fname)
+            continue
+        else:
+            config.atomic_copy_file(src_f, dst_f)
+            filters_updated.append(fname)
+        managed_filter_hashes[fname] = src_sha
+
+    return filters_updated, filters_unchanged, custom_filters, managed_filter_hashes
+
+
+def refresh_market_filters(generated, target, cache_root):
+    """Daily sync only changes managed filters, never audio or legacy files."""
+    build = generated["build"]
+    state = _load_install_state(cache_root)
+    if not state.get("target_dir") or not _same_dir_path(state["target_dir"], target):
+        state = {}
+    previous = state.get("item_ranks", {}) if state.get("league") == build["league"] else {}
+    current = build["item_ranks"]
+    common = current.keys() & previous.keys()
+    target.mkdir(parents=True, exist_ok=True)
+    updated, unchanged, custom, hashes = _copy_filters(
+        generated, Path(generated["out_dir"]), target, state.get("managed_filter_hashes", {})
+    )
+    state.update(schema_version=2, target_dir=str(target), installed_at=datetime.now().isoformat(timespec="seconds"),
+                 managed_filter_hashes=hashes, filter_version=build["version"], item_ranks=current,
+                 palette=build["palette"], price_source=build["source"], league=build["league"],
+                 fetched_at=build["fetched_at"], filters_count=len(hashes))
+    config.atomic_write_json(cache_root / "filter_install_state.json", state)
+    return dict(updated=updated, unchanged=unchanged, custom=custom, compared=len(common),
+                up=sum(current[n] > previous[n] for n in common),
+                down=sum(current[n] < previous[n] for n in common))
+
+
 def install_filters_and_audio(
     *,
     filter_dir: Path | str | None = None,
@@ -744,27 +778,10 @@ def install_filters_and_audio(
     same_target = bool(prev_state.get("target_dir")) and _same_dir_path(prev_state["target_dir"], target_dir)
     prev_sfx_hashes: dict[str, str] = dict(prev_state.get("managed_sfx_hashes") or {}) if same_target else {}
 
-    # 1. 原子部署 5 档托管过滤器（仅写入 AA_*.filter，不动用户自建过滤）
-    filters_updated: list[str] = []
-    filters_unchanged: list[str] = []
     prev_filters = (prev_state.get("managed_filter_hashes") or {}) if same_target else {}
-    custom_filters: list[str] = []
-    managed_filter_hashes: dict[str, str] = {}
-    for finfo in gen_res["build"]["files"]:
-        fname = finfo["filename"]
-        src_f = gen_dir / fname
-        dst_f = target_dir / fname
-        src_sha = _file_sha256(src_f)
-        current = _file_sha256(dst_f) if dst_f.is_file() else None
-        if current == src_sha:
-            filters_unchanged.append(fname)
-        elif current and current != prev_filters.get(fname):
-            custom_filters.append(fname)
-            continue
-        else:
-            config.atomic_copy_file(src_f, dst_f)
-            filters_updated.append(fname)
-        managed_filter_hashes[fname] = src_sha
+    filters_updated, filters_unchanged, custom_filters, managed_filter_hashes = _copy_filters(
+        gen_res, gen_dir, target_dir, prev_filters
+    )
 
     # 2. 增量同步 AA音效/*.mp3，旧官方 SHA256 自动升级，真实用户自改音频严格保留
     sfx_copied = 0
@@ -820,6 +837,7 @@ def install_filters_and_audio(
         "target_dir": str(target_dir),
         "sfx_folder": sfx_folder,
         "filter_version": cfg.get("version", ""),
+        "item_ranks": gen_res["build"]["item_ranks"],
         "palette": gen_res["build"].get("palette", ""),
         "price_source": gen_res["build"]["source"],
         "league": gen_res["build"]["league"],

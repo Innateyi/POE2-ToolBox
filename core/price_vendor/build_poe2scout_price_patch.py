@@ -1581,7 +1581,11 @@ def build_poe_ninja_currency_prices(
                     f"poe.ninja/{item_type}/{name}; primary_value={primary_value}"
                     f" {primary_unit or 'legacy-divine'}"
                 ),
-                source_metadata={"listing_count": int(listing_count), "variant_count": 1},
+                source_metadata={
+                    "listing_count": int(listing_count),
+                    "variant_count": 1,
+                    "base_type": str(line.get("baseType") or "").strip(),
+                },
             )
             # Deduplicate multi-variant uniques across ALL categories deterministically
             # (keep highest listing count, cheapest on tie) while recording variant_count!
@@ -5777,6 +5781,73 @@ def _build_price_patch(args, client, pool, core_ready) -> int:
     summary["price_history_sparklines"] = write_sparkline_history(
         args.out_dir, str(summary.get("poe_ninja_league") or summary.get("league") or "")
     )
+    # 导出统一行情快照（含通货/碑牌与带 base_type 的全量传奇），供每日动态过滤器直接复用免重复拉取
+    try:
+        unified_currencies: dict[str, dict[str, Any]] = {}
+        unified_uniques: list[dict[str, Any]] = []
+        div_ex_val = float(display_rates.get("divine") or summary.get("divine_price_exalted") or 0)
+        chaos_ex_val = float(display_rates.get("chaos") or 0)
+        for obs in best.values():
+            en = str(obs.en_name or "").strip()
+            pex = float(obs.price_exalted or 0)
+            if not en or pex <= 0:
+                continue
+            meta_obs = obs.source_metadata or {}
+            if obs.category.startswith("unique:") or obs.category == "UniqueTablets":
+                bt = str(meta_obs.get("base_type") or "").strip()
+                if bt:
+                    unified_uniques.append({
+                        "name": en,
+                        "base_type": bt,
+                        "category": obs.category.split(":", 1)[1] if ":" in obs.category else obs.category,
+                        "price_exalted": round(pex, 2),
+                        "listing_count": int(meta_obs.get("listing_count", int(obs.value_traded or 0)) or 0),
+                        "variant_count": int(meta_obs.get("variant_count", 1) or 1),
+                    })
+            else:
+                prev_c = unified_currencies.get(en)
+                if prev_c is None or pex > prev_c["price_exalted"]:
+                    unified_currencies[en] = {
+                        "en": en,
+                        "category": str(obs.category or ""),
+                        "metadata_path": "",
+                        "price_exalted": round(pex, 4),
+                        "volume": round(float(obs.value_traded or 0), 2),
+                        "source": str(args.price_source or "poe-ninja"),
+                    }
+        unified_tablets: dict[str, dict[str, Any]] = {}
+        for mp, tinfo in (whole_tablets.get("base_prices") or {}).items():
+            if not isinstance(tinfo, dict):
+                continue
+            ten = str(tinfo.get("name_en") or "").strip()
+            tpex = float(to_decimal(tinfo.get("price_exalted")))
+            if ten and tpex > 0:
+                unified_tablets[ten] = {
+                    "en": ten,
+                    "metadata_path": str(mp),
+                    "price_exalted": round(tpex, 2),
+                    "listings": int(tinfo.get("listing_count") or 0),
+                    "source": "poe.ninja",
+                }
+        unified_uniques.sort(key=lambda x: (-x["price_exalted"], x["name"]))
+        unified_payload = {
+            "schema_version": 1,
+            "league": str(summary.get("poe_ninja_league") or summary.get("league") or ""),
+            "scout_league": str(summary.get("league") or ""),
+            "fetched_at": datetime.now().isoformat(timespec="seconds"),
+            "divine_exalted": round(div_ex_val, 4),
+            "chaos_exalted": round(chaos_ex_val, 4),
+            "divine_chaos": round(div_ex_val / max(chaos_ex_val, 0.1), 4) if div_ex_val > 0 else 0.0,
+            "currencies": unified_currencies,
+            "tablets": unified_tablets,
+            "uniques": unified_uniques,
+            "source": "poe.ninja+poe2scout",
+        }
+        (args.out_dir / "unified_market_feed.json").write_text(
+            json.dumps(unified_payload, ensure_ascii=False), encoding="utf-8"
+        )
+    except Exception:
+        pass
     progress("写出构建报告")
     (args.out_dir / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"

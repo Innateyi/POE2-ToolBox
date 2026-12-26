@@ -60,6 +60,7 @@ ASSETS_RULES_DIR: Path = TOOLBOX_ROOT / "assets" / "rules"
 ASSETS_FILTER_DIR: Path = TOOLBOX_ROOT / "assets" / "filter"
 ASSETS_I18N_DIR: Path = TOOLBOX_ROOT / "assets" / "i18n"
 ASSETS_ICONS_DIR: Path = TOOLBOX_ROOT / "assets" / "icons"
+ASSETS_OVERLAY_DIR: Path = TOOLBOX_ROOT / "assets" / "overlay"
 PATCHES_DIR: Path = TOOLBOX_ROOT / "patches"
 EXTENSION_DIST_DIR: Path = TOOLBOX_ROOT / "extension" / "dist"
 VERSION_PATH: Path = TOOLBOX_ROOT / "version.json"
@@ -126,6 +127,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "proxy_mode": "system",
     "custom_proxy": "",
     "clipboard_sample_capture": False,
+    "overlay_dir": "",
 }
 
 DEFAULT_GITHUB_REPO = "Innateyi/POE2-ToolBox"

@@ -16,6 +16,11 @@ INDEX = "_.index.bin"
 TINY = slots.TINY_FILE
 TC = "data/balance/traditional chinese/"
 LANG = "data/balance/languages.dat"
+EXTRA_VANILLA_TABLES = (
+    TC + "conquerorstroopveterancy.datc64",
+    TC + "endgamequickactionbuttons.datc64",
+    TC + "playertradewhisperformats.datc64",
+)
 SOURCE = {
     "vanilla": {
         INDEX: "54e351e41af084d7a425dd2566285ece5ff8f0ceed04c5207e1c4e489e69e59f",
@@ -34,6 +39,27 @@ def rules(name):
 
 def spec(data):
     return {"size": len(data), "sha256": bundles.sha256_bytes(data)}
+
+
+def correct_descriptions(data, corrections):
+    """仅对 1.0.1 底板中逐行匹配的旧译修正分支和占位符。"""
+    sections = csd.split_csd_sections(csd.decode_csd(data))
+    pending = set(corrections)
+    for section in sections:
+        if section["type"] != "description" or section["key"] not in corrections:
+            continue
+        key = section["key"]
+        rule = corrections[key]
+        lines = csd.get_lang_lines(section, "Traditional Chinese") or []
+        current = [line.strip() for line in lines if line.strip()]
+        if current == rule["before"]:
+            csd.set_lang_lines(section, "Traditional Chinese", rule["after"])
+        elif current != [line.strip() for line in rule["after"]]:
+            raise ValueError(f"词缀原文变化，请重新核对 {key}")
+        pending.remove(key)
+    if pending:
+        raise ValueError(f"未找到待校对的词缀 {pending}")
+    return csd.encode_csd(csd.render_csd_sections(sections))
 
 
 def localized_entries(official, read):
@@ -82,15 +108,22 @@ def localized_entries(official, read):
             entries[path] = data
 
     paths = rules("csd_missing_blocks")["files"]
+    paths.setdefault(sentinel.TARGET_PATH, {})
+    corrections = json.loads(Path(__file__).with_name("csd_corrections_1_0_1.json").read_bytes())
+    for path in corrections:
+        paths.setdefault(path, {})
     for skill in ("create_shadow_illusion", "create_void_illusion", "nightmare", "triggered_volatile_shades_explosion"):
         paths.setdefault(f"data/statdescriptions/specific_skill_stat_descriptions/{skill}.csd", {})
     for path, mapping in sorted(paths.items()):
         raw = read(path)
         data, _ = csd.patch_csd_missing_blocks(raw, mapping)
         data = data.replace("[shade|幽影]".encode("utf-16-le"), "[Shade|幽影]".encode("utf-16-le"))
+        if path == sentinel.TARGET_PATH:
+            data = sentinel.merge_csd_bytes(data)[0]
+        if path in corrections:
+            data = correct_descriptions(data, corrections[path])
         if data != raw:
             entries[path] = data
-    entries[sentinel.TARGET_PATH] = sentinel.merge_csd_bytes(read(sentinel.TARGET_PATH))[0]
     return entries
 
 
@@ -102,6 +135,7 @@ def build(vanilla, author, game):
     official = bundles.extract_files_batch(game / INDEX, [
         LANG, price.BUNDLE_EN_BASEITEMS, price.BUNDLE_AFFINITIES_EN,
         "data/balance/mappins.datc64", "data/balance/sanctumroomtypes.datc64",
+        *EXTRA_VANILLA_TABLES,
     ])
     schema = rules("baseline_schema")
     index_file = (vanilla / INDEX).read_bytes()
@@ -119,26 +153,30 @@ def build(vanilla, author, game):
     tiny = next(p for p in parts if p["name"] == slots.TINY_BUNDLE_NAME)
     records = {}
     affinity = bundles.murmur64a(price.BUNDLE_AFFINITIES_TC.encode())
-    # 仅迁移作者包重定向到 Tiny 的记录，保留官版目录树、其余卷和原始文件记录。
+    extra_vanilla = {bundles.murmur64a(p.encode()): p for p in EXTRA_VANILLA_TABLES}
+    # 仅迁移作者包重定向到 Tiny 的记录及额外官版补译表，保留官版目录树、其余卷和原始文件记录。
     for i in range(start, start + count * 20, 20):
-        if index[i:i+20] == ref[i:i+20] and struct.unpack_from("<Q", index, i)[0] != affinity:
+        h_idx = struct.unpack_from("<Q", index, i)[0]
+        if index[i:i+20] == ref[i:i+20] and h_idx != affinity and h_idx not in extra_vanilla:
             continue
         h, volume, pos, size = struct.unpack_from("<QIII", ref, i)
-        if struct.unpack_from("<Q", index, i)[0] != h:
+        if h_idx != h:
             raise ValueError("记录顺序不一致")
-        if h != affinity and (volume != tiny["index"] or pos < len(payload) or pos + size > len(src)):
+        if h != affinity and h not in extra_vanilla and (volume != tiny["index"] or pos < len(payload) or pos + size > len(src)):
             raise ValueError(f"意外的外部卷或偏移 {h:x}")
         records[h] = (i, pos, size)
-    if len(records) != 1844:
+    if len(records) != 1844 + len(extra_vanilla):
         raise ValueError("重定向条目数异常")
 
     def read(path):
+        if path in EXTRA_VANILLA_TABLES:
+            return official[path]
         _, pos, size = records[bundles.murmur64a(path.encode())]
         return src[pos:pos+size]
 
     entries = localized_entries(official, read)
     overrides = {bundles.murmur64a(safety.assert_path_whitelisted(p).encode()): data for p, data in entries.items()}
-    if not overrides.keys() <= records.keys() or affinity not in overrides:
+    if not overrides.keys() <= records.keys() or affinity not in overrides or not extra_vanilla.keys() <= overrides.keys():
         raise ValueError("补丁条目缺失")
     for h, (i, pos, size) in records.items():
         data = overrides[h] if h in overrides else src[pos:pos+size]
@@ -153,6 +191,8 @@ def build(vanilla, author, game):
         "ritualrunetypes characterpaneltabs gemeffects worldareas words affinities betrayaltraitorrewards "
         "leagueinfo essencemods passiveskills clientstrings flavourtext mtxtypes npctalkdialoguetextaudio "
         "npctextaudio mods keywordpopups").split()]
+    checks = sorted(set(checks) | entries.keys())
+
     def result(path):
         return entries[path] if path in entries else read(path)
 

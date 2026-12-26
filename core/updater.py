@@ -234,6 +234,11 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
             return clean
         return None
 
+    if len(parts) == 3 and parts[0].lower() == "assets" and parts[1].lower() == "overlay":
+        if low.endswith((".json", ".cjs")):
+            return clean
+        return None
+
     if len(parts) == 2 and parts[0].lower() == "docs" and low.endswith(".md"):
         return clean
 
@@ -262,7 +267,9 @@ def normalize_allowed_update_path(rel_posix: str) -> str | None:
             return clean
         if len(parts) == 4 and parts[2].lower() == "docs" and low.endswith(".md"):
             return clean
-        if len(parts) == 4 and parts[2] == "AA音效" and low.endswith(".mp3"):
+        if len(parts) == 4 and parts[2] in ("AA音效", "小结巴音效") and low.endswith(".mp3"):
+            return clean
+        if len(parts) == 4 and parts[2].lower() == "neversink_base" and low.endswith(".filter"):
             return clean
         return None
 
@@ -701,10 +708,19 @@ def _cli_update_block(local: dict, remote: dict | None) -> str:
     return ""
 
 
+_CLI_MARKET_FILTER_ASSETS = frozenset({
+    "assets/filter/market_filter_config.json",
+    "assets/filter/market_filter_snapshot.json",
+    "assets/filter/ns_xiaojieba_manifest.json",
+})
+
+
 def _cli_file(rel: str) -> bool:
-    if rel == "core/filter_engine.py" or rel.startswith("core/filter_vendor/"):
+    if rel in ("core/filter_engine.py", "core/ns_filter_engine.py") or rel.startswith("core/filter_vendor/"):
         return False
-    return (rel.startswith(("core/", "assets/price/", "assets/rules/"))
+    if rel in _CLI_MARKET_FILTER_ASSETS or (rel.startswith("assets/filter/小结巴音效/") and rel.lower().endswith(".mp3")):
+        return True
+    return (rel.startswith(("core/", "assets/price/", "assets/rules/", "assets/overlay/"))
             or (rel.startswith("patches/") and "_original/" not in rel)
             or rel in ("POE2补丁工具箱.bat", "README.md", "README_使用说明.txt", "version.json"))
 

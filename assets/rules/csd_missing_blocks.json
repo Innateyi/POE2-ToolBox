@@ -17,6 +17,22 @@
       "1 map_ritual_rite_enable_better_bonuses": [
         "\t1",
         "\t\t# \"无名者仪式中的地图词缀得到强化\""
+      ],
+      "1 dummy_display_abyss_tier_5_rare_selector": [
+        "\t1",
+        "\t\t# \"升级[ContainsAbyss|深渊]怪物掉落的 5 阶[Rarity|稀有][Equipment|装备]\""
+      ],
+      "1 dummy_display_azmeri_spirit_speed_selector": [
+        "\t1",
+        "\t\t# \"调整[AzmeriSpirit|阿兹莫里之灵]的行为方式\""
+      ],
+      "1 map_azmeri_spirit_trapped_non-special_natural_spirits": [
+        "\t1",
+        "\t\t# \"[NaturalSpawn|源生]的[AzmeriSpirit|阿兹莫里之灵]被困在荆棘中，获释前无法[SpiritTouched|影响]怪物\""
+      ],
+      "1 map_incursion_reward_room_extra_for_each_biome_room": [
+        "\t1",
+        "\t\t# \"击败建筑师时，每间环境改造研究室都可让你额外放置 1 间[IncursionRestrictedRoom|秘藏房间]\""
       ]
     },
     "data/statdescriptions/chest_stat_descriptions.csd": {
@@ -42,6 +58,25 @@
       "1 support_trigger_mana_flare_on_cast_if_on_full_mana_and_mana_cost": [
         "\t1",
         "\t\t# \"被辅助技能具有魔力消耗且在你处于满魔力时使用，则[Trigger|触发][Matching|对应]的魔力耀斑技能\""
+      ],
+      "1 base_added_cooldown_count": [
+        "\t2",
+        "\t\t-1|1 \"被辅助技能的冷却使用次数 {0:+d}\"",
+        "\t\t# \"被辅助技能的冷却使用次数 {0:+d}\""
+      ],
+      "1 support_scattered_fragments_projectile_speed_+%_final": [
+        "\t2",
+        "\t\t1|# \"被辅助技能的[Projectile|投射物]速度总增 {0}%\"",
+        "\t\t#|-1 \"被辅助技能的[Projectile|投射物]速度总降 {0}%\" negate 1"
+      ],
+      "1 support_scattered_fragments_projectile_speed_+%_variation_final": [
+        "\t1",
+        "\t\t# \"被辅助技能发射的每枚[Fragment|碎片]的\\n[Projectile|投射物]速度和角度都会随机变化\""
+      ],
+      "1 support_toxic_residue_poison_effect_+%_final": [
+        "\t2",
+        "\t\t1|# \"穿过被辅助技能产生的毒云的[Projectile|投射物]会在[Hit|击中]时使敌人[Poison|中毒]，[BuffMagnitude|强度]总增 {0}%\"",
+        "\t\t#|-1 \"穿过被辅助技能产生的毒云的[Projectile|投射物]会在[Hit|击中]时使敌人[Poison|中毒]，[BuffMagnitude|强度]总降 {0}%\" negate 1"
       ]
     },
     "data/statdescriptions/meta_gem_stat_descriptions.csd": {
@@ -95,6 +130,18 @@
       "1 totem_jagged_ground_base_duration_ms": [
         "\t1",
         "\t\t# \"召唤近战[Totem|图腾]时制造的[JaggedGround|崎岖之地]持续 {0} 秒\" milliseconds_to_seconds_0dp 1"
+      ],
+      "1 ascendancy_disconnected_passives_can_be_allocated_around_allocated_keystones": [
+        "\t1",
+        "\t\t# \"已分配的基石天赋周围超大范围内的非基石天赋，无需与天赋树相连即可分配\""
+      ],
+      "1 trap_critical_strike_multiplier_+": [
+        "\t1",
+        "\t\t# \"[Trap|陷阱]的[CriticalDamageBonus|暴击伤害加成]提高 {0}%\""
+      ],
+      "2 infilitrator_stolen_kalguuran_skill_ward_cost_efficiency_+% infilitrator_stolen_kalguuran_skill_no_reservation": [
+        "\t1",
+        "\t\t!0 !0 \"• 所选技能的[Ward|符文结界]消耗[Efficiency|效能]提高 {0}%，且没有基础保留\""
       ]
     },
     "data/statdescriptions/skill_stat_descriptions.csd": {
@@ -947,6 +994,179 @@
       "1 wind_skills_deal_no_non_elemental_damage": [
         "\t1",
         "\t\t# \"[Wind|风系技能]无法造成非[ElementalDamage|元素]伤害\""
+      ],
+      "1 ascendancy_martial_artist_rage_effect_+%_final": [
+        "\t2",
+        "\t\t1|# \"[Rage|怒火]效果总增 {0}%\"",
+        "\t\t#|-1 \"[Rage|怒火]效果总降 {0}%\" negate 1"
+      ],
+      "1 bat_idol_drop_blood_ground_while_moving": [
+        "\t1",
+        "\t\t# \"移动时留下[BloodGround|鲜血地面]，每秒造成等同于你\\n生命上限 25% 的[Physical|物理]伤害\""
+      ],
+      "1 empowered_spells_inflict_%_of_damage_as_corrupted_blood_on_hit": [
+        "\t2",
+        "\t\t100 \"[Empowered|强化]的[Spell|法术]具有[Corrupting|腐蚀]效果\"",
+        "\t\t# \"[Empowered|强化]的[Spell|法术]在[Hit|击中]时施加\\n等同于所造成伤害 {0}% 的[CorruptedBlood|腐化之血]\""
+      ],
+      "1 enemies_in_presence_are_haunted_for_x_ms": [
+        "\t2",
+        "\t\t1000 \"你[Presence|在场]范围内的敌人受到[Haunted|怨灵缠身]影响，持续 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1",
+        "\t\t1001|# \"你[Presence|在场]范围内的敌人受到[Haunted|怨灵缠身]影响，持续 {0} 秒\" milliseconds_to_seconds_2dp_if_required 1"
+      ],
+      "1 gain_X_glory_on_reaching_maximum_rage": [
+        "\t1",
+        "\t\t# \"达到[Rage|怒火]上限时获得 {0} 点[Glory|荣耀]\""
+      ],
+      "1 has_hulking_form": [
+        "\t1",
+        "\t\t# \"[HulkingForm|魁梧形态]\""
+      ],
+      "1 life_regeneration_per_minute_%_while_sprinting": [
+        "\t1",
+        "\t\t# \"冲刺时每秒再生 {0}% 的生命上限\" per_minute_to_per_second 1"
+      ],
+      "1 local_num_freeze_consumptions_is_1": [
+        "\t1",
+        "\t\t# \"此武器施加的[Freeze|冰冻]只能被[Consume|消耗] 1 次，随后移除\""
+      ],
+      "1 local_tablet_cannot_be_applied_to_hunting_grounds": [
+        "\t1",
+        "\t\t# \"无法用于猎场\""
+      ],
+      "1 map_azmeri_spirit_spawn_x_vampiric_spirits": [
+        "\t2",
+        "\t\t1 \"地图内包含 1 个[VampiricAzmeriSpirit|血誓饲养者]\"",
+        "\t\t# \"地图内包含 {0} 个[VampiricAzmeriSpirit|血誓饲养者]\""
+      ],
+      "1 map_azmeri_spirit_vampiric_spirits_enabled": [
+        "\t1",
+        "\t\t# \"地图内的所有[ExtraContent|额外内容]都有几率受到血兽影响\""
+      ],
+      "1 map_essence_monsters_are_vampiric_chance_%": [
+        "\t1",
+        "\t\t100 \"地图内的[Essence|精华]怪物均为血誓怪物\""
+      ],
+      "1 map_monster_additional_standalone_boss-chimerawetlands": [
+        "\t1",
+        "\t\t# \"地图内包含希罗祖玛，巨喉猛兽以及多组受到元素灌注的野兽\""
+      ],
+      "1 map_monster_additional_standalone_boss-crowbell": [
+        "\t1",
+        "\t\t# \"地图内包含黑鸦以及多组荆棘野兽\""
+      ],
+      "1 map_monster_additional_standalone_boss-greatwhiteone": [
+        "\t1",
+        "\t\t# \"地图内包含流沙行者以及多组水生变异生物\""
+      ],
+      "1 map_monster_additional_standalone_boss-mudburrowerhead": [
+        "\t1",
+        "\t\t# \"地图内包含高利安，活化的大地以及多组它的虫豸后裔\""
+      ],
+      "1 map_monster_additional_standalone_boss-mutantbird2": [
+        "\t1",
+        "\t\t# \"地图内包含切扎，飞羽灾疫以及多组变异野生生物\""
+      ],
+      "1 map_monster_additional_standalone_boss-quadrilla": [
+        "\t1",
+        "\t\t# \"地图内包含泽廓尔，碾压者以及多组凶蛮的四足兽\""
+      ],
+      "1 map_monster_additional_standalone_boss-rathbreaker": [
+        "\t1",
+        "\t\t# \"地图内包含凯德隆，土狼之王以及多组低等野兽\""
+      ],
+      "1 map_monster_additional_standalone_boss-shakari": [
+        "\t1",
+        "\t\t# \"地图内包含卡拉什，沙丘住民以及多组蛛形生物\""
+      ],
+      "1 map_num_extra_vampire_shrines": [
+        "\t2",
+        "\t\t1 \"额外包含 1 个供奉罗米拉的[Shrine|神龛]\"",
+        "\t\t# \"额外包含 {} 个供奉罗米拉的[Shrine|神龛]\""
+      ],
+      "1 map_rogue_exile_spawn_x_vampiric_exiles": [
+        "\t2",
+        "\t\t1 \"地图内额外包含 1 个血誓[RogueExile|盗贼流放者]\"",
+        "\t\t# \"地图内额外包含 {0} 个血誓[RogueExile|盗贼流放者]\""
+      ],
+      "1 map_stone_circle_are_vampiric_chance_%": [
+        "\t1",
+        "\t\t100 \"[StoneSummoningCircle|召唤法阵]受罗米拉的意志支配\""
+      ],
+      "1 map_strongbox_are_vampiric_chance_%": [
+        "\t1",
+        "\t\t100 \"地图内的[Strongbox|保险箱]会召唤血誓[Rarity|稀有]怪物\""
+      ],
+      "1 map_wildwood_is_vampiric": [
+        "\t1",
+        "\t\t# \"地图内包含猩红荒林\""
+      ],
+      "1 minion_base_life_leech_from_physical_attack_damage_permyriad": [
+        "\t1",
+        "\t\t1|# \"召唤生物[LifeLeech|偷取]等同于[Physical|物理][Attack|攻击]伤害 {0}% 的生命\" divide_by_one_hundred 1"
+      ],
+      "1 minion_life_leeched_from_hits_also_leeches_x%_to_parent": [
+        "\t1",
+        "\t\t1|# \"召唤生物通过[Hit|击中]来[LifeLeech|偷取]生命时，\\n你也会[LifeLeech|偷取]等同于该数值 {0}% 的生命\""
+      ],
+      "1 trap_arming_duration_+%": [
+        "\t2",
+        "\t\t#|1 \"[Trap|陷阱]的[DetonationTime|引爆时间]缩短 {0}%\" negate 1",
+        "\t\t1|# \"[Trap|陷阱]的[DetonationTime|引爆时间]延长 {0}%\""
+      ]
+    },
+    "data/statdescriptions/atlas_variant_stat_descriptions.csd": {
+      "1 map_abyss_monsters_drop_desecrated_tier_5_rares": [
+        "\t1",
+        "\t\t# \"添加 1 条[Abyssalify|渎灵词缀]\""
+      ],
+      "1 map_abyss_monsters_drop_desecrated_tier_5_rares_chance_%": [
+        "\t1",
+        "\t\t# \"有 {0}% 的几率添加 2 条[Abyssalify|渎灵词缀]\""
+      ],
+      "1 map_abyss_monsters_dropped_tier_5_rares_have_maximum_sockets": [
+        "\t1",
+        "\t\t# \"必定拥有最大数量的插槽\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/contagion.csd": {
+      "1 skill_spreads_each_poison_X_times_across_available_targets_when_spreading_poisons": [
+        "\t3",
+        "\t\t# table_only \"使之[Poison|中毒]的敌人数量@{0}\"",
+        "\t\t1 \"将[Poison|中毒][AilmentSpread|扩散]至 {0} 名敌人\"",
+        "\t\t# \"将[Poison|中毒][AilmentSpread|扩散]至 {0} 名敌人\""
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/detonate.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"[Trigger|触发]半径@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"[Trigger|触发]半径为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"[Trigger|触发]半径为 {0} 米\" divide_by_ten_1dp_if_required 1"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/herald_of_plague.csd": {
+      "2 skill_spreads_each_poison_X_times_across_available_targets_when_spreading_poisons herald_of_agony_poison_spread_on_kill_radius_base_magnitude_to_grant": [
+        "\t5",
+        "\t\t# # table_only \"击败敌人时的[Poison|中毒][AilmentSpread|扩散]半径\\n使之[Poison|中毒]的敌人数量@{1} 米\\n{0}\" divide_by_ten_1dp_if_required 2",
+        "\t\t1 1 \"你击败的敌人身上的每层[Poison|中毒]都会[AilmentSpread|扩散]至\\n{1} 米内的 1 名敌人\" divide_by_ten_1dp_if_required 2",
+        "\t\t1 # \"你击败的敌人身上的每层[Poison|中毒]都会[AilmentSpread|扩散]至\\n{1} 米内的 1 名敌人\" divide_by_ten_1dp_if_required 2",
+        "\t\t# 1 \"你击败的敌人身上的每层[Poison|中毒]都会[AilmentSpread|扩散]至\\n{1} 米内的 {0} 名敌人\" divide_by_ten_1dp_if_required 2",
+        "\t\t# # \"你击败的敌人身上的每层[Poison|中毒]都会[AilmentSpread|扩散]至\\n{1} 米内的 {0} 名敌人\" divide_by_ten_1dp_if_required 2"
+      ]
+    },
+    "data/statdescriptions/specific_skill_stat_descriptions/concussive_trap/statset_2.csd": {
+      "1 active_skill_area_of_effect_radius": [
+        "\t1",
+        "\t\t# table_only \"爆炸和[IgnitedGround|点燃地面]半径@{0} 米\" divide_by_ten_1dp_if_required 1"
+      ],
+      "1 active_skill_base_area_of_effect_radius": [
+        "\t2",
+        "\t\t10 \"爆炸和[IgnitedGround|点燃地面]半径为 {0} 米\" divide_by_ten_1dp_if_required 1",
+        "\t\t# \"爆炸和[IgnitedGround|点燃地面]半径为 {0} 米\" divide_by_ten_1dp_if_required 1"
       ]
     }
   }

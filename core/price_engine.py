@@ -509,6 +509,7 @@ def save_verified_season_price_cache(
     unique_words_csv_path: Path | None = None,
     whole_tablets: dict[str, Any] | None = None,
     price_history_path: Path | None = None,
+    unified_feed_path: Path | None = None,
 ) -> Path:
     import io
 
@@ -600,6 +601,19 @@ def save_verified_season_price_cache(
         except Exception:
             history_count = 0
 
+    unified_feed_saved = False
+    if unified_feed_path is not None and Path(unified_feed_path).is_file():
+        try:
+            uf_obj = json.loads(Path(unified_feed_path).read_text(encoding="utf-8"))
+            if isinstance(uf_obj, dict) and uf_obj.get("currencies"):
+                uf_obj["league"] = league
+                uf_obj["scout_league"] = scout_league
+                uf_obj["fetched_at"] = datetime.now().isoformat(timespec="seconds")
+                config.atomic_write_json(cdir / "unified_market_feed.json", uf_obj)
+                unified_feed_saved = True
+        except Exception:
+            unified_feed_saved = False
+
     meta = {
         "schema_version": 1,
         "league": league,
@@ -611,6 +625,7 @@ def save_verified_season_price_cache(
         "unique_cached_items": int(unique_cached),
         "tablet_cached_items": int(tablet_cached),
         "price_history_items": int(history_count),
+        "unified_feed_saved": bool(unified_feed_saved),
         "source": source_label,
         "prices_csv_sha256": bundles.sha256_bytes(csv_bytes),
     }
@@ -1006,6 +1021,7 @@ def fetch_live_market_prices(
 
         if enable_currency and prices_csv.is_file() and matched > 0:
             unique_detail_csv = out_dir / "unique_word_prices_detail.csv"
+            unified_feed = out_dir / "unified_market_feed.json"
             save_verified_season_price_cache(
                 league=resolved_ninja_league,
                 scout_league=resolved_scout_league,
@@ -1018,6 +1034,7 @@ def fetch_live_market_prices(
                 unique_words_csv_path=unique_detail_csv if unique_detail_csv.is_file() else None,
                 whole_tablets=whole_tablets,
                 price_history_path=(out_dir / "price_history.json") if (out_dir / "price_history.json").is_file() else None,
+                unified_feed_path=unified_feed if unified_feed.is_file() else None,
             )
 
         return {

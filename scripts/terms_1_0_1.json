@@ -17,16 +17,164 @@
       "This Gem has added Support Gem Sockets. Reshaping it will reduce its Socket count to 2.": "这颗宝石带有额外的辅助宝石插槽。重塑会将其插槽数量降至 2 个。",
       "Idle": "空闲",
       "Travelling to Map": "正在前往地图",
-      "Travelling to Castle": "正在返回堡垒",
-      "Protecting Castle": "正在守卫堡垒",
+      "Travelling to Castle": "前往城堡",
+      "Protecting Castle": "守卫城堡",
       "Running Map": "正在攻略地图",
       "<red>{Paused: Insufficient troops to run map}": "<red>{已暂停：兵力不足，无法攻略地图}",
       "<red>{Paused: Invalid map}": "<red>{已暂停：无效地图}",
       "<red>{Paused: Map unavailable}": "<red>{已暂停：地图不可用}",
       "Paused": "已暂停",
       "I am out of Soldiers, my Lord!": "大人，我的士兵已经耗尽了！",
-      "You must capture the siege weapon in the Bandit Caravan to start this battle": "你必须先夺取强盗车队中的攻城器械才能开始这场战斗",
-      "Siege Weapon": "攻城器械"
+      "You must capture the siege weapon in the Bandit Caravan to start this battle": "你必须夺取强盗车队中的攻城武器，才能开始这场战斗。",
+      "Siege Weapon": "攻城武器",
+      "Keeper of the sceptre": "权杖守护者",
+      "Scroll Info": "滚动查看信息",
+      "Are you sure you want to select the {0} faction?": "确定要选择{0}阵营吗？",
+      "Surrender to save the troops and restart": "投降以保全部队并重新开始",
+      "Do you want to reattempt this battle? ": "要重新尝试这场战斗吗？",
+      "Do you want to reattempt this battle? All player must be paused": "要重新尝试这场战斗吗？所有玩家都必须暂停游戏。",
+      "Romira's Swarming Shrine": "罗米拉的群袭神龛",
+      "Become a storm of hunger and fury.": "化身为饥饿与狂怒的风暴。",
+      "Romira's Reaping Shrine": "罗米拉的收割神龛",
+      "Rend apart what was once whole.": "将原本完整之物撕成碎片。",
+      "Trapped Azmeri Spirit": "被困的阿兹莫里之灵",
+      "Trapped {0}": "被困的{0}",
+      "Surrender": "投降",
+      "Only the map owner can open this chest.": "只有地图拥有者才能打开此宝箱。",
+      "\r\nHas Rare Leader": "\r\n拥有稀有首领",
+      "Reattempt Battle": "重新挑战",
+      "Select a Castle to destroy": "选择要摧毁的城堡",
+      "标亮显示通货页上和搜索关键字相匹配的物品。商城物品同样可以搜索。\r\n\r\n技巧：\r\n<default>{- 多个条件可以用空格隔开\r\n- 可以把有空格的文字用引号括起来，当作一个单独的关键字。例如\"two handed mace\"\r\n- 支持正则表达式\r\n- 搜索物品等级需要输入 ilivl:X\r\n- 搜索引路石阶级请输入 tier:X\r\n- 可以按{CTRL + F}作为快捷键}": "标亮显示通货页上和搜索关键字相匹配的物品。商城物品同样可以搜索。\r\n\r\n技巧：\r\n<default>{- 多个条件可以用空格隔开\r\n- 可以把有空格的文字用引号括起来，当作一个单独的关键字。例如\"two handed mace\"\r\n- 支持正则表达式\r\n- 搜索物品等级需要输入 ilvl:X\r\n- 搜索引路石阶级请输入 tier:X\r\n- 可以按{CTRL + F}作为快捷键}",
+      "初始化 Renderer subsystem 失败。": "无法初始化渲染子系统。",
+      "必须将 garbage generations 设定为 1 或是更高的数字。": "垃圾回收代数必须设为 1 或更高。",
+      "BOSS竞技场已经解锁": "首领竞技场已经解锁",
+      "运行模式<size:3>{\r\n}<size:29>{\r\n<b>{Windowed:} 游戏能在可调整大小的窗口模式中运行<size:3>{\r\n}。\r\n<b>{Fullscreen:} 全屏独占模式。这种模式无法切换到其他窗口。}": "运行模式<size:3>{\r\n}<size:29>{\r\n<b>{窗口模式：} 游戏能在可调整大小的窗口模式中运行<size:3>{\r\n}。\r\n<b>{全屏模式：} 全屏独占模式。这种模式无法切换到其他窗口。}",
+      "在你进入时受到<sanctumcurse>{Unknown}折磨": "在你进入时受到<sanctumcurse>{未知诅咒}折磨",
+      "当光标移到目标物品上时, 除了显示其名字之外也会显示其素质。": "高亮地面上的物品时，将显示其完整说明，而不只是物品名称。",
+      "在角色头上显示你的生命条": "在你的角色头上显示一个小型生命条。",
+      "当使用的药剂剩余充能较少时，自动使用同类型的其他药剂": "当所按按钮绑定的药剂充能过少时，使用另一瓶同类型的药剂。",
+      "当拾取装备时，若对应位置未装备任何物品则自动进行装备。": "物品栏面板关闭时，自动装备你拾取的物品。",
+      "按住原地攻击按键将使你的动作停止": "按住原地攻击按键将使你停止移动。",
+      "在画面的右边显示目前的任务进行状态。": "在画面右侧显示你当前的任务目标列表。",
+      "在屏幕上方用图标显示你当前激活的每个光环效果。": "在屏幕上方用图标显示你已激活的每个持续性增益效果。",
+      "勾选下列选项来开启该项功能。": "点击下方表格中的按钮，更改某项动作的输入绑定。",
+      "点击以开启贡献点券给公会的网页。": "点击以开启贡献点数给公会的网页。",
+      "在此输入欲建立之公开队伍的叙述。。。": "在此输入欲建立之公开队伍的叙述…",
+      "物品掉落之后短时间内会受到保护，只能由系统随机指定的玩家进行拾取。": "特定物品掉落后，会在短时间内分配给随机一名附近的队伍成员。",
+      "物品掉落之后，只能由系统随机指定的玩家进行拾取。": "特定物品掉落后，会分配给随机一名附近的队伍成员。",
+      "具有特效的物品无法被删除。": "具有可回收外观特效的物品无法被丢弃。",
+      "点击右键粉碎烈焰之核，释放被捕获的灵魂。": "点击右键粉碎烈焰之核，释放已捕获的灵魂。",
+      "全新赛季即将降临! 请前往官网查看更多的相关信息。": "全新赛季即将降临!请前往官网查看更多的相关信息。",
+      "你确定要储存变更的设定吗? ": "你确定要保存变更的设定吗?",
+      "点击在浏览器开启预览影片。": "点击在浏览器开启预览视频。",
+      "该物品不是卡古兰技能宝石或者精神宝石。": "该物品不是卡古兰技能宝石或精魂宝石。",
+      "你必须解锁一个异界天赋点，才能将此物品用于先驱石板。": "你必须解锁一个异界天赋点，才能将此物品用于石板。",
+      "点击以在浏览器开启活动行程。": "点击以在浏览器打开完整日程。",
+      "你有想过被丢弃的武器的心情吗? 没有, 因为你只想到你自己": "你有想过被丢弃的武器的心情吗?没有, 因为你只想到你自己",
+      "是所有的钓鱼客都是骗子? 还是只有骗子才会钓鱼? ": "是所有的钓鱼客都是骗子?还是只有骗子才会钓鱼?",
+      "你尚未使用过升华之殿! 你确定要离开吗?": "你尚未使用过升华之殿!你确定要离开吗?",
+      "你将会装备着冥使之琴击败沉夜。": "你将会装备着冥使之弦击败沉夜。",
+      "注意! 该活动每天只能参加一次! 你确认要离开该活动吗?": "注意!该活动每天只能参加一次!你确认要离开该活动吗?",
+      "不能加入队伍，因为你已经过时了。请检查更新。": "无法加入队伍，因为你的版本已过期。请检查更新。",
+      "因为超时而离开队伍。请检查更新。": "由于你的版本已过期，你已离开队伍。请检查更新。",
+      "由于队伍不存在，无法加入队伍。": "无法加入队伍，因为该队伍已不存在。",
+      "由于连接限制，无法加入队伍。": "由于加入限制，无法加入队伍。",
+      "当大家提到传奇时，多半是在讲传奇装备，但流亡之路中还有传奇保险箱、传奇地图和传奇怪物。大改版时通常都会有许多新的传奇道具。": "当大家提到传奇时，多半是在讲传奇装备，但流放之路中还有传奇保险箱、传奇地图和传奇怪物。大改版时通常都会有许多新的传奇道具。",
+      "从上面的例子，增加最大生命的天赋会先全部加总，再增加到角色的生命。大多数的天赋都是这样运作的。": "从上面的例子，增加生命上限的天赋会先全部加总，再增加到角色的生命。大多数的天赋都是这样运作的。",
+      "没有击中但在特定时间内持续发生的伤害。例如：站立于燃烧地面、或者毒蛇打击所附加的中毒效果。": "没有击中但在特定时间内持续发生的伤害。例如：站立于燃烧地面、或者蝮蛇打击所附加的中毒效果。",
+      "显示于物品随机生成词缀上方的固定属性，这条词缀会根据不同类型的物品而定。虽然一般来说是固定的，但流放之路中存在能更改固定词缀的方式，例如：瓦尔石（参考：腐化）": "显示于物品随机生成词缀上方的基底属性，这条词缀会根据不同类型的物品而定。虽然一般来说是固定的，但流放之路中存在能更改基底词缀的方式，例如：瓦尔宝珠（参考：腐化）",
+      "你的提交的信息中包含了敏感词汇。请移除后重新提交。": "你输入的内容不可用，请重新输入。",
+      "组合物品的物品等级取决于最左上方献祭槽内的魔物等级": "组合物品的物品等级取决于最左上方奉献槽内的魔物等级",
+      "献祭一个传奇装备来随机获得另一个。": "奉献一个传奇装备来随机获得另一个。",
+      "献祭一个传奇装备来随机获得另一个同类传奇物品。": "奉献一个传奇装备来随机获得另一个同类传奇物品。",
+      "献祭一个传奇装备来随机获得另一个同类传奇物品。转化在阿佐亚特神庙中才能找到的传奇物品。": "奉献一个传奇装备来随机获得另一个同类传奇物品。转化在阿佐亚特神庙中才能找到的传奇物品。",
+      "至少完成一张非传奇白色等阶地图，来解锁这些任务。": "完成至少一张非传奇白色等级地图以解锁这些任务。",
+      "至少完成一张非传奇黄色等阶地图，来解锁这些任务。": "完成至少一张非传奇黄色等级地图以解锁这些任务。",
+      "至少完成一张非传奇红色等阶地图，来解锁这些任务。": "完成至少一张非传奇红色等级地图以解锁这些任务。",
+      "将不朽辛迪加的所有敌对关系清除": "将不朽辛迪加的所有死敌除名",
+      "高阶级成员的奖励更多但更危险": "高级成员的奖励更多但更危险",
+      "遭遇战开始时，会摧毁地上所有物品。": "遭遇战开始时会摧毁地上所有物品。",
+      "无法献祭有塑形道具的传奇物品。": "无法奉献有塑形道具的传奇物品。",
+      "驱灵法器只能在驱灵仪式上使用一次": "驱灵法器只能在驱灵祭坛上使用一次",
+      "驱灵法器只能在完成的驱灵仪式上使用": "驱灵法器只能在完成的驱灵祭坛上使用",
+      "被你的物品过滤器隐藏标签的地面物品在世界中也将不可见。": "地面上被物品过滤器隐藏的物品不会显示出来。",
+      "您可以在游戏途中找到驱灵仪式祭坛，启动它会产生一系列战斗。只要您在接踵而来的战斗中存活，就可以用从中取得的贡品换取奖励。您可以在同一个地区找到多场驱灵仪式，但每一场都会比上一场更强。": "您可以在游戏途中找到驱灵祭坛，启动它会产生一系列战斗。只要您在接踵而来的战斗中存活，就可以用从中取得的贡品换取奖励。您可以在同一个地区找到多场驱灵仪式，但每一场都会比上一场更强。",
+      "执行此操作将断开一个或多个的连接，阻止它们被通过。": "执行此项操作会断开一个或多个地块的连接，禁止访问它们。",
+      "无法从使用装备塑形的物品中提取油。": "无法从有塑形道具的传奇物品中萃取圣油。",
+      "辛格拉的发辫使你能预知下一个通货物品在此物品上使用的结果。当此物品被修改时，锁会被移除。": "辛格拉的发辫使你能预知下一个通货物品在此物品上使用的结果。当此物品被修改时，发辫会被移除。",
+      "这两件物品无法交易": "没有这两类物品的交易订单",
+      "你必须先单击两个数量来锁定它们，然后才能下订单。": "必须点击并锁定所有数量，才能下达交易订单。",
+      "这两件物品没有竞争交易": "这两类物品没有竞品交易",
+      "你输入的文字太多。请尝试不同的信息。": "你输入的文本过长。请重新输入其他信息。",
+      "你输入的文字包含限制文字。请尝试不同的信息。": "你输入的文本包含受限语句。请重新输入其他信息。",
+      "你输入的文字无法使用。请尝试不同的信息。": "你输入的文本未被接受。请重新输入其他信息。",
+      "断开连接，因为你的控制设备已断开连接": "手柄已断开，连接中断",
+      "在相连的某张地图中找到并激活埃斯塔祖提的容器，即可进入封印宝库。": "在附近的地图中找到并激活埃斯塔祖提的容器，即可进入封印宝库。",
+      "此换路石上的一个或多个词缀无法与此地图上的内容一起运行。": "此引路石上的一个或多个词缀无法在此地图内容运行。",
+      "你得到了 1 点裂隙异界天赋点。": "你获得了 1 点裂隙异界天赋点。",
+      "你得到了 1 点先祖秘藏异界天赋点。": "你获得了 1 点先祖秘藏异界天赋点。",
+      "你得到了 1 点惊悸迷雾异界天赋点。": "你获得了 1 点惊悸迷雾异界天赋点。",
+      "你得到了 1 点驱灵仪式异界天赋点。": "你获得了 1 点驱灵仪式异界天赋点。",
+      "你得到了 1 点地图首领异界天赋点。": "你获得了 1 点地图首领异界天赋点。",
+      "你得到了 1 点深渊异界天赋点。": "你获得了 1 点深渊异界天赋点。",
+      "传播至替代武器套装": "同步至其他武器组",
+      "切换传播至替代武器套装勾选框": "切换“同步至其他武器组”复选框",
+      "该武器组无法使使用此技能。": "此技能不适用于该武器组。",
+      "天赋树中未找到已配置的珠宝插槽。": "天赋树中未找到\n已配置的珠宝插槽。",
+      "单击以在网页浏览器中打开常用过滤器页面": "点击以在浏览器中开启热门筛选页",
+      "你需要在赛道上布置至少一只恐喙鸟，才能开始竞赛。": "赛道上必须布置至少一只恐喙鸟才能开始竞赛。",
+      "必须开始竞赛才能旁观。": "只能旁观正在进行的竞赛。",
+      "你不在遭遇该野兽的区域中，无法捕获该野兽。": "遭遇该野兽时你不在该区域，因此无法捕获它。",
+      "你不在遭遇该灵体的区域中，无法束缚该灵体。": "遭遇该灵体时你不在该区域，因此无法束缚它。",
+      "必须从每一物品选择至少一个词缀": "必须从每件物品选择至少一个词缀",
+      "无法在不兼容的物品类型中镶嵌符文、灵核或魔符": "无法在不兼容的物品类型中镶嵌符文、灵核或雕像",
+      "显示保险箱和精华的快速使用通货界面": "在保险箱和精华上显示快捷使用通货界面",
+      "设置目标地面后，投射物等技能将飞过你点击的地面位置。设置目标光标后，将使用视差校正，使技能直接飞过你的光标。无论此设置如何，直接瞄准地面的技能仍将在光标位置执行。": "设置锁定地面后，投射物等技能会飞越你点击位置的地面。设置锁定光标后，将采用视差校正使技能直接飞越你的光标。直接以地面为目标的技能仍以你的光标位置为准，不受此设定影响。",
+      "物品已被其他玩家预定。点击传送到卖家藏身处。": "物品已被求购。点击传送到卖家藏身处。",
+      "物品已被其他玩家预定。点击隐藏此商品。": "物品已售出。点击隐藏该物品。",
+      "即使松开闪避按钮，也会继续冲刺，直到你停止移动或使用技能。": "放开闪避键后仍可持续奔跑，直到你停止移动或使用技能为止。",
+      "只能选一个渎灵词缀": "仅可选择一个渎灵词缀",
+      "预兆与此亵灵物品不兼容": "预兆与此渎灵物品不兼容",
+      "可以渎灵 1 次。": "可被渎灵 1 次。",
+      "在当前变形形态下无法使用。": "无法在当前变形状态下使用。",
+      "神庙尚未完成。你确定要离开此区域吗？": "神庙尚未完成，确定要离开该区域吗？",
+      "警告：运行神庙将丢弃所有未放置的房间卡。": "警告：运行神庙将丢弃所有未放置的房间卡牌。",
+      "可在起源之塔内与起源火花组合": "可在起源之塔内与起源火花组合。",
+      "可在起源之塔内与起源摇篮组合": "可在起源之塔内与起源摇篮组合。",
+      "将石板放置在地图装置上的石板插槽中": "将石板放入地图装置的石板槽位中",
+      "所选选项可随时重新分配": "所选选项可随时重新分配。",
+      "完成“符文猎手”任务以解锁此配方": "完成符文猎手任务以发现此配方",
+      "需要激活 1 个恢宏之境": "需要激活 1 个恢宏之镜",
+      "将引路石放入地图装置中": "在地图装置上放置引路石",
+      "拾起引路石": "捡起引路石",
+      "选择一个异界天赋技能来分配一个点数。": "选择一个异界天赋以分配点数。",
+      "返回艾萨拉附近的荒漠地图，去移动车队": "返回艾萨拉附近的沙漠地图，以移动商队篷车",
+      "正在返回堡垒": "前往城堡",
+      "正在守卫堡垒": "守卫城堡",
+      "你必须先夺取强盗车队中的攻城器械才能开始这场战斗": "你必须夺取强盗车队中的攻城武器，才能开始这场战斗。",
+      "攻城器械": "攻城武器",
+      "OLD 方差阴影贴图": "旧版方差阴影贴图",
+      "OLD 基本阴影贴图": "旧版基本阴影贴图",
+      "多人游戏验证失败：请通过我们的 Bug 论坛向我们报告此问题。": "多人游戏验证失败。请在错误报告论坛反馈此问题。",
+      "对一件<rgb(220,220,220)>{手部装备}, <rgb(220,220,220)>{脚部装备}, <rgb(220,220,220)>{头部装备} or <rgb(220,220,220)>{腰带}使用，添加一种随机附魔。": "对一件<rgb(220,220,220)>{手部装备}, <rgb(220,220,220)>{脚部装备}, <rgb(220,220,220)>{头部装备}或<rgb(220,220,220)>{腰带}使用，添加一种随机附魔。",
+      "输入email地址。。。": "输入电子邮箱地址……",
+      "非法滥用bug": "违规利用游戏漏洞",
+      "使用该界面可以切换不同神力组合\r\n- 你同时只能选择一种高阶神力和一种低阶神力\r\n- 高阶神灵会显示在上方\r\n- 低阶神灵会显示在下方并且较小\r\n\r\n<default>{你可以通过击败这些神灵来解锁他们对应的神力\r\n在地图装置中使用禁灵之瓶开启异界地图可以抓获BOSS之灵来强化神力\r\n只能在城镇或藏身处才能切换神力组合}": "使用该界面可以切换不同神力组合\r\n- 你同时只能选择一种高阶神力和一种低阶神力\r\n- 高阶神灵会显示在上方\r\n- 低阶神灵会显示在下方并且较小\r\n\r\n<default>{你可以通过击败这些神灵来解锁他们对应的神力\r\n在地图装置中使用禁灵之瓶开启异界地图可以抓获首领之灵来强化神力\r\n只能在城镇或藏身处才能切换神力组合}",
+      "Bug 报告 ID: #{0}": "错误报告编号：#{0}",
+      "\r\n在流亡之路中，你的所有技能(除了普通攻击)都是来自于技能宝石。要使用技能的能力，一定要将技能宝石镶嵌于武器和装备的宝石孔中。技能宝石无论插在哪个物品上都可以发挥效果，但一定要镶嵌于同样颜色的宝石孔中。举例：红色的技能宝石只能镶嵌于红色的宝石孔中，无法镶嵌于蓝色或绿色的宝石孔。\r\n\r\n辅助宝石与技能宝石使用方法很相似，但它们无法直接给与你辅助效果。辅助宝石可以增强与他相连的技能宝石。并不是所有技能都可以和辅助宝石发挥效果。举例：近战物理伤害辅助与法术技能无法发挥效果。": "\r\n在流放之路中，你的所有技能(除了普通攻击)都是来自于技能宝石。要使用技能的能力，一定要将技能宝石镶嵌于武器和装备的宝石孔中。技能宝石无论插在哪个物品上都可以发挥效果，但一定要镶嵌于同样颜色的宝石孔中。举例：红色的技能宝石只能镶嵌于红色的宝石孔中，无法镶嵌于蓝色或绿色的宝石孔。\r\n\r\n辅助宝石与技能宝石使用方法很相似，但它们无法直接给与你辅助效果。辅助宝石可以增强与他相连的技能宝石。并不是所有技能都可以和辅助宝石发挥效果。举例：近战物理伤害辅助与法术技能无法发挥效果。",
+      "标亮显示通货页上和搜索关键字相匹配的物品。\r\n\r\n技巧：\r\n<default>{-搜索物品等级请输入 ilvl:X\r\n- 搜索引路石等级请输入 tier:X\r\n- 支持正则表达式- 你可以用<b-{CTRL + F}作为快捷键}": "标亮显示通货页上和搜索关键字相匹配的物品。\r\n\r\n技巧：\r\n<default>{-搜索物品等级请输入 ilvl:X\r\n- 搜索引路石等级请输入 tier:X\r\n- 支持正则表达式\r\n- 你可以用<b>{CTRL + F}作为快捷键}",
+      "画质提升模式<size:3>{\r\n}<size:29>{\r\n透过画质提升、锐化和反锯齿以改善图形品质和效能。<size:3>{\r\n}\r\n<b>{双线性：} 没有锐化的少量画质提升。<size:3>{\r\n}\r\n<b>{NVIDIA 图形增强（预设）：}高品质的 GPU 画质提升和锐化。<size:3>{\r\n}\r\n<b>{AMD FSR：}开创性的时间放大技术和反锯齿演算法。DirectX 11 不支援 FSR。<size:3>{\r\n}\r\n<b>{Intel XeSS：} 利用 AI 进行高品质的画质提升和反锯齿。此功能仅支援 DirectX 12，且在 Intel Arc 显示卡上表现最佳<size:3>{\r\n}\r\n<b>{NVIDIA DLSS：} 利用硬体加速 AI 来进行画质提升和反锯齿，同时保持优秀的图像品质。此功能需使用 GeForce RTX 显示卡。}": "画质提升模式<size:3>{\r\n}<size:29>{\r\n通过画质提升、锐化和抗锯齿改善画面质量和性能。<size:3>{\r\n}\r\n<b>{双线性：}低开销画质提升，不进行锐化。<size:3>{\r\n}\r\n<b>{NIS（默认）：}高质量 GPU 画质提升与锐化。<size:3>{\r\n}\r\n<b>{AMD FSR：}前沿的时间画质提升与抗锯齿算法。DirectX 11 不支持 FSR。<size:3>{\r\n}\r\n<b>{Intel XeSS：}利用 AI 提供高质量的画质提升和抗锯齿。此功能仅支持 DirectX 12，且在 Intel Arc 显卡上表现最佳。<size:3>{\r\n}\r\n<b>{NVIDIA DLSS：}通过硬件加速 AI 实现快速的画质提升和抗锯齿，同时保持出色的图像质量。此功能需要 GeForce RTX 显卡。}",
+      "<valuedefault>{维金锻砧允许你消耗维金来对装备进行符文锻造。\r\n\r\n非[Rarity|传奇]护甲可进行符文锻造，使其获得[Ward|符文结界]，同时替代部分[Armour|护盾]、[Evasion|闪避]或[EnergyShield|能量护盾]。具体比例因不同基底类型而异。\r\n\r\n将适用的物品放入左侧窗口，可在右侧窗口预览结果，下方显示符文锻造的消耗。}": "<valuedefault>{维金锻砧允许你消耗维金来对装备进行符文锻造。\r\n\r\n非[Rarity|传奇]护甲可进行符文锻造，使其获得[Ward|符文结界]，同时替代部分[Armour|护甲]、[Evasion|闪避]或[EnergyShield|能量护盾]。具体比例因不同基底类型而异。\r\n\r\n将适用的物品放入左侧窗口，可在右侧窗口预览结果，下方显示符文锻造的消耗。}"
+    },
+    "16": {
+      "酷爱的地图和虚空石背包\r\n\r\n完成特定目标或击败特定遭遇战可以解锁酷爱的地图槽\r\n酷爱的地图有更高的掉落率n\r\n\r\ndefault>{选择插槽后，在异界图鉴重选择一张地图设置为酷爱的地图}\r\n\r\n未使用的虚空石可以存入虚空石背包\r\n\r\n<default>{击败原初之灵可以获得虚空石\r\n把虚空石插入您的异界图鉴可以提高地图位阶}": "酷爱的地图和虚空石背包\r\n\r\n完成特定目标或击败特定遭遇战可以解锁酷爱的地图槽\r\n酷爱的地图有更高的掉落率\r\n\r\n<default>{选择插槽后，在异界图鉴中选择一张地图，将其设为酷爱的地图。}\r\n\r\n未使用的虚空石可以存入虚空石背包\r\n\r\n<default>{击败原初之灵可以获得虚空石\r\n把虚空石插入您的异界图鉴可以提高地图位阶}",
+      "Press {0} to begin placing explosives": "按 {0} 开始放置炸药"
+    },
+    "24": {
+      "你的帐户无法访问“流放之路2 Early Access”。\r\n如果你喜欢免费周末并想继续玩，请购买Early Access。": "你的账号没有《流放之路2》抢先体验资格。\r\n如需在免费周末结束后继续游戏，请购买抢先体验资格。"
+    },
+    "36": {
+      "你的帐户无法访问“流放之路2 Early Access”。\r\n如果你喜欢免费周末并想继续玩，请购买Early Access。": "你的账号没有《流放之路2》抢先体验资格。\r\n如需在免费周末结束后继续游戏，请购买抢先体验资格。"
     }
   },
   "clientstrings2": {
@@ -43,10 +191,28 @@
       "[DNT-UNUSED] Percentage applied above the stat value.": "应用于词缀数值上限的百分比。",
       "[DNT-UNUSED] Manage Socket Mode\r\n{0} to exit mode": "管理插槽模式\r\n按 {0} 退出模式",
       "[DNT-UNUSED] Socketed Augments have no Effect": "已镶嵌的增幅器不会生效",
-      "Complete the Sanguar Sanctuary to proceed": "完成血兽圣所以继续",
+      "Complete the Sanguar Sanctuary to proceed": "完成血兽圣所后方可继续",
       "Only the map owner can start the battle": "仅地图拥有者可开启战斗",
       "Return to Entrance": "返回入口",
-      "Coffers": "宝匣"
+      "Coffers": "宝匣",
+      "Where Echoes Lie Still": "回声沉寂之地",
+      "Thousands of mouths share a single hunger": "千张巨口，同一份饥饿",
+      "Select Skill Tree": "选择天赋树",
+      "Cycle Skill Tree": "切换天赋树",
+      "Cast them into the fire?": "将它们投入火中吗？",
+      "Fire the Weapon to destroy another Castle ": "发射武器，摧毁另一座城堡",
+      "Destroy this Castle ": "摧毁这座城堡",
+      "Throw Coalesced Essence": "投掷凝聚精华",
+      "幻渺湿地入口已揭露。": "幻缈湿地入口已揭露。",
+      "调整游戏世界内互动标签与游戏提示的大小。": "调整游戏世界中交互标签和玩法提示的大小。",
+      "确定要移除所有搜索筛选条件吗？": "确定要清除所有搜索筛选条件吗？",
+      "关闭南部深渊伤口以进入此伤口。": "封闭南部的深渊创口，才能进入此创口",
+      "关闭北部深渊伤口以进入此伤口。": "封闭北部的深渊创口，才能进入此创口",
+      "与灵魂之井中的潜伏生物交谈以进入此伤口。": "与灵魂之井中的潜伏生物交谈，才能进入此创口",
+      "使用恢宏之境以进入": "使用恢宏之镜以进入",
+      "调查恢宏之境": "调查恢宏之镜",
+      "根据最新的交易结果，打开交易网站。": "使用上次的交易结果打开交易网站。",
+      "完成血兽圣所以继续": "完成血兽圣所后方可继续"
     },
     "16": {
       "Press and hold <<xbox_button_x>> to link MTX items whilst chat panel is open.": "在聊天栏开启时，按住 <<xbox_button_x>> 可链接商城物品。",
@@ -101,6 +267,11 @@
       "Area contains Metamorph Monsters": "区域内包含灾变怪物",
       "Area contains a Blight Encounter": "区域内包含 1 个菌潮遭遇",
       "Area contains an additional Abyss": "区域内额外包含 1 个深渊"
+    },
+    "56": {
+      "Removes a random modifier and augments a [ItemRarity|Rare] Caster Weapon with a\nnew guaranteed modifier": "移除[ItemRarity|稀有]施法武器上的一个随机词缀，并为其\n添加一个必定出现的新词缀",
+      "Removes a random modifier and augments a [ItemRarity|Rare] [MartialWeapon|Martial Weapon] with a\nnew guaranteed modifier": "移除[ItemRarity|稀有][MartialWeapon|战斗武器]上的一个随机词缀，并为其\n添加一个必定出现的新词缀",
+      "给珠宝添加[Quality|品质]，强化[Armour|护甲], [Evasion|闪避] and [EnergyShield|能量护盾]类词缀。\r\n取代其它品质类型": "给珠宝添加[Quality|品质]，强化[Armour|护甲]、[Evasion|闪避]和[EnergyShield|能量护盾]类词缀。\r\n取代其它品质类型"
     }
   },
   "endgamemapobjectives": {
@@ -235,19 +406,39 @@
       "Windripper": "裂风",
       "The Flame of Hope": "希望之火",
       "Death's Hand": "死神之手",
-      "Hand of Weeping Black": "漆黑鸣泣之手"
+      "Hand of Weeping Black": "漆黑鸣泣之手",
+      "Zalatl's Ire": "扎拉迪之怒",
+      "Gatecrasher": "破门者"
     }
   },
   "gemeffects": {
     "32": {
       "辅助[Persistent|永久性]技能，使其改为[Reservation|Reserve]生命而非[Spirit|精魂]。无法辅助产生[Minion|召唤生物]的技能。": "辅助[Persistent|永久性]技能，使其改为[Reservation|保留]生命而非[Spirit|精魂]。无法辅助产生[Minion|召唤生物]的技能。",
-      "Supports [Strike|Strikes] you use yourself, providing them a powerful [VampiricBoost|Vampiric Boost] at the cost of inflicting [CorruptedBlood|Corrupted Blood] on you.\r\nCannot Support Skills used by [Minion|Minions].": "辅助你使用的[Strike|打击]，使其获得强力的[VampiricBoost|吸血加持]，代价是对你施加[CorruptedBlood|腐化之血]。\r\n无法辅助[Minion|召唤生物]使用的技能。"
+      "Supports [Strike|Strikes] you use yourself, providing them a powerful [VampiricBoost|Vampiric Boost] at the cost of inflicting [CorruptedBlood|Corrupted Blood] on you.\r\nCannot Support Skills used by [Minion|Minions].": "辅助你使用的[Strike|打击]，使其获得强力的[VampiricBoost|吸血加持]，代价是对你施加[CorruptedBlood|腐化之血]。\r\n无法辅助[Minion|召唤生物]使用的技能。",
+      "Supports [Melee] [Attack|Attacks] that [Hit]. Supported Skills deal more [Melee] damage if you have struck with a [Projectile] [Attack] [Hit] in the last four seconds, but cannot themselves deal [Projectile] damage.": "辅助会[Hit|击中]的[Melee|近战][Attack|攻击]。若你在过去 4 秒内用[Projectile|投射物][Attack|攻击][Hit|击中]过敌人，被辅助技能造成的[Melee|近战]伤害总增，但其自身无法造成[Projectile|投射物]伤害。",
+      "Supports [Banner] Skills, causing those affected by [Aura|Auras] of [Banner|Banners] you place to gain Refractive Plating, a [Buff] which grants [Deflect|Deflection Rating] and causes [Armour] to partially apply to [ElementalDamage|Elemental Hit damage].": "辅助[Banner|旗帜]技能。受你放置的[Banner|旗帜]的[Aura|光环]影响的目标获得折光镀层。该[Buff|增益状态]提供[Deflect|偏转值]，并使部分[Armour|护甲]也适用于[ElementalDamage|元素击中伤害]。",
+      "Supports [Banner] Skills, causing enemies within the area of [Banner|Banners] you place to have lowered [Resistances|Elemental Resistances].": "辅助[Banner|旗帜]技能，使你放置的[Banner|旗帜]范围内的敌人的[Resistances|元素抗性]降低。",
+      "Supports [BuriedBlade|Buried Blade] skills, causing you and [Allies] to gain damage from nearby supported  Buried Blades.": "辅助[BuriedBlade|埋藏之刃]技能，使你和[Allies|友军]从附近被辅助的埋藏之刃获得伤害加成。",
+      "Supports [Strike|Strikes] you use yourself, causing enemies [HeavyStun|Heavily Stunned] by those [Strike|Strikes] to grant [ForgedInFlame|Forged in Flame] when [Strike|Struck].": "辅助你亲自使用的[Strike|打击]技能。当你[Strike|打击]被这些[Strike|打击]造成[HeavyStun|重度晕眩]的敌人时，获得[ForgedInFlame|熔炉炽焰]。",
+      "Supports [Trap] Skills, making them throw additional [Trap|Traps] but have one less Cooldown use. This can cause the Skill to become unusable if it has no Cooldown uses.": "辅助[Trap|陷阱]技能，使其投掷额外的[Trap|陷阱]，但冷却使用次数减少 1 次。若冷却使用次数降至 0，该技能将无法使用。",
+      "Supports Skills that create [Poison|Poisonous] gas clouds, causing them to apply a [Poison] coating to [Projectile|Projectiles] fired by you or your [Allies] that pass through the cloud. Coated [Projectile|Projectiles] [Poison] on [Hit].": "辅助产生[Poison|有毒]气云的技能。你或[Allies|友军]发射的[Projectile|投射物]穿过气云时会涂上[Poison|毒液]。涂毒的[Projectile|投射物]会在[Hit|击中]时使敌人[Poison|中毒]。",
+      "Supports Skills which create [Fragment|Fragments], causing those [Fragment|Fragments] to be ejected with highly variable angle and speed to spread over a wider area.": "辅助产生[Fragment|碎片]的技能。发射这些[Fragment|碎片]时，角度和速度会大幅变化，使其散布到更广的区域。"
+    },
+    "40": {
+      "Burning Inscription": "燃烧铭文",
+      "Bone Shrapnel Explosion": "钙质碎片爆破",
+      "Bone Spire": "骨刺尖塔"
     }
   },
   "keywordpopups": {
     "8": {
       "[DNT-UNUSED] Moderate Glacial Affinity": "静谧冰川亲和",
-      "Hulking Form": "魁梧形态"
+      "Hulking Form": "魁梧形态",
+      "定身": "被定身",
+      "灵魂": "精魂",
+      "增益": "增益状态",
+      "减益": "减益状态",
+      "危险的地图首领": "危险地图首领"
     },
     "16": {
       "你和站在你的奉献地面上的[Allies|Allies]每秒回复生命上限的 5%，并且受到的[Curse|诅咒]效果降低 50%。": "你和站在你的奉献地面上的[Allies|友军]每秒回复生命上限的 5%，并且受到的[Curse|诅咒]效果降低 50%。",
@@ -270,7 +461,15 @@
     "98": {
       "Bringer of Bones": "枯骨呼唤者",
       "Ossified": "骨化的",
-      "囓咬的": "啮咬的"
+      "囓咬的": "啮咬的",
+      "of the Sanguar": "血兽之",
+      "Essence of the Sanguar": "血兽精华",
+      "Bloodbound Essence": "血誓精华",
+      "- Martial Adept": "- 武术专精",
+      "- Perfect Crime": "- 完美犯罪",
+      "- Maligaro's Perfection": "- 马雷格罗的完美",
+      "- Izaro's Prototype": "- 伊泽洛的原型",
+      "- Leave No Trace": "- 无迹可寻"
     }
   },
   "mtxtypes": {
@@ -289,6 +488,70 @@
     },
     "164": {
       "Pin this scroll to display it in the social panel": "固定此卷轴以在社交面板中展示"
+    },
+    "12": {
+      "Demonfire Living Bomb Effect": "活动炸弹：魔焰",
+      "Soulflame Explosive Grenade Effect": "高爆榴弹：魂焰",
+      "Soulflame Cluster Grenade Effect": "集束榴弹：魂焰",
+      "Soulflame Incendiary Shot Effect": "燃烧射击：魂焰",
+      "Soulflame Explosive Shot Effect": "爆炸射击：魂焰",
+      "Soulflame Siege Ballista Effect": "攻城炮台：魂焰",
+      "Dreamkeeper Despair Effect": "绝望：守梦人",
+      "Dreamkeeper Vulnerability Effect": "脆弱：守梦人",
+      "Dreamkeeper Temporal Chains Effect": "时空锁链：守梦人",
+      "Dreamkeeper Enfeeble Effect": "衰弱：守梦人",
+      "Dreamkeeper Elemental Weakness Effect": "元素要害：守梦人",
+      "Dreamkeeper Weapon Effect": "武器特效：守梦人",
+      "Dreamkeeper Contagion Effect": "瘟疫：守梦人",
+      "Dreamkeeper Essence Drain Effect": "精华吸取：守梦人",
+      "Dreamkeeper Profane Ritual Effect": "不敬之礼：守梦人",
+      "Dreamkeeper Dark Effigy Effect": "黑暗塑像：守梦人",
+      "Dreamkeeper Hexblast Effect": "魔蛊爆炸：守梦人",
+      "Thaumaturge's Charged Slash Effect": "充能挥砍：奇术师",
+      "Thaumaturge's Blade Conduit Effect": "轰雷之剑：奇术师",
+      "Divine Charged Slash Effect": "充能挥砍：神圣",
+      "Divine Blade Conduit Effect": "轰雷之剑：神圣",
+      "Snowfrost Weapon Effect": "武器特效：霜雪",
+      "Winter-Satyr Helmet Attachment": "头部附加外观：冬日萨梯",
+      "Crimson Winter Hood": "头部外观：猩红寒冬兜帽",
+      "Crimson Winter Cloak": "背部外观：猩红寒冬披风",
+      "Polar Bear Pet": "宠物：北极熊",
+      "Lump of Coal Pet": "宠物：煤块",
+      "Baby Arctic Wolf Pet": "宠物：北极狼幼崽",
+      "Bloodthirsty Reindeer Pet": "宠物：嗜血驯鹿",
+      "Oriana's Dream Hideout": "奥莉安娜之梦藏身处"
+    },
+    "28": {
+      "Your Living Bomb becomes a Demonfire Effect.": "使你的活动炸弹获得魔焰特效。",
+      "Your Explosive Grenade becomes an Soulflame Effect.": "使你的高爆榴弹获得魂焰特效。",
+      "Your Cluster Grenade becomes a Soulflame Effect.": "使你的集束榴弹获得魂焰特效。",
+      "Your Incendiary Shot becomes a Soulflame Effect.": "使你的燃烧射击获得魂焰特效。",
+      "Your Explosive Shot becomes a Soulflame Effect.": "使你的爆炸射击获得魂焰特效。",
+      "Your Siege Ballista becomes a Soulflame Effect.": "使你的攻城炮台获得魂焰特效。",
+      "Your Despair becomes a Dreamkeeper Effect.": "使你的绝望获得守梦人特效。",
+      "Your Vulnerability becomes a Dreamkeeper Effect.": "使你的脆弱获得守梦人特效。",
+      "Your Temporal Chains becomes a Dreamkeeper Effect.": "使你的时空锁链获得守梦人特效。",
+      "Your Enfeeble becomes a Dreamkeeper Effect.": "使你的衰弱获得守梦人特效。",
+      "Your Elemental Weakness becomes a Dreamkeeper Effect.": "使你的元素要害获得守梦人特效。",
+      "Adds the Dreamkeeper Weapon Effect to any equipped weapon.": "为装备的任意武器添加守梦人武器特效。",
+      "Your Contagion becomes a Dreamkeeper Effect.": "使你的瘟疫获得守梦人特效。",
+      "Your Essence Drain becomes a Dreamkeeper Effect.": "使你的精华吸取获得守梦人特效。",
+      "Your Profane Ritual becomes a Dreamkeeper Effect.": "使你的不敬之礼获得守梦人特效。",
+      "Your Dark Effigy becomes a Dreamkeeper Effect.": "使你的黑暗塑像获得守梦人特效。",
+      "Your Hexblast becomes a Dreamkeeper Effect.": "使你的魔蛊爆炸获得守梦人特效。",
+      "Your Charged Slash becomes a Thaumaturge's Effect.": "使你的充能挥砍获得奇术师特效。",
+      "Your Blade Conduit becomes a Thaumaturge's Effect.": "使你的轰雷之剑获得奇术师特效。",
+      "Your Charged Slash becomes a Divine Effect.": "使你的充能挥砍获得神圣特效。",
+      "Your Lightning Conduit becomes a Divine Effect.": "使你的闪电通道获得神圣特效。",
+      "Your Shock and Awe becomes a DivineLightning Effect.": "使你的雷霆震慑获得神圣闪电特效。",
+      "Adds the Snowfrost Weapon Effect to any equipped weapon.": "为装备的任意武器添加霜雪武器特效。",
+      "Adds the Winter-Satyr Helmet Attachment to your headdress.": "为头饰添加冬日萨梯头部附加外观。",
+      "Changes the appearance of any equipped helmet to the Crimson Winter Hood.": "将装备的任意头盔外观替换为猩红寒冬兜帽。",
+      "Adds the Crimson Winter Cloak back attachment to any equipped body armour.": "为装备的任意胸甲添加猩红寒冬披风背部外观。",
+      "给已装备的附加附加灵魂收割者披风。它的力量会随着你的角色击败的敌人数量而增长。输入“/kills”显示你击败了多少怪物。": "为装备的任意胸甲添加灵魂收割者披风。它的力量会随着你的角色击败的敌人数量而增长。输入“/kills”显示你击败了多少怪物。"
+    },
+    "52": {
+      "Shock and Awe Skin": "雷霆震慑外观"
     }
   },
   "npctalk": {
@@ -332,11 +595,14 @@
       "Cold Penetration and Cold Damage": "冰霜穿透和冰霜伤害",
       "Lightning Penetration and Lightning Damage": "闪电穿透和闪电伤害",
       "Shock and Chill Magnitude": "感电和冰缓强度",
-      "Armaments of Evil: Desecration": "邪恶军备：亵渎",
-      "Armaments of Evil: Double Desecration": "邪恶军备：双重亵渎",
-      "Armaments of Evil: Sockets": "邪恶军备：插槽",
+      "Armaments of Evil: Desecration": "邪恶武装：渎灵",
+      "Armaments of Evil: Double Desecration": "邪恶武装：双重渎灵",
+      "Armaments of Evil: Sockets": "邪恶武装：插槽",
       "On the Wind: Trapped": "随风而行：受困",
-      "瓦尔瓦尔冥约": "瓦尔冥约"
+      "瓦尔瓦尔冥约": "瓦尔冥约",
+      "邪恶军备：亵渎": "邪恶武装：渎灵",
+      "邪恶军备：双重亵渎": "邪恶武装：双重渎灵",
+      "邪恶军备：插槽": "邪恶武装：插槽"
     }
   },
   "queststates": {
@@ -348,7 +614,10 @@
       "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about the Den of Pleasure.\nSpeak to Rafe to learn what he might know about Forbidden Treasure.": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。\n与【雷夫】交谈，了解他可能知道的关于禁忌宝藏的消息。",
       "Speak to Rafe to learn what he might know about the Den of Pleasure.\nSpeak to Rafe to learn what he might know about Forbidden Treasure.": "与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。\n与【雷夫】交谈，了解他可能知道的关于禁忌宝藏的消息。",
       "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about Forbidden Treasure.": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于禁忌宝藏的消息。",
-      "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about the Den of Pleasure.": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。"
+      "Speak to Rafe to learn what he might know about the Blighted Crypt.\nSpeak to Rafe to learn what he might know about the Den of Pleasure.": "与【雷夫】交谈，了解他可能知道的关于【菌潮地穴】的消息。\n与【雷夫】交谈，了解他可能知道的关于【极乐之巢】的消息。",
+      "Locate Dominus' secret storage.": "找到多米纳斯的秘密仓库。",
+      "Speak to Varric in the Undercroft.": "在地下暗道与瓦瑞克交谈。",
+      "Quest Complete - The Gemling Commander has been defeated.": "任务完成：已击败古灵统领。"
     },
     "89": {
       "Investigate the Blighted Crypt\nInvestigate the Den of Pleasure\nLocate the Forbidden Treasure in the Cisterns": "调查【菌潮地穴】\n调查【极乐之巢】\n在【储水区】中寻找禁忌宝藏",
@@ -358,13 +627,19 @@
       "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about the Den of Pleasure\nSpeak to Rafe about Forbidden Treasure": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论极乐之巢\n与【雷夫】谈论禁忌宝藏",
       "Speak to Rafe about the Den of Pleasure\nSpeak to Rafe about Forbidden Treasure": "与【雷夫】谈论极乐之巢\n与【雷夫】谈论禁忌宝藏",
       "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about Forbidden Treasure": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论禁忌宝藏",
-      "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about the Den of Pleasure": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论极乐之巢"
+      "Speak to Rafe about the Blighted Crypt\nSpeak to Rafe about the Den of Pleasure": "与【雷夫】谈论菌潮地穴\n与【雷夫】谈论极乐之巢",
+      "Locate Dominus' Secret Storage": "找到多米纳斯的秘密仓库",
+      "Speak to Varric in the Undercroft": "在地下暗道与瓦瑞克交谈"
+    },
+    "61": {
+      "Locate Dominus' Secret Storage": "找到多米纳斯的秘密仓库",
+      "Speak to Varric in the Undercroft": "在地下暗道与瓦瑞克交谈"
     }
   },
   "baseitemtypes": {
     "32": {
-      "Essence of the Sanguar": "桑古尔精华",
-      "Bloodbound Essence": "血缚精华",
+      "Essence of the Sanguar": "血兽精华",
+      "Bloodbound Essence": "血誓精华",
       "Bat Idol": "蝙蝠魔偶",
       "Enriched Crimson Amulet": "浓郁赤红项链",
       "Enriched Bloodstone Amulet": "浓郁血石项链",
@@ -395,12 +670,28 @@
       "Perfect Coalesced Essence": "完美凝聚精华",
       "Depleted Coalesced Essence": "耗尽的凝聚精华",
       "Toxic Residue": "毒性残留",
-      "Scattered Fragments": "零星碎片"
+      "Scattered Fragments": "零星碎片",
+      "桑古尔精华": "血兽精华",
+      "血缚精华": "血誓精华"
     }
   },
   "words": {
     "48": {
-      "Anoint in Blood": "鲜血祝圣"
+      "Anoint in Blood": "鲜血祝圣",
+      "Taua, of the Blood Pact": "血契者陶瓦",
+      "Raok, of the Blood Pact": "血契者拉奥克",
+      "Bronnach, of the Blood Pact": "血契者布罗纳赫",
+      "Adrienne, of the Blood Pact": "血契者阿德里安娜",
+      "Nisha, of the Blood Pact": "血契者妮莎",
+      "Izel, of the Blood Pact": "血契者伊泽尔",
+      "Vasa, of the Blood Pact": "血契者瓦萨",
+      "Ciara, of the Blood Pact": "血契者希亚拉",
+      "Nyassa, of the Blood Pact": "血契者尼亚萨",
+      "Hesperia, of the Blood Pact": "血契者赫斯佩里娅",
+      "Ulfred, of the Blood Pact": "血契者乌尔弗雷德",
+      "Drusian, of the Blood Pact": "血契者德鲁西安",
+      "Sondar, of the Blood Pact": "血契者桑达尔",
+      "Doran, of the Blood Pact": "血契者多兰"
     }
   },
   "mappins": {
@@ -888,7 +1179,7 @@
       "He lies peacefully atop the graves he cared for.": "他安然长眠于自己守护的墓园之上。",
       "Cemetery Block": "公墓区",
       "As if the dead had set a trap.": "彷佛亡者设下了陷阱。",
-      "Sanguar Tomb": "桑古尔之墓",
+      "Sanguar Tomb": "血兽墓穴",
       "Our Lord calls upon his acolytes impure.": "吾主召唤他不洁的信徒。",
       "Source of the Blight": "凋落根源",
       "Nothing left of the man beneath the blight.\r\n\r\n<white>{+40 to Spirit}": "凋落之下，已不见昔日之人。\r\n\r\n<white>{+40 精魂}",
@@ -983,13 +1274,22 @@
       "Strongboxes": "保险箱",
       "Desires of dream born into waking reality.": "梦中的欲念，在清醒的现实中成形。",
       "Ritual": "祭祀",
-      "Rituals Complete": "已完成的祭祀"
+      "Rituals Complete": "已完成的祭祀",
+      "...bolstered against the coming darkness...\r\n\r\n<white>{30% increased Elemental Ailment Threshold}": "……抵御即将到来的黑暗……\r\n\r\n<white>{元素异常状态门槛提高 30%}",
+      "...bolstered against the coming darkness...\r\n\r\n<white>{25% increased Mana Regeneration Rate}": "……抵御即将到来的黑暗……\r\n\r\n<white>{魔力再生速度提高 25%}",
+      "桑古尔之墓": "血兽墓穴"
+    },
+    "48": {
+      "...massive creatures cower beneath his whip...": "……庞然巨兽在他的鞭下瑟瑟发抖……"
     }
   },
   "npctextaudio": {
     "24": {
       "欢迎来到伊恩哈尔的魔物园，流放者。这是我安置我们所捕获 的野兽的地方。不要担心它们的福祉——不觉得它们也不会关心你的！！哈哈！一点小小的幽默。\r\n\r\n但说真的，流放者，伊恩哈尔把我们捕获的野兽照顾得很好。我喂它们，给它们做清洁，给它们读我写的诗。然后，你们准备好了，我们就在鲜血祭坛前把它们宰杀，向初生之子们证明，我们有活下来的价值。这个环节对野兽不太友好，但如果你读了我的诗，你可能会认为这是一种仁慈的行为。哈哈哈！再来一点幽默！我的诗棒极了。\r\n\r\nPlease, look around!Take your time!But do not feed the animals.That is Einhar's job.": "欢迎来到伊恩哈尔的魔物园，流放者。这是我安置我们所捕获的野兽的地方。不要担心它们的福祉——不觉得它们也不会关心你的！！哈哈！一点小小的幽默。\r\n\r\n但说真的，流放者，伊恩哈尔把我们捕获的野兽照顾得很好。我喂它们，给它们做清洁，给它们读我写的诗。然后，你们准备好了，我们就在鲜血祭坛前把它们宰杀，向初生之子们证明，我们有活下来的价值。这个环节对野兽不太友好，但如果你读了我的诗，你可能会认为这是一种仁慈的行为。哈哈哈！再来一点幽默！我的诗棒极了。\r\n\r\n请随便逛逛！慢慢看！但别喂这些野兽，那是伊恩哈尔的工作。",
-      "You sought revenge on your degenerate sire, but even that was taken from you. And every day, you become more like <i>{him...}": "你所有的荣耀，都归功于此人。他教你一切。但战斗来临之际，你却逃走了。"
+      "You sought revenge on your degenerate sire, but even that was taken from you. And every day, you become more like <i>{him...}": "你所有的荣耀，都归功于此人。他教你一切。但战斗来临之际，你却逃走了。",
+      "I must rebuild... our hope!": "我必须重建……我们的希望！",
+      "Swear to me. Be my herald. Echo my coming across your domain. Do you accept?": "向我宣誓，做我的先驱，让我的降临响彻你的领地。你愿意吗？",
+      "你都已经做到这个地步了，何必还要让我到这儿来以身犯险？等等……看呐！你这幸运儿！猴神！<continue>猴子代表的是瓦尔的财富之神，卡马萨。就连<i>{我}也禁不住想要……不不不，那我的下场肯定会很惨。要进去的人是<i>{你}。continue>进去瞧一瞧吧，如果你发现的东西和我<i>{想}得一样，还能解决掉里头潜藏的危险，那我们离开的时候就能富可敌国啦。": "你都已经做到这个地步了，何必还要让我到这儿来以身犯险？等等……看呐！你这幸运儿！猴神！<continue>猴子代表的是瓦尔的财富之神，卡马萨。就连<i>{我}也禁不住想要……不不不，那我的下场肯定会很惨。要进去的人是<i>{你}。<continue>进去瞧一瞧吧，如果你发现的东西和我<i>{想}得一样，还能解决掉里头潜藏的危险，那我们离开的时候就能富可敌国啦。"
     }
   },
   "sanctumroomtypes": {
@@ -1013,7 +1313,237 @@
   },
   "npctalkdialoguetextaudio": {
     "24": {
-      "You talk to merry and grumpy yet? They're quite a pair. <continue>Treasure hunters, they say. Pah. Glorified land pirates, I say. And not a callus between 'em.": "跟那边一个乐呵呵、一个臭着脸的家伙聊过吗？真是好一对。<continue>自称寻宝者。依我看，就是给陆地海盗起了个好听的名儿。两个人加起来，手上连一块茧都没有。"
+      "You talk to merry and grumpy yet? They're quite a pair. <continue>Treasure hunters, they say. Pah. Glorified land pirates, I say. And not a callus between 'em.": "跟那边一个乐呵呵、一个臭着脸的家伙聊过吗？真是好一对。<continue>自称寻宝者。依我看，就是给陆地海盗起了个好听的名儿。两个人加起来，手上连一块茧都没有。",
+      "塞尔维说，<i>{那处}仪祭场建在四臂猿的地盘上。<continue难怪外头有四臂猿在等……我猜是这么回事。": "塞尔维说，<i>{那处}仪祭场建在四臂猿的地盘上。<continue>难怪外头有四臂猿在等……我猜是这么回事。",
+      "没什么稀奇的。瓦尔克拉斯吞噬了他们。<continues>还是你们觉得另有隐情？": "没什么稀奇的。瓦尔克拉斯吞噬了他们。<continue>还是你们觉得另有隐情？"
+    }
+  },
+  "achievementitems": {
+    "16": {
+      "Sanguar Resin": "血兽树脂",
+      "Sanguar Thread": "血兽丝线",
+      "Sanguar Oil": "血兽油脂"
+    }
+  },
+  "achievements": {
+    "8": {
+      "Transcendence": "超越"
+    }
+  },
+  "activeskills": {
+    "8": {
+      "Mana Flare (<<support_context_attack>>)": "魔力耀斑（<<support_context_attack>>）",
+      "Sprint Explosion": "冲刺爆炸",
+      "毒蛇打击": "蝮蛇打击",
+      "贯穿": "穿刺",
+      "躲闪时施放": "翻滚时施放",
+      "瘟疫使徒": "瘟疫使者",
+      "枪突刺": "战矛突刺",
+      "召唤生物被击败时施放": "召唤生物死亡时施放",
+      "巫术结界": "元素结界",
+      "幻影锐眼": "蜃影神射",
+      "格挡时诅咒": "格挡时施放诅咒"
+    },
+    "16": {
+      "Throw a serpentine [Projectile] that feeds on [Poison]. If the [Projectile] [Hit|Hits] a [Poison|Poisoned] target, it [Chain|Chains] between targets, and [AilmentSpread|Spreads] that target's non-[NecroticPoison|Necrotic] [Poison] to each subsequent target [Hit].": "投出一枚以[Poison|中毒]为食的蛇形[Projectile|投射物]。若该[Projectile|投射物][Hit|击中]已[Poison|中毒]的目标，就会在目标间[Chain|连锁]，将该目标身上除[NecroticPoison|腐化中毒]以外的[Poison|中毒][AilmentSpread|扩散]至后续[Hit|击中]的每个目标。",
+      "Fire a skyward shot that whips up a fiery Vortex where it lands, dealing [Fire] damage over time and [Hinder|Hindering] enemies standing in it. Arrows, thrown [Spear|Spears] and [Crossbow] bolts fired at the Vortex are sucked into it, causing the Vortex to spit out a ring of copied [Projectile|Projectiles]. Vortices last for a duration, or until they have copied a number of [Projectile|Projectiles]. Copied [Projectile|Projectiles] can be copied by other Vortices. [Return|Returning] Projectile|Projectiles] cannot be copied.": "向空中射出一箭，在落点卷起火焰旋涡，对其中的敌人造成持续[Fire|火焰]伤害并使其[Hinder|缓速]。射向旋涡的箭矢、投掷的[Spear|战矛]和[Crossbow|战弩]射出的弩箭会被吸入，旋涡随后向四周射出一圈复制的[Projectile|投射物]。旋涡会在持续时间结束或复制一定数量的[Projectile|投射物]后消失。复制的[Projectile|投射物]可被其他旋涡复制。[Return|返回]的[Projectile|投射物]无法被复制。",
+      "Afflict a single enemy with a [Debuff] that deals [Chaos|Chaos] damage over time. If the enemy dies while affected by Contagion, it spreads itself, [Curse|Curses], and other [Chaos|Chaos] damage over time [Debuff|Debuffs] on the target to nearby enemies. Each [Poison] [AilmentSpread|Spread] this way is [AilmentSpread|Spread] to a fixed number of targets in range, whereas other [Debuff|Debuffs] are [AilmentSpread|Spread] to all targets. Reanimating or detonating a corpse affected by Contagion will cause the [Minion] or explosion to apply Contagion on [HitDamage|Hit].": "对一名敌人施加造成持续[Chaos|混沌]伤害的[Debuff|减益状态]。若敌人在瘟疫影响下死亡，瘟疫、目标身上的[Curse|诅咒]及其他造成持续[Chaos|混沌]伤害的[Debuff|减益状态]会扩散至附近的敌人。以此方式[AilmentSpread|扩散]的每层[Poison|中毒]只会[AilmentSpread|扩散]至范围内固定数量的目标，其他[Debuff|减益状态]则会[AilmentSpread|扩散]至所有目标。复苏或引爆受瘟疫影响的尸体，会使[Minion|召唤生物]或爆炸在[HitDamage|击中]时施加瘟疫。",
+      "Gain fuel by spending Mana on any Skill, then use the accumulated fuel to conjure a torrent of [Fire] from your hand, [Ignite|Igniting] enemies in front of you. [Consume|Consumes] a [Fire] [ElementalInfusion|Infusion] if possible to also create [IgnitedGround|Ignited Ground]. Cannot gain fuel while using this skill.": "使用任意技能消耗魔力可获得燃料。消耗积累的燃料，从手中喷出[Fire|火焰]洪流，[Ignite|点燃]前方的敌人。若条件允许，还会[Consume|消耗]一次[Fire|火焰][ElementalInfusion|灌注]，产生[IgnitedGround|点燃地面]。使用此技能期间无法获得燃料。",
+      "Summons an immortal Lightless Stalker [Minion] which puts enemies it [Hit|Hits] under the Watcher's Gaze. Killing those enemies, or [Hit|Hitting] them if [Rarity|Rare] or [Rarity|Unique], [Trigger|Triggers] Foul Eye to summon a temporary [Minion|Minions].": "召唤一个不死的暗光潜行者[Minion|召唤生物]，使其[Hit|击中]的敌人受到守望者的凝视。击败这些敌人，或[Hit|击中]其中的[Rarity|稀有]或[Rarity|传奇]敌人，会[Trigger|触发]邪眼，召唤临时[Minion|召唤生物]。",
+      "While active, Sprinting turns you into a locust swarm which deals [Impale|Impaling] [Attack] damage in an area around you. You take damage and gain [HeavyStun|Heavy Stun] buildup if this [Hit|Hits] any targets, but damage you take from other sources while sprinting will not apply [HeavyStun|Heavy Stun] or interrupt your sprinting.": "激活期间，冲刺会使你化为蝗群，对周围敌人造成附带[Impale|穿刺]的范围[Attack|攻击]伤害。若[Hit|击中]任何目标，你也会受到伤害并积累[HeavyStun|重度晕眩]值。冲刺期间受到的其他来源的伤害不会造成[HeavyStun|重度晕眩]或打断冲刺。",
+      "Throw a [Trap] that emits a forceful blast wave when [Trigger|Triggered], causing significant [HeavyStun|Heavy Stun] buildup. [Frozen] targets [Hit] have their icy coating shattered into an explosion, [Ignite|Ignited] targets release [Projectile|Projectiles] that explode and [AilmentSpread|Spread] the [Ignite] as [IgnitedGround|Ignited Ground] on impact, and any gas clouds in the area are expanded.": "投掷一个[Trap|陷阱]，[Trigger|触发]时释放强力冲击波，积累大量[HeavyStun|重度晕眩]值。被[Hit|击中]的[Frozen|冻结]目标表面的冰层会碎裂并爆炸，[Ignite|点燃]的目标会释放[Projectile|投射物]，在碰撞时爆炸，并以[IgnitedGround|点燃地面]的形式[AilmentSpread|扩散][Ignite|点燃]。范围内的所有气云都会扩大。",
+      "[Trigger] your placed [Trap|Traps] within a large area, causing them to detonate in the order in which you placed them. If you use this Skill from [Stealth], all of the detonations count as [Ambushing], and this Skill spends your [Darkness] to grant its damage bonus to the [Trap|Traps]. ": "按放置顺序[Trigger|触发]大范围内你放置的[Trap|陷阱]并使其引爆。若在[Stealth|潜行]状态下使用此技能，所有引爆均视为[Ambushing|伏击]，且此技能会消耗你的[Darkness|黑暗]，将其伤害加成赋予[Trap|陷阱]。",
+      "Fires multiple twisters over a short time, which moves forward erratically repeatedly [Hit|Hitting] enemies to deal Spell damage. The twisters will deal extra damage of [ElementalDamage|Elements] matching [ElementalGround|Elemental Ground Surfaces] they pass over, or which have already boosted the [Trigger|Triggering] storm.": "在短时间内释放多股旋风。旋风沿不规则路径前进，反复[Hit|击中]敌人并造成法术伤害。旋风会根据途经的[ElementalGround|元素地面效果]或已强化[Trigger|触发]该技能的风暴的元素，造成对应的额外[ElementalDamage|元素]伤害。",
+      "Draw out latent power from your amulet for a short time, granting you a [Buff] that increases the bonuses gained from your equipped Amulet. Channelling gains stages, making the [Buff] more powerful and refreshing its duration.": "短暂引出项链的潜能，获得一个提高所装备项链加成的[Buff|增益状态]。持续吟唱会累积层数，强化该[Buff|增益状态]并刷新其持续时间。",
+      "Coat your weapon in frost and hurl it at the target location, enveloping it in an icy Tempest. Arrows, thrown [Spear|Spears], and [Crossbow] bolts that touch the Tempest are copied and [Trigger] a burst of ice at the end of their flight. [Slam|Slamming] the Tempest [Trigger|Triggers] bursts of ice under nearby enemies. Reusing this Skill recalls your weapon. [Return|Returning] [Projectile|Projectiles] cannot be copied.": "使武器覆上寒霜后掷向目标位置，以冰霜风暴将其笼罩。接触风暴的箭矢、投掷的[Spear|战矛]和[Crossbow|战弩]射出的弩箭会被复制，并在飞行结束时[Trigger|触发]寒冰爆发。对风暴使用[Slam|猛击]会在附近敌人脚下[Trigger|触发]寒冰爆发。再次使用此技能可召回武器。[Return|返回]的[Projectile|投射物]无法被复制。",
+      "Charge your weapon and hurl it at the target location, creating an electrified Conduit. [Strike|Striking] the Conduit [Trigger|Triggers] Living Conduits to emerge and fire lightning bolts at enemies. Arrows, thrown [Spear|Spears], and [Crossbow] bolts that pass through the Conduit cause it to [Trigger] deadly Brinerot Arcs. Reusing this Skill recalls your weapon.": "为武器充能后掷向目标位置，形成带电导体。[Strike|打击]导体会[Trigger|触发]活体导体，使其出现并向敌人发射闪电。箭矢、投掷的[Spear|战矛]和[Crossbow|战弩]射出的弩箭穿过导体时，会使其[Trigger|触发]致命的布琳洛特电弧。再次使用此技能可召回武器。",
+      "[Shapeshift|变形]为[Wyvern|双足飞龙]并腾空，以火焰灼烧敌人。[Channelling|持续吟唱]会在短时间内结束，但可通过消耗[Rage|怒火]延长持续时间。若可能则消耗一个[Charges|暴击球]来[Empowered强化]此技能，获得额外[Lightning|闪电]伤害并减缓[Rage|怒火]消耗速度。": "[Shapeshift|变形]为[Wyvern|双足飞龙]并腾空，以火焰灼烧敌人。[Channelling|持续吟唱]会在短时间内结束，但可通过消耗[Rage|怒火]延长持续时间。若可能则消耗一个[Charges|暴击球]来[Empowered|强化]此技能，获得额外[Lightning|闪电]伤害并减缓[Rage|怒火]消耗速度。"
+    },
+    "290": {
+      "Throw a serpentine [Projectile] that [AilmentSpread|Spreads] [Poison] between targets.": "投出一枚蛇形[Projectile|投射物]，在目标之间[AilmentSpread|扩散][Poison|中毒]。",
+      "Build [Glory] to ride into battle on the Liberator's Chariot, exploding when crashing into obstacles to cause significant damage, [Stun] buildup, and leave behind a [Banner].": "积累[Glory|荣耀]，驾驶解放者战车冲入战场。撞上障碍物时爆炸，造成大量伤害，积累大量[Stun|晕眩]值，并留下一面[Banner|旗帜]。",
+      "[Trigger] your placed [Trap|Traps], and cause them to count as [Ambushing] if you're in [Stealth].": "[Trigger|触发]你放置的[Trap|陷阱]。若你处于[Stealth|潜行]状态，这些陷阱的引爆视为[Ambushing|伏击]。",
+      "Throw your weapon to create an icy Tempest that enhances certain [Projectile|Projectiles] and [Trigger|Triggers] icy bursts under nearby enemies when the Tempest is [Slam|Slammed].": "掷出武器，形成强化特定[Projectile|投射物]的冰霜风暴。对风暴使用[Slam|猛击]会在附近敌人脚下[Trigger|触发]寒冰爆发。",
+      "Throw your weapon to create an electrified Conduit that [Trigger|Triggers] Living Conduit when [Hit] with [Strike|Strikes] and deadly Brinerot Arcs when certain [Projectile|Projectiles] pass through it.": "掷出武器形成带电导体。以[Strike|打击][Hit|击中]导体会[Trigger|触发]活体导体，特定[Projectile|投射物]穿过时会触发布琳洛特电弧。"
+    }
+  },
+  "archnemesismods": {
+    "16": {
+      "Pustules of Blood": "鲜血脓疱",
+      "Vampiric Swarms": "吸血蝠群",
+      "I am the Night": "我即黑夜",
+      "Sanguine Storm": "猩红风暴",
+      "Red Tides": "赤潮",
+      "Every Last Drop": "最后一滴",
+      "Forced Transfusion": "强制输血",
+      "Quenchless Thirst": "无尽饥渴",
+      "Compulsive Glare": "摄魂凝视",
+      "Blood Harvest": "鲜血收割",
+      "Revengeance": "复仇之怒"
+    }
+  },
+  "backenderrors": {
+    "8": {
+      "You do not control this Castle.": "你未控制这座城堡。",
+      "This Castle is not assembling the Weapon.": "这座城堡并未组装武器。",
+      "There is no Castle here.": "这里没有城堡。",
+      "The Weapon's Corruption repels the Bloodmoon.": "武器的腐化之力驱散了血月。",
+      "你的 bug 回报编号是 {0}。": "你的错误报告编号为 {0}。",
+      "你无法同时登陆Beta服和正式服。": "你无法同时登录测试服和正式服。",
+      "开启失败。该地图的BOSS灵魂无法被抓获。": "开启失败。该地图的首领灵魂无法被抓获。",
+      "开启失败。你已经抓获了该地图的BOSS灵魂。": "开启失败。你已经抓获了该地图的首领灵魂。",
+      "无法连接 PlayStation services，游戏断开。": "无法连接 PlayStation 服务，已与游戏断开连接。"
+    }
+  },
+  "buffdefinitions": {
+    "8": {
+      "You have increased [SkillSpeed|Skill Speed] and [CooldownRecovery|Cooldown Recovery Rate].": "你的[SkillSpeed|技能速度]和[CooldownRecovery|冷却回复速度]提高。",
+      "You [Gain] a portion of Non-Chaos Damage as extra [Chaos] Damage and Enemies you Kill have a chance to Explode, dealing a portion of their Maximum Life as [Chaos] Damage. ": "你将部分非混沌伤害[Gain|额外获得]为[Chaos|混沌]伤害。你击败的敌人有几率爆炸，造成等同于其生命上限一定比例的[Chaos|混沌]伤害。",
+      "You have increased Chaos Damage, [Gain] some [Physical] and Elemental Damage as Extra Chaos Damage and take reduced damage from Damage Over Time.": "你的混沌伤害提高，部分[Physical|物理]伤害和元素伤害[Gain|额外获得]为混沌伤害，受到的持续伤害降低。",
+      "Your Incinerate deals more damage and is larger": "你的烧毁造成的伤害总增，范围扩大。",
+      "You [Gain] Damage as [Fire] Damage and Meteors rain down around you.": "你将伤害[Gain|额外获得]为[Fire|火焰]伤害，周围降下流星雨。",
+      "You [Gain] Damage as [Lightning] Damage and bolts strike the ground around you.": "你将伤害[Gain|额外获得]为[Lightning|闪电]伤害，闪电劈落在你周围。",
+      "You [Gain] Damage as [Cold] Damage and freezing shards fire around you in a spiral.": "你将伤害[Gain|额外获得]为[Cold|冰霜]伤害，冰冻碎片呈螺旋状向四周射出。",
+      "You [Gain] Damage as [Chaos] Damage and slain enemies can explode dealing [Chaos] Damage based on their maximum Life.": "你将伤害[Gain|额外获得]为[Chaos|混沌]伤害。被击败的敌人可能爆炸，根据其生命上限造成[Chaos|混沌]伤害。",
+      "You [Gain] Damage as [Fire] with [Attack|Attacks].": "你的[Attack|攻击]将伤害[Gain|额外获得]为[Fire|火焰]伤害。",
+      "The infected swarm hungers for flesh, dealing [Physical] damage over time.": "受感染的虫群渴求血肉，造成持续[Physical|物理]伤害。",
+      "Each stack causes 10% increased [Physical] and [Chaos] Damage taken.": "每层使受到的[Physical|物理]和[Chaos|混沌]伤害提高 10%。",
+      "You are applying [CorruptedBlood|Corrupted Blood] to enemies": "你正在对敌人施加[CorruptedBlood|腐化之血]",
+      "Applies [CorruptedBlood|Corrupted Blood] to enemies": "对敌人施加[CorruptedBlood|腐化之血]",
+      "More [BuffEffect|Effect] of [Poison] on this target.": "此目标身上的[Poison|中毒][BuffEffect|效果]总增。",
+      "You [Gain] Damage as Extra [Physical] Damage and you are swarmed by a vortex of vampiric bats.": "你将伤害[Gain|额外获得]为[Physical|物理]伤害，并被吸血蝠群形成的旋涡环绕。",
+      "You [Gain] Damage as [Physical] Damage and you are swarmed by a vortex of vampiric bats.": "你将伤害[Gain|获得]为[Physical|物理]伤害，并被吸血蝠群形成的旋涡环绕。",
+      "You [Gain] Damage as Physical Damage and and Rending scythes periodically cleave around you.": "你将伤害[Gain|获得]为物理伤害，撕裂镰刀会周期性地横扫你周围的区域。",
+      "The remaining lifeforce of nearby corpses is extracted and launched at you.": "附近尸体残存的生命力被抽取并射向你。",
+      "You are being inflicted with [CorruptedBlood|Corrupted Blood]": "你正受到[CorruptedBlood|腐化之血]影响",
+      "You have a chance to inflict [Bleeding] on [Hit] and you gain Damage as extra [Physical] Damage.": "你在[Hit|击中]时有几率造成[Bleeding|流血]，并将伤害额外获得为[Physical|物理]伤害。",
+      "You [LifeLeech|Leech Life] from all damage you deal.": "你造成的所有伤害均可[LifeLeech|偷取生命]。"
+    },
+    "18": {
+      "Transience": "刹那",
+      "Romira's Swarming Shrine": "罗米拉的群袭神龛",
+      "Vampire Bat Swarm": "吸血蝠群",
+      "Romira's Reaping Shrine": "罗米拉的收割神龛",
+      "Every Last Drop": "最后一滴",
+      "Forced Transfusion": "强制输血",
+      "Sanguine Surge": "鲜血涌动",
+      "Quenchless Thirst": "无尽饥渴",
+      "Compulsive Glare": "摄魂凝视",
+      "被标记": "被定身",
+      "鲜血储备": "鲜血容器",
+      "幻影锐眼": "蜃影神射",
+      "皎月祝福": "月神赐福",
+      "刀雨": "刀刃之雨",
+      "蔓延寒意": "蔓延霜寒"
+    }
+  },
+  "charactertextaudio": {
+    "8": {
+      "Yes.": "是的。",
+      "Aye.": "好。",
+      "Okay.": "好的。"
+    }
+  },
+  "chests": {
+    "13": {
+      "Molten One's Gift": "熔岩者的馈赠",
+      "Maraketh Soldier": "马拉克斯士兵",
+      "Twilight Soldier": "暮光士兵",
+      "Vaal Soldier": "瓦尔士兵",
+      "Karui Soldier": "卡鲁士兵"
+    }
+  },
+  "conquerorstrooptypes": {
+    "29": {
+      "Druidic Spriggan": "德鲁伊树精"
+    }
+  },
+  "endgamemapcontent": {
+    "40": {
+      "Contains an additional [Strongbox|Strongbox]\n[Strongbox|Strongboxes] summon Bloodbound [Rarity|Rare] monsters": "区域内额外包含 1 个[Strongbox|保险箱]\n[Strongbox|保险箱]会召唤血誓[Rarity|稀有]怪物",
+      "Contains The Black Crow and many packs of bramble beasts": "区域内包含黑鸦以及多组荆棘野兽"
+    }
+  },
+  "flavourtext": {
+    "10": {
+      "An offering of blood to whet their sanguine appetite.\r\nInvoke the pact, and slake their violent thirst.": "献上鲜血，勾起他们嗜血的欲望。\r\n唤起契约，平息他们狂暴的渴求。",
+      "The once-mighty Castle now lies in ruins...": "昔日雄伟的城堡如今已化为废墟……",
+      "<size:30>{Atziri最优秀的奇术师并不知道，他们的忠诚需要做到比单纯的研究工作更多的奉献。}": "<size:30>{阿兹里最优秀的奇术师并不知道，他们的忠诚需要做到比单纯的研究工作更多的奉献。}"
+    }
+  },
+  "minimapicons": {
+    "26": {
+      "Throne": "王座"
+    }
+  },
+  "monstervarieties": {
+    "272": {
+      "Ashen Arachnid": "灰烬蛛",
+      "Serrated Vermin": "锯齿虫",
+      "Restless Rook": "躁动的白嘴鸦",
+      "Fossilised Juggernaut": "化石巨像",
+      "Boneflesh Ravager": "骨肉掠夺者",
+      "Bloodbound Spearwoman": "血誓女矛手",
+      "Bloodbound High Priest": "血誓大祭司"
+    }
+  },
+  "music": {
+    "29": {
+      "Doryani, the Prodigium": "多里亚尼，奇智之才",
+      "Sanguar  Sanctuary": "血兽圣所",
+      "Sevira, Sovereign of Silas": "塞维拉，希拉斯之王",
+      "Maraketh Desert Rampart": "马拉克斯沙漠壁垒",
+      "Karui Island Stronghold": "卡鲁海岛要塞",
+      "Ezomyte River Keep": "艾兹麦河畔堡垒",
+      "Varek's Vanguard": "瓦雷克的先锋",
+      "Breaching the Stronghold": "攻破要塞"
+    }
+  },
+  "quest": {
+    "12": {
+      "Gemling Orders": "古灵军令"
+    }
+  },
+  "supportgemfamily": {
+    "8": {
+      "Toxic Residue": "毒性残留",
+      "Scattered Fragments": "零星碎片"
+    }
+  },
+  "worldareas": {
+    "8": {
+      "The Fractured Church Hideout": "破碎教堂藏身处",
+      "Edge of Corruption Hideout": "腐化边缘藏身处",
+      "凛风悬崖[Boss]": "凛风悬崖[首领]",
+      "程序世界地图(Lite)": "程序世界地图（精简版）"
+    }
+  },
+  "leagueinfo": {
+    "56": {
+      "在蓝晶矿坑的地下深处，你将发现许多不同的生物群落。当你更加深入地底，你将找到瓦尔克拉斯黑暗历史上的那些失落城市。它们每一个都拥有不同的环境，不同的怪物、BOSS、遭遇和奖励。": "在蓝晶矿坑的地下深处，你将发现许多不同的生物群落。当你更加深入地底，你将找到瓦尔克拉斯黑暗历史上的那些失落城市。它们每一个都拥有不同的环境，不同的怪物、首领、遭遇和奖励。",
+      "在异界灾变赛季中，我们将面对全新的终局BOSS，等待你的挑战！": "在异界灾变赛季中，我们将面对全新的终局首领，等待你的挑战！",
+      "在本资料片中，我们将对角色平衡做出新的尝试。我们不会更改角色的强度。也就是没有削弱、没有加强，这些都没有。所有异界的纷争中好用的BUILD和思路在近卫中依然如此。你现在就可以计划如何开荒新赛季，并且在游玩时也能自信满满。": "在本资料片中，我们将对角色平衡做出新的尝试。我们不会更改角色的强度。也就是没有削弱、没有加强，这些都没有。所有异界的纷争中好用的流派和思路在近卫中依然如此。你现在就可以计划如何开荒新赛季，并且在游玩时也能自信满满。",
+      "2019年我们举办了第一届流放者嘉年华，官宣了《流放之路4.0》和《流放之路移动版》。从那以后，我们一直在深耕这两款游戏。随着离游戏的发行时间越来越近，我们将会在2023流放者嘉年华上宣布开始beta封闭测试的日期。门票将在八月下旬开始发售。\r\n\r\n我们将于2023年7月29日-30日在新西兰奥克兰举行2023流放者嘉年华。": "2019年我们举办了第一届流放者嘉年华，官宣了《流放之路4.0》和《流放之路移动版》。从那以后，我们一直在深耕这两款游戏。随着离游戏的发行时间越来越近，我们将会在2023流放者嘉年华上宣布开始封闭测试的日期。门票将在八月下旬开始发售。\r\n\r\n我们将于2023年7月29日-30日在新西兰奥克兰举行2023流放者嘉年华。"
+    }
+  },
+  "conquerorstroopveterancy": {
+    "16": {
+      "50%更多生命和傷害": "生命和伤害总增 50%",
+      "100%更多生命和傷害": "生命和伤害总增 100%"
+    }
+  },
+  "endgamequickactionbuttons": {
+    "82": {
+      "發射武器": "发射武器",
+      "摧毀城堡": "摧毁城堡"
+    }
+  },
+  "playertradewhisperformats": {
+    "8": {
+      "你好，我想購買 {{ITEM}} 在 {{LEAGUE}}": "你好，我想购买 {{ITEM}} 在 {{LEAGUE}}",
+      "你好，我想購買 {{ITEM}} 標價 {{PRICE}} 在 {{LEAGUE}}": "你好，我想购买 {{ITEM}} 标价 {{PRICE}} 在 {{LEAGUE}}",
+      "你好，我想購買 {{ITEM}} 在 {{LEAGUE}} (倉庫頁 \"{{STASH}}\"; 位置: 左 {{LEFT}}, 上 {{TOP}})": "你好，我想购买 {{ITEM}} 在 {{LEAGUE}} (仓库页 \"{{STASH}}\"; 位置: 左 {{LEFT}}, 上 {{TOP}})",
+      "你好，我想購買 {{ITEM}} 標價 {{PRICE}} 在 {{LEAGUE}} (倉庫頁 \"{{STASH}}\"; 位置: 左 {{LEFT}}, 上 {{TOP}})": "你好，我想购买 {{ITEM}} 标价 {{PRICE}} 在 {{LEAGUE}} (仓库页 \"{{STASH}}\"; 位置: 左 {{LEFT}}, 上 {{TOP}})"
     }
   }
 }

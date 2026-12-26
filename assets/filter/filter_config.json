@@ -1,6 +1,6 @@
 {
   "schema_version": 4,
-  "version": "4.1-neversink-official",
+  "version": "4.5-solid",
   "league_default": "Conquerors of Wraeclast",
   "sfx_folder": "AA音效",
   "legacy_sfx_folders": [
@@ -12,6 +12,14 @@
     "POE2_Mix_3_异界进阶.filter",
     "POE2_Mix_4_高效速刷.filter",
     "POE2_Mix_5_终局打宝.filter"
+  ],
+  "price_colors": [
+    "BD2849",
+    "BD2849",
+    "BD2849",
+    "BD2849",
+    "BD2849",
+    "BD2849"
   ],
   "price_thresholds": {
     "t0_mega_divine": 3.0,
@@ -241,8 +249,8 @@
     "t0_mega": {
       "priced_safe": true,
       "price_tier": "t0_mega",
-      "text": "255 0 0",
-      "border": "255 0 0",
+      "text": "207 16 29",
+      "border": "241 32 40",
       "bg": "255 255 255 255",
       "size": 45,
       "icon": "0 Red Star",
@@ -251,8 +259,8 @@
     "t0_divine": {
       "priced_safe": true,
       "price_tier": "t0_divine",
-      "text": "255 0 0",
-      "border": "255 0 0",
+      "text": "207 16 29",
+      "border": "241 32 40",
       "bg": "255 255 255 255",
       "size": 45,
       "icon": "0 Red Star",
@@ -261,9 +269,9 @@
     "t1_currency": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "31 11 7",
+      "border": "204 52 27",
+      "bg": "255 176 156 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -271,9 +279,9 @@
     "t2_currency": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "31 11 7",
+      "border": "28 14 9",
+      "bg": "255 176 156 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -281,9 +289,9 @@
     "t3_currency_mid": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 139 87 255",
+      "text": "24 13 4",
+      "border": "19 13 7",
+      "bg": "255 176 75 255",
       "size": 40,
       "icon": "1 Yellow Circle",
       "beam": "White"
@@ -291,9 +299,9 @@
     "t3_currency": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "33 22 4",
+      "border": "25 19 7",
+      "bg": "255 220 129 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -301,9 +309,9 @@
     "t3_quality_curr": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "33 22 4",
+      "border": "25 19 7",
+      "bg": "255 220 129 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -311,9 +319,9 @@
     "t3_currency_dim": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "240 207 132",
-      "border": "240 207 132",
-      "bg": "20 20 0 255",
+      "text": "33 22 4",
+      "border": "25 19 7",
+      "bg": "255 220 129 255",
       "size": 37,
       "icon": "2 Grey Circle",
       "beam": "White Temp"
@@ -321,9 +329,9 @@
     "t1_season": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "28 55 135 255",
+      "text": "12 30 51",
+      "border": "204 52 27",
+      "bg": "173 225 255 255",
       "size": 43,
       "icon": "0 Red UpsideDownHouse",
       "beam": "Red"
@@ -331,9 +339,9 @@
     "t2_season": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "70 130 225 255",
+      "text": "12 30 51",
+      "border": "7 22 41",
+      "bg": "173 225 255 255",
       "size": 42,
       "icon": "1 Yellow UpsideDownHouse",
       "beam": "Yellow"
@@ -341,9 +349,9 @@
     "t3_season": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "125 180 240 255",
+      "text": "12 30 51",
+      "border": "7 22 41",
+      "bg": "173 225 255 255",
       "size": 40,
       "icon": "1 White UpsideDownHouse",
       "beam": "Yellow"
@@ -351,9 +359,9 @@
     "t4_verisium": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "180 215 248",
-      "border": "180 215 248",
-      "bg": "20 20 0 255",
+      "text": "12 30 51",
+      "border": "7 22 41",
+      "bg": "173 225 255 255",
       "size": 38,
       "icon": "2 White UpsideDownHouse",
       "beam": "Yellow Temp"
@@ -361,9 +369,9 @@
     "t1_temple": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "33 22 4",
+      "border": "204 52 27",
+      "bg": "255 220 129 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -371,9 +379,9 @@
     "t2_temple": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "33 22 4",
+      "border": "25 19 7",
+      "bg": "255 220 129 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -381,9 +389,9 @@
     "t3_temple": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "33 22 4",
+      "border": "25 19 7",
+      "bg": "255 220 129 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -391,9 +399,9 @@
     "t1_expedition": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "12 30 51",
+      "border": "204 52 27",
+      "bg": "173 225 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -401,9 +409,9 @@
     "t2_expedition": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "12 30 51",
+      "border": "7 22 41",
+      "bg": "173 225 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -411,9 +419,9 @@
     "t3_expedition": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "12 30 51",
+      "border": "7 22 41",
+      "bg": "173 225 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -421,9 +429,9 @@
     "t1_essence": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -431,9 +439,9 @@
     "t2_essence": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -441,9 +449,9 @@
     "t3_essence": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -451,9 +459,9 @@
     "t1_emotion": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -461,9 +469,9 @@
     "t2_emotion": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -471,9 +479,9 @@
     "t3_emotion": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -481,9 +489,9 @@
     "t1_catalyst": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "8 35 32",
+      "border": "204 52 27",
+      "bg": "121 240 219 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -491,9 +499,9 @@
     "t2_catalyst": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -501,9 +509,9 @@
     "t3_catalyst": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -511,9 +519,9 @@
     "t1_abyss_bone": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "8 35 32",
+      "border": "204 52 27",
+      "bg": "121 240 219 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -521,9 +529,9 @@
     "t2_abyss_bone": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -531,9 +539,9 @@
     "t3_abyss_bone": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -541,9 +549,9 @@
     "t1_omen": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -551,9 +559,9 @@
     "t2_omen": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -561,9 +569,9 @@
     "t3_omen": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -571,9 +579,9 @@
     "t1_rune": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -581,9 +589,9 @@
     "t2_rune": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -591,9 +599,9 @@
     "t3_rune": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -601,9 +609,9 @@
     "t1_soul_core": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -611,9 +619,9 @@
     "t2_soul_core": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -621,9 +629,9 @@
     "t3_soul_core": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -631,9 +639,9 @@
     "t1_idol": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Red Circle",
       "beam": "Red"
@@ -641,9 +649,9 @@
     "t2_idol": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
@@ -651,9 +659,9 @@
     "t3_idol": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "240 180 100 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 39,
       "icon": "2 White Circle",
       "beam": "White"
@@ -661,9 +669,9 @@
     "t1_boss_frag": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "220 0 255 255",
+      "text": "8 35 32",
+      "border": "204 52 27",
+      "bg": "121 240 219 255",
       "size": 43,
       "icon": "0 Red Hexagon",
       "beam": "Red"
@@ -671,9 +679,9 @@
     "t2_boss_frag": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "220 0 255 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 42,
       "icon": "1 Yellow Hexagon",
       "beam": "Purple"
@@ -681,9 +689,9 @@
     "t2_splinter_stack": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "180 75 225 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 42,
       "icon": "1 Orange Kite",
       "beam": "Purple"
@@ -691,9 +699,9 @@
     "t3_splinter": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "200 75 200",
-      "border": "200 75 200",
-      "bg": "50 0 75 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 39,
       "icon": "1 Yellow Kite",
       "beam": "Purple Temp"
@@ -701,9 +709,9 @@
     "t1_lineage_gem": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "188 96 37 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 43,
       "icon": "0 Yellow Star",
       "beam": "Red"
@@ -711,9 +719,9 @@
     "t2_lineage_gem": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "188 96 37 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Blue Star",
       "beam": "Blue"
@@ -721,9 +729,9 @@
     "t1_gem": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "20 240 240",
-      "border": "20 240 240",
-      "bg": "6 0 60 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Cyan Triangle",
       "beam": "Cyan"
@@ -731,9 +739,9 @@
     "t2_gem19": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "20 240 240",
-      "border": "20 240 240",
-      "bg": "6 0 60 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Cyan Triangle",
       "beam": "Cyan"
@@ -741,9 +749,9 @@
     "t3_gem": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "20 240 240",
-      "border": "20 240 240",
-      "bg": "20 20 0 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 40,
       "icon": "1 Cyan Triangle",
       "beam": "Cyan"
@@ -751,9 +759,9 @@
     "t1_unknown_new": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "0 255 255",
-      "border": "0 255 255",
-      "bg": "255 0 255 255",
+      "text": "39 22 56",
+      "border": "204 52 27",
+      "bg": "224 205 255 255",
       "size": 45,
       "icon": "0 Pink Pentagon",
       "beam": "Pink"
@@ -761,8 +769,8 @@
     "t0_unique": {
       "priced_safe": true,
       "price_tier": "t0_divine",
-      "text": "255 0 0",
-      "border": "255 0 0",
+      "text": "207 16 29",
+      "border": "241 32 40",
       "bg": "255 255 255 255",
       "size": 45,
       "icon": "0 Red Star",
@@ -771,9 +779,9 @@
     "t1_unique_high": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "188 96 37 255",
+      "text": "54 25 8",
+      "border": "204 52 27",
+      "bg": "255 211 171 255",
       "size": 43,
       "icon": "0 Yellow Star",
       "beam": "Red"
@@ -781,9 +789,9 @@
     "t1_unique_exceptional": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "0 0 0",
-      "border": "0 240 190",
-      "bg": "188 96 37 255",
+      "text": "54 25 8",
+      "border": "204 52 27",
+      "bg": "255 211 171 255",
       "size": 42,
       "icon": "0 Purple Star",
       "beam": "Purple"
@@ -791,9 +799,9 @@
     "t2_unique_mid": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "188 96 37 255",
+      "text": "54 25 8",
+      "border": "202 110 42",
+      "bg": "255 211 171 255",
       "size": 42,
       "icon": "1 Blue Star",
       "beam": "Blue"
@@ -801,153 +809,153 @@
     "t3_unique": {
       "priced_safe": true,
       "price_tier": "t3",
-      "text": "188 96 37",
-      "border": "188 96 37",
-      "bg": "53 13 13 255",
+      "text": "54 25 8",
+      "border": "202 110 42",
+      "bg": "255 211 171 255",
       "size": 40,
       "icon": "1 Brown Star",
       "beam": "Brown"
     },
     "t1_exceptional": {
-      "text": "240 0 0",
-      "border": "240 0 0",
-      "bg": "70 0 20 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Orange Pentagon",
       "beam": "Orange"
     },
     "t1_double_corrupt": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "0 75 30 255",
+      "text": "54 25 8",
+      "border": "202 110 42",
+      "bg": "255 211 171 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t1_fractured": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "0 75 30 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t2_base82": {
-      "text": "255 255 255",
-      "border": "255 127 127",
-      "bg": "65 0 0 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Red Diamond",
       "beam": "Red"
     },
     "t2_base81": {
-      "text": "200 200 200",
-      "border": "255 127 127",
-      "bg": "20 20 0 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 40,
       "icon": "1 Yellow Diamond",
       "beam": "Yellow"
     },
     "t2_alwaysshow": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "20 20 0 255",
+      "text": "236 236 243",
+      "border": "98 105 114",
+      "bg": "37 40 47 255",
       "size": 40,
       "icon": null,
       "beam": "Blue Temp"
     },
     "t2_chance_base": {
-      "text": "125 255 89",
-      "border": "125 255 89",
-      "bg": "0 50 0 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Red Diamond",
       "beam": "Red"
     },
     "t1_jewellery_breach": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "0 75 30 255",
+      "text": "8 35 32",
+      "border": "9 37 34",
+      "bg": "121 240 219 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t1_jewellery_kalandra": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "0 75 30 255",
+      "text": "54 25 8",
+      "border": "202 110 42",
+      "bg": "255 211 171 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t1_jewellery_mist": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "0 75 30 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t2_id_double_t1": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "47 0 74 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t3_rare_id": {
-      "text": "255 255 0",
-      "border": "220 220 0",
-      "bg": "75 75 0 255",
+      "text": "255 229 138",
+      "border": "142 115 53",
+      "bg": "58 45 22 255",
       "size": 40,
       "icon": null,
       "beam": null
     },
     "t3_rare_regular": {
-      "text": "255 255 119",
-      "border": "0 0 0",
-      "bg": "20 20 0 255",
+      "text": "255 229 138",
+      "border": "142 115 53",
+      "bg": "58 45 22 255",
       "size": 39,
       "icon": null,
       "beam": null
     },
     "t3_magic_id": {
-      "text": "136 136 255",
-      "border": "136 136 255",
-      "bg": "30 0 70 255",
+      "text": "171 200 255",
+      "border": "83 121 179",
+      "bg": "25 39 70 255",
       "size": 39,
       "icon": null,
       "beam": null
     },
     "t2_waystone_special": {
-      "text": "145 30 220",
-      "border": "145 30 220",
-      "bg": "235 220 245 255",
+      "text": "164 255 208",
+      "border": "137 233 191",
+      "bg": "22 62 48 255",
       "size": 42,
       "icon": "0 Purple Square",
       "beam": "Red"
     },
     "t2_waystone_top": {
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "235 235 235 255",
+      "text": "164 255 208",
+      "border": "137 233 191",
+      "bg": "22 62 48 255",
       "size": 42,
       "icon": "1 Red Square",
       "beam": "Yellow"
     },
     "t3_waystone_mid": {
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "200 200 200 255",
+      "text": "164 255 208",
+      "border": "81 174 131",
+      "bg": "22 62 48 255",
       "size": 40,
       "icon": "1 Yellow Square",
       "beam": "Yellow Temp"
     },
     "t3_waystone_low": {
-      "text": "255 255 255",
-      "border": "200 200 200",
-      "bg": "20 20 0 255",
+      "text": "164 255 208",
+      "border": "57 125 96",
+      "bg": "22 62 48 255",
       "size": 39,
       "icon": "1 White Square",
       "beam": "White Temp"
@@ -955,9 +963,9 @@
     "t1_tablet_unique": {
       "priced_safe": true,
       "price_tier": "t1",
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "220 0 255 255",
+      "text": "54 25 8",
+      "border": "204 52 27",
+      "bg": "255 211 171 255",
       "size": 43,
       "icon": "0 Red Hexagon",
       "beam": "Red"
@@ -965,73 +973,73 @@
     "t2_tablet": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "220 0 255 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 Yellow Hexagon",
       "beam": "Purple"
     },
     "t1_trial_top": {
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "180 75 225 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "1 White Hexagon",
       "beam": "Purple Temp"
     },
     "t2_trial": {
-      "text": "200 75 200",
-      "border": "200 75 200",
-      "bg": "50 0 75 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 40,
       "icon": "2 White Hexagon",
       "beam": "Purple Temp"
     },
     "t3_relic": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "20 20 0 255",
+      "text": "236 236 243",
+      "border": "98 105 114",
+      "bg": "37 40 47 255",
       "size": 40,
       "icon": null,
       "beam": "Blue Temp"
     },
     "t1_jewel_timelost": {
-      "text": "0 240 190",
-      "border": "0 240 190",
-      "bg": "0 75 30 255",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
       "size": 42,
       "icon": "0 Blue Diamond",
       "beam": "Blue"
     },
     "t3_jewel": {
-      "text": "220 220 0",
-      "border": "220 220 0",
-      "bg": "75 75 0 255",
+      "text": "255 229 138",
+      "border": "142 115 53",
+      "bg": "58 45 22 255",
       "size": 42,
       "icon": "1 Yellow Diamond",
       "beam": "Yellow"
     },
     "t3_jewel_magic": {
-      "text": "0 70 255",
-      "border": "0 70 255",
-      "bg": "30 0 70 255",
+      "text": "171 200 255",
+      "border": "83 121 179",
+      "bg": "25 39 70 255",
       "size": 40,
       "icon": "1 Blue Diamond",
       "beam": "Blue"
     },
     "t2_charm": {
-      "text": "200 200 200",
-      "border": "245 175 0",
-      "bg": "10 60 40 255",
+      "text": "236 236 243",
+      "border": "98 105 114",
+      "bg": "37 40 47 255",
       "size": 40,
       "icon": null,
       "beam": null
     },
     "t3_flask": {
-      "text": "200 200 200",
-      "border": "100 100 100",
-      "bg": "10 60 40 255",
+      "text": "236 236 243",
+      "border": "98 105 114",
+      "bg": "37 40 47 255",
       "size": 38,
       "icon": null,
       "beam": null
@@ -1039,2660 +1047,88 @@
     "t2_wombgift": {
       "priced_safe": true,
       "price_tier": "t2",
-      "text": "0 0 0",
-      "border": "0 0 0",
-      "bg": "245 105 90 255",
+      "text": "12 30 51",
+      "border": "7 22 41",
+      "bg": "173 225 255 255",
       "size": 42,
       "icon": "1 Yellow Circle",
       "beam": "Yellow"
     },
     "t4_quest": {
-      "text": "74 230 58",
-      "border": "74 230 58",
-      "bg": "20 20 0 255",
+      "text": "157 255 242",
+      "border": "95 231 223",
+      "bg": "23 61 65 255",
       "size": 42,
       "icon": "0 Green Pentagon",
       "beam": "Green"
     },
     "t4_gold_huge": {
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "20 20 0 255",
-      "size": 40,
+      "text": "255 210 99",
+      "border": "185 138 57",
+      "bg": "25 23 21 255",
+      "size": 36,
       "icon": "1 Yellow Cross",
       "beam": "Orange"
     },
     "t4_gold": {
-      "text": "255 255 255",
-      "border": "255 255 255",
-      "bg": "20 20 0 255",
-      "size": 38,
+      "text": "255 210 99",
+      "border": "185 138 57",
+      "bg": "25 23 21 255",
+      "size": 36,
       "icon": "1 White Cross",
       "beam": "Orange Temp"
     },
     "t4_gold_small": {
-      "text": "180 180 180",
-      "border": "0 0 0",
-      "bg": "20 20 0 255",
+      "text": "255 210 99",
+      "border": "185 138 57",
+      "bg": "25 23 21 255",
       "size": 36,
       "icon": null,
       "beam": null
     },
     "t4_gear_campaign": {
-      "text": "200 200 200",
-      "border": "127 127 127",
-      "bg": "20 20 0 255",
+      "text": "236 236 243",
+      "border": "98 105 114",
+      "bg": "37 40 47 255",
       "size": 37,
       "icon": null,
       "beam": null
+    },
+    "t2_chance_currency": {
+      "priced_safe": true,
+      "price_tier": "t2",
+      "text": "39 22 56",
+      "border": "39 22 56",
+      "bg": "224 205 255 255",
+      "size": 40,
+      "icon": "1 Yellow Circle",
+      "beam": "Yellow"
+    },
+    "t2_orange_currency": {
+      "priced_safe": true,
+      "price_tier": "t2",
+      "text": "24 13 4",
+      "border": "19 13 7",
+      "bg": "255 176 75 255",
+      "size": 40,
+      "icon": "1 Yellow Circle",
+      "beam": "Yellow"
+    },
+    "t3_vaal": {
+      "priced_safe": true,
+      "price_tier": "t3",
+      "text": "24 13 4",
+      "border": "19 13 7",
+      "bg": "255 176 75 255",
+      "size": 38,
+      "icon": "2 White Circle",
+      "beam": "White"
     }
   },
   "hide_style": {
     "border": "0 0 0",
     "bg": "0 0 0 255",
     "size": 36
-  },
-  "palettes": {
-    "vivid": {
-      "t0_mega": {
-        "priced_safe": true,
-        "price_tier": "t0_mega",
-        "text": "255 252 220",
-        "border": "255 236 60",
-        "bg": "224 14 38 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t0_divine": {
-        "priced_safe": true,
-        "price_tier": "t0_divine",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "212 8 104 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t1_currency": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Purple Circle",
-        "beam": "Purple"
-      },
-      "t2_currency": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Orange Circle",
-        "beam": "Orange"
-      },
-      "t3_currency_mid": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "255 208 92",
-        "bg": "168 62 12 255",
-        "size": 39,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_currency": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Yellow Circle",
-        "beam": null
-      },
-      "t3_quality_curr": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "255 214 205",
-        "bg": "196 44 54 255",
-        "size": 38,
-        "icon": "2 Red Circle",
-        "beam": null
-      },
-      "t3_currency_dim": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "236 248 255",
-        "border": "150 210 255",
-        "bg": "36 92 176 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t1_season": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "160 220 255",
-        "bg": "24 68 168 255",
-        "size": 42,
-        "icon": "0 Red UpsideDownHouse",
-        "beam": "Red"
-      },
-      "t2_season": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "190 232 255",
-        "bg": "22 92 178 255",
-        "size": 40,
-        "icon": "1 Yellow UpsideDownHouse",
-        "beam": "Yellow"
-      },
-      "t3_season": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 220 255",
-        "bg": "20 76 138 255",
-        "size": 38,
-        "icon": "1 White UpsideDownHouse",
-        "beam": "Cyan Temp"
-      },
-      "t4_verisium": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "215 238 255",
-        "border": "120 185 240",
-        "bg": "12 34 62 255",
-        "size": 37,
-        "icon": "2 White UpsideDownHouse",
-        "beam": null
-      },
-      "t1_temple": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Red Pentagon",
-        "beam": "Red"
-      },
-      "t2_temple": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Red Pentagon",
-        "beam": "Orange"
-      },
-      "t3_temple": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Red Pentagon",
-        "beam": null
-      },
-      "t1_expedition": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Cyan Kite",
-        "beam": "Cyan"
-      },
-      "t2_expedition": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Cyan Kite",
-        "beam": "Cyan"
-      },
-      "t3_expedition": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Cyan Kite",
-        "beam": null
-      },
-      "t1_essence": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Pink Triangle",
-        "beam": "Purple"
-      },
-      "t2_essence": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Pink Triangle",
-        "beam": "Orange"
-      },
-      "t3_essence": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Pink Triangle",
-        "beam": null
-      },
-      "t1_emotion": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Blue Raindrop",
-        "beam": "Blue"
-      },
-      "t2_emotion": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Blue Raindrop",
-        "beam": "Blue"
-      },
-      "t3_emotion": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Blue Raindrop",
-        "beam": null
-      },
-      "t1_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Green Hexagon",
-        "beam": "Green"
-      },
-      "t2_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Green Hexagon",
-        "beam": "Green"
-      },
-      "t3_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Green Hexagon",
-        "beam": null
-      },
-      "t1_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Yellow Cross",
-        "beam": "Yellow"
-      },
-      "t2_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Yellow Cross",
-        "beam": "Yellow"
-      },
-      "t3_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Yellow Cross",
-        "beam": null
-      },
-      "t1_omen": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Pink Moon",
-        "beam": "Pink"
-      },
-      "t2_omen": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Pink Moon",
-        "beam": "Pink"
-      },
-      "t3_omen": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Pink Moon",
-        "beam": null
-      },
-      "t1_rune": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Cyan Square",
-        "beam": "Cyan"
-      },
-      "t2_rune": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Cyan Square",
-        "beam": "Cyan"
-      },
-      "t3_rune": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Cyan Square",
-        "beam": null
-      },
-      "t1_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t3_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Blue Diamond",
-        "beam": null
-      },
-      "t1_idol": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Orange UpsideDownHouse",
-        "beam": "Orange"
-      },
-      "t2_idol": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Orange UpsideDownHouse",
-        "beam": "Orange"
-      },
-      "t3_idol": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "170 224 255",
-        "bg": "16 104 200 255",
-        "size": 38,
-        "icon": "2 Orange UpsideDownHouse",
-        "beam": null
-      },
-      "t1_boss_frag": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 170 205",
-        "bg": "150 12 70 255",
-        "size": 42,
-        "icon": "0 Pink Hexagon",
-        "beam": "Pink"
-      },
-      "t2_boss_frag": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 250 235",
-        "border": "255 160 205",
-        "bg": "176 22 84 255",
-        "size": 40,
-        "icon": "1 Red Hexagon",
-        "beam": "Yellow"
-      },
-      "t2_splinter_stack": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "235 160 255",
-        "bg": "118 28 168 255",
-        "size": 40,
-        "icon": "1 Orange Kite",
-        "beam": "Purple"
-      },
-      "t3_splinter": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "220 155 255",
-        "bg": "76 18 112 255",
-        "size": 38,
-        "icon": "1 Yellow Kite",
-        "beam": "Purple Temp"
-      },
-      "t1_lineage_gem": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "96 18 188 255",
-        "size": 42,
-        "icon": "0 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t2_lineage_gem": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "255 216 64",
-        "bg": "168 54 8 255",
-        "size": 40,
-        "icon": "1 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t1_gem": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "130 245 255",
-        "bg": "0 84 92 255",
-        "size": 42,
-        "icon": "0 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t2_gem19": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "140 245 255",
-        "bg": "0 104 116 255",
-        "size": 40,
-        "icon": "1 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t3_gem": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "150 245 255",
-        "bg": "0 118 128 255",
-        "size": 38,
-        "icon": "2 Cyan Diamond",
-        "beam": null
-      },
-      "t1_unknown_new": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 160 240",
-        "bg": "122 12 106 255",
-        "size": 42,
-        "icon": "0 Cyan Star",
-        "beam": "Cyan"
-      },
-      "t0_unique": {
-        "priced_safe": true,
-        "text": "255 252 224",
-        "border": "255 224 64",
-        "bg": "184 22 10 255",
-        "size": 45,
-        "icon": "0 Brown Star",
-        "beam": "Red",
-        "price_tier": "t0_divine"
-      },
-      "t1_unique_high": {
-        "priced_safe": true,
-        "text": "255 255 255",
-        "border": "255 226 72",
-        "bg": "144 30 6 255",
-        "size": 42,
-        "icon": "1 Brown Star",
-        "beam": "Brown",
-        "price_tier": "t1"
-      },
-      "t1_unique_exceptional": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "0 240 190",
-        "bg": "138 56 14 255",
-        "size": 42,
-        "icon": "0 Purple Star",
-        "beam": "Purple"
-      },
-      "t2_unique_mid": {
-        "priced_safe": true,
-        "text": "255 248 224",
-        "border": "255 186 58",
-        "bg": "136 54 8 255",
-        "size": 40,
-        "icon": "1 Brown Star",
-        "beam": "Brown",
-        "price_tier": "t2"
-      },
-      "t3_unique": {
-        "priced_safe": true,
-        "text": "255 255 255",
-        "border": "255 190 90",
-        "bg": "172 82 18 255",
-        "size": 38,
-        "icon": "2 Brown Star",
-        "beam": null,
-        "price_tier": "t3"
-      },
-      "t1_exceptional": {
-        "priced_safe": false,
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "202 24 186 255",
-        "size": 42,
-        "icon": "0 Purple Pentagon",
-        "beam": "Purple"
-      },
-      "t1_double_corrupt": {
-        "priced_safe": false,
-        "text": "4 12 24",
-        "border": "255 232 80",
-        "bg": "0 168 242 255",
-        "size": 42,
-        "icon": "0 Cyan Pentagon",
-        "beam": "Cyan"
-      },
-      "t1_fractured": {
-        "priced_safe": false,
-        "text": "18 52 78",
-        "border": "28 150 178",
-        "bg": "255 236 150 255",
-        "size": 42,
-        "icon": "1 Yellow Triangle",
-        "beam": "Yellow"
-      },
-      "t2_base82": {
-        "priced_safe": false,
-        "text": "6 46 18",
-        "border": "0 122 44",
-        "bg": "110 245 148 255",
-        "size": 40,
-        "icon": "1 Green Triangle",
-        "beam": "Green"
-      },
-      "t2_base81": {
-        "priced_safe": false,
-        "text": "6 52 26",
-        "border": "0 128 70",
-        "bg": "138 238 186 255",
-        "size": 39,
-        "icon": "2 Green Triangle",
-        "beam": null
-      },
-      "t2_alwaysshow": {
-        "priced_safe": false,
-        "text": "0 16 20",
-        "border": "255 255 255",
-        "bg": "30 200 220 255",
-        "size": 40,
-        "icon": "1 Cyan Star",
-        "beam": "Cyan Temp"
-      },
-      "t2_chance_base": {
-        "priced_safe": false,
-        "text": "64 26 4",
-        "border": "220 100 10",
-        "bg": "255 218 182 255",
-        "size": 40,
-        "icon": "1 Orange Triangle",
-        "beam": "Orange"
-      },
-      "t1_jewellery_breach": {
-        "priced_safe": false,
-        "text": "12 62 98",
-        "border": "34 136 202",
-        "bg": "246 242 188 255",
-        "size": 40,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t1_jewellery_kalandra": {
-        "priced_safe": false,
-        "text": "26 24 96",
-        "border": "96 86 218",
-        "bg": "224 226 252 255",
-        "size": 40,
-        "icon": "1 Purple Diamond",
-        "beam": "Purple"
-      },
-      "t1_jewellery_mist": {
-        "priced_safe": false,
-        "text": "10 64 68",
-        "border": "24 148 152",
-        "bg": "206 236 236 255",
-        "size": 40,
-        "icon": "1 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t2_id_double_t1": {
-        "priced_safe": false,
-        "text": "255 246 88",
-        "border": "110 170 255",
-        "bg": "24 68 172 255",
-        "size": 40,
-        "icon": "1 Yellow Square",
-        "beam": null
-      },
-      "t3_rare_id": {
-        "priced_safe": false,
-        "text": "26 18 0",
-        "border": "148 104 16",
-        "bg": "236 210 116 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t3_rare_regular": {
-        "text": "255 240 148",
-        "border": "185 155 48",
-        "bg": "36 30 12 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t3_magic_id": {
-        "priced_safe": false,
-        "text": "6 32 58",
-        "border": "18 98 156",
-        "bg": "132 206 242 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t2_waystone_special": {
-        "priced_safe": false,
-        "text": "255 250 204",
-        "border": "255 232 40",
-        "bg": "210 56 8 255",
-        "size": 42,
-        "icon": "0 Orange Hexagon",
-        "beam": "Orange"
-      },
-      "t2_waystone_top": {
-        "priced_safe": false,
-        "text": "255 255 255",
-        "border": "220 245 255",
-        "bg": "14 110 184 255",
-        "size": 40,
-        "icon": "1 White Diamond",
-        "beam": "White"
-      },
-      "t3_waystone_mid": {
-        "priced_safe": false,
-        "text": "240 250 255",
-        "border": "180 225 255",
-        "bg": "48 104 168 255",
-        "size": 38,
-        "icon": "2 White Diamond",
-        "beam": null
-      },
-      "t3_waystone_low": {
-        "text": "242 246 255",
-        "border": "158 184 224",
-        "bg": "34 44 64 255",
-        "size": 38,
-        "icon": "1 White Square",
-        "beam": null
-      },
-      "t1_tablet_unique": {
-        "priced_safe": true,
-        "text": "255 250 235",
-        "border": "255 190 215",
-        "bg": "146 12 66 255",
-        "size": 42,
-        "icon": "0 Brown Square",
-        "beam": "Brown",
-        "price_tier": "t1"
-      },
-      "t2_tablet": {
-        "priced_safe": true,
-        "text": "255 255 255",
-        "border": "255 162 224",
-        "bg": "154 18 92 255",
-        "size": 38,
-        "icon": "1 Pink Square",
-        "beam": "White",
-        "price_tier": "t2"
-      },
-      "t1_trial_top": {
-        "priced_safe": false,
-        "text": "58 30 0",
-        "border": "200 110 0",
-        "bg": "246 218 118 255",
-        "size": 42,
-        "icon": "0 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t2_trial": {
-        "priced_safe": false,
-        "text": "86 48 14",
-        "border": "220 150 40",
-        "bg": "252 246 214 255",
-        "size": 40,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_relic": {
-        "priced_safe": false,
-        "text": "0 30 14",
-        "border": "140 255 190",
-        "bg": "16 150 84 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t1_jewel_timelost": {
-        "priced_safe": false,
-        "text": "255 255 255",
-        "border": "170 255 190",
-        "bg": "14 128 50 255",
-        "size": 42,
-        "icon": "0 Green Diamond",
-        "beam": "Green"
-      },
-      "t3_jewel": {
-        "priced_safe": false,
-        "text": "0 26 10",
-        "border": "140 255 180",
-        "bg": "18 156 74 255",
-        "size": 38,
-        "icon": "2 Green Diamond",
-        "beam": null
-      },
-      "t3_jewel_magic": {
-        "text": "210 232 255",
-        "border": "100 175 255",
-        "bg": "22 34 88 255",
-        "size": 38,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_charm": {
-        "priced_safe": false,
-        "text": "12 56 76",
-        "border": "36 154 192",
-        "bg": "198 238 248 255",
-        "size": 38,
-        "icon": "2 Cyan Circle",
-        "beam": null
-      },
-      "t3_flask": {
-        "priced_safe": false,
-        "text": "0 28 34",
-        "border": "200 250 255",
-        "bg": "60 200 220 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t2_wombgift": {
-        "priced_safe": false,
-        "text": "255 255 255",
-        "border": "255 190 240",
-        "bg": "180 40 152 255",
-        "size": 40,
-        "icon": "1 Pink Circle",
-        "beam": "Pink"
-      },
-      "t4_quest": {
-        "priced_safe": false,
-        "text": "24 66 0",
-        "border": "40 190 20",
-        "bg": "224 255 176 255",
-        "size": 43,
-        "icon": "1 Green Circle",
-        "beam": "Green"
-      },
-      "t4_gold_huge": {
-        "text": "255 244 180",
-        "border": "255 215 72",
-        "bg": "68 48 10 255",
-        "size": 40,
-        "icon": "1 Yellow Cross",
-        "beam": "Orange"
-      },
-      "t4_gold": {
-        "priced_safe": false,
-        "text": "216 244 152",
-        "border": "196 156 48",
-        "bg": "14 14 14 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t4_gold_small": {
-        "text": "220 212 185",
-        "border": "145 128 84",
-        "bg": "28 24 14 255",
-        "size": 36,
-        "icon": null,
-        "beam": null
-      },
-      "t4_gear_campaign": {
-        "priced_safe": false,
-        "text": "236 238 242",
-        "border": "110 128 155",
-        "bg": "34 38 46 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      }
-    },
-    "velvet": {
-      "t0_mega": {
-        "priced_safe": true,
-        "price_tier": "t0_mega",
-        "text": "255 236 43",
-        "border": "217 4 31",
-        "bg": "217 4 31 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t0_divine": {
-        "priced_safe": true,
-        "price_tier": "t0_divine",
-        "text": "255 255 255",
-        "border": "218 8 98",
-        "bg": "218 8 98 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t1_currency": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Purple Circle",
-        "beam": "Purple"
-      },
-      "t2_currency": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Orange Circle",
-        "beam": "Orange"
-      },
-      "t3_currency_mid": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "155 76 18",
-        "bg": "155 76 18 255",
-        "size": 39,
-        "icon": "1 Yellow Circle",
-        "beam": null
-      },
-      "t3_currency": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Yellow Circle",
-        "beam": null
-      },
-      "t3_quality_curr": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 246 244",
-        "border": "156 42 46",
-        "bg": "156 42 46 255",
-        "size": 38,
-        "icon": "2 Red Circle",
-        "beam": null
-      },
-      "t3_currency_dim": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "236 246 255",
-        "border": "32 64 110",
-        "bg": "32 64 110 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t1_season": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "245 212 135",
-        "bg": "30 60 132 255",
-        "size": 42,
-        "icon": "0 Red UpsideDownHouse",
-        "beam": "Red"
-      },
-      "t2_season": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "38 78 148",
-        "bg": "38 78 148 255",
-        "size": 40,
-        "icon": "1 Yellow UpsideDownHouse",
-        "beam": "Yellow"
-      },
-      "t3_season": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "26 62 114",
-        "bg": "26 62 114 255",
-        "size": 38,
-        "icon": "1 White UpsideDownHouse",
-        "beam": null
-      },
-      "t4_verisium": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "215 232 248",
-        "border": "84 126 172",
-        "bg": "16 30 52 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t1_temple": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Red Pentagon",
-        "beam": "Red"
-      },
-      "t2_temple": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Red Pentagon",
-        "beam": "Orange"
-      },
-      "t3_temple": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Red Pentagon",
-        "beam": null
-      },
-      "t1_expedition": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Cyan Kite",
-        "beam": "Cyan"
-      },
-      "t2_expedition": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Cyan Kite",
-        "beam": "Cyan"
-      },
-      "t3_expedition": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Cyan Kite",
-        "beam": null
-      },
-      "t1_essence": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Pink Triangle",
-        "beam": "Purple"
-      },
-      "t2_essence": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Pink Triangle",
-        "beam": "Orange"
-      },
-      "t3_essence": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Pink Triangle",
-        "beam": null
-      },
-      "t1_emotion": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Blue Raindrop",
-        "beam": "Blue"
-      },
-      "t2_emotion": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Blue Raindrop",
-        "beam": "Blue"
-      },
-      "t3_emotion": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Blue Raindrop",
-        "beam": null
-      },
-      "t1_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Green Hexagon",
-        "beam": "Green"
-      },
-      "t2_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Green Hexagon",
-        "beam": "Green"
-      },
-      "t3_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Green Hexagon",
-        "beam": null
-      },
-      "t1_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Yellow Cross",
-        "beam": "Yellow"
-      },
-      "t2_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Yellow Cross",
-        "beam": "Yellow"
-      },
-      "t3_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Yellow Cross",
-        "beam": null
-      },
-      "t1_omen": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Pink Moon",
-        "beam": "Pink"
-      },
-      "t2_omen": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Pink Moon",
-        "beam": "Pink"
-      },
-      "t3_omen": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Pink Moon",
-        "beam": null
-      },
-      "t1_rune": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Cyan Square",
-        "beam": "Cyan"
-      },
-      "t2_rune": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Cyan Square",
-        "beam": "Cyan"
-      },
-      "t3_rune": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Cyan Square",
-        "beam": null
-      },
-      "t1_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t3_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Blue Diamond",
-        "beam": null
-      },
-      "t1_idol": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Orange UpsideDownHouse",
-        "beam": "Orange"
-      },
-      "t2_idol": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Orange UpsideDownHouse",
-        "beam": "Orange"
-      },
-      "t3_idol": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "22 94 186",
-        "bg": "22 94 186 255",
-        "size": 38,
-        "icon": "2 Orange UpsideDownHouse",
-        "beam": null
-      },
-      "t1_boss_frag": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 244 196",
-        "border": "132 14 56",
-        "bg": "132 14 56 255",
-        "size": 42,
-        "icon": "0 Pink Hexagon",
-        "beam": "Pink"
-      },
-      "t2_boss_frag": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 242 214",
-        "border": "116 20 52",
-        "bg": "116 20 52 255",
-        "size": 40,
-        "icon": "1 Red Hexagon",
-        "beam": "Yellow"
-      },
-      "t2_splinter_stack": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "112 36 146",
-        "bg": "112 36 146 255",
-        "size": 40,
-        "icon": "1 Orange Kite",
-        "beam": "Purple"
-      },
-      "t3_splinter": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "255 255 255",
-        "border": "78 24 108",
-        "bg": "78 24 108 255",
-        "size": 38,
-        "icon": "1 Yellow Kite",
-        "beam": null
-      },
-      "t1_lineage_gem": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "92 16 158",
-        "bg": "92 16 158 255",
-        "size": 42,
-        "icon": "0 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t2_lineage_gem": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "255 255 255",
-        "border": "160 54 12",
-        "bg": "160 54 12 255",
-        "size": 40,
-        "icon": "1 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t1_gem": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "6 84 92",
-        "bg": "6 84 92 255",
-        "size": 42,
-        "icon": "0 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t2_gem19": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "236 255 252",
-        "border": "10 84 92",
-        "bg": "10 84 92 255",
-        "size": 40,
-        "icon": "1 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t3_gem": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "218 255 252",
-        "border": "12 72 82",
-        "bg": "12 72 82 255",
-        "size": 38,
-        "icon": "2 Cyan Diamond",
-        "beam": null
-      },
-      "t1_unknown_new": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "216 255 255",
-        "border": "122 12 106",
-        "bg": "122 12 106 255",
-        "size": 42,
-        "icon": "0 Cyan Star",
-        "beam": "Cyan"
-      },
-      "t0_unique": {
-        "priced_safe": true,
-        "text": "255 246 216",
-        "border": "235 96 40",
-        "bg": "132 22 14 255",
-        "size": 45,
-        "icon": "0 Brown Star",
-        "beam": "Red",
-        "price_tier": "t0_divine"
-      },
-      "t1_unique_high": {
-        "priced_safe": true,
-        "text": "255 250 225",
-        "border": "156 56 12",
-        "bg": "138 44 10 255",
-        "size": 42,
-        "icon": "1 Brown Star",
-        "beam": "Brown",
-        "price_tier": "t1"
-      },
-      "t1_unique_exceptional": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "0 220 175",
-        "bg": "124 52 18 255",
-        "size": 42,
-        "icon": "0 Purple Star",
-        "beam": "Purple"
-      },
-      "t2_unique_mid": {
-        "priced_safe": true,
-        "text": "255 210 142",
-        "border": "78 34 10",
-        "bg": "78 34 10 255",
-        "size": 40,
-        "icon": "1 Brown Star",
-        "beam": "Brown",
-        "price_tier": "t2"
-      },
-      "t3_unique": {
-        "priced_safe": true,
-        "text": "246 156 72",
-        "border": "38 18 8",
-        "bg": "38 18 8 255",
-        "size": 38,
-        "icon": "2 Brown Star",
-        "beam": null,
-        "price_tier": "t3"
-      },
-      "t1_exceptional": {
-        "priced_safe": false,
-        "text": "255 255 255",
-        "border": "146 24 140",
-        "bg": "146 24 140 255",
-        "size": 42,
-        "icon": "0 Purple Pentagon",
-        "beam": "Purple"
-      },
-      "t1_double_corrupt": {
-        "priced_safe": false,
-        "text": "255 252 225",
-        "border": "10 92 146",
-        "bg": "10 92 146 255",
-        "size": 42,
-        "icon": "0 Cyan Pentagon",
-        "beam": "Cyan"
-      },
-      "t1_fractured": {
-        "priced_safe": false,
-        "text": "18 52 78",
-        "border": "24 146 172",
-        "bg": "244 236 168 255",
-        "size": 42,
-        "icon": "1 Yellow Triangle",
-        "beam": "Yellow"
-      },
-      "t2_base82": {
-        "priced_safe": false,
-        "text": "8 42 16",
-        "border": "16 148 56",
-        "bg": "178 242 192 255",
-        "size": 40,
-        "icon": "1 Green Triangle",
-        "beam": "Green"
-      },
-      "t2_base81": {
-        "priced_safe": false,
-        "text": "8 42 16",
-        "border": "24 132 58",
-        "bg": "144 218 168 255",
-        "size": 39,
-        "icon": "2 Green Triangle",
-        "beam": null
-      },
-      "t2_alwaysshow": {
-        "priced_safe": false,
-        "text": "218 255 252",
-        "border": "10 86 96",
-        "bg": "10 86 96 255",
-        "size": 40,
-        "icon": "1 Cyan Star",
-        "beam": "Cyan Temp"
-      },
-      "t2_chance_base": {
-        "priced_safe": false,
-        "text": "64 26 4",
-        "border": "204 98 20",
-        "bg": "255 218 182 255",
-        "size": 40,
-        "icon": "1 Orange Triangle",
-        "beam": "Orange"
-      },
-      "t1_jewellery_breach": {
-        "priced_safe": false,
-        "text": "12 62 98",
-        "border": "34 136 202",
-        "bg": "246 242 188 255",
-        "size": 40,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t1_jewellery_kalandra": {
-        "priced_safe": false,
-        "text": "26 24 96",
-        "border": "96 86 218",
-        "bg": "224 226 252 255",
-        "size": 40,
-        "icon": "1 Purple Diamond",
-        "beam": "Purple"
-      },
-      "t1_jewellery_mist": {
-        "priced_safe": false,
-        "text": "10 64 68",
-        "border": "24 148 152",
-        "bg": "206 236 236 255",
-        "size": 40,
-        "icon": "1 Cyan Diamond",
-        "beam": "Cyan"
-      },
-      "t2_id_double_t1": {
-        "priced_safe": false,
-        "text": "255 246 88",
-        "border": "24 68 172",
-        "bg": "24 68 172 255",
-        "size": 40,
-        "icon": "1 Yellow Square",
-        "beam": null
-      },
-      "t3_rare_id": {
-        "priced_safe": false,
-        "text": "26 18 0",
-        "border": "148 104 16",
-        "bg": "236 210 116 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t3_rare_regular": {
-        "text": "250 236 148",
-        "border": "126 106 38",
-        "bg": "34 28 14 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t3_magic_id": {
-        "priced_safe": false,
-        "text": "6 32 58",
-        "border": "18 98 156",
-        "bg": "132 206 242 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t2_waystone_special": {
-        "priced_safe": false,
-        "text": "255 252 204",
-        "border": "178 48 10",
-        "bg": "178 48 10 255",
-        "size": 42,
-        "icon": "0 Orange Hexagon",
-        "beam": "Orange"
-      },
-      "t2_waystone_top": {
-        "priced_safe": false,
-        "text": "242 252 255",
-        "border": "16 84 134",
-        "bg": "16 84 134 255",
-        "size": 40,
-        "icon": "1 White Diamond",
-        "beam": "White"
-      },
-      "t3_waystone_mid": {
-        "priced_safe": false,
-        "text": "214 242 255",
-        "border": "28 46 68",
-        "bg": "28 46 68 255",
-        "size": 38,
-        "icon": "2 White Diamond",
-        "beam": null
-      },
-      "t3_waystone_low": {
-        "text": "236 240 248",
-        "border": "124 140 168",
-        "bg": "34 40 54 255",
-        "size": 38,
-        "icon": "1 White Square",
-        "beam": null
-      },
-      "t1_tablet_unique": {
-        "priced_safe": true,
-        "text": "255 244 210",
-        "border": "132 36 44",
-        "bg": "132 36 44 255",
-        "size": 42,
-        "icon": "0 Brown Square",
-        "beam": "Brown",
-        "price_tier": "t1"
-      },
-      "t2_tablet": {
-        "priced_safe": true,
-        "text": "255 232 244",
-        "border": "210 92 152",
-        "bg": "108 20 68 255",
-        "size": 38,
-        "icon": "1 Pink Square",
-        "beam": "White",
-        "price_tier": "t2"
-      },
-      "t1_trial_top": {
-        "priced_safe": false,
-        "text": "58 30 0",
-        "border": "196 118 12",
-        "bg": "246 218 118 255",
-        "size": 42,
-        "icon": "0 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t2_trial": {
-        "priced_safe": false,
-        "text": "86 48 14",
-        "border": "176 126 52",
-        "bg": "252 246 214 255",
-        "size": 40,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_relic": {
-        "priced_safe": false,
-        "text": "190 255 238",
-        "border": "12 68 62",
-        "bg": "12 68 62 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t1_jewel_timelost": {
-        "priced_safe": false,
-        "text": "255 255 255",
-        "border": "12 104 38",
-        "bg": "12 104 38 255",
-        "size": 42,
-        "icon": "0 Green Diamond",
-        "beam": "Green"
-      },
-      "t3_jewel": {
-        "priced_safe": false,
-        "text": "178 255 190",
-        "border": "14 64 30",
-        "bg": "14 64 30 255",
-        "size": 38,
-        "icon": "2 Green Diamond",
-        "beam": null
-      },
-      "t3_jewel_magic": {
-        "text": "210 228 255",
-        "border": "96 148 228",
-        "bg": "24 32 76 255",
-        "size": 38,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_charm": {
-        "priced_safe": false,
-        "text": "12 56 76",
-        "border": "36 154 192",
-        "bg": "198 238 248 255",
-        "size": 38,
-        "icon": "2 Cyan Circle",
-        "beam": null
-      },
-      "t3_flask": {
-        "priced_safe": false,
-        "text": "210 246 250",
-        "border": "24 44 50",
-        "bg": "24 44 50 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t2_wombgift": {
-        "priced_safe": false,
-        "text": "255 244 252",
-        "border": "124 38 106",
-        "bg": "124 38 106 255",
-        "size": 40,
-        "icon": "1 Pink Circle",
-        "beam": "Pink"
-      },
-      "t4_quest": {
-        "priced_safe": false,
-        "text": "24 66 0",
-        "border": "56 164 16",
-        "bg": "224 255 176 255",
-        "size": 43,
-        "icon": "1 Green Circle",
-        "beam": "Green"
-      },
-      "t4_gold_huge": {
-        "text": "252 238 175",
-        "border": "218 175 68",
-        "bg": "54 40 12 255",
-        "size": 40,
-        "icon": "1 Yellow Cross",
-        "beam": "Orange"
-      },
-      "t4_gold": {
-        "priced_safe": false,
-        "text": "216 244 152",
-        "border": "0 0 0",
-        "bg": "14 14 14 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      },
-      "t4_gold_small": {
-        "text": "210 202 178",
-        "border": "96 86 58",
-        "bg": "26 22 14 255",
-        "size": 36,
-        "icon": null,
-        "beam": null
-      },
-      "t4_gear_campaign": {
-        "priced_safe": false,
-        "text": "236 238 242",
-        "border": "34 38 46",
-        "bg": "34 38 46 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      }
-    },
-    "neversink": {
-      "t0_mega": {
-        "priced_safe": true,
-        "price_tier": "t0_mega",
-        "text": "255 0 0",
-        "border": "255 0 0",
-        "bg": "255 255 255 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t0_divine": {
-        "priced_safe": true,
-        "price_tier": "t0_divine",
-        "text": "255 0 0",
-        "border": "255 0 0",
-        "bg": "255 255 255 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t1_currency": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_currency": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_currency_mid": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 139 87 255",
-        "size": 40,
-        "icon": "1 Yellow Circle",
-        "beam": "White"
-      },
-      "t3_currency": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t3_quality_curr": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t3_currency_dim": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "240 207 132",
-        "border": "240 207 132",
-        "bg": "20 20 0 255",
-        "size": 37,
-        "icon": "2 Grey Circle",
-        "beam": "White Temp"
-      },
-      "t1_season": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "28 55 135 255",
-        "size": 43,
-        "icon": "0 Red UpsideDownHouse",
-        "beam": "Red"
-      },
-      "t2_season": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "70 130 225 255",
-        "size": 42,
-        "icon": "1 Yellow UpsideDownHouse",
-        "beam": "Yellow"
-      },
-      "t3_season": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "125 180 240 255",
-        "size": 40,
-        "icon": "1 White UpsideDownHouse",
-        "beam": "Yellow"
-      },
-      "t4_verisium": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "180 215 248",
-        "border": "180 215 248",
-        "bg": "20 20 0 255",
-        "size": 38,
-        "icon": "2 White UpsideDownHouse",
-        "beam": "Yellow Temp"
-      },
-      "t1_temple": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_temple": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_temple": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_expedition": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_expedition": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_expedition": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_essence": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_essence": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_essence": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_emotion": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_emotion": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_emotion": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_catalyst": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_abyss_bone": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_omen": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_omen": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_omen": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_rune": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_rune": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_rune": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_soul_core": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_idol": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "245 105 90 255",
-        "size": 43,
-        "icon": "0 Red Circle",
-        "beam": "Red"
-      },
-      "t2_idol": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t3_idol": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "240 180 100 255",
-        "size": 39,
-        "icon": "2 White Circle",
-        "beam": "White"
-      },
-      "t1_boss_frag": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "220 0 255 255",
-        "size": 43,
-        "icon": "0 Red Hexagon",
-        "beam": "Red"
-      },
-      "t2_boss_frag": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "220 0 255 255",
-        "size": 42,
-        "icon": "1 Yellow Hexagon",
-        "beam": "Purple"
-      },
-      "t2_splinter_stack": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "180 75 225 255",
-        "size": 42,
-        "icon": "1 Orange Kite",
-        "beam": "Purple"
-      },
-      "t3_splinter": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "200 75 200",
-        "border": "200 75 200",
-        "bg": "50 0 75 255",
-        "size": 39,
-        "icon": "1 Yellow Kite",
-        "beam": "Purple Temp"
-      },
-      "t1_lineage_gem": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "188 96 37 255",
-        "size": 43,
-        "icon": "0 Yellow Star",
-        "beam": "Red"
-      },
-      "t2_lineage_gem": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "188 96 37 255",
-        "size": 42,
-        "icon": "1 Blue Star",
-        "beam": "Blue"
-      },
-      "t1_gem": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "20 240 240",
-        "border": "20 240 240",
-        "bg": "6 0 60 255",
-        "size": 42,
-        "icon": "1 Cyan Triangle",
-        "beam": "Cyan"
-      },
-      "t2_gem19": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "20 240 240",
-        "border": "20 240 240",
-        "bg": "6 0 60 255",
-        "size": 42,
-        "icon": "1 Cyan Triangle",
-        "beam": "Cyan"
-      },
-      "t3_gem": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "20 240 240",
-        "border": "20 240 240",
-        "bg": "20 20 0 255",
-        "size": 40,
-        "icon": "1 Cyan Triangle",
-        "beam": "Cyan"
-      },
-      "t1_unknown_new": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "0 255 255",
-        "border": "0 255 255",
-        "bg": "255 0 255 255",
-        "size": 45,
-        "icon": "0 Pink Pentagon",
-        "beam": "Pink"
-      },
-      "t0_unique": {
-        "priced_safe": true,
-        "price_tier": "t0_divine",
-        "text": "255 0 0",
-        "border": "255 0 0",
-        "bg": "255 255 255 255",
-        "size": 45,
-        "icon": "0 Red Star",
-        "beam": "Red"
-      },
-      "t1_unique_high": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "188 96 37 255",
-        "size": 43,
-        "icon": "0 Yellow Star",
-        "beam": "Red"
-      },
-      "t1_unique_exceptional": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "0 0 0",
-        "border": "0 240 190",
-        "bg": "188 96 37 255",
-        "size": 42,
-        "icon": "0 Purple Star",
-        "beam": "Purple"
-      },
-      "t2_unique_mid": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "188 96 37 255",
-        "size": 42,
-        "icon": "1 Blue Star",
-        "beam": "Blue"
-      },
-      "t3_unique": {
-        "priced_safe": true,
-        "price_tier": "t3",
-        "text": "188 96 37",
-        "border": "188 96 37",
-        "bg": "53 13 13 255",
-        "size": 40,
-        "icon": "1 Brown Star",
-        "beam": "Brown"
-      },
-      "t1_exceptional": {
-        "text": "240 0 0",
-        "border": "240 0 0",
-        "bg": "70 0 20 255",
-        "size": 42,
-        "icon": "0 Orange Pentagon",
-        "beam": "Orange"
-      },
-      "t1_double_corrupt": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "0 75 30 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t1_fractured": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "0 75 30 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_base82": {
-        "text": "255 255 255",
-        "border": "255 127 127",
-        "bg": "65 0 0 255",
-        "size": 42,
-        "icon": "0 Red Diamond",
-        "beam": "Red"
-      },
-      "t2_base81": {
-        "text": "200 200 200",
-        "border": "255 127 127",
-        "bg": "20 20 0 255",
-        "size": 40,
-        "icon": "1 Yellow Diamond",
-        "beam": "Yellow"
-      },
-      "t2_alwaysshow": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "20 20 0 255",
-        "size": 40,
-        "icon": null,
-        "beam": "Blue Temp"
-      },
-      "t2_chance_base": {
-        "text": "125 255 89",
-        "border": "125 255 89",
-        "bg": "0 50 0 255",
-        "size": 42,
-        "icon": "0 Red Diamond",
-        "beam": "Red"
-      },
-      "t1_jewellery_breach": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "0 75 30 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t1_jewellery_kalandra": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "0 75 30 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t1_jewellery_mist": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "0 75 30 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_id_double_t1": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "47 0 74 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t3_rare_id": {
-        "text": "255 255 0",
-        "border": "220 220 0",
-        "bg": "75 75 0 255",
-        "size": 40,
-        "icon": null,
-        "beam": null
-      },
-      "t3_rare_regular": {
-        "text": "255 255 119",
-        "border": "0 0 0",
-        "bg": "20 20 0 255",
-        "size": 39,
-        "icon": null,
-        "beam": null
-      },
-      "t3_magic_id": {
-        "text": "136 136 255",
-        "border": "136 136 255",
-        "bg": "30 0 70 255",
-        "size": 39,
-        "icon": null,
-        "beam": null
-      },
-      "t2_waystone_special": {
-        "text": "145 30 220",
-        "border": "145 30 220",
-        "bg": "235 220 245 255",
-        "size": 42,
-        "icon": "0 Purple Square",
-        "beam": "Red"
-      },
-      "t2_waystone_top": {
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "235 235 235 255",
-        "size": 42,
-        "icon": "1 Red Square",
-        "beam": "Yellow"
-      },
-      "t3_waystone_mid": {
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "200 200 200 255",
-        "size": 40,
-        "icon": "1 Yellow Square",
-        "beam": "Yellow Temp"
-      },
-      "t3_waystone_low": {
-        "text": "255 255 255",
-        "border": "200 200 200",
-        "bg": "20 20 0 255",
-        "size": 39,
-        "icon": "1 White Square",
-        "beam": "White Temp"
-      },
-      "t1_tablet_unique": {
-        "priced_safe": true,
-        "price_tier": "t1",
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "220 0 255 255",
-        "size": 43,
-        "icon": "0 Red Hexagon",
-        "beam": "Red"
-      },
-      "t2_tablet": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "220 0 255 255",
-        "size": 42,
-        "icon": "1 Yellow Hexagon",
-        "beam": "Purple"
-      },
-      "t1_trial_top": {
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "180 75 225 255",
-        "size": 42,
-        "icon": "1 White Hexagon",
-        "beam": "Purple Temp"
-      },
-      "t2_trial": {
-        "text": "200 75 200",
-        "border": "200 75 200",
-        "bg": "50 0 75 255",
-        "size": 40,
-        "icon": "2 White Hexagon",
-        "beam": "Purple Temp"
-      },
-      "t3_relic": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "20 20 0 255",
-        "size": 40,
-        "icon": null,
-        "beam": "Blue Temp"
-      },
-      "t1_jewel_timelost": {
-        "text": "0 240 190",
-        "border": "0 240 190",
-        "bg": "0 75 30 255",
-        "size": 42,
-        "icon": "0 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t3_jewel": {
-        "text": "220 220 0",
-        "border": "220 220 0",
-        "bg": "75 75 0 255",
-        "size": 42,
-        "icon": "1 Yellow Diamond",
-        "beam": "Yellow"
-      },
-      "t3_jewel_magic": {
-        "text": "0 70 255",
-        "border": "0 70 255",
-        "bg": "30 0 70 255",
-        "size": 40,
-        "icon": "1 Blue Diamond",
-        "beam": "Blue"
-      },
-      "t2_charm": {
-        "text": "200 200 200",
-        "border": "245 175 0",
-        "bg": "10 60 40 255",
-        "size": 40,
-        "icon": null,
-        "beam": null
-      },
-      "t3_flask": {
-        "text": "200 200 200",
-        "border": "100 100 100",
-        "bg": "10 60 40 255",
-        "size": 38,
-        "icon": null,
-        "beam": null
-      },
-      "t2_wombgift": {
-        "priced_safe": true,
-        "price_tier": "t2",
-        "text": "0 0 0",
-        "border": "0 0 0",
-        "bg": "245 105 90 255",
-        "size": 42,
-        "icon": "1 Yellow Circle",
-        "beam": "Yellow"
-      },
-      "t4_quest": {
-        "text": "74 230 58",
-        "border": "74 230 58",
-        "bg": "20 20 0 255",
-        "size": 42,
-        "icon": "0 Green Pentagon",
-        "beam": "Green"
-      },
-      "t4_gold_huge": {
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "20 20 0 255",
-        "size": 40,
-        "icon": "1 Yellow Cross",
-        "beam": "Orange"
-      },
-      "t4_gold": {
-        "text": "255 255 255",
-        "border": "255 255 255",
-        "bg": "20 20 0 255",
-        "size": 38,
-        "icon": "1 White Cross",
-        "beam": "Orange Temp"
-      },
-      "t4_gold_small": {
-        "text": "180 180 180",
-        "border": "0 0 0",
-        "bg": "20 20 0 255",
-        "size": 36,
-        "icon": null,
-        "beam": null
-      },
-      "t4_gear_campaign": {
-        "text": "200 200 200",
-        "border": "127 127 127",
-        "bg": "20 20 0 255",
-        "size": 37,
-        "icon": null,
-        "beam": null
-      }
-    }
   },
   "default_palette": "neversink"
 }

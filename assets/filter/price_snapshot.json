@@ -3,343 +3,346 @@
     "schema_version": 1,
     "league": "Conquerors of Wraeclast",
     "scout_league": "conquerors",
-    "fetched_at": "2026-12-19T01:02:37",
-    "divine_exalted": "264.0",
-    "chaos_exalted": "14.38800",
+    "fetched_at": "2026-12-23T00:43:35",
+    "divine_exalted": "298.6",
+    "chaos_exalted": "10.764530",
     "matched_items": 618,
+    "unique_cached_items": 309,
+    "tablet_cached_items": 17,
+    "price_history_items": 683,
     "source": "poe-ninja+poe2scout",
-    "prices_csv_sha256": "1e94fa95709619b2fba47a85c57d207fb9dcd6fd9a83d417d97ecf2d83840368"
+    "prices_csv_sha256": "fbbaa802d2963085feea0b2655d446e98ee74cb76c96d7f8cf74e0c3571956c1"
   },
   "items": [
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyDuplicate",
       "en": "Mirror of Kalandra",
       "cn": "♥♥♥卡兰德的魔镜",
-      "price": "1248D"
+      "price": "1937D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeArmourHigh",
       "en": "Undying Hide",
       "cn": "不朽之皮",
-      "price": "4.16D"
+      "price": "6.02D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceRarity",
       "en": "Essence of Opulence",
       "cn": "丰裕精华[L2]",
-      "price": "1.2C"
+      "price": "2.47C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityPhysical",
       "en": "Uul-Netol's Catalyst",
       "cn": "乌尔尼多催化剂",
-      "price": "4E"
+      "price": "3.79E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemUulNetolsEmbrace",
       "en": "Uul-Netol's Embrace",
       "cn": "乌尔尼多的拥抱",
-      "price": "158.2D"
+      "price": "215.9D"
     },
     {
       "metadata_path": "Metadata/Items/Expedition/Expedition2LogbookUhtred",
       "en": "Uhtred's Saga",
       "cn": "乌崔德之传说",
-      "price": "9.51C"
+      "price": "12.63C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemUhtredsRite",
       "en": "Uhtred's Rite",
       "cn": "乌崔德仪式",
-      "price": "1.58C"
+      "price": "2.54C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemUhtredsExodus",
       "en": "Uhtred's Exodus",
       "cn": "乌崔德的出走",
-      "price": "18.99D"
+      "price": "37.3D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemUhtredsAugury",
       "en": "Uhtred's Augury",
       "cn": "乌崔德的占卜",
-      "price": "9.89D"
+      "price": "16.63D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumMetalUnique3",
       "en": "Uhtred's Crest of the Chalice",
       "cn": "乌崔德的圣杯徽记",
-      "price": "1.56E"
+      "price": "1.72E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemUhtredsConstellation",
       "en": "Uhtred's Constellation",
       "cn": "乌崔德的星图",
-      "price": "5.11C"
+      "price": "5.24C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingTimeInfluence",
       "en": "Uhtred's Sidereus",
       "cn": "乌崔德的星辰",
-      "price": "3.3C"
+      "price": "4.87C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemUhtredsOmen",
       "en": "Uhtred's Omen",
       "cn": "乌崔德的预兆",
-      "price": "3.62D"
+      "price": "8.1D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/UlamansGaze",
       "en": "Ulaman's Gaze",
       "cn": "乌拉曼的凝视",
-      "price": "1.37D"
+      "price": "7.08D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenSellVendorRandomise",
       "en": "Omen of Bartering",
       "cn": "互换预兆",
-      "price": "7.4E"
+      "price": "8.11E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial15",
       "en": "Courtesan Mannan's Rune of Cruelty",
       "cn": "交际花曼南的残酷符文",
-      "price": "12.65E"
+      "price": "10.03E"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyRitual",
       "en": "Ritualistic Reliquary Key",
       "cn": "仪式的圣物厅钥匙",
-      "price": "1.29D"
+      "price": "23.91C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemArbitersReach",
       "en": "Arbiter's Reach",
       "cn": "仲裁官之握",
-      "price": "1.89C"
+      "price": "2.16C"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyPinnacle",
       "en": "The Arbiter's Reliquary Key",
       "cn": "仲裁官的圣物厅钥匙",
-      "price": "7.64D"
+      "price": "11.62D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemArbitersIgnition",
       "en": "Arbiter's Ignition",
       "cn": "仲裁官的点燃",
-      "price": "1.02D"
+      "price": "9.63C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemFlukeTwo",
       "en": "Ixchel's Torment",
       "cn": "伊克切尔的折磨",
-      "price": "5.39C"
+      "price": "6.89C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemEonyrsThunder",
       "en": "Eonyr's Thunder",
       "cn": "伊奥尼尔的雷霆",
-      "price": "9.72E"
+      "price": "7.17E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolSpecial2",
       "en": "Idol of Yeena",
       "cn": "伊娜之雕像",
-      "price": "5.6E"
+      "price": "3.5E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemEinharsBeastrite",
       "en": "Einhar's Beastrite",
       "cn": "伊恩哈尔的魔物仪式",
-      "price": "8.09E"
+      "price": "8.28E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial26",
       "en": "Jiquani's Soul Core of Abundance",
       "cn": "佳华尼的丰饶灵核",
-      "price": "10.52C"
+      "price": "5.49C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial21",
       "en": "Jiquani's Soul Core of Severing",
       "cn": "佳华尼的切断灵核",
-      "price": "6.79D"
+      "price": "9.71D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/ThesisOfSouls",
       "en": "Jiquani's Thesis",
       "cn": "佳华尼的圣典",
-      "price": "43.64D"
+      "price": "84.84D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial24",
       "en": "Jiquani's Soul Core of Munitions",
       "cn": "佳华尼的弹药灵核",
-      "price": "3.75C"
+      "price": "2.06C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial27",
       "en": "Jiquani's Soul Core of Squalls",
       "cn": "佳华尼的暴风灵核",
-      "price": "8.01C"
+      "price": "4.04C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial22",
       "en": "Jiquani's Soul Core of Rippling",
       "cn": "佳华尼的涟漪灵核",
-      "price": "3.23C"
+      "price": "2.05C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreMaxLife",
       "en": "Soul Core of Jiquani",
       "cn": "佳华尼的灵核",
-      "price": "8.09C"
+      "price": "18.18C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial18",
       "en": "Jiquani's Soul Core of Targeting",
       "cn": "佳华尼的瞄准灵核",
-      "price": "7.12E"
+      "price": "5.77E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial16",
       "en": "Jiquani's Soul Core of Automation",
       "cn": "佳华尼的自动灵核",
-      "price": "5.8E"
+      "price": "9.29E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial17",
       "en": "Jiquani's Soul Core of Malediction",
       "cn": "佳华尼的诅咒灵核",
-      "price": "15.84C"
+      "price": "1.48D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial20",
       "en": "Jiquani's Soul Core of Radiance",
       "cn": "佳华尼的辐照灵核",
-      "price": "9.37D"
+      "price": "6.83D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial25",
       "en": "Jiquani's Soul Core of Snares",
       "cn": "佳华尼的陷阱灵核",
-      "price": "2.01C"
+      "price": "10.35E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial19",
       "en": "Jiquani's Soul Core of Rallying",
       "cn": "佳华尼的集结灵核",
-      "price": "7.15E"
+      "price": "2.18C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial28",
       "en": "Jiquani's Soul Core of Thundering",
       "cn": "佳华尼的雷鸣灵核",
-      "price": "11.89E"
+      "price": "1.17C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial23",
       "en": "Jiquani's Soul Core of Quaking",
       "cn": "佳华尼的震颤灵核",
-      "price": "1.72D"
-    },
-    {
-      "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial2",
-      "en": "Warding Rune of Protection",
-      "cn": "保护之结界符文",
-      "price": "1E"
+      "price": "4.85D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneStrength",
       "en": "Robust Rune",
       "cn": "健壮符文",
-      "price": "3.87E"
+      "price": "5.95E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnExaltConsumeQuality",
       "en": "Omen of Catalysing Exaltation",
       "cn": "催化崇高预兆",
-      "price": "1.64C"
+      "price": "2.24C"
     },
     {
       "metadata_path": "Metadata/Items/Expedition/ExpeditionLogbook",
       "en": "Expedition Logbook",
       "cn": "先祖秘藏日志",
-      "price": "3.63C"
+      "price": "2.83C"
     },
     {
       "metadata_path": "Metadata/Items/Expedition/Expedition2Logbook",
       "en": "Expedition Logbook",
       "cn": "先祖秘藏日志",
-      "price": "3.63C"
+      "price": "2.83C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAnnulRemoveAbyssMod",
       "en": "Omen of Light",
       "cn": "光明预兆",
-      "price": "8.76D"
+      "price": "11.64D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingMarksmanInfluence",
       "en": "Kolr's Hunt",
       "cn": "克尔的狩猎",
-      "price": "6.27C"
+      "price": "10.26C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial14",
       "en": "Craiceann's Rune of Recovery",
       "cn": "克林斯昂的回复符文",
-      "price": "1.76E"
+      "price": "1.68E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial10",
       "en": "Craiceann's Rune of Warding",
       "cn": "克林斯昂的守护符文",
-      "price": "12.23E"
+      "price": "1.5C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolSpecial6",
       "en": "Idol of Kraityn",
       "cn": "克雷顿之雕像",
-      "price": "13.7E"
+      "price": "1.36C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanOx",
       "en": "Ox Idol",
       "cn": "公牛雕像",
-      "price": "1.84C"
+      "price": "1.52C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemLundarasGale",
       "en": "Lundara's Gale",
       "cn": "兰拉之飓风",
-      "price": "1.24D"
+      "price": "14.1C"
+    },
+    {
+      "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial8",
+      "en": "Warding Rune of Symbiosis",
+      "cn": "共生之结界符文",
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemKaomsMadness",
       "en": "Kaom's Madness",
       "cn": "冈姆的疯狂",
-      "price": "7.34C"
+      "price": "4.18C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyArcaneFluxCold",
       "en": "Chilling Flux",
       "cn": "冰寒溶剂",
-      "price": "1.78C"
+      "price": "1.91C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneCold",
       "en": "Glacial Rune",
       "cn": "冰川符文",
-      "price": "4.96E"
+      "price": "5.41E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceCold",
       "en": "Essence of Ice",
       "cn": "冰霜精华[L2]",
-      "price": "4.27E"
+      "price": "5.71E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients26",
@@ -351,781 +354,769 @@
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients2",
       "en": "Ancient Rune of Dueling",
       "cn": "决斗之远古符文",
-      "price": "4.9E"
+      "price": "5.21E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial20",
       "en": "Warding Rune of Equinox",
       "cn": "分点之结界符文",
-      "price": "5.2E"
+      "price": "3.09E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients28",
       "en": "Ancient Rune of Blades",
       "cn": "利刃之远古符文",
-      "price": "1.63E"
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyRemoveMod",
       "en": "Orb of Annulment",
       "cn": "剥离石",
-      "price": "4.97C"
+      "price": "10.28C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemNgamahusFire",
       "en": "Ngamahu's Fire",
       "cn": "努葛玛呼之火",
-      "price": "2.99E"
-    },
-    {
-      "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial9",
-      "en": "Warding Rune of Courage",
-      "cn": "勇气之结界符文",
-      "price": "1E"
+      "price": "2.03E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumMetal2",
       "en": "Exceptional Verisium",
       "cn": "卓越维金",
-      "price": "1.3E"
+      "price": "1.26E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemKhatalsRejuvenation",
       "en": "Khatal's Rejuvenation",
       "cn": "卡哈塔的复苏",
-      "price": "15.6D"
+      "price": "27.17D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingDecayInfluence",
       "en": "Katla's Gloom",
       "cn": "卡塔拉的阴霾",
-      "price": "5.53C"
+      "price": "9.62C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemKalisasCrescendo",
       "en": "Kalisa's Crescendo",
       "cn": "卡莉莎的强音",
-      "price": "6.67E"
+      "price": "1.38C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingCreateJewelSocket",
       "en": "Cadigan's Epiphany",
       "cn": "卡迪甘的顿悟",
-      "price": "6.29C"
+      "price": "7.17C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionMutateCorruptionEnchantJewellery",
       "en": "Kamasa's Orb of Sacrifice",
       "cn": "卡马萨之献祭宝珠",
-      "price": "4.73C"
+      "price": "5.81C"
     },
     {
       "metadata_path": "Metadata/Items/Ultimatum/TrialmasterKey2",
       "en": "Deadly Fate",
       "cn": "危难的命运",
-      "price": "4.58C"
+      "price": "7.17C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemUruksSmelting",
       "en": "Uruk's Smelting",
       "cn": "厄罗克的熔炼术",
-      "price": "1.69C"
+      "price": "1.52C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemPrototypeSeventeen",
       "en": "Prototype Seventeen",
       "cn": "原型十七",
-      "price": "7.14E"
+      "price": "8.82E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeJewel",
       "en": "Raw Bloodstone",
       "cn": "原生血石",
-      "price": "3.6C"
+      "price": "4.49C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketBreach",
       "en": "Altered Collarbone",
       "cn": "变形锁骨",
-      "price": "10.21C"
+      "price": "10.01C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/KurgalsGaze",
       "en": "Kurgal's Gaze",
       "cn": "古加尔的凝视",
-      "price": "1.23D"
+      "price": "2.04D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemKurgalsLeash",
       "en": "Kurgal's Leash",
       "cn": "古加尔的缰绳",
-      "price": "2.67E"
+      "price": "1.78E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolSpecial1",
       "en": "Idol of Greust",
       "cn": "古斯特之雕像",
-      "price": "11.09E"
+      "price": "2.85C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAnnulRemoveSuffixes",
       "en": "Omen of Dextral Annulment",
       "cn": "右旋剥离预兆",
-      "price": "3.61D"
+      "price": "4.05D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnExaltAddSuffixes",
       "en": "Omen of Dextral Exaltation",
       "cn": "右旋崇高预兆",
-      "price": "11.55E"
+      "price": "9.05E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAbyssAddSuffixes",
       "en": "Omen of Dextral Necromancy",
       "cn": "右旋死灵预兆",
-      "price": "1.83C"
+      "price": "3.99C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChaosSuffix",
       "en": "Omen of Dextral Erasure",
       "cn": "右旋消抹预兆",
-      "price": "3.29D"
+      "price": "4.16D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnPerfectEssenceSuffix",
       "en": "Omen of Dextral Crystallisation",
       "cn": "右旋结晶预兆",
-      "price": "6.98C"
+      "price": "5.44C"
+    },
+    {
+      "metadata_path": "Metadata/Items/SoulCores/RuneSpecial19",
+      "en": "Thane Girt's Rune of Wildness",
+      "cn": "吉尔特领主的荒野符文",
+      "price": "1.04E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeWeaponHigh",
       "en": "Sovereign Iron",
       "cn": "君王之铁",
-      "price": "4.15D"
+      "price": "6.39D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Ritual/RitualPinnacleKey",
       "en": "Head of the King",
       "cn": "君王之颅",
-      "price": "1.54D"
+      "price": "1.92D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy9",
       "en": "Sovereign Alloy",
       "cn": "君王合金",
-      "price": "3.42C"
+      "price": "4.36C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneManaRecovery",
       "en": "Inspiration Rune",
       "cn": "启迪符文",
-      "price": "1.21E"
+      "price": "8.81E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceAlly",
       "en": "Essence of Command",
       "cn": "命令精华[L2]",
-      "price": "2.86E"
+      "price": "3.7E"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyDelirium",
       "en": "Tangmazu's Reliquary Key",
       "cn": "唐玛祖的圣物厅钥匙",
-      "price": "37.53D"
+      "price": "111D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTangmazusThurible",
       "en": "Tangmazu's Thurible",
       "cn": "唐玛祖的香炉",
-      "price": "1.5C"
+      "price": "2.37C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketArmourLow",
       "en": "Gnawed Rib",
       "cn": "啃噬肋骨",
-      "price": "6.62E"
+      "price": "5.31E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketJewelleryLow",
       "en": "Gnawed Collarbone",
       "cn": "啃噬锁骨",
-      "price": "10.73E"
+      "price": "1.32C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketWeaponLow",
       "en": "Gnawed Jawbone",
       "cn": "啃噬颚骨",
-      "price": "5.31E"
+      "price": "6.45E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityCaster",
       "en": "Sibilant Catalyst",
       "cn": "嘶语催化剂",
-      "price": "2.22C"
+      "price": "2.88C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial21",
       "en": "Warding Rune of Salvaging",
       "cn": "回收之结界符文",
-      "price": "4.03E"
+      "price": "3.22E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneIntelligence",
       "en": "Resolve Rune",
       "cn": "坚毅符文",
-      "price": "2.12E"
+      "price": "7.93E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial4",
       "en": "Idol of Eeshta",
       "cn": "埃什塔之雕像",
-      "price": "1.03D"
+      "price": "12.52C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial11",
       "en": "Estazunti's Soul Core of Convalescence",
       "cn": "埃斯塔祖提的康复灵核",
-      "price": "1.17C"
+      "price": "2.9C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/AmanamusGaze",
       "en": "Amanamu's Gaze",
       "cn": "埃曼纳姆的凝视",
-      "price": "9.88D"
+      "price": "5.2D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTacatisIre",
       "en": "Tacati's Ire",
       "cn": "塔卡提之怒",
-      "price": "1.99E"
+      "price": "1.8E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial12",
       "en": "Tacati's Soul Core of Affliction",
       "cn": "塔卡提的折磨灵核",
-      "price": "10.19E"
+      "price": "2.38C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreChaos",
       "en": "Soul Core of Tacati",
       "cn": "塔卡提的灵核",
-      "price": "5.78C"
+      "price": "7.3C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTasaliosRhythm",
       "en": "Tasalio's Rhythm",
       "cn": "塔萨里奥的律动",
-      "price": "8.24E"
+      "price": "6.69E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Gem/SupportGemHardyTotemsThree",
+      "en": "Tawhoa's Tending",
+      "cn": "塔赫亚的照料",
+      "price": "2.42E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial18",
       "en": "Countess Seske's Rune of Archery",
       "cn": "塞丝克伯爵夫人的箭术符文",
-      "price": "3.44C"
+      "price": "2.91C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemSevirasMalice",
       "en": "Sevira's Malice",
       "cn": "塞维拉的恶意",
-      "price": "1.71C"
+      "price": "7.64E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemSevirasDevotion",
       "en": "Sevira's Devotion",
       "cn": "塞维拉的虔诚",
-      "price": "4.42D"
+      "price": "3.49D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Conquerors/EzomyteKey",
       "en": "Sevira's First Signet",
       "cn": "塞维拉第一印记",
-      "price": "1.85D"
+      "price": "1.81D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Conquerors/KaruiKey",
       "en": "Sevira's Third Signet",
       "cn": "塞维拉第三印记",
-      "price": "2.68D"
+      "price": "1.84D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Conquerors/MarakethKey",
       "en": "Sevira's Second Signet",
       "cn": "塞维拉第二印记",
-      "price": "2.73D"
+      "price": "2.18D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeVampireJewellery",
       "en": "Bloodvial of Sevira",
       "cn": "塞维拉血瓶",
-      "price": "11.28C"
+      "price": "10.03C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients18",
       "en": "Rune of Renown",
       "cn": "声望符文",
-      "price": "1.71C"
+      "price": "3.54C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnLowLifeFullyHeal",
       "en": "Omen of Resurgence",
       "cn": "复苏预兆",
-      "price": "4.85E"
+      "price": "4.04E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityChaos",
       "en": "Chayula's Catalyst",
       "cn": "夏乌拉催化剂",
-      "price": "9.63E"
+      "price": "1C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemXibaquasRending",
       "en": "Xibaqua's Rending",
       "cn": "夏巴夸亚的撕裂",
-      "price": "2.84E"
+      "price": "1.26C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial15",
       "en": "Xipocado's Soul Core of Dominion",
       "cn": "夏波卡多的统御灵核",
-      "price": "4.18E"
+      "price": "3.75E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneUpgrade",
       "en": "Masterwork Rune",
       "cn": "大师符文",
-      "price": "9.13C"
+      "price": "13.7C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy10",
       "en": "Celestial Alloy",
       "cn": "天界合金",
-      "price": "8.83C"
+      "price": "10.85C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/ThesisOfSacrifice",
       "en": "Citaqualotl's Thesis",
       "cn": "奇塔夸雷特的圣典",
-      "price": "5.47C"
+      "price": "16.68C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreEnlighten",
       "en": "Soul Core of Citaqualotl",
       "cn": "奇塔夸雷特的灵核",
-      "price": "2.63C"
+      "price": "3.54C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial14",
       "en": "Citaqualotl's Soul Core of Foulness",
       "cn": "奇塔夸雷特的腐秽灵核",
-      "price": "8.96E"
+      "price": "8.29E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/ThesisOfExperiments",
       "en": "Quipolatl's Thesis",
       "cn": "奎波拉特尔的圣典",
-      "price": "5.43D"
+      "price": "1.43D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial5",
       "en": "Quipolatl's Soul Core of Flow",
       "cn": "奎波拉特尔的波流灵核",
-      "price": "1.27C"
+      "price": "7.47C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpeed",
       "en": "Soul Core of Quipolatl",
       "cn": "奎波拉特尔的灵核",
-      "price": "10.76C"
+      "price": "8.26C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyMagicQuality",
       "en": "Arcanist's Etcher",
       "cn": "奥术师的铭刻",
-      "price": "1.14E"
+      "price": "1.27E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneConvertCold",
       "en": "Breath of Aldur",
       "cn": "奥杜尔之呼吸",
-      "price": "2.79E"
+      "price": "2.07E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneConvertLightning",
       "en": "Ire of Aldur",
       "cn": "奥杜尔之忿怒",
-      "price": "3.06E"
+      "price": "1.2E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneConvertFire",
       "en": "Passion of Aldur",
       "cn": "奥杜尔之热情",
-      "price": "6.78E"
+      "price": "4.03E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneConvertChaos",
       "en": "Betrayal of Aldur",
       "cn": "奥杜尔之背叛",
-      "price": "5.37E"
+      "price": "1.03C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingOlrothsLegacy",
       "en": "Aldur's Legacy",
       "cn": "奥杜尔的遗产",
-      "price": "37.12D"
+      "price": "114D"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemOisinsOath",
       "en": "Oisín's Oath",
       "cn": "奥辛之誓",
-      "price": "5.18E"
+      "price": "3.4E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial5",
       "en": "Hedgewitch Assandra's Rune of Wisdom",
       "cn": "女巫阿桑德拉的智慧符文",
-      "price": "2.8C"
+      "price": "2.5C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemHerDeclaration",
       "en": "Her Declaration",
       "cn": "她的宣言",
-      "price": "56.67D"
+      "price": "77.24D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumOreUniqueStolvarheim",
       "en": "Warding Starlit Ore",
       "cn": "守护星辉矿石",
-      "price": "10.08E"
+      "price": "2.38C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceRarity",
       "en": "Perfect Essence of Opulence",
       "cn": "完美丰裕精华[L4]",
-      "price": "2.18E"
+      "price": "5.43E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneStrengthPerfect",
       "en": "Perfect Robust Rune",
       "cn": "完美健壮符文",
-      "price": "1.3D"
+      "price": "1.23D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWard2Perfect",
       "en": "Perfect Charging Rune",
       "cn": "完美充能符文",
-      "price": "8.57C"
+      "price": "1.25D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneColdPerfect",
       "en": "Perfect Glacial Rune",
       "cn": "完美冰川符文",
-      "price": "1.18D"
+      "price": "1.21D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceCold",
       "en": "Perfect Essence of Ice",
       "cn": "完美冰霜精华[L4]",
-      "price": "2.58E"
+      "price": "2.71E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneManaRecoveryPerfect",
       "en": "Perfect Inspiration Rune",
       "cn": "完美启迪符文",
-      "price": "1.48D"
+      "price": "1.16D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceAlly",
       "en": "Perfect Essence of Command",
       "cn": "完美命令精华[L4]",
-      "price": "5.3E"
+      "price": "5.33E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneIntelligencePerfect",
       "en": "Perfect Resolve Rune",
       "cn": "完美坚毅符文",
-      "price": "1.27D"
+      "price": "1.32D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyAddModToMagic3",
       "en": "Perfect Orb of Augmentation",
       "cn": "完美增幅石",
-      "price": "3.49C"
+      "price": "6.13C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeMagicToRare3",
       "en": "Perfect Regal Orb",
       "cn": "完美富豪石",
-      "price": "2.48C"
+      "price": "2.22C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceCritical",
       "en": "Perfect Essence of Seeking",
       "cn": "完美寻觅精华[L4]",
-      "price": "3.27E"
+      "price": "3.32E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyAddModToRare3",
       "en": "Perfect Exalted Orb",
       "cn": "完美崇高石",
-      "price": "1.61D"
+      "price": "2.65D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyAddSkillGemSocket5",
       "en": "Perfect Jeweller's Orb",
       "cn": "完美工匠石",
-      "price": "15.16C"
+      "price": "13.24C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceDefences",
       "en": "Perfect Essence of Enhancement",
       "cn": "完美强化精华[L4]",
-      "price": "7.63E"
+      "price": "1.5C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneManaPerfect",
       "en": "Perfect Mind Rune",
       "cn": "完美心灵符文",
-      "price": "1.13D"
+      "price": "1.17D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceMana",
       "en": "Perfect Essence of the Mind",
       "cn": "完美心灵精华[L4]",
-      "price": "4.77E"
+      "price": "3.25E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceSpeed",
       "en": "Perfect Essence of Haste",
       "cn": "完美急速精华[L4]",
-      "price": "7.06E"
+      "price": "2.69C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceLightningResist",
       "en": "Perfect Essence of Grounding",
       "cn": "完美接地精华[L4]",
-      "price": "2.09E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceChaos",
-      "en": "Perfect Essence of Ruin",
-      "cn": "完美摧灭精华[L4]",
-      "price": "1.74E"
+      "price": "4.21E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceAttribute",
       "en": "Perfect Essence of the Infinite",
       "cn": "完美永恒精华[L4]",
-      "price": "2.08E"
+      "price": "4.82E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneFirePerfect",
       "en": "Perfect Desert Rune",
       "cn": "完美沙漠符文",
-      "price": "1.15D"
+      "price": "1.2D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyRerollRare3",
       "en": "Perfect Chaos Orb",
       "cn": "完美混沌石",
-      "price": "1.74D"
+      "price": "2.82D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeInherentTo20",
       "en": "Perfect Flux",
       "cn": "完美溶剂",
-      "price": "9.72D"
+      "price": "25.34D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceAttack",
       "en": "Perfect Essence of Battle",
       "cn": "完美激战精华[L4]",
-      "price": "5.28C"
+      "price": "3.33C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceFire",
       "en": "Perfect Essence of Flames",
       "cn": "完美烈焰精华[L4]",
-      "price": "2.54E"
+      "price": "2.66E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceColdResist",
       "en": "Perfect Essence of Thawing",
       "cn": "完美熔解精华[L4]",
-      "price": "1.15E"
+      "price": "1.54E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceLightning",
       "en": "Perfect Essence of Electricity",
       "cn": "完美电光精华[L4]",
-      "price": "1.83E"
+      "price": "3.9E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneStunPerfect",
       "en": "Perfect Stone Rune",
       "cn": "完美磐石符文",
-      "price": "1.17D"
+      "price": "1.2D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssencePhysical",
       "en": "Perfect Essence of Abrasion",
       "cn": "完美磨蚀精华[L4]",
-      "price": "3.5E"
+      "price": "3.26E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWard1Perfect",
       "en": "Perfect Ward Rune",
       "cn": "完美结界符文",
-      "price": "1.18D"
+      "price": "1.32D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeToMagic3",
       "en": "Perfect Orb of Transmutation",
       "cn": "完美蜕变石",
-      "price": "1.82C"
+      "price": "1.85C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneDexterityPerfect",
       "en": "Perfect Adept Rune",
       "cn": "完美行家符文",
-      "price": "1.07D"
+      "price": "1.76D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLifePerfect",
       "en": "Perfect Body Rune",
       "cn": "完美身躯符文",
-      "price": "1.21D"
+      "price": "1.17D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceLife",
       "en": "Perfect Essence of the Body",
       "cn": "完美身躯精华[L4]",
-      "price": "1.13E"
+      "price": "1.14E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceSpeedCaster",
       "en": "Perfect Essence of Alacrity",
       "cn": "完美迅捷精华[L4]",
-      "price": "3.22E"
+      "price": "1.11E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLifeRecoveryPerfect",
       "en": "Perfect Rebirth Rune",
       "cn": "完美重生符文",
-      "price": "1.26D"
+      "price": "1.28D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneEnhancePerfect",
       "en": "Perfect Iron Rune",
       "cn": "完美钢铁符文",
-      "price": "1.08D"
+      "price": "1.16D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLightningPerfect",
       "en": "Perfect Storm Rune",
       "cn": "完美风暴符文",
-      "price": "1.13D"
+      "price": "1.23D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyPerfectEssenceCaster",
       "en": "Perfect Essence of Sorcery",
       "cn": "完美魔法精华[L4]",
-      "price": "2.1E"
+      "price": "1.85E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGemQuality",
       "en": "Gemcutter's Prism",
       "cn": "宝石匠的棱镜",
-      "price": "3.34E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeMagicToRare",
-      "en": "Regal Orb",
-      "cn": "富豪石",
-      "price": "1E"
+      "price": "2.63E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceCritical",
       "en": "Essence of Seeking",
       "cn": "寻觅精华[L2]",
-      "price": "6.12E"
+      "price": "5.34E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumOreUniqueTheUnleashed",
       "en": "Revered Starlit Ore",
       "cn": "尊崇星辉矿石",
-      "price": "5.11E"
+      "price": "1.25C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionMutateCorruptionEnchantJewel",
       "en": "Yugul's Orb of Sacrifice",
       "cn": "尤格尔之献祭宝珠",
-      "price": "11.69E"
+      "price": "6.56E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients17",
       "en": "Rune of Culmination",
       "cn": "巅峰符文",
-      "price": "2.97E"
+      "price": "2.02E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAnnulRemovePrefixes",
       "en": "Omen of Sinistral Annulment",
       "cn": "左旋剥离预兆",
-      "price": "3.12D"
+      "price": "4.6D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnExaltAddPrefixes",
       "en": "Omen of Sinistral Exaltation",
       "cn": "左旋崇高预兆",
-      "price": "9.16E"
+      "price": "1.15C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAbyssAddPrefixes",
       "en": "Omen of Sinistral Necromancy",
       "cn": "左旋死灵预兆",
-      "price": "7.4C"
+      "price": "11.95C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChaosPrefix",
       "en": "Omen of Sinistral Erasure",
       "cn": "左旋消抹预兆",
-      "price": "3.15D"
+      "price": "4.29D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnPerfectEssencePrefix",
       "en": "Omen of Sinistral Crystallisation",
       "cn": "左旋结晶预兆",
-      "price": "3.47C"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencyAddEquipmentSocket",
-      "en": "Artificer's Orb",
-      "cn": "巧匠石",
-      "price": "1.21E"
+      "price": "4.35C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanBear",
       "en": "Bear Idol",
       "cn": "巨熊雕像",
-      "price": "3.75E"
+      "price": "6.84E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial24",
       "en": "The Greatwolf's Rune of Claws",
       "cn": "巨狼之利爪符文",
-      "price": "6.81E"
+      "price": "6.21E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial25",
       "en": "The Greatwolf's Rune of Willpower",
       "cn": "巨狼之意志符文",
-      "price": "6.37E"
+      "price": "7.63E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemGreatwolfsBane",
       "en": "Greatwolf's Bane",
       "cn": "巨狼克星",
-      "price": "9.99C"
+      "price": "9.76C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial1",
@@ -1137,43 +1128,37 @@
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients9",
       "en": "Ancient Rune of Witchcraft",
       "cn": "巫术之远古符文",
-      "price": "2.1E"
+      "price": "6.45E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemBhatairsVengeance",
       "en": "Bhatair's Vengeance",
       "cn": "巴蒂尔的复仇",
-      "price": "1.61E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/ConquerorsBloodmoon",
-      "en": "Mark of Silas",
-      "cn": "希拉斯的印记",
-      "price": "400D"
+      "price": "3.21E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemSilasHunger",
       "en": "Silas' Hunger",
       "cn": "希拉斯的饥渴",
-      "price": "100.6D"
+      "price": "127.7D"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemCorruptingCryThree",
       "en": "Paquate's Pact",
       "cn": "帕夸特的契约",
-      "price": "3.95E"
+      "price": "7.88E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumOreUniqueEyesOfTheRunefather",
       "en": "Venerable Starlit Ore",
       "cn": "庄严星辉矿石",
-      "price": "1.42E"
+      "price": "1.65E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Abyss/AbyssPinnacleKey",
       "en": "Kulemak's Invitation",
       "cn": "库勒马克之邀",
-      "price": "2.44D"
+      "price": "2.76D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemKulemaksDominion",
@@ -1185,151 +1170,151 @@
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityAttribute",
       "en": "Adaptive Catalyst",
       "cn": "应变催化剂",
-      "price": "3.02E"
+      "price": "7.38E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients24",
       "en": "Rune of Reach",
       "cn": "延伸符文",
-      "price": "1.64C"
+      "price": "2.22C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionDoubleCorrupt",
       "en": "Architect's Orb",
       "cn": "建筑师宝珠",
-      "price": "10.64C"
+      "price": "1.28D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients12",
       "en": "Ancient Rune of Detonation",
       "cn": "引爆之远古符文",
-      "price": "1.07E"
+      "price": "1.1E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Gem/SupportGemVruunsAftermath",
+      "en": "Vruun's Aftermath",
+      "cn": "弗伦的余波",
+      "price": "1E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Gem/SupportGemVruunsInevitability",
+      "en": "Vruun's Inevitability",
+      "cn": "弗伦的必然",
+      "price": "1.04E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceDefences",
       "en": "Essence of Enhancement",
       "cn": "强化精华[L2]",
-      "price": "2.57E"
+      "price": "6.16E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceRarity",
       "en": "Greater Essence of Opulence",
       "cn": "强效丰裕精华[L3]",
-      "price": "2.57C"
+      "price": "3.85C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceAlly",
       "en": "Greater Essence of Command",
       "cn": "强效命令精华[L3]",
-      "price": "2.03E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceDefences",
-      "en": "Greater Essence of Enhancement",
-      "cn": "强效增强精华[L3]",
-      "price": "1.2E"
+      "price": "2.43E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceCritical",
       "en": "Greater Essence of Seeking",
       "cn": "强效寻觅精华[L3]",
-      "price": "1.74E"
+      "price": "1.48E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnExaltAddTwoMods",
       "en": "Omen of Greater Exaltation",
       "cn": "强效崇高预兆",
-      "price": "5.94E"
+      "price": "3.95E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceSpeed",
       "en": "Greater Essence of Haste",
       "cn": "强效急速精华[L3]",
-      "price": "10.12E"
+      "price": "8.02E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceLightningResist",
       "en": "Greater Essence of Grounding",
       "cn": "强效接地精华[L3]",
-      "price": "4.19E"
+      "price": "2.02E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceChaos",
       "en": "Greater Essence of Ruin",
       "cn": "强效摧灭精华[L3]",
-      "price": "8.78E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceAttribute",
-      "en": "Greater Essence of the Infinite",
-      "cn": "强效永恒精华[L3]",
-      "price": "1.43E"
+      "price": "6.15E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceColdResist",
       "en": "Greater Essence of Thawing",
       "cn": "强效熔解精华[L3]",
-      "price": "3.86E"
+      "price": "2.21E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/EndgameDistilledEmotion2",
       "en": "Potent Liquid Ferocity",
       "cn": "强效的液化凶残",
-      "price": "1.21D"
+      "price": "2.31D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/EndgameDistilledEmotion1",
       "en": "Potent Liquid Melancholy",
       "cn": "强效的液化悲哀",
-      "price": "2.37C"
+      "price": "1.46C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/EndgameDistilledEmotion3",
       "en": "Potent Liquid Contempt",
       "cn": "强效的液化轻蔑",
-      "price": "4.72C"
+      "price": "4.28C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssencePhysical",
       "en": "Greater Essence of Abrasion",
       "cn": "强效磨蚀精华[L3]",
-      "price": "4.09E"
+      "price": "3.09E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyGreaterEssenceFireResist",
       "en": "Greater Essence of Insulation",
       "cn": "强效绝缘精华[L3]",
-      "price": "4E"
+      "price": "2.27E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemDoedresUndoing",
       "en": "Doedre's Undoing",
       "cn": "德瑞的毁灭",
-      "price": "7.67C"
+      "price": "5.64C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemDaressosPassion",
       "en": "Daresso's Passion",
       "cn": "德瑞索的热情",
-      "price": "8.6E"
+      "price": "6.37E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial14",
       "en": "Warding Rune of Heart",
       "cn": "心脏之结界符文",
-      "price": "5.64E"
+      "price": "7.65E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceSpeed",
       "en": "Essence of Haste",
       "cn": "急速精华[L2]",
-      "price": "7.61E"
+      "price": "7.12E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanWolf",
       "en": "Wolf Idol",
       "cn": "恶狼雕像",
-      "price": "2.45E"
+      "price": "2.49E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients11",
@@ -1341,307 +1326,313 @@
       "metadata_path": "Metadata/Items/Ultimatum/TrialmasterKey1",
       "en": "Cowardly Fate",
       "cn": "懦弱的命运",
-      "price": "4.33C"
+      "price": "6.96C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreMaxMana",
       "en": "Soul Core of Zalatl",
       "cn": "扎拉迪的灵核",
-      "price": "1.61C"
+      "price": "1.76C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial2",
       "en": "Zalatl's Soul Core of Insulation",
       "cn": "扎拉迪的绝缘灵核",
-      "price": "6.03E"
+      "price": "8.35E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemZarokhsRefrain",
       "en": "Zarokh's Refrain",
       "cn": "扎洛卡的克制",
-      "price": "14.2E"
+      "price": "1.66C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemZarokhsRevolt",
       "en": "Zarokh's Revolt",
       "cn": "扎洛卡的反叛",
-      "price": "6.34E"
+      "price": "9.8E"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeySanctumRelic2",
       "en": "Zarokh's Reliquary Key: Against the Darkness",
       "cn": "扎洛卡的圣物厅钥匙：抗衡黑暗",
-      "price": "15.25D"
+      "price": "33D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityCold",
       "en": "Tul's Catalyst",
       "cn": "托沃催化剂",
-      "price": "11.72E"
+      "price": "1.33C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTulsStillness",
       "en": "Tul's Stillness",
       "cn": "托沃的寂静",
-      "price": "14.92D"
+      "price": "16.24D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTulsAvalanche",
       "en": "Tul's Avalanche",
       "cn": "托沃的雪崩",
-      "price": "6.54E"
+      "price": "2.24E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial3",
       "en": "Topotante's Soul Core of Dampening",
       "cn": "托钵塔特的抑制灵核",
-      "price": "10.38E"
+      "price": "7.91E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreElemental",
       "en": "Soul Core of Topotante",
       "cn": "托钵塔特的灵核",
-      "price": "9.95E"
+      "price": "1.51C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy4",
       "en": "Expansive Alloy",
       "cn": "扩展合金",
-      "price": "3.69E"
+      "price": "4.23E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial23",
       "en": "Warding Rune of Bodyguards",
       "cn": "护卫之结界符文",
-      "price": "4.89E"
+      "price": "5.77E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyArmourQuality",
       "en": "Armourer's Scrap",
       "cn": "护甲片",
-      "price": "2.45E"
+      "price": "2.34E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients13",
       "en": "Ancient Rune of Retaliation",
       "cn": "报复之远古符文",
-      "price": "4.16E"
+      "price": "5.39E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients7",
       "en": "Ancient Rune of Discovery",
       "cn": "披露之远古符文",
-      "price": "2.18E"
+      "price": "4.85E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial7",
       "en": "Idol of Ralakesh",
       "cn": "拉克斯之雕像",
-      "price": "1.57D"
+      "price": "14.44C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemRakiatasFlow",
       "en": "Rakiata's Flow",
       "cn": "拉其塔之流",
-      "price": "20.12D"
+      "price": "18.97D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemCombatReload",
       "en": "Ratha's Assault",
       "cn": "拉莎的突袭",
-      "price": "5.58E"
+      "price": "3.05E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceLightningResist",
       "en": "Essence of Grounding",
       "cn": "接地精华[L2]",
-      "price": "5.91E"
+      "price": "2.49E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreCrit",
       "en": "Soul Core of Ticaba",
       "cn": "提卡巴的灵核",
-      "price": "1.23C"
+      "price": "2.83C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients27",
       "en": "Ancient Rune of Extraction",
       "cn": "提取之远古符文",
-      "price": "6.91E"
+      "price": "2.92E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreFreeze",
       "en": "Soul Core of Tzamoto",
       "cn": "提扎墨脱的灵核",
-      "price": "8.71E"
+      "price": "1.36C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial6",
       "en": "Tzamoto's Soul Core of Ferocity",
       "cn": "提扎墨脱的狂暴灵核",
-      "price": "2.04D"
+      "price": "2.35D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceChaos",
       "en": "Essence of Ruin",
       "cn": "摧灭精华[L2]",
-      "price": "4.67E"
+      "price": "4.32E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemStyrnsFerocity",
       "en": "Styrn's Ferocity",
       "cn": "斯泰恩的凶残",
-      "price": "4.71C"
+      "price": "8.38C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemStyrnsMountain",
       "en": "Styrn's Mountain",
       "cn": "斯泰恩的山岳",
-      "price": "9.26E"
+      "price": "4.47E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingDestructionInfluence",
       "en": "Thrud's Might",
       "cn": "斯鲁德的神力",
-      "price": "1.3C"
+      "price": "10.67E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/EmergentPossibility",
       "en": "Emergent Possibility",
       "cn": "新生可能",
-      "price": "3.96D"
+      "price": "6.91D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/EmergentInstinct",
       "en": "Emergent Instinct",
       "cn": "新生本能",
-      "price": "1.71C"
+      "price": "4.66C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/EmergentVigour",
       "en": "Emergent Vigour",
       "cn": "新生活力",
-      "price": "16.38D"
+      "price": "14.21D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/EmergentProtection",
       "en": "Emergent Protection",
       "cn": "新生防护",
-      "price": "1.49D"
+      "price": "4.45D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeArmour",
       "en": "Incurable Hide",
       "cn": "无愈之皮",
-      "price": "8.55C"
+      "price": "11.18C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreIgnite",
       "en": "Soul Core of Puhuarte",
       "cn": "普华特的灵核",
-      "price": "3.85C"
+      "price": "2.59C"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/RitualPinnacleEffigyPiece",
       "en": "Call of the Shadows",
       "cn": "暗影呼唤",
-      "price": "10.85E"
+      "price": "5.4E"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyWorldDrop",
       "en": "Twilight Reliquary Key",
       "cn": "暮光圣物厅钥匙",
-      "price": "9.4E"
+      "price": "10.65E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut10",
       "en": "Uncut Skill Gem (Level 10)",
       "cn": "未切割的技能宝石（等级 10）",
-      "price": "1.14E"
+      "price": "1.15E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut11",
       "en": "Uncut Skill Gem (Level 11)",
       "cn": "未切割的技能宝石（等级 11）",
-      "price": "2.25E"
+      "price": "3.55E"
     },
     {
-      "metadata_path": "Metadata/Items/Gems/SkillGemUncut15",
-      "en": "Uncut Skill Gem (Level 15)",
-      "cn": "未切割的技能宝石（等级 15）",
-      "price": "1.13E"
+      "metadata_path": "Metadata/Items/Gems/SkillGemUncut12",
+      "en": "Uncut Skill Gem (Level 12)",
+      "cn": "未切割的技能宝石（等级 12）",
+      "price": "1.02E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut16",
       "en": "Uncut Skill Gem (Level 16)",
       "cn": "未切割的技能宝石（等级 16）",
-      "price": "1.88E"
+      "price": "1.3E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut19",
       "en": "Uncut Skill Gem (Level 19)",
       "cn": "未切割的技能宝石（等级 19）",
-      "price": "1.05C"
+      "price": "1.52C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut1",
       "en": "Uncut Skill Gem (Level 1)",
       "cn": "未切割的技能宝石（等级 1）",
-      "price": "1.86E"
+      "price": "1.06C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut20",
       "en": "Uncut Skill Gem (Level 20)",
       "cn": "未切割的技能宝石（等级 20）",
-      "price": "2.66D"
+      "price": "3.27D"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut2",
       "en": "Uncut Skill Gem (Level 2)",
       "cn": "未切割的技能宝石（等级 2）",
-      "price": "2.17E"
+      "price": "1.77E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut3",
       "en": "Uncut Skill Gem (Level 3)",
       "cn": "未切割的技能宝石（等级 3）",
-      "price": "1.49E"
+      "price": "1.89E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Gems/SkillGemUncut4",
+      "en": "Uncut Skill Gem (Level 4)",
+      "cn": "未切割的技能宝石（等级 4）",
+      "price": "1.13E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut5",
       "en": "Uncut Skill Gem (Level 5)",
       "cn": "未切割的技能宝石（等级 5）",
-      "price": "3.58E"
+      "price": "3.41E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut7",
       "en": "Uncut Skill Gem (Level 7)",
       "cn": "未切割的技能宝石（等级 7）",
-      "price": "8.73E"
+      "price": "8.91E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut8",
       "en": "Uncut Skill Gem (Level 8)",
       "cn": "未切割的技能宝石（等级 8）",
-      "price": "5.27E"
+      "price": "4.64E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SkillGemUncut9",
       "en": "Uncut Skill Gem (Level 9)",
       "cn": "未切割的技能宝石（等级 9）",
-      "price": "1.28E"
+      "price": "1.4E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut10",
       "en": "Uncut Spirit Gem (Level 10)",
       "cn": "未切割的精魂宝石（等级 10）",
-      "price": "4.73E"
+      "price": "5.87E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut11",
       "en": "Uncut Spirit Gem (Level 11)",
       "cn": "未切割的精魂宝石（等级 11）",
-      "price": "10.09E"
+      "price": "1.14C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut12",
@@ -1653,655 +1644,679 @@
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut13",
       "en": "Uncut Spirit Gem (Level 13)",
       "cn": "未切割的精魂宝石（等级 13）",
-      "price": "5E"
+      "price": "5.41E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut14",
       "en": "Uncut Spirit Gem (Level 14)",
       "cn": "未切割的精魂宝石（等级 14）",
-      "price": "2.85C"
+      "price": "5.12C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut15",
       "en": "Uncut Spirit Gem (Level 15)",
       "cn": "未切割的精魂宝石（等级 15）",
-      "price": "1.92C"
+      "price": "3.3C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut16",
       "en": "Uncut Spirit Gem (Level 16)",
       "cn": "未切割的精魂宝石（等级 16）",
-      "price": "1.96C"
+      "price": "3.86C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut17",
       "en": "Uncut Spirit Gem (Level 17)",
       "cn": "未切割的精魂宝石（等级 17）",
-      "price": "7.44E"
+      "price": "8.91E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut18",
       "en": "Uncut Spirit Gem (Level 18)",
       "cn": "未切割的精魂宝石（等级 18）",
-      "price": "6.69E"
+      "price": "8.19E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut19",
       "en": "Uncut Spirit Gem (Level 19)",
       "cn": "未切割的精魂宝石（等级 19）",
-      "price": "2.29C"
+      "price": "3.5C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut20",
       "en": "Uncut Spirit Gem (Level 20)",
       "cn": "未切割的精魂宝石（等级 20）",
-      "price": "2.39D"
+      "price": "3.14D"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut4",
       "en": "Uncut Spirit Gem (Level 4)",
       "cn": "未切割的精魂宝石（等级 4）",
-      "price": "1.46C"
+      "price": "2.31C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut5",
       "en": "Uncut Spirit Gem (Level 5)",
       "cn": "未切割的精魂宝石（等级 5）",
-      "price": "4.09E"
+      "price": "7.02E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut6",
       "en": "Uncut Spirit Gem (Level 6)",
       "cn": "未切割的精魂宝石（等级 6）",
-      "price": "2.9E"
+      "price": "3.37E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut7",
       "en": "Uncut Spirit Gem (Level 7)",
       "cn": "未切割的精魂宝石（等级 7）",
-      "price": "6.12E"
+      "price": "10E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut8",
       "en": "Uncut Spirit Gem (Level 8)",
       "cn": "未切割的精魂宝石（等级 8）",
-      "price": "16.01C"
+      "price": "21.84C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/ReservationGemUncut9",
       "en": "Uncut Spirit Gem (Level 9)",
       "cn": "未切割的精魂宝石（等级 9）",
-      "price": "2.27C"
+      "price": "6.99C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemUncut2",
       "en": "Uncut Support Gem (Level 2)",
       "cn": "未切割的辅助宝石（等级 2）",
-      "price": "1.29E"
+      "price": "1.04E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemUncut3",
       "en": "Uncut Support Gem (Level 3)",
       "cn": "未切割的辅助宝石（等级 3）",
-      "price": "5.42E"
+      "price": "5.17E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemUncut4",
       "en": "Uncut Support Gem (Level 4)",
       "cn": "未切割的辅助宝石（等级 4）",
-      "price": "6.72E"
+      "price": "5.81E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemUncut5",
       "en": "Uncut Support Gem (Level 5)",
       "cn": "未切割的辅助宝石（等级 5）",
-      "price": "4.75E"
+      "price": "3.69E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeRandomly",
       "en": "Orb of Chance",
       "cn": "机会石",
-      "price": "11.69E"
+      "price": "1.46C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeRandomlyShard",
       "en": "Chance Shard",
       "cn": "机会石碎片",
-      "price": "1.13E"
+      "price": "1.62E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients29",
       "en": "Ancient Rune of Mechanism",
       "cn": "机关之远古符文",
-      "price": "1.61E"
+      "price": "1.21E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChanceNotDestroy",
       "en": "Omen of Chance",
       "cn": "机遇预兆",
-      "price": "7.08D"
+      "price": "9.44D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorruptedEssenceHorror",
       "en": "Essence of Horror",
       "cn": "极恐精华[L5Max]",
-      "price": "7.38C"
+      "price": "17.54C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial13",
       "en": "Cholotl's Soul Core of War",
       "cn": "查罗特的战争灵核",
-      "price": "4.18E"
+      "price": "5.13E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreDexterity",
       "en": "Soul Core of Cholotl",
       "cn": "查罗特的灵核",
-      "price": "8.14E"
+      "price": "1.41C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionModifySoulCore",
       "en": "Core Destabiliser",
       "cn": "核心失稳装置",
-      "price": "5.57C"
+      "price": "24.27C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients20",
       "en": "Rune of Foundations",
       "cn": "根基符文",
-      "price": "1.61C"
+      "price": "3.47C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial16",
       "en": "Thane Grannell's Rune of Mastery",
       "cn": "格兰内尔领主的掌控符文",
-      "price": "4.89E"
+      "price": "3.88E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial3",
       "en": "Idol of Grold",
       "cn": "格罗尔德之雕像",
-      "price": "7.16E"
+      "price": "1.04C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemGarukhansResolve",
       "en": "Garukhan's Resolve",
       "cn": "格鲁坎的决心",
-      "price": "1.6D"
+      "price": "20.16C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemMeginordsPride",
       "en": "Meginord's Pride",
       "cn": "梅吉诺德的傲慢",
-      "price": "5.96C"
+      "price": "4.11C"
     },
     {
       "metadata_path": "Metadata/Items/Expedition/Expedition2LogbookMedved",
       "en": "Medved's Saga",
       "cn": "梅德维德之传说",
-      "price": "2.33C"
+      "price": "3.64C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingSoulInfluence",
       "en": "Medved's Tending",
       "cn": "梅德维德的照料",
-      "price": "9.14E"
+      "price": "2.54C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemMedvedsFelling",
       "en": "Medved's Felling",
       "cn": "梅德维德的砍伐",
-      "price": "6.1D"
+      "price": "3.57D"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/CurrencyAfflictionFragment",
       "en": "Simulacrum",
       "cn": "梦魇拟像",
-      "price": "8.41D"
+      "price": "9.78D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyAfflictionShard",
       "en": "Simulacrum Splinter",
       "cn": "梦魇拟像裂片",
-      "price": "6.76E"
+      "price": "9.14E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy7",
       "en": "Prismatic Alloy",
       "cn": "棱镜合金",
-      "price": "2.91E"
+      "price": "5.54E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients21",
       "en": "Rune of the Prism",
       "cn": "棱镜符文",
-      "price": "3.36E"
+      "price": "3.81E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceRarity",
       "en": "Lesser Essence of Opulence",
       "cn": "次级丰裕精华[L1]",
-      "price": "7.45E"
+      "price": "6.94E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneStrengthLesser",
       "en": "Lesser Robust Rune",
       "cn": "次级健壮符文",
-      "price": "5.17E"
+      "price": "1.06C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneColdLesser",
       "en": "Lesser Glacial Rune",
       "cn": "次级冰川符文",
-      "price": "2.54E"
+      "price": "2.76E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceCold",
+      "en": "Lesser Essence of Ice",
+      "cn": "次级冰霜精华[L1]",
+      "price": "1.38E"
+    },
+    {
+      "metadata_path": "Metadata/Items/SoulCores/RuneManaRecoveryLesser",
+      "en": "Lesser Inspiration Rune",
+      "cn": "次级启迪符文",
+      "price": "1.36E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceAlly",
       "en": "Lesser Essence of Command",
       "cn": "次级命令精华[L1]",
-      "price": "3.67E"
+      "price": "4.31E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneIntelligenceLesser",
       "en": "Lesser Resolve Rune",
       "cn": "次级坚毅符文",
-      "price": "3.01E"
+      "price": "3.42E"
     },
     {
-      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceCritical",
-      "en": "Lesser Essence of Seeking",
-      "cn": "次级寻觅精华[L1]",
-      "price": "1.82E"
+      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceDefences",
+      "en": "Lesser Essence of Enhancement",
+      "cn": "次级强化精华[L1]",
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceMana",
       "en": "Lesser Essence of the Mind",
       "cn": "次级心灵精华[L1]",
-      "price": "4.77E"
+      "price": "3.58E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceSpeed",
       "en": "Lesser Essence of Haste",
       "cn": "次级急速精华[L1]",
-      "price": "3.38E"
+      "price": "5.84E"
     },
     {
-      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceLightningResist",
-      "en": "Lesser Essence of Grounding",
-      "cn": "次级接地精华[L1]",
-      "price": "2.34E"
+      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceChaos",
+      "en": "Lesser Essence of Ruin",
+      "cn": "次级摧灭精华[L1]",
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceAttribute",
       "en": "Lesser Essence of the Infinite",
       "cn": "次级永恒精华[L1]",
-      "price": "1E"
+      "price": "2.75E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneFireLesser",
       "en": "Lesser Desert Rune",
       "cn": "次级沙漠符文",
-      "price": "1.07E"
+      "price": "1.79E"
     },
     {
-      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceFire",
-      "en": "Lesser Essence of Flames",
-      "cn": "次级烈焰精华[L1]",
-      "price": "1.21E"
+      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceAttack",
+      "en": "Lesser Essence of Battle",
+      "cn": "次级激战精华[L1]",
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceColdResist",
       "en": "Lesser Essence of Thawing",
       "cn": "次级熔解精华[L1]",
-      "price": "1.66E"
+      "price": "3.17E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceLightning",
+      "en": "Lesser Essence of Electricity",
+      "cn": "次级电光精华[L1]",
+      "price": "4.28E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssencePhysical",
       "en": "Lesser Essence of Abrasion",
       "cn": "次级磨蚀精华[L1]",
-      "price": "9.1E"
+      "price": "1.09C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWard1Lesser",
       "en": "Lesser Ward Rune",
       "cn": "次级结界符文",
-      "price": "3.9E"
+      "price": "9.18E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceFireResist",
+      "en": "Lesser Essence of Insulation",
+      "cn": "次级绝缘精华[L1]",
+      "price": "1.01E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneDexterityLesser",
       "en": "Lesser Adept Rune",
       "cn": "次级行家符文",
-      "price": "2.43E"
+      "price": "5.61E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLifeLesser",
       "en": "Lesser Body Rune",
       "cn": "次级身躯符文",
-      "price": "5.55E"
+      "price": "1.01C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceLife",
       "en": "Lesser Essence of the Body",
       "cn": "次级身躯精华[L1]",
-      "price": "1.31E"
+      "price": "1.35E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceSpeedCaster",
       "en": "Lesser Essence of Alacrity",
       "cn": "次级迅捷精华[L1]",
-      "price": "1.42E"
+      "price": "1C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLifeRecoveryLesser",
       "en": "Lesser Rebirth Rune",
       "cn": "次级重生符文",
-      "price": "1E"
+      "price": "1.34E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneEnhanceLesser",
       "en": "Lesser Iron Rune",
       "cn": "次级钢铁符文",
-      "price": "6.16E"
+      "price": "8.17E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLightningLesser",
       "en": "Lesser Storm Rune",
       "cn": "次级风暴符文",
-      "price": "2.34E"
+      "price": "2.46E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyLesserEssenceCaster",
       "en": "Lesser Essence of Sorcery",
       "cn": "次级魔法精华[L1]",
-      "price": "1.25E"
+      "price": "1.29E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreBleed",
       "en": "Soul Core of Opiloti",
       "cn": "欧佩罗蒂的灵核",
-      "price": "9.31E"
+      "price": "1.44C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial8",
       "en": "Opiloti's Soul Core of Assault",
       "cn": "欧佩罗蒂的突袭灵核",
-      "price": "8.91D"
+      "price": "5.69D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolSpecial4",
       "en": "Idol of Oak",
       "cn": "欧克之雕像",
-      "price": "9.24E"
+      "price": "6.81E"
     },
     {
       "metadata_path": "Metadata/Items/Expedition/Expedition2LogbookOlroth",
       "en": "Olroth's Saga",
       "cn": "欧罗什之传说",
-      "price": "4.42C"
+      "price": "5.49C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportOlrothsConviction",
       "en": "Olroth's Conviction",
       "cn": "欧罗什的信念",
-      "price": "9.12E"
+      "price": "5.81E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemOlrothsHubris",
       "en": "Olroth's Hubris",
       "cn": "欧罗什的傲慢",
-      "price": "1.1C"
+      "price": "3.57C"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyExpedition",
       "en": "Olroth's Reliquary Key",
       "cn": "欧罗什的圣物厅钥匙",
-      "price": "1.28D"
+      "price": "2.96D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumMetalUnique4",
       "en": "Olroth's Crest of the Sun",
       "cn": "欧罗什的太阳徽记",
-      "price": "9.01E"
+      "price": "1.85C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTrickstersShard",
       "en": "Trickster's Shard",
       "cn": "欺诈者碎片",
-      "price": "3.79C"
+      "price": "4.13C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial7",
       "en": "Uromoti's Soul Core of Attenuation",
       "cn": "武罗摩提的弱化灵核",
-      "price": "5.54E"
+      "price": "1.39C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolCorrupted2",
       "en": "Idol of the Martyr",
       "cn": "殉道者之雕像",
-      "price": "11.46E"
+      "price": "1.08C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSnake",
       "en": "Snake Idol",
       "cn": "毒蛇雕像",
-      "price": "4.4E"
+      "price": "5.02E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryHigh",
       "en": "Eternal Gold",
       "cn": "永恒之金",
-      "price": "4.12D"
+      "price": "4.97D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceAttribute",
       "en": "Essence of the Infinite",
       "cn": "永恒精华[L2]",
-      "price": "3.6E"
+      "price": "3.17E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemAhnsCitadel",
       "en": "Ahn's Citadel",
       "cn": "汉恩的城塞",
-      "price": "3.65C"
+      "price": "1.19C"
     },
     {
       "metadata_path": "Metadata/Items/Expedition/Expedition2LogbookVorana",
       "en": "Vorana's Saga",
       "cn": "沃拉娜之传说",
-      "price": "3.22C"
+      "price": "2C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemVoranasSiege",
       "en": "Vorana's Siege",
       "cn": "沃拉娜的围城",
-      "price": "19.65D"
+      "price": "33.09D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingBerserkerInfluence",
       "en": "Vorana's Carnage",
       "cn": "沃拉娜的屠戮",
-      "price": "1.97C"
+      "price": "2.16C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneFire",
       "en": "Desert Rune",
       "cn": "沙漠符文",
-      "price": "2.28E"
+      "price": "2.67E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolCorrupted3",
       "en": "Idol of the Pharisee",
       "cn": "法利赛之雕像",
-      "price": "10.67E"
+      "price": "6.04E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial8",
       "en": "Farrul's Rune of Grace",
       "cn": "法瑞尔的优雅符文",
-      "price": "1.59E"
+      "price": "1.28E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial13",
       "en": "Farrul's Rune of the Hunt",
       "cn": "法瑞尔的狩猎符文",
-      "price": "13.48E"
+      "price": "8.34E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial9",
       "en": "Farrul's Rune of the Chase",
       "cn": "法瑞尔的追逐符文",
-      "price": "3.51C"
+      "price": "6.01C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients3",
       "en": "Ancient Rune of the Titan",
       "cn": "泰坦之远古符文",
-      "price": "3.88E"
+      "price": "3.11E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemZerphisLegacy",
       "en": "Zerphi's Infamy",
       "cn": "泽佛伊的恶名",
-      "price": "8.29D"
+      "price": "4.5D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients14",
       "en": "Rune of Vitality",
       "cn": "活力符文",
-      "price": "6.13E"
+      "price": "6.07E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolSpecial7",
       "en": "Idol of Silk",
       "cn": "流丝之雕像",
-      "price": "4.15E"
+      "price": "2.93E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion10",
       "en": "Concentrated Liquid Isolation",
       "cn": "浓缩的液化孤独[L10]",
-      "price": "8.32D"
+      "price": "6.14D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion8",
       "en": "Concentrated Liquid Fear",
       "cn": "浓缩的液化恐惧[L8]",
-      "price": "16.04C"
+      "price": "18.61C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion9",
       "en": "Concentrated Liquid Suffering",
       "cn": "浓缩的液化痛苦[L9]",
-      "price": "2.54D"
+      "price": "1.98D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorruptedEssenceHysteria",
       "en": "Essence of Hysteria",
       "cn": "浮夸精华[L5Max]",
-      "price": "1.41D"
+      "price": "21.39C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial1",
       "en": "Hayoxi's Soul Core of Heatproofing",
       "cn": "海幽夏的耐热灵核",
-      "price": "11.27E"
+      "price": "5.04E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemHayoxisFulmination",
       "en": "Hayoxi's Fulmination",
       "cn": "海幽夏的诛罚",
-      "price": "1.5C"
+      "price": "3.21C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChaosLowestLevelMod",
       "en": "Omen of Whittling",
       "cn": "消减预兆",
-      "price": "2.76D"
+      "price": "3.34D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion4",
       "en": "Liquid Paranoia",
       "cn": "液化偏执[L4]",
-      "price": "10.4E"
+      "price": "7.16E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion5",
       "en": "Liquid Envy",
       "cn": "液化嫉妒[L5]",
-      "price": "6.77E"
+      "price": "6.22E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion6",
       "en": "Liquid Disgust",
       "cn": "液化憎恶[L6]",
-      "price": "1.64C"
+      "price": "1.83C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion7",
       "en": "Liquid Despair",
       "cn": "液化绝望[L7]",
-      "price": "5.14C"
+      "price": "5.89C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyRerollRemnant",
       "en": "Liquid Verisium",
       "cn": "液态维金",
-      "price": "1.71C"
+      "price": "1.62C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAbyssRerollOptions",
       "en": "Omen of Abyssal Echoes",
       "cn": "深渊回响预兆",
-      "price": "2.6D"
+      "price": "1.72D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorruptedEssenceAbyss",
       "en": "Essence of the Abyss",
       "cn": "深渊精华[L5Max]",
-      "price": "7.37E"
+      "price": "10.2E"
     },
     {
-      "metadata_path": "Metadata/Items/Currency/OmenOnChaosMapMonsterRarity",
-      "en": "Omen of Chaotic Monsters",
-      "cn": "混沌怪物预兆",
-      "price": "29D"
+      "metadata_path": "Metadata/Items/Currency/OmenOnChaosMapMonsterEffectiveness",
+      "en": "Omen of Chaotic Effectiveness",
+      "cn": "混沌效能预兆",
+      "price": "16.33D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChaosMapPackSize",
       "en": "Omen of Chaotic Quantity",
       "cn": "混沌数量预兆",
-      "price": "8D"
+      "price": "14.4D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChaosMapItemRarity",
       "en": "Omen of Chaotic Rarity",
       "cn": "混沌稀有预兆",
-      "price": "6.6D"
+      "price": "23.64D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/AugmentAnoint",
       "en": "Raven-Touched Shard",
       "cn": "渡鸦之触碎片",
-      "price": "75.03D"
+      "price": "142.3D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Delirium/DeliriumPinnacleKey",
       "en": "Raven's Reflection",
       "cn": "渡鸦倒影",
-      "price": "3.04D"
+      "price": "3.25D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial16",
       "en": "Warding Rune of Annihilation",
       "cn": "湮灭之结界符文",
-      "price": "1.7E"
+      "price": "3.32E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial15",
       "en": "Warding Rune of Nourishment",
       "cn": "滋养之结界符文",
-      "price": "5.99E"
+      "price": "3.49E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceAttack",
@@ -2313,181 +2328,175 @@
       "metadata_path": "Metadata/Items/SoulCores/TalismanCat",
       "en": "Cat Idol",
       "cn": "灵猫雕像",
-      "price": "1.64E"
+      "price": "2.49E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeToRare",
       "en": "Orb of Alchemy",
       "cn": "点金石",
-      "price": "1.41E"
+      "price": "1.28E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemSeraphsHeart",
       "en": "Seraph's Heart",
       "cn": "炽天使之心",
-      "price": "63.89D"
+      "price": "91.64D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyArcaneFluxFire",
       "en": "Blazing Flux",
       "cn": "炽焰溶剂",
-      "price": "1.79C"
+      "price": "1.71C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceFire",
       "en": "Essence of Flames",
       "cn": "烈焰精华[L2]",
-      "price": "1.01C"
+      "price": "1.68E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceColdResist",
       "en": "Essence of Thawing",
       "cn": "熔解精华[L2]",
-      "price": "3.14E"
+      "price": "4.06E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TecrodsGaze",
       "en": "Tecrod's Gaze",
       "cn": "特克罗的凝视",
-      "price": "16.86D"
+      "price": "23.43D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemTecrodsRevenge",
       "en": "Tecrod's Revenge",
       "cn": "特克罗的复仇",
-      "price": "4.53C"
+      "price": "4.02C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanMonkey",
       "en": "Primate Idol",
       "cn": "狂猿雕像",
-      "price": "2.09C"
+      "price": "1.41C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanRabbit",
       "en": "Rabbit Idol",
       "cn": "狡兔雕像",
-      "price": "1.91D"
+      "price": "19.94C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients15",
       "en": "Rune of the Hunt",
       "cn": "狩猎符文",
-      "price": "2.81E"
+      "price": "1.58C"
     },
     {
-      "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeArmourLow",
-      "en": "Scarlet Hide",
-      "cn": "猩红之皮",
-      "price": "1.22E"
+      "metadata_path": "Metadata/Items/Currency/OmenTormentedMonsterReleased",
+      "en": "Omen of the Hunt",
+      "cn": "狩猎预兆",
+      "price": "25D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanOwl",
       "en": "Owl Idol",
       "cn": "猫头鹰雕像",
-      "price": "4.4E"
+      "price": "2.29E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial6",
       "en": "Idol of Maxarius",
       "cn": "玛萨留斯之雕像",
-      "price": "7.91C"
+      "price": "4.81C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyFlaskQuality",
       "en": "Glassblower's Bauble",
       "cn": "玻璃弹珠",
-      "price": "2.93E"
+      "price": "2.17E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemRigwaldsFerocity",
       "en": "Rigwald's Ferocity",
       "cn": "瑞佛的凶猛",
-      "price": "39.09D"
+      "price": "35.64D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingAdditionalSuffix",
       "en": "Serle's Triumph",
       "cn": "瑟尔的凯旋",
-      "price": "7.72C"
+      "price": "12C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/ThesisOfBlood",
       "en": "Guatelitzi's Thesis",
       "cn": "瓜铁雷兹的圣典",
-      "price": "16.37D"
-    },
-    {
-      "metadata_path": "Metadata/Items/Gem/SupportGemGuatelitzi",
-      "en": "Guatelitzi's Ablation",
-      "cn": "瓜铁雷兹的消融",
-      "price": "1.87E"
+      "price": "124.8D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial9",
       "en": "Guatelitzi's Soul Core of Endurance",
       "cn": "瓜铁雷兹的耐力灵核",
-      "price": "1.57C"
+      "price": "7.39C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionJewelleryQuality",
       "en": "Vaal Catalysing Infuser",
       "cn": "瓦尔催化注能装置",
-      "price": "15.29C"
+      "price": "1.75D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionMutateUnique",
       "en": "Vaal Cultivation Orb",
       "cn": "瓦尔培育宝珠",
-      "price": "1.04D"
+      "price": "23.37C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorrupt",
       "en": "Vaal Orb",
       "cn": "瓦尔宝珠",
-      "price": "4.4E"
+      "price": "4.34E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionWeaponOrArmourQualityHigh",
       "en": "Vaal Armourer's Infuser",
       "cn": "瓦尔护甲师注能装置",
-      "price": "4.02C"
+      "price": "3.17C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionCasterWeaponQuality",
       "en": "Vaal Arcanist's Infuser",
       "cn": "瓦尔秘术师注能装置",
-      "price": "1.2E"
+      "price": "1.17E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionMartialWeaponQuality",
       "en": "Vaal Blacksmith's Infuser",
       "cn": "瓦尔铁匠注能装置",
-      "price": "10.48C"
+      "price": "10.88C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial3",
       "en": "Warding Rune of Disintegration",
       "cn": "瓦解之结界符文",
-      "price": "9.16E"
+      "price": "6.2E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityDefences",
       "en": "Carapace Catalyst",
       "cn": "甲壳催化剂",
-      "price": "2.87E"
+      "price": "3.19E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceLightning",
       "en": "Essence of Electricity",
       "cn": "电光精华[L2]",
-      "price": "1.69E"
+      "price": "8.55E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial18",
       "en": "Warding Rune of Armature",
       "cn": "电枢之结界符文",
-      "price": "3.02E"
+      "price": "3.63E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial19",
@@ -2499,115 +2508,121 @@
       "metadata_path": "Metadata/Items/SoulCores/IdolStoat",
       "en": "Stoat Idol",
       "cn": "白鼬雕像",
-      "price": "4.7E"
+      "price": "8.33E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumOreUniqueEventidePetals",
       "en": "Veridical Starlit Ore",
       "cn": "真实星辉矿石",
-      "price": "7.68E"
+      "price": "1.07C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial13",
       "en": "Warding Rune of Glancing",
       "cn": "瞥视之结界符文",
-      "price": "1E"
+      "price": "1.22E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Expedition/ExpeditionPinnacleKeyShard",
       "en": "Shattered Triskelion",
       "cn": "破损三耀之火",
-      "price": "7.39E"
+      "price": "3.93C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyFractureRare",
       "en": "Fracturing Orb",
       "cn": "破溃宝珠",
-      "price": "2.05D"
+      "price": "2.5D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients1",
       "en": "Ancient Rune of Splinters",
       "cn": "碎片之远古符文",
-      "price": "4E"
+      "price": "3.99E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients4",
       "en": "Ancient Rune of Shattering",
       "cn": "碎离之远古符文",
-      "price": "3.48E"
+      "price": "3.6E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyWeaponQuality",
       "en": "Blacksmith's Whetstone",
       "cn": "磨刀石",
-      "price": "1.83E"
+      "price": "1.65E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssencePhysical",
       "en": "Essence of Abrasion",
       "cn": "磨蚀精华[L2]",
-      "price": "1.5C"
+      "price": "2.34C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnDivineRerollImplicits",
       "en": "Omen of the Blessed",
       "cn": "祝福预兆",
-      "price": "3.11C"
+      "price": "4.82C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemPietysMercy",
       "en": "Dominus' Grasp",
       "cn": "神主之握",
-      "price": "4.24C"
+      "price": "2.28C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnDivineSanctify",
       "en": "Omen of Sanctification",
       "cn": "神圣预兆",
-      "price": "5.71C"
+      "price": "12.57C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy8",
       "en": "Mystic Alloy",
       "cn": "神秘合金",
-      "price": "4.96E"
+      "price": "4.78E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/StrongboxKey",
       "en": "Cryptic Key",
       "cn": "神秘钥匙",
-      "price": "4.77C"
+      "price": "5.5C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityMana",
       "en": "Neural Catalyst",
       "cn": "神经催化剂",
-      "price": "3.07E"
+      "price": "3.63E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionMutateCorruptionEnchantArmour",
       "en": "Kopec's Orb of Sacrifice",
       "cn": "科佩克之献祭宝珠",
-      "price": "3.85C"
+      "price": "1.61C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeKarui",
       "en": "Bloodvial of Komaki",
       "cn": "科马基血瓶",
-      "price": "1.01D"
+      "price": "15.06C"
+    },
+    {
+      "metadata_path": "Metadata/Items/Currency/OmenStrongboxOpenableAgain",
+      "en": "Omen of Secret Compartments",
+      "cn": "秘密暗格预兆",
+      "price": "1.51D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel13",
       "en": "Thaumaturgic Flux (Level 13)",
       "cn": "秘术溶剂（等级13）",
-      "price": "5.1E"
+      "price": "3.92E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel15",
       "en": "Thaumaturgic Flux (Level 15)",
       "cn": "秘术溶剂（等级15）",
-      "price": "6.13E"
+      "price": "9.29E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel16",
@@ -2616,1108 +2631,1096 @@
       "price": "1E"
     },
     {
-      "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel17",
-      "en": "Thaumaturgic Flux (Level 17)",
-      "cn": "秘术溶剂（等级17）",
-      "price": "1.04E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel18",
-      "en": "Thaumaturgic Flux (Level 18)",
-      "cn": "秘术溶剂（等级18）",
-      "price": "1.75E"
-    },
-    {
       "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel19",
       "en": "Thaumaturgic Flux (Level 19)",
       "cn": "秘术溶剂（等级19）",
-      "price": "1.38E"
+      "price": "1.71E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel20",
       "en": "Thaumaturgic Flux (Level 20)",
       "cn": "秘术溶剂（等级20）",
-      "price": "1.33C"
+      "price": "1.12C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients19",
       "en": "Rune of Accumulation",
       "cn": "积累符文",
-      "price": "5.53E"
+      "price": "8.67E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion2",
       "en": "Diluted Liquid Guilt",
       "cn": "稀释的液化内疚[L2]",
-      "price": "1.68E"
+      "price": "1.12E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotion3",
       "en": "Diluted Liquid Greed",
       "cn": "稀释的液化贪婪[L3]",
-      "price": "3.38E"
+      "price": "2.23E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial10",
       "en": "Warding Rune of Stability",
       "cn": "稳定之结界符文",
-      "price": "2.66E"
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy13",
       "en": "The Runefather's Alloy",
       "cn": "符文之父的合金",
-      "price": "3.95C"
+      "price": "2.94C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy1",
       "en": "Runic Alloy",
       "cn": "符文合金",
-      "price": "3.04E"
+      "price": "2.29C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy12",
       "en": "The Runebinder's Alloy",
       "cn": "符文缚者的合金",
-      "price": "9.58E"
+      "price": "1.78C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityPhysical",
       "en": "Refined Uul-Netol's Catalyst",
       "cn": "精炼乌尔尼多催化剂",
-      "price": "2.6E"
+      "price": "6.18E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityCaster",
       "en": "Refined Sibilant Catalyst",
       "cn": "精炼嘶语催化剂",
-      "price": "1.3C"
+      "price": "2.97C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityChaos",
       "en": "Refined Chayula's Catalyst",
       "cn": "精炼夏乌拉催化剂",
-      "price": "11.95E"
+      "price": "5.85C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityAttribute",
       "en": "Refined Adaptive Catalyst",
       "cn": "精炼应变催化剂",
-      "price": "1.36E"
+      "price": "1.97E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityCold",
       "en": "Refined Tul's Catalyst",
       "cn": "精炼托沃催化剂",
-      "price": "3.96C"
+      "price": "4.18C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityDefences",
       "en": "Refined Carapace Catalyst",
       "cn": "精炼甲壳催化剂",
-      "price": "1.27C"
+      "price": "1.95C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityMana",
       "en": "Refined Neural Catalyst",
       "cn": "精炼神经催化剂",
-      "price": "3.17E"
+      "price": "3.81E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityFire",
       "en": "Refined Xoph's Catalyst",
       "cn": "精炼索伏催化剂",
-      "price": "3.46C"
+      "price": "5.1C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityMinion",
       "en": "Refined Necrotic Catalyst",
       "cn": "精炼腐化催化剂",
-      "price": "3.62C"
+      "price": "9.48C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityLightning",
       "en": "Refined Esh's Catalyst",
       "cn": "精炼艾许催化剂",
-      "price": "3.16C"
+      "price": "3.97C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityLife",
       "en": "Refined Flesh Catalyst",
       "cn": "精炼血肉催化剂",
-      "price": "2.15E"
+      "price": "3.89E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualityAttack",
       "en": "Refined Reaver Catalyst",
       "cn": "精炼袭击催化剂",
-      "price": "3.04C"
+      "price": "6.36C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelQualitySpeed",
       "en": "Refined Skittering Catalyst",
       "cn": "精炼飞掠催化剂",
-      "price": "4.54E"
+      "price": "1.17C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityFire",
       "en": "Xoph's Catalyst",
       "cn": "索伏催化剂",
-      "price": "1.51C"
+      "price": "2.12C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemXophsPyre",
       "en": "Xoph's Pyre",
       "cn": "索伏的葬火",
-      "price": "17.03D"
+      "price": "22.83D"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemSoleraisSpite",
       "en": "Solerai's Spite",
       "cn": "索瑞的怨怒",
-      "price": "8.16E"
+      "price": "6.03E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionMutateCorruptionEnchantWeapon",
       "en": "Yaomac's Orb of Sacrifice",
       "cn": "约马克之献祭宝珠",
-      "price": "3.7E"
+      "price": "2.34E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeJewellery",
       "en": "Auric Gold",
       "cn": "纯黄之金",
-      "price": "1.69D"
+      "price": "2.07D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionDoubleCorruptGem",
       "en": "Crystallised Corruption",
       "cn": "结晶腐化",
-      "price": "10.62C"
+      "price": "14.12C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWard1Normal",
       "en": "Ward Rune",
       "cn": "结界符文",
-      "price": "3.34E"
+      "price": "5.17E"
+    },
+    {
+      "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial4",
+      "en": "Warding Rune of Desperation",
+      "cn": "绝望之结界符文",
+      "price": "9.24C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceFireResist",
       "en": "Essence of Insulation",
       "cn": "绝缘精华[L2]",
-      "price": "6.71E"
+      "price": "4.28E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients22",
       "en": "Rune of the Blossom",
       "cn": "绽放符文",
-      "price": "6.45E"
+      "price": "7.39E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemRomirasRequital",
       "en": "Romira's Requital",
       "cn": "罗米拉的报复",
-      "price": "5.83E"
+      "price": "4.05E"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemLineageViridisLead",
       "en": "Viridi's Lead",
       "cn": "翠绿之引",
-      "price": "4.36E"
+      "price": "1.09E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial10",
       "en": "Xopec's Soul Core of Power",
       "cn": "肖佩克的力量灵核",
-      "price": "12.64C"
+      "price": "3.66C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreShock",
       "en": "Soul Core of Xopec",
       "cn": "肖佩克的灵核",
-      "price": "8.35E"
+      "price": "1.24C"
     },
     {
       "metadata_path": "Metadata/Items/Ultimatum/TrialmasterKey3",
       "en": "Victorious Fate",
       "cn": "胜利的命运",
-      "price": "5.12C"
+      "price": "7.17C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityMinion",
       "en": "Necrotic Catalyst",
       "cn": "腐化催化剂",
-      "price": "5.36E"
+      "price": "6.82E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients8",
       "en": "Ancient Rune of Decay",
       "cn": "腐朽之远古符文",
-      "price": "1E"
+      "price": "1.24E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAbyssVeilAllAndCorrupt",
       "en": "Omen of Putrefaction",
       "cn": "腐烂预兆",
-      "price": "2.42C"
+      "price": "1.02C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial2",
       "en": "Idol of Thruldana",
       "cn": "舒尔达纳之雕像",
-      "price": "2.86C"
+      "price": "1.2C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemAilithLineage",
       "en": "Ailith's Chimes",
       "cn": "艾利丝钟琴",
-      "price": "3.94E"
+      "price": "4.98E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeEzomyte",
       "en": "Bloodvial of Eldra",
       "cn": "艾德拉血瓶",
-      "price": "5.45C"
+      "price": "13.19C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial5",
       "en": "Idol of Egrin",
       "cn": "艾格林之雕像",
-      "price": "2.66C"
+      "price": "4.42C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityLightning",
       "en": "Esh's Catalyst",
       "cn": "艾许催化剂",
-      "price": "11.5E"
+      "price": "1.42C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemEshsRadiance",
       "en": "Esh's Radiance",
       "cn": "艾许的光辉",
-      "price": "11.79D"
+      "price": "13.91D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemEshsProwess",
       "en": "Esh's Prowess",
       "cn": "艾许的骁勇",
-      "price": "3.95C"
+      "price": "1.2D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemMorrigansInsight",
       "en": "Mórrigan's Insight",
       "cn": "莫丽根的洞察",
-      "price": "2.69D"
+      "price": "1.85D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemMorganasTempest",
       "en": "Morgana's Tempest",
       "cn": "莫甘娜的暴风",
-      "price": "6.82E"
+      "price": "8.62E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionExtractAllSocketablesBench",
       "en": "Orb of Extraction",
       "cn": "萃取石",
-      "price": "1.2D"
+      "price": "1.52D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionExtractAllSocketablesCurrency",
       "en": "Orb of Extraction",
       "cn": "萃取石",
-      "price": "1.2D"
+      "price": "1.52D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial11",
       "en": "Saqawal's Rune of Memory",
       "cn": "萨奇沃的回忆符文",
-      "price": "3.89E"
+      "price": "5.44E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial12",
       "en": "Saqawal's Rune of Erosion",
       "cn": "萨奇沃的碎砾符文",
-      "price": "5.87E"
+      "price": "6.86E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial6",
       "en": "Saqawal's Rune of the Sky",
       "cn": "萨奇沃的苍空符文",
-      "price": "1.08C"
+      "price": "1.56C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemVilentasPropulsion",
       "en": "Vilenta's Propulsion",
       "cn": "薇伦塔之推进",
-      "price": "1.89E"
+      "price": "2.71E"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyBreach",
       "en": "Xesht's Reliquary Key",
       "cn": "薛斯的圣物厅钥匙",
-      "price": "4.76D"
+      "price": "4.68D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial24",
       "en": "Warding Rune of Hollowing",
       "cn": "虚化之结界符文",
-      "price": "1.51E"
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyArcaneFluxChaos",
       "en": "Void Flux",
       "cn": "虚空溶剂",
-      "price": "3.42C"
+      "price": "3.54C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeToMagicShard",
       "en": "Transmutation Shard",
       "cn": "蜕变石碎片",
-      "price": "1.59E"
+      "price": "1.19E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeArmourModTier",
       "en": "Sanguar Thread",
-      "cn": "血壤丝线",
-      "price": "2.75E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryModTier",
-      "en": "Sanguar Oil",
-      "cn": "血壤圣油",
-      "price": "1.09C"
+      "cn": "血兽丝线",
+      "price": "1.42E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeWeaponModTier",
       "en": "Sanguar Resin",
-      "cn": "血壤树脂",
-      "price": "4.3E"
+      "cn": "血兽树脂",
+      "price": "5.18E"
+    },
+    {
+      "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryModTier",
+      "en": "Sanguar Oil",
+      "cn": "血兽油脂",
+      "price": "1.83C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityLife",
       "en": "Flesh Catalyst",
       "cn": "血肉催化剂",
-      "price": "4.6E"
+      "price": "8.05E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeWeapon",
       "en": "Sanguine Iron",
       "cn": "血色之铁",
-      "price": "1.02D"
+      "price": "25.07C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneDexterity",
       "en": "Adept Rune",
       "cn": "行家符文",
-      "price": "3.7E"
+      "price": "10.29E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualityAttack",
       "en": "Reaver Catalyst",
       "cn": "袭击催化剂",
-      "price": "3.87C"
+      "price": "8.51C"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/CurrencyBreachFragment",
       "en": "Breachstone",
       "cn": "裂隙石",
-      "price": "9.71C"
+      "price": "26.67C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorruptedEssenceBreach",
       "en": "Essence of the Breach",
       "cn": "裂隙精华",
-      "price": "3.09C"
+      "price": "5.2C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Breach/BreachPinnacleKey",
       "en": "Breachlord Sac",
       "cn": "裂隙领主圣器",
-      "price": "4.84D"
+      "price": "5.26D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemBreachlordsRift",
       "en": "Breachlord's Rift",
       "cn": "裂隙领主的分歧",
-      "price": "4.18D"
+      "price": "3.82D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemBreachlordsAmalgam",
       "en": "Breachlord's Amalgam",
       "cn": "裂隙领主的融合体",
-      "price": "4.16D"
+      "price": "26.87C"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/PinnacleKey2",
       "en": "Faded Crisis Fragment",
       "cn": "褪色危机碎片",
-      "price": "2.05D"
+      "price": "2.54D"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/BurningMonolithKey2",
       "en": "Faded Crisis Fragment",
       "cn": "褪色危机碎片",
-      "price": "2.05D"
+      "price": "2.54D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemWildshardsThree",
       "en": "Sione's Temper",
       "cn": "西奥妮的怒火",
-      "price": "4.48C"
+      "price": "4.14C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemHyrrisDraw",
       "en": "Hyrri's Draw",
       "cn": "西里之引",
-      "price": "1.63D"
+      "price": "1.2D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanSpecial1",
       "en": "Idol of Sirrius",
       "cn": "西里乌斯之雕像",
-      "price": "2.55D"
+      "price": "1.83D"
+    },
+    {
+      "metadata_path": "Metadata/Items/Gem/SupportGemGreatwood",
+      "en": "Cirel's Cultivation",
+      "cn": "西雷尔的教化",
+      "price": "1E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients16",
       "en": "Rune of Liberation",
       "cn": "解放符文",
-      "price": "11.17E"
+      "price": "1.55C"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyUltimatum",
       "en": "The Trialmaster's Reliquary Key",
       "cn": "试炼使者的圣物厅钥匙",
-      "price": "14.54D"
+      "price": "11.67D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolCorrupted1",
       "en": "Idol of the Sycophant",
       "cn": "谄媚者之雕像",
-      "price": "8.11E"
+      "price": "2.78C"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/CurrencyRitualBossFragment",
       "en": "An Audience with the King",
       "cn": "谒王之约",
-      "price": "1.21D"
+      "price": "27.44C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorruptedEssenceDelirium",
       "en": "Essence of Delirium",
       "cn": "谵妄精华[L5Max]",
-      "price": "6.48E"
+      "price": "9.93E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial20",
       "en": "Fenumus' Rune of Draining",
       "cn": "费努姆斯的流失符文",
-      "price": "9.81E"
+      "price": "8.29E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial7",
       "en": "Fenumus' Rune of Agony",
       "cn": "费努姆斯的痛苦符文",
-      "price": "13.31E"
+      "price": "1.27C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial17",
       "en": "Fenumus' Rune of Spinning",
       "cn": "费努姆斯的飞旋符文",
-      "price": "5.43E"
+      "price": "7.06E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreIntelligence",
       "en": "Soul Core of Zantipi",
       "cn": "赞提佩的灵核",
-      "price": "10.54E"
+      "price": "2.71C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryLow",
       "en": "Vermilion Gold",
       "cn": "赤红之金",
-      "price": "6.27E"
+      "price": "7.28E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeWeaponLow",
       "en": "Crimson Iron",
       "cn": "赤红之铁",
-      "price": "1.3E"
+      "price": "1.14E"
     },
     {
-      "metadata_path": "Metadata/Items/Gem/SupportGemHelbrymsHide",
-      "en": "Helbrym's Hide",
-      "cn": "赫尔布林的隐瞒",
-      "price": "1.48E"
+      "metadata_path": "Metadata/Items/SoulCores/RuneSpecial22",
+      "en": "Lady Hestra's Rune of Winter",
+      "cn": "赫丝特拉女士的寒冬符文",
+      "price": "2.08E"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/MothersoulEgg",
       "en": "Origin Cradle",
       "cn": "起源摇篮",
-      "price": "14.14C"
+      "price": "15.57C"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/MothersoulCombined",
       "en": "Origin Core",
       "cn": "起源核心",
-      "price": "2.86D"
+      "price": "2.3D"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/MothersoulEmbryo",
       "en": "Origin Spark",
       "cn": "起源火花",
-      "price": "1.72D"
+      "price": "1.31D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy11",
       "en": "Transcendent Alloy",
       "cn": "超凡合金",
-      "price": "2.84C"
+      "price": "4.37C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLife",
       "en": "Body Rune",
       "cn": "身躯符文",
-      "price": "2.07E"
+      "price": "7.58E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceLife",
       "en": "Essence of the Body",
       "cn": "身躯精华[L2]",
-      "price": "9.32E"
+      "price": "1.03C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyHinekorasLock",
       "en": "Hinekora's Lock",
       "cn": "辛格拉的发辫",
-      "price": "321.6D"
+      "price": "489.5D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemDiallasDesire",
       "en": "Dialla's Desire",
       "cn": "达拉的渴望",
-      "price": "55.94D"
+      "price": "83.09D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy5",
       "en": "Swift Alloy",
       "cn": "迅捷合金",
-      "price": "2.87E"
+      "price": "3.99E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceSpeedCaster",
       "en": "Essence of Alacrity",
       "cn": "迅捷精华[L2]",
-      "price": "1.91E"
+      "price": "1.33E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnDeathPreventExpLoss",
       "en": "Omen of Amelioration",
       "cn": "进步预兆",
-      "price": "2.54C"
+      "price": "2.61C"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/PinnacleKey1",
       "en": "Ancient Crisis Fragment",
       "cn": "远古危机碎片",
-      "price": "2.13D"
+      "price": "2.66D"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/BurningMonolithKey1",
       "en": "Ancient Crisis Fragment",
       "cn": "远古危机碎片",
-      "price": "2.13D"
+      "price": "2.66D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/EndgameDistilledEmotionTimeLost2",
       "en": "Ancient Potent Liquid Ferocity",
       "cn": "远古强效的液化凶残",
-      "price": "8.55E"
+      "price": "1.79C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/EndgameDistilledEmotionTimeLost1",
       "en": "Ancient Potent Liquid Melancholy",
       "cn": "远古强效的液化悲哀",
-      "price": "6.78E"
+      "price": "10.71E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/EndgameDistilledEmotionTimeLost3",
       "en": "Ancient Potent Liquid Contempt",
       "cn": "远古强效的液化轻蔑",
-      "price": "13.59E"
+      "price": "2.58C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyIncursionCorruptTablet",
       "en": "Ancient Infuser",
       "cn": "远古注能装置",
-      "price": "1.28C"
+      "price": "3.07C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost10",
       "en": "Ancient Concentrated Liquid Isolation",
       "cn": "远古浓缩的液化孤独",
-      "price": "5.05C"
+      "price": "5.12C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost8",
       "en": "Ancient Concentrated Liquid Fear",
       "cn": "远古浓缩的液化恐惧",
-      "price": "1.73C"
+      "price": "1.68C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost9",
       "en": "Ancient Concentrated Liquid Suffering",
       "cn": "远古浓缩的液化痛苦",
-      "price": "3.97C"
+      "price": "2.46C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost4",
       "en": "Ancient Liquid Paranoia",
       "cn": "远古液化偏执",
-      "price": "4.44E"
+      "price": "7.15E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost5",
       "en": "Ancient Liquid Envy",
       "cn": "远古液化嫉妒",
-      "price": "2.28E"
+      "price": "2E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost6",
       "en": "Ancient Liquid Disgust",
       "cn": "远古液化憎恶",
-      "price": "5.03E"
+      "price": "3.58E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost7",
       "en": "Ancient Liquid Despair",
       "cn": "远古液化绝望",
-      "price": "1.52C"
+      "price": "1.47C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/DistilledEmotionTimeLost3",
       "en": "Ancient Diluted Liquid Greed",
       "cn": "远古稀释的液化贪婪",
-      "price": "1.95E"
+      "price": "2.05E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketArmourHigh",
       "en": "Ancient Rib",
       "cn": "远古肋骨",
-      "price": "1.66D"
+      "price": "2.06D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketJewelleryHigh",
       "en": "Ancient Collarbone",
       "cn": "远古锁骨",
-      "price": "1.61D"
+      "price": "2.6D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnChanceAncientOrb",
       "en": "Omen of the Ancients",
       "cn": "远古预兆",
-      "price": "9.35E"
+      "price": "8.19E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketWeaponHigh",
       "en": "Ancient Jawbone",
       "cn": "远古颚骨",
-      "price": "5.01D"
+      "price": "4.82D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients23",
       "en": "Rune of Consistency",
       "cn": "连贯符文",
-      "price": "4.58E"
-    },
-    {
-      "metadata_path": "Metadata/Items/SoulCores/RuneWardSpecial4",
-      "en": "Warding Rune of Desperation",
-      "cn": "迫急之结界符文",
-      "price": "1E"
+      "price": "3.78E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy2",
       "en": "Adaptive Alloy",
       "cn": "适性合金",
-      "price": "3.49E"
+      "price": "7.81E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketJewel",
       "en": "Preserved Cranium",
       "cn": "遗存头骨",
-      "price": "2.85C"
+      "price": "5.71C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketArmour",
       "en": "Preserved Rib",
       "cn": "遗存肋骨",
-      "price": "13.35E"
+      "price": "7.75E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketJewellery",
       "en": "Preserved Collarbone",
       "cn": "遗存锁骨",
-      "price": "6.39C"
+      "price": "6.89C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/AbyssalBenchTicketWeapon",
       "en": "Preserved Jawbone",
       "cn": "遗存颚骨",
-      "price": "4.37E"
+      "price": "2.71E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneOfTheAncients10",
       "en": "Ancient Rune of the Horde",
       "cn": "部落之远古符文",
-      "price": "5.54E"
+      "price": "3.46E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/ConquerorsReforgeMaraketh",
       "en": "Bloodvial of Rithva",
       "cn": "里斯瓦血瓶",
-      "price": "1.6C"
+      "price": "1.22C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLifeRecovery",
       "en": "Rebirth Rune",
       "cn": "重生符文",
-      "price": "3.5E"
+      "price": "6.96E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/Expedition/ExpeditionPinnacleKey",
       "en": "The Triskelion Reforged",
       "cn": "重铸三耀之火",
-      "price": "11.68E"
+      "price": "4.79C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanBoar",
       "en": "Boar Idol",
       "cn": "野猪雕像",
-      "price": "4.99E"
+      "price": "2.66E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneEnhance",
       "en": "Iron Rune",
       "cn": "钢铁符文",
-      "price": "1.13C"
+      "price": "1.57C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyCorruptedEssenceInsanity",
       "en": "Essence of Insanity",
       "cn": "错乱精华[L5Max]",
-      "price": "1.29C"
+      "price": "2C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy3",
       "en": "Protective Alloy",
       "cn": "防护合金",
-      "price": "4.41E"
+      "price": "10.57E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreLight",
       "en": "Soul Core of Azcapa",
       "cn": "阿兹卡帕的灵核",
-      "price": "1.67D"
+      "price": "2.23D"
     },
     {
       "metadata_path": "Metadata/Items/MapFragments/VaultKeyAzmeriSpirits",
       "en": "Azmeri Reliquary Key",
       "cn": "阿兹莫里圣物厅钥匙",
-      "price": "133D"
+      "price": "198.2D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial32",
       "en": "Atziri's Soul Core of Inoculation",
       "cn": "阿兹里的免疫灵核",
-      "price": "9.38E"
+      "price": "2.53C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemAtzirisCommunion",
       "en": "Atziri's Communion",
       "cn": "阿兹里的圣礼",
-      "price": "108.4D"
+      "price": "159.1D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial29",
       "en": "Atziri's Soul Core of Devotion",
       "cn": "阿兹里的奉献灵核",
-      "price": "2.66C"
+      "price": "3.77C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial31",
       "en": "Atziri's Soul Core of Alacrity",
       "cn": "阿兹里的敏捷灵核",
-      "price": "2.9C"
+      "price": "3.58C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial30",
       "en": "Atziri's Soul Core of Vitality",
       "cn": "阿兹里的活力灵核",
-      "price": "4.33C"
+      "price": "10.94C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemAtzirisImpatience",
       "en": "Atziri's Impatience",
       "cn": "阿兹里的焦躁",
-      "price": "9.28E"
+      "price": "1.04C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemAtzirisAllure",
       "en": "Atziri's Allure",
       "cn": "阿兹里的魅惑",
-      "price": "1.18C"
+      "price": "2.88C"
     },
     {
       "metadata_path": "Metadata/Items/Gems/SupportGemAtaluiBloodletting",
       "en": "Atalui's Bloodletting",
       "cn": "阿图鲁伊的放血术",
-      "price": "32.49D"
+      "price": "33.55D"
+    },
+    {
+      "metadata_path": "Metadata/Items/Gem/SupportGemAmmoConservationFour",
+      "en": "Arjun's Medal",
+      "cn": "阿尔琼的勋章",
+      "price": "1.29E"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemArakaalisLust",
       "en": "Arakaali's Lust",
       "cn": "阿拉卡力的欲望",
-      "price": "2.87E"
+      "price": "3.1E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWarpingAdditionalCraftedMod",
       "en": "Astrid's Creativity",
       "cn": "阿斯特丽德的创造",
-      "price": "1.69D"
+      "price": "1.85D"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemAmanamusTithe",
       "en": "Amanamu's Tithe",
       "cn": "阿曼娜姆的奉纳",
-      "price": "4.02C"
+      "price": "1.05D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreStrength",
       "en": "Soul Core of Atmohua",
       "cn": "阿特莫瓦的灵核",
-      "price": "1.26C"
+      "price": "1.63C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/SoulCoreSpecial4",
       "en": "Atmohua's Soul Core of Retreat",
       "cn": "阿特莫瓦的退却灵核",
-      "price": "4.88E"
+      "price": "10.27E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolSpecial5",
       "en": "Idol of Alira",
       "cn": "阿莉亚之雕像",
-      "price": "1.48C"
+      "price": "10.47E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/TalismanStag",
       "en": "Stag Idol",
       "cn": "雄鹿雕像",
-      "price": "1E"
+      "price": "1.06E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/CarvedTenacity",
       "en": "Carved Tenacity",
       "cn": "雕琢坚韧",
-      "price": "4.78C"
+      "price": "2.35D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/CarvedMajesty",
       "en": "Carved Majesty",
       "cn": "雕琢威严",
-      "price": "11.19D"
+      "price": "9.6D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/CarvedMischief",
       "en": "Carved Mischief",
       "cn": "雕琢祸心",
-      "price": "6.23C"
+      "price": "4.16C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/CarvedCunning",
       "en": "Carved Cunning",
       "cn": "雕琢诡诈",
-      "price": "1.23D"
+      "price": "20.12C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial23",
       "en": "Thane Leld's Rune of Spring",
       "cn": "雷尔德领主的春光符文",
-      "price": "1.91E"
+      "price": "2.25E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyArcaneFluxLightning",
       "en": "Crackling Flux",
       "cn": "雷霆溶剂",
-      "price": "1.61C"
+      "price": "1.88C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLightning",
       "en": "Storm Rune",
       "cn": "风暴符文",
-      "price": "3.7E"
+      "price": "7.77E"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/PinnacleKey3",
       "en": "Weathered Crisis Fragment",
       "cn": "风蚀危机碎片",
-      "price": "2.11D"
+      "price": "2.39D"
     },
     {
       "metadata_path": "Metadata/Items/Pinnacle/BurningMonolithKey3",
       "en": "Weathered Crisis Fragment",
       "cn": "风蚀危机碎片",
-      "price": "2.11D"
+      "price": "2.39D"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyVerisiumAlloy6",
       "en": "Cyclonic Alloy",
       "cn": "飓风合金",
-      "price": "1.68E"
+      "price": "3.46E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyJewelleryQualitySpeed",
       "en": "Skittering Catalyst",
       "cn": "飞掠催化剂",
-      "price": "8.13E"
+      "price": "6.1E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyAddSkillGemSocket4",
       "en": "Greater Jeweller's Orb",
       "cn": "高等工匠石",
-      "price": "2.77E"
+      "price": "1.4E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneStrengthGreater",
       "en": "Greater Robust Rune",
       "cn": "高级健壮符文",
-      "price": "4.2E"
+      "price": "7.96E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWard2Greater",
       "en": "Greater Charging Rune",
       "cn": "高级充能符文",
-      "price": "1.46E"
+      "price": "2.03E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneIntelligenceGreater",
       "en": "Greater Resolve Rune",
       "cn": "高级坚毅符文",
-      "price": "1.78E"
+      "price": "1.64E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial2",
       "en": "Greater Rune of Tithing",
       "cn": "高级奉纳符文",
-      "price": "1.87C"
+      "price": "2.6C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeMagicToRare2",
       "en": "Greater Regal Orb",
       "cn": "高级富豪石",
-      "price": "2.88E"
+      "price": "1.83E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial4",
       "en": "Greater Rune of Nobility",
       "cn": "高级尊贵符文",
-      "price": "5.63C"
+      "price": "10.91C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyAddModToRare2",
       "en": "Greater Exalted Orb",
       "cn": "高级崇高石",
-      "price": "11.83E"
+      "price": "6.99E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyRerollRare2",
       "en": "Greater Chaos Orb",
       "cn": "高级混沌石",
-      "price": "2.87C"
+      "price": "2.88C"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneWard1Greater",
       "en": "Greater Ward Rune",
       "cn": "高级结界符文",
-      "price": "3.96E"
-    },
-    {
-      "metadata_path": "Metadata/Items/Currency/CurrencyUpgradeToMagic2",
-      "en": "Greater Orb of Transmutation",
-      "cn": "高级蜕变石",
-      "price": "1.28E"
+      "price": "4.05E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneDexterityGreater",
       "en": "Greater Adept Rune",
       "cn": "高级行家符文",
-      "price": "1.62E"
+      "price": "2.2E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneLifeGreater",
       "en": "Greater Body Rune",
       "cn": "高级身躯符文",
-      "price": "2.79E"
+      "price": "2.91E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial3",
       "en": "Greater Rune of Alacrity",
       "cn": "高级迅捷符文",
-      "price": "2.28D"
-    },
-    {
-      "metadata_path": "Metadata/Items/SoulCores/RuneLifeRecoveryGreater",
-      "en": "Greater Rebirth Rune",
-      "cn": "高级重生符文",
-      "price": "1.23E"
+      "price": "5.43D"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneEnhanceGreater",
       "en": "Greater Iron Rune",
       "cn": "高级钢铁符文",
-      "price": "5.96E"
+      "price": "2.48E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/RuneSpecial1",
       "en": "Greater Rune of Leadership",
       "cn": "高级领袖符文",
-      "price": "1.33D"
-    },
-    {
-      "metadata_path": "Metadata/Items/SoulCores/RuneLightningGreater",
-      "en": "Greater Storm Rune",
-      "cn": "高级风暴符文",
-      "price": "1.15E"
+      "price": "18.76C"
     },
     {
       "metadata_path": "Metadata/Items/Currency/CurrencyEssenceCaster",
       "en": "Essence of Sorcery",
       "cn": "魔法精华[L2]",
-      "price": "3.39E"
+      "price": "3.78E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolHawk",
       "en": "Hawk Idol",
       "cn": "鹰隼雕像",
-      "price": "2.7C"
+      "price": "1.61C"
     },
     {
       "metadata_path": "Metadata/Items/Gem/SupportGemDarktonguesReproach",
       "en": "Darktongue's Reproach",
       "cn": "黑舌训示",
-      "price": "13.92E"
+      "price": "5.96E"
     },
     {
       "metadata_path": "Metadata/Items/Currency/OmenOnAbyssGuarenteeLichTypeMod3",
       "en": "Omen of the Blackblooded",
       "cn": "黑血预兆",
-      "price": "7.97E"
+      "price": "9.57E"
     },
     {
       "metadata_path": "Metadata/Items/SoulCores/IdolPanther",
       "en": "Panther Idol",
       "cn": "黑豹雕像",
-      "price": "8.71E"
+      "price": "1.01C"
+    },
+    {
+      "metadata_path": "Metadata/Items/SoulCores/RuneSpecial21",
+      "en": "Thane Myrk's Rune of Summer",
+      "cn": "默克领主的仲夏符文",
+      "price": "1.12E"
     }
   ]
 }

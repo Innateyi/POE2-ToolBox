@@ -1,4 +1,4 @@
-"""打包 Windows 命令行版（功能补丁、汉化、字体与物价），排除过滤器、桌面程序、扩展及本机数据。"""
+"""打包 Windows 命令行版（功能补丁、汉化、字体、同源物价、POE Overlay 汉化与每日动态物价过滤器 POE2_1..5）。"""
 import json
 from pathlib import Path
 import subprocess
@@ -10,15 +10,28 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import bundles, config, fonts
 
+_CLI_FILTER_JSON_FILES = (
+    "market_filter_config.json",
+    "market_filter_snapshot.json",
+    "ns_xiaojieba_manifest.json",
+)
+_CLI_SFX_DIRNAME = "小结巴音效"
+
 
 def _is_excluded_rel(rel: str) -> bool:
     low = rel.lower()
-    return (
-        low == "core/filter_engine.py"
-        or low.startswith("core/filter_vendor/")
-        or low.startswith("assets/filter/")
-        or "/__pycache__/" in f"/{low}/"
-    )
+    if "/__pycache__/" in f"/{low}/":
+        return True
+    if low in ("core/filter_engine.py", "core/ns_filter_engine.py") or low.startswith("core/filter_vendor/"):
+        return True
+    if low.startswith("assets/filter/"):
+        allowed_json = {f"assets/filter/{name}".lower() for name in _CLI_FILTER_JSON_FILES}
+        if low in allowed_json:
+            return False
+        if rel.startswith(f"assets/filter/{_CLI_SFX_DIRNAME}/") and low.endswith(".mp3"):
+            return False
+        return True
+    return False
 
 
 def build() -> Path:
@@ -52,12 +65,24 @@ def build() -> Path:
         ROOT / "core/price_cli.py",
         ROOT / "core/installer.py",
         ROOT / "core/restore.py",
+        ROOT / "core/market_filter_data.py",
+        ROOT / "core/market_filter_builder.py",
+        ROOT / "core/market_filter_validator.py",
+        ROOT / "core/market_filter_engine.py",
         config.ASSETS_PRICE_DIR / "price_config.json",
         config.ASSETS_PRICE_DIR / "item_metadata_map.json",
+        config.ASSETS_OVERLAY_DIR / "poe_overlay_zh_dict.json",
+        config.ASSETS_OVERLAY_DIR / "poe_overlay_zh_translator.cjs",
+        *(config.ASSETS_FILTER_DIR / name for name in _CLI_FILTER_JSON_FILES),
     ]
     for path in required:
         if not path.is_file():
             raise FileNotFoundError(path)
+
+    sfx_dir = config.ASSETS_FILTER_DIR / _CLI_SFX_DIRNAME
+    sfx_files = sorted(p for p in sfx_dir.glob("*.mp3") if p.is_file() and p.stat().st_size > 0)
+    if len(sfx_files) < 60:
+        raise FileNotFoundError(f"小结巴语音资产不完整（仅 {len(sfx_files)} 条）：{sfx_dir}")
 
     files: list[Path] = [
         ROOT / name
@@ -68,6 +93,12 @@ def build() -> Path:
         if not _is_excluded_rel(p.relative_to(ROOT).as_posix())
     )
     files.extend(config.ASSETS_PRICE_DIR / name for name in ("price_config.json", "item_metadata_map.json"))
+    files.extend(
+        config.ASSETS_OVERLAY_DIR / name
+        for name in ("poe_overlay_zh_dict.json", "poe_overlay_zh_translator.cjs")
+    )
+    files.extend(config.ASSETS_FILTER_DIR / name for name in _CLI_FILTER_JSON_FILES)
+    files.extend(sfx_files)
     files.extend(config.ASSETS_FONTS_DIR / name for name in fonts.EXPECTED_FONT_SHA256)
     files.extend(patch / name for name in (*meta["files"], "patch_meta.json"))
     for folder in (config.RUNTIME_DIR, config.ASSETS_RULES_DIR):
@@ -88,7 +119,7 @@ def build() -> Path:
             for path in unique_files:
                 rel = path.relative_to(ROOT).as_posix()
                 if _is_excluded_rel(rel):
-                    raise ValueError(f"禁止打包已移除的过滤器文件: {rel}")
+                    raise ValueError(f"禁止打包已移除的旧过滤器文件: {rel}")
                 method = ZIP_STORED if path.suffix in (".bin", ".mp3", ".zip") else ZIP_DEFLATED
                 z.write(path, "POE2补丁工具箱/" + rel, compress_type=method)
         with ZipFile(archive) as z:
@@ -97,21 +128,45 @@ def build() -> Path:
                 raise ValueError(f"打包校验失败 {bad}")
             leaked = [
                 n for n in z.namelist()
-                if any(tok in n.lower() for tok in ("filter_engine", "filter_vendor", "assets/filter/"))
+                if any(tok in n.lower() for tok in (
+                    "/core/filter_engine.py",
+                    "/core/filter_vendor/",
+                    "/core/ns_filter_engine.py",
+                    "/assets/filter/aa音效/",
+                    "/assets/filter/neversink_base/",
+                    "/assets/filter/sound_manifest.json",
+                    "/assets/filter/filter_config.json",
+                    "/assets/filter/price_snapshot.json",
+                ))
             ]
             if leaked:
-                raise ValueError(f"检测到残留过滤器文件: {leaked[:5]}")
+                raise ValueError(f"检测到残留旧过滤器文件: {leaked[:5]}")
             stage = Path(temp) / "check"
             z.extractall(stage)
             root = stage / "POE2补丁工具箱"
             python = root / config.PYTHON_EXE.relative_to(ROOT)
+            test_filter_dir = stage / "poe2_filters"
             for command in (
                 ["core/cli.py", "--self-check", "--data-dir", str(stage / "data")],
                 ["core/cli.py", "--status", "--data-dir", str(stage / "data")],
                 ["core/price_cli.py", "--status", "--data-dir", str(stage / "data")],
+                [
+                    "core/cli.py", "--sync-market-filter", "--market-filter-offline",
+                    "--data-dir", str(stage / "data"),
+                    "--filter-dir", str(test_filter_dir),
+                ],
                 ["core/price_vendor/build_poe2scout_price_patch.py", "--help"],
             ):
                 subprocess.run([str(python), "-B", *command], cwd=root, check=True, stdout=subprocess.DEVNULL)
+            for idx_name in (
+                "POE2_1_剧情开荒.filter",
+                "POE2_2_异界拓荒.filter",
+                "POE2_3_异界进阶.filter",
+                "POE2_4_高效速刷.filter",
+                "POE2_5_终局打宝.filter",
+            ):
+                if not (test_filter_dir / idx_name).is_file():
+                    raise ValueError(f"打包自检未生成过滤器：{idx_name}")
         archive.replace(output)
     return output
 

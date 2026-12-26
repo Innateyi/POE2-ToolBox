@@ -6,18 +6,12 @@ POE2 1.0 AA 混合掉落过滤器生成器 (Solid Value-Tier Palette v3.2 + Neve
   1. 5 档成长过滤（AA_1_剧情开荒 ~ AA_5_终局打宝），专为 POE2 1.0 国际服本地使用打造。
   2. 实时联动工具箱 `cache/price_cache/<league>/prices.csv`，内置同系阶梯单调性异常价格纠偏
      与 SHA256 完整性校验，无缓存/断网时自动回退内置 `price_snapshot.json`。
-  3. 高饱和跨色相实色填充体系 (Solid Value-Tier Palette v3.0, Alpha 255):
-     - 可定价通货与玩法材料（基础/赛季通货、神庙、秘藏、精华、情感、催化剂、骨骸、预兆、符文、灵核、雕像、血脉与未切割宝石、门票）：
-       融合剑心跨色相满底实色（正红 >=3D → 玫红 1D-3D → 皇家紫 5C-1D → 焦糖橙 1C-5C → 钴蓝/砖红 <1C）
-       与 NeverSink 分级亮框（T0 亮金/纯白粗框、T1 淡金亮框、T2/T3 同色平块）+ 强对比字号阶梯（45 → 41 → 38 → 35 → 33 → Hide 30），
-       品类通过小地图专属图形 + 151 项四源简体中文语音精确区分，按档位兼容工具箱 5 色 `[价格]` 标签可读性。
-     - 无 `[价格]` 后缀品类（传奇/卓越/双瓦/破溃/82+顶底/81+热销经济底/机会石底材/3类特殊首饰/鉴黄鉴蓝/引路石/石板/试炼/遗物/珠宝/咒符/药剂/任务/金币）：
-       高辨识独立实底，纯白象牙高光由 T0 顶级传奇独享，82+/81+ 做装白底采用翡翠绿/薄荷绿彻底不撞神圣石。
+  3. 默认沿用 NeverSink 分类底色与图标，价格数字分六色，神圣级白底红字，常规材料黑底。
   4. NeverSink 1.0.1a 稳健策略增强：`AlwaysShow True` 官方必显保护、1.0.1 赛季通货 `Sanguar Oil/Thread`、
      81+ 经济热销白底与 1.0 新武器/陷阱/盾牌底材、T14-16 腐化 7-8 词满词高爆率引路石、
      `HasVaalUniqueMod True` 瓦尔词缀暗金保护、未知热修新通货显眼兜底 (`RestEx`)。
   5. 本地简体中文语音：`CustomAlertSoundOptional "AA音效/<中文>.mp3" <calibrated_vol>` + 全块 `DisableDropSound`，
-     151 项四源语音（曼波唱歌 54 / 剑心音效 83 / 文子 12 / 剑心高清重制 2）统一 `-16 LUFS` 响度并按 6 档掉落价值阶梯（130~300）精准适配，100% 全量触发零冗余，玩家可自由替换 `AA音效/` 下同名 MP3。
+     151 项四源语音（曼波唱歌 54 / 剑心音效 83 / 文子 12 / 剑心高清重制 2）统一 `-16 LUFS` 响度并按 6 档掉落价值阶梯（130~300）精准适配，高价值音效随行情触发，玩家可自由替换 `AA音效/` 下同名 MP3。
 """
 from __future__ import annotations
 
@@ -29,6 +23,15 @@ import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+if __package__:
+    from . import market_style
+    from ..price_vendor.poe2_price_labels import strip_existing_price
+else:
+    import sys
+    import market_style
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "price_vendor"))
+    from poe2_price_labels import strip_existing_price
 
 TOOLBOX_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_ASSETS_DIR = TOOLBOX_ROOT / "assets" / "filter"
@@ -194,9 +197,10 @@ def find_latest_toolbox_price_cache(
             if expected_sha and _file_sha256(csv_path).lower() != expected_sha:
                 continue
             fetched_at = str(meta.get("fetched_at") or "")
-            dir_slug = _league_slug(meta_path.parent.name)
             meta_slug = _league_slug(str(meta.get("league") or ""))
-            league_match = 1 if (want_slug and (want_slug in (dir_slug, meta_slug))) else 0
+            if want_slug and want_slug != meta_slug:
+                continue
+            league_match = int(bool(want_slug))
             candidates.append((league_match, fetched_at, meta_path, csv_path, meta))
         except Exception:
             continue
@@ -237,7 +241,7 @@ def load_prices(
                             loaded.append({
                                 "metadata_path": mp,
                                 "en": en,
-                                "cn": (row.get("name") or "").strip(),
+                                "cn": strip_existing_price((row.get("name") or "").strip()),
                                 "price": (row.get("price") or "").strip(),
                             })
             except Exception:
@@ -254,12 +258,17 @@ def load_prices(
                     )
                 break
 
-    if not items and snap_path.is_file():
+    if snap_path.is_file() and (not items or not update_snapshot):
         snap = json.loads(snap_path.read_text(encoding="utf-8"))
-        meta = snap.get("meta", {}) if isinstance(snap, dict) else {}
-        items = snap.get("items", []) if isinstance(snap, dict) else []
-        source_label = "内置行情快照 (price_snapshot.json)"
+        snap_meta = snap.get("meta", {}) if isinstance(snap, dict) else {}
+        if not items or (snap_meta.get("league") == meta.get("league")
+                         and snap_meta.get("fetched_at", "") > meta.get("fetched_at", "")):
+            meta = snap_meta
+            items = snap.get("items", []) if isinstance(snap, dict) else []
+            source_label = "内置行情快照 (price_snapshot.json)"
 
+    if expected_league and _league_slug(meta.get("league", "")) != _league_slug(expected_league):
+        raise ValueError("没有同赛季行情，保留现有过滤器")
     de = _safe_pos_float(meta.get("divine_exalted"), 250.0)
     ce = _safe_pos_float(meta.get("chaos_exalted"), 11.5)
     dc = de / max(ce, 0.1)
@@ -275,7 +284,7 @@ def load_prices(
         if prev is None or c_val > prev["chaos"]:
             by_en[en] = {
                 "en": en,
-                "cn": str(it.get("cn") or "").strip(),
+                "cn": strip_existing_price(str(it.get("cn") or "").strip()),
                 "price_str": p_str,
                 "chaos": c_val,
                 "metadata_path": str(it.get("metadata_path") or "").strip(),
@@ -297,6 +306,7 @@ def load_prices(
         "chaos_exalted": ce,
         "divine_chaos": dc,
         "by_en": by_en,
+        "prices_csv_sha256": meta.get("prices_csv_sha256"),
         "anomaly_fixes": anomaly_fixes,
         "valid_en_names": set(meta_map.values()),
         "all_emotion_names": all_emotion_names,
@@ -487,6 +497,7 @@ class FilterBuilder:
         self.tier = tier_id
         self.cfg = cfg
         self.palette = cfg["palette"]
+        self.ranks = {}
         self.hide_style = cfg.get("hide_style") or {
             "border": "0 0 0",
             "bg": "0 0 0 255",
@@ -537,12 +548,41 @@ class FilterBuilder:
             self.hide(title, conds)
             return
 
+        # Split mixed exact-name rules in place, preserving every condition and sound.
+        # Shared unique bases and wildcard rules cannot safely identify a priced item.
+        if self.ranks and style_key and not any(c.startswith("Rarity ") for c in conds):
+            for i, cond in enumerate(conds):
+                if not cond.startswith("BaseType == "):
+                    continue
+                groups = {}
+                for name in re.findall(r'"([^"]+)"', cond):
+                    groups.setdefault(self.ranks.get(name), []).append(name)
+                if len(groups) > 1:
+                    for names in groups.values():
+                        split = conds.copy()
+                        split[i] = "BaseType == " + qlist(names)
+                        self.block(action, title, split, style_key, sound=sound,
+                                   disable_drop_sound=disable_drop_sound, override_size=override_size,
+                                   override_icon=override_icon, override_beam=override_beam)
+                    return
+                rank = next(iter(groups), None)
+                break
+            else:
+                rank = None
+        else:
+            rank = None
+
         self.lines.append(f"{action} # {title}")
         for c in conds:
             self.lines.append(f"    {c}")
 
         if style_key:
             st = self.palette[style_key]
+            if self.cfg.get("palette_name") == "neversink":
+                st = market_style.styled(style_key, st, rank)
+                if rank is not None and rank >= 4:
+                    override_size = 45
+                    override_beam = st["beam"]
             self.lines.append(f"    SetTextColor {st['text']}")
             self.lines.append(f"    SetBorderColor {st['border']}")
             self.lines.append(f"    SetBackgroundColor {st['bg']}")
@@ -754,6 +794,11 @@ def generate_tier(
 ) -> str:
     t = int(tier_cfg["id"])
     fb = FilterBuilder(t, cfg, manifest)
+    if cfg.get("palette_name", "neversink") == "neversink":
+        # Unpriced exchange currencies keep their native NeverSink labels. Their
+        # computed rates still participate in the market report.
+        ranks = market_style.rank_map(price_ctx, cfg)
+        fb.ranks = {name: ranks[name] for name in price_ctx["by_en"]}
 
     # Collect hidden exact-BaseType Stackable Currencies (zero shadowed duplicates!)
     hidden_stackable_currency: list[str] = []
@@ -767,13 +812,7 @@ def generate_tier(
         f"# 实时物价同步: {price_ctx['source']} @ {price_ctx['fetched_at']} "
         f"(1D = {price_ctx['divine_exalted']:.1f}E ≈ {price_ctx['divine_chaos']:.1f}C, 1C = {price_ctx['chaos_exalted']:.2f}E)"
     )
-    _pal_name = cfg.get("palette_name", "neversink")
-    if _pal_name == "neversink":
-        fb.comment("# 配色 neversink 官方还原版(默认): 100% 对齐 NeverSink PoE2 1.0 视觉规范（!apex_stier 白底红字红框 + !currency_a~e 珊瑚/蜜桃/暖金通货圆点阶梯 + !xeno_a~d 征服者钴蓝系 + !fragments 紫罗兰六边形/裂片风筝 + !uniques_a/exceptional/x/b 暗金褐/青绿框紫星 + !maps 四阶引路石 + !exotics 青绿/暗红卓越 + !typebased 宝石/药剂/任务 + 四档金币）× 强对比字号(45/43/42/40/39/37/Hide 36)")
-    elif _pal_name == "vivid":
-        fb.comment("# 配色 v4.0 vivid 鲜艳高亮: 鲜红/电光品红/电光紫/鲜橙/亮天蓝实色阶梯 + 分离亮边(告别闷平无框) × 强对比字号(45/42/40/38/37/Hide 36)")
-    else:
-        fb.comment("# 配色 velvet 经典丝绒: 低饱和暗金丝绒实底(正红/玫红/皇家紫/焦糖橙/钴蓝) × 强对比字号(45/42/40/38/37/Hide 36)")
+    fb.comment("# 分类实色底，金币统一暗金框、金字、36 号，物价统一莓红色")
     fb.comment("# 本地中文语音 v4.1: 单指令 CustomAlertSoundOptional + 全块 DisableDropSound + 151 项四源 -16 LUFS 6档精准音量")
     fb.comment("# NeverSink 1.0.1a 策略融合: AlwaysShow保护 + 81+热销经济白底 + 腐化7-8词满词图 + HasVaalUniqueMod + 未知新通货RestEx兜底")
     fb.comment(f"# 本地音效目录: 将 {cfg['sfx_folder']} 文件夹放入 文档\\My Games\\Path of Exile 2\\ 即可启用完整中文语音")
@@ -865,23 +904,23 @@ def generate_tier(
     fb.block("Show", "完美蜕变石", ['Class "Stackable Currency"', 'BaseType == "Perfect Orb of Transmutation"'], "t2_currency", sound="完美蜕变石.mp3")
 
     # Chance Orb: single in [1]~[4], StackSize >= 3 rescue in [5]
-    fb.block("Show", "机会石(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Orb of Chance"', "StackSize >= 3"], "t2_currency", sound="机会石.mp3")
+    fb.block("Show", "机会石(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Orb of Chance"', "StackSize >= 3"], "t2_chance_currency", sound="机会石.mp3")
     if t <= 4:
-        fb.block("Show", "机会石(单颗)", ['Class "Stackable Currency"', 'BaseType == "Orb of Chance"'], "t2_currency", sound="机会石.mp3")
+        fb.block("Show", "机会石(单颗)", ['Class "Stackable Currency"', 'BaseType == "Orb of Chance"'], "t2_chance_currency", sound="机会石.mp3")
     else:
         hidden_stackable_currency.append("Orb of Chance")
 
     # Exalted Orb: single in [1]~[4] (!currency_c peach-orange), StackSize >= 3 rescue in [5] (!currency_b coral)
-    fb.block("Show", "崇高石(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Exalted Orb"', "StackSize >= 3"], "t2_currency", sound="崇高石.mp3")
+    fb.block("Show", "崇高石(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Exalted Orb"', "StackSize >= 3"], "t2_orange_currency", sound="崇高石.mp3")
     if t <= 4:
         fb.block("Show", "崇高石(单颗)", ['Class "Stackable Currency"', 'BaseType == "Exalted Orb"'], "t3_currency_mid", sound="崇高石.mp3")
     else:
         hidden_stackable_currency.append("Exalted Orb")
 
     # Vaal Orb (StackSize >= 3 rescue in [5]) & Alchemy Orb (!currency_d)
-    fb.block("Show", "瓦尔宝珠(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Vaal Orb"', "StackSize >= 3"], "t2_currency", sound="瓦尔宝珠.mp3")
+    fb.block("Show", "瓦尔宝珠(堆叠>=3)", ['Class "Stackable Currency"', 'BaseType == "Vaal Orb"', "StackSize >= 3"], "t2_orange_currency", sound="瓦尔宝珠.mp3")
     if t <= 4:
-        fb.block("Show", "瓦尔宝珠(单颗)", ['Class "Stackable Currency"', 'BaseType == "Vaal Orb"'], "t3_currency", sound="瓦尔宝珠.mp3")
+        fb.block("Show", "瓦尔宝珠(单颗)", ['Class "Stackable Currency"', 'BaseType == "Vaal Orb"'], "t3_vaal", sound="瓦尔宝珠.mp3")
         fb.block("Show", "点金石", ['Class "Stackable Currency"', 'BaseType == "Orb of Alchemy"'], "t3_currency", sound="点金石.mp3")
     else:
         hidden_stackable_currency.extend(["Vaal Orb", "Orb of Alchemy"])
@@ -1059,6 +1098,9 @@ def generate_tier(
         fb.block("Show", "顶级Boss圣物厅钥匙(实时>=3D，至高神器)", ['Class "Vault Key"', f"BaseType == {qlist(vk['t0_mega'])}"], "t0_mega", sound="顶级圣物厅钥匙.mp3")
     if vk.get("t0"):
         fb.block("Show", "神圣级Boss圣物厅钥匙(实时1D-3D)", ['Class "Vault Key"', f"BaseType == {qlist(vk['t0'])}"], "t0_divine", sound="顶级圣物厅钥匙.mp3")
+    lower_keys = [n for bucket in ("t1", "t2", "t3_mid", "t3") for n in vk.get(bucket, [])]
+    if lower_keys:
+        fb.block("Show", "有价圣物厅钥匙", ['Class "Vault Key"', f"BaseType == {qlist(lower_keys)}"], "t2_boss_frag", sound="圣物厅钥匙.mp3")
     fb.block("Show", "暮光与其他圣物厅钥匙", ['Class "Vault Key"'], "t2_boss_frag", sound="圣物厅钥匙.mp3")
 
     # Boss / Pinnacle Keys & High-Value Fragments (NeverSink !fragments Purple Hexagon + multi-divine !apex_stier)
@@ -1166,9 +1208,6 @@ def generate_tier(
     ex_alloys_t2 = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t2"]
     ex_alloys_t3m = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t3_mid"]
     ex_alloys_t3 = [x for bk, x in ex_all_items if "Starlit Ore" not in x and "Flux" not in x and bk == "t3"]
-    # Ensure 超级合金.mp3 is always wired to top-value alloys even when market has no >=5C alloy
-    if not (ex_alloys_mega or ex_alloys_t0 or ex_alloys_t1) and ex_alloys_t2:
-        ex_alloys_t1 = [ex_alloys_t2.pop(0)]
     if ex_alloys_mega:
         fb.block("Show", "顶级超级合金(实时>=3D)", ['Class "Stackable Currency"', f"BaseType == {qlist(ex_alloys_mega)}"], "t0_mega", sound="超级合金.mp3")
     if ex_alloys_t0:
@@ -1316,14 +1355,6 @@ def generate_tier(
         # Future-proof Show fallback for any brand-new Emotion (safe because Expedition / Liquid Verisium is already matched above!)
         fb.block("Show", "其他未来新增液化情感兜底", ['Class "Stackable Currency"', 'BaseType "Liquid "'], "t3_emotion", override_size=38, override_icon=None, override_beam=None, sound="液化情感.mp3")
 
-    # Catalyst: ensure 超级催化剂.mp3 is active even when market catalysts sit below 1D (promote top refined catalyst)
-    cat_dict = cats.get("catalyst", {})
-    if not cat_dict.get("t0_mega") and not cat_dict.get("t0"):
-        top_cat_bucket = cat_dict.get("t1") or cat_dict.get("t2")
-        if top_cat_bucket:
-            promoted_cat = next((x for x in top_cat_bucket if x.startswith("Refined ")), top_cat_bucket[0])
-            top_cat_bucket.remove(promoted_cat)
-            cat_dict.setdefault("t0", []).append(promoted_cat)
     emit_tiered_category(
         "催化剂（独立深翡翠森绿色系 · 实时物价自动分级）", "catalyst", 'Class "Stackable Currency"', "催化剂",
         "超级催化剂.mp3", "稀有催化剂.mp3", "稀有催化剂.mp3", "高级催化剂.mp3",
@@ -1754,7 +1785,7 @@ def generate_tier(
     fb.block("Show", f"金币大堆叠(>={large_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {large_min}"], "t4_gold")
     if gold_min < 2000:
         med_min = max(650, gold_min)
-        fb.block("Show", f"金币中堆叠(>={med_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {med_min}"], "t4_gold", override_size=37, override_icon=None)
+        fb.block("Show", f"金币中堆叠(>={med_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {med_min}"], "t4_gold", override_icon=None)
     if gold_min < 650:
         fb.block("Show", f"金币小堆叠(>={gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"', f"StackSize >= {gold_min}"], "t4_gold_small")
     fb.hide(f"低堆叠金币(<{gold_min})", ['Class "Stackable Currency"', 'BaseType == "Gold"'])
@@ -1786,18 +1817,9 @@ def build_all_filters(
     out_dir = Path(out_dir)
 
     cfg = json.loads((assets_dir / "filter_config.json").read_text(encoding="utf-8"))
-    # 配色方案解析：neversink（默认 NeverSink 经典优化版）/ vivid（鲜艳高亮 v4.0）/ velvet（经典丝绒）
-    palettes = cfg.get("palettes") if isinstance(cfg.get("palettes"), dict) else {}
-    pal_name = str(palette or cfg.get("default_palette") or "neversink").strip().lower()
-    if palettes:
-        if pal_name not in palettes:
-            raise ValueError(f"未知过滤器配色方案: {pal_name!r}（可选: {', '.join(sorted(palettes))}）")
-        cfg = dict(cfg)
-        cfg["palette"] = palettes[pal_name]
-        cfg["palette_name"] = pal_name
-    else:
-        cfg = dict(cfg)
-        cfg["palette_name"] = pal_name if palette else "legacy"
+    cfg["palette_name"] = str(palette or cfg["default_palette"]).strip().lower()
+    if cfg["palette_name"] != "neversink":
+        raise ValueError("仅支持 neversink 实色配色")
     manifest = json.loads((assets_dir / "sound_manifest.json").read_text(encoding="utf-8"))
     price_ctx = load_prices(
         cfg,
@@ -1847,6 +1869,8 @@ def build_all_filters(
         "league": price_ctx["league"],
         "fetched_at": price_ctx["fetched_at"],
         "priced_items": len(price_ctx["by_en"]),
+        "prices_csv_sha256": price_ctx.get("prices_csv_sha256"),
+        "item_ranks": market_style.rank_map(price_ctx, cfg),
         "anomaly_fixes": price_ctx.get("anomaly_fixes", []),
         "rates": {
             "divine_exalted": price_ctx["divine_exalted"],
@@ -1872,7 +1896,7 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--snapshot-only", action="store_true", help="Use local price_snapshot.json without reading toolbox cache")
     parser.add_argument("--update-snapshot", action="store_true", help="Also refresh assets/filter/price_snapshot.json")
-    parser.add_argument("--palette", type=str, default=None, choices=["neversink", "vivid", "velvet"], help="配色方案：neversink 经典优化版（默认）/ vivid 鲜艳高亮 v4.0 / velvet 经典丝绒")
+    parser.add_argument("--palette", type=str, default=None, choices=["neversink"], help="分类实色配色")
     args = parser.parse_args()
 
     build_all_filters(
