@@ -1,9 +1,9 @@
 {
-  "toolbox_version": "4.4.0",
+  "toolbox_version": "4.5.0",
   "game_version": "1.0.1",
   "release_date": "2026-12-26",
   "github_repo": "Innateyi/POE2-ToolBox",
   "github_branch": "main",
-  "notes": "新增每日动态物价 5 档过滤器（POE2_1..5，poe.ninja+poe2scout 与游戏内物价补丁同源复用 + poe2way 全服白底/卓越底材实时分档 + 65 条纯正小结巴高燃语音）及 POE Overlay II 汉化补丁。",
+  "notes": "精简 1~6 主菜单（默认回车同步物价+NeverSink 官方 GitHub 1~6 档+65 条纯正小结巴高燃语音）、新增一键部署（全套）与一键恢复默认（游戏原版+托管过滤/音效+POE Overlay+狮尾珍珠系统字体）。",
   "edition": "cli"
 }

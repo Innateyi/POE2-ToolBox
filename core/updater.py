@@ -708,17 +708,14 @@ def _cli_update_block(local: dict, remote: dict | None) -> str:
     return ""
 
 
-_CLI_MARKET_FILTER_ASSETS = frozenset({
-    "assets/filter/market_filter_config.json",
-    "assets/filter/market_filter_snapshot.json",
-    "assets/filter/ns_xiaojieba_manifest.json",
-})
-
-
 def _cli_file(rel: str) -> bool:
-    if rel in ("core/filter_engine.py", "core/ns_filter_engine.py") or rel.startswith("core/filter_vendor/"):
+    if rel == "core/filter_engine.py" or rel.startswith(("core/filter_vendor/", "core/market_filter_")):
         return False
-    if rel in _CLI_MARKET_FILTER_ASSETS or (rel.startswith("assets/filter/小结巴音效/") and rel.lower().endswith(".mp3")):
+    if (
+        rel == "assets/filter/ns_xiaojieba_manifest.json"
+        or (rel.startswith("assets/filter/小结巴音效/") and rel.lower().endswith(".mp3"))
+        or (rel.startswith("assets/filter/neversink_base/") and rel.lower().endswith(".filter"))
+    ):
         return True
     return (rel.startswith(("core/", "assets/price/", "assets/rules/", "assets/overlay/"))
             or (rel.startswith("patches/") and "_original/" not in rel)

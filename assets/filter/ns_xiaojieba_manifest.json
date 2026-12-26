@@ -7,25 +7,35 @@
   "neversink_repo": "NeverSinkDev/NeverSink-Filter-for-PoE2",
   "neversink_branch": "main",
   "bundled_neversink": {
+    "NeverSink's filter 2 - 1-REGULAR.filter": {
+      "version": "1.0.3b",
+      "sha256": "66711a231cd3a21447fdc88d683dedecfdd29ff627af45b2eed6aae1dc73438d",
+      "size_bytes": 292309
+    },
+    "NeverSink's filter 2 - 2-SEMI-STRICT.filter": {
+      "version": "1.0.3b",
+      "sha256": "296c8d39d9d9a27919411ddba97ab9ab8f0774a2a6f53793bfa24e8a1bfa351c",
+      "size_bytes": 292352
+    },
     "NeverSink's filter 2 - 3-STRICT.filter": {
-      "version": "1.0.3",
-      "sha256": "47b1ef78bd2151283f4a380e65f6f571ffc58f3c7a8bd394a3a3f5fff19255f6",
-      "size_bytes": 292331
+      "version": "1.0.3b",
+      "sha256": "3d39166363c524f80b3b14346dca647bbc41a6f8a64313217a48b37f380e5efe",
+      "size_bytes": 292392
     },
     "NeverSink's filter 2 - 4-VERY-STRICT.filter": {
-      "version": "1.0.3",
-      "sha256": "97c0071fdf35c47eb19b34674c4af63339dbc8c5bb8b017237190ae13322ff3c",
-      "size_bytes": 291561
+      "version": "1.0.3b",
+      "sha256": "b926622773b2a58b96773d87eb7babcdc4c7ed0c4bd80c1caa260af4e3427206",
+      "size_bytes": 291622
     },
     "NeverSink's filter 2 - 5-UBER-STRICT.filter": {
-      "version": "1.0.3",
-      "sha256": "065b0f55154dd766d65d37447487f89b46494d36028d417f77fa77c122abb503",
-      "size_bytes": 291620
+      "version": "1.0.3b",
+      "sha256": "855678a8286448ee0364ef5d6d150bf3dc5ec378a519f320cd24a89e1ece46f7",
+      "size_bytes": 291681
     },
     "NeverSink's filter 2 - 6-UBER-PLUS-STRICT.filter": {
-      "version": "1.0.3",
-      "sha256": "83c5dd6a969253fcc3ae45674b5c71073367fefb8cd5c3851db2765fa8dd99e8",
-      "size_bytes": 290451
+      "version": "1.0.3b",
+      "sha256": "232e1d8dc095526b2e8617b1497813119374f6e245bcb24f7876140895204493",
+      "size_bytes": 290512
     }
   },
   "retired_official_sha256s": [

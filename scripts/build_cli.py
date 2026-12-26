@@ -1,4 +1,4 @@
-"""打包 Windows 命令行版（功能补丁、汉化、字体、同源物价、POE Overlay 汉化与每日动态物价过滤器 POE2_1..5）。"""
+"""打包 Windows 命令行版（汉化、功能补丁、字体、实时物价、NeverSink 官方 1~6 档 + 小结巴音效、POE Overlay 汉化）。"""
 import json
 from pathlib import Path
 import subprocess
@@ -8,27 +8,25 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import bundles, config, fonts
+from core import bundles, config, fonts, ns_filter_engine
 
-_CLI_FILTER_JSON_FILES = (
-    "market_filter_config.json",
-    "market_filter_snapshot.json",
-    "ns_xiaojieba_manifest.json",
-)
-_CLI_SFX_DIRNAME = "小结巴音效"
+_CLI_SFX_DIRNAME = ns_filter_engine.SFX_FOLDER_NAME
+_CLI_NS_BASE_DIRNAME = ns_filter_engine.BUNDLED_NS_DIRNAME
+_CLI_NS_MANIFEST = ns_filter_engine.MANIFEST_FILENAME
 
 
 def _is_excluded_rel(rel: str) -> bool:
     low = rel.lower()
     if "/__pycache__/" in f"/{low}/":
         return True
-    if low in ("core/filter_engine.py", "core/ns_filter_engine.py") or low.startswith("core/filter_vendor/"):
+    if low == "core/filter_engine.py" or low.startswith(("core/filter_vendor/", "core/market_filter_")):
         return True
     if low.startswith("assets/filter/"):
-        allowed_json = {f"assets/filter/{name}".lower() for name in _CLI_FILTER_JSON_FILES}
-        if low in allowed_json:
+        if low == f"assets/filter/{_CLI_NS_MANIFEST}".lower():
             return False
         if rel.startswith(f"assets/filter/{_CLI_SFX_DIRNAME}/") and low.endswith(".mp3"):
+            return False
+        if rel.startswith(f"assets/filter/{_CLI_NS_BASE_DIRNAME}/") and low.endswith(".filter"):
             return False
         return True
     return False
@@ -55,6 +53,10 @@ def build() -> Path:
     if price_cfg.get("price_color") != "inherit":
         raise ValueError(f"物价颜色配置异常，应为 inherit，当前为 {price_cfg.get('price_color')!r}")
 
+    ns_asset_st = ns_filter_engine.inspect_assets(config.ASSETS_FILTER_DIR)
+    if not ns_asset_st["ok"]:
+        raise FileNotFoundError(f"NeverSink 基准或小结巴语音资产不完整：{ns_asset_st}")
+
     required = [
         config.PYTHON_EXE,
         config.DOTNET_EXE,
@@ -65,15 +67,13 @@ def build() -> Path:
         ROOT / "core/price_cli.py",
         ROOT / "core/installer.py",
         ROOT / "core/restore.py",
-        ROOT / "core/market_filter_data.py",
-        ROOT / "core/market_filter_builder.py",
-        ROOT / "core/market_filter_validator.py",
-        ROOT / "core/market_filter_engine.py",
+        ROOT / "core/ns_filter_engine.py",
+        ROOT / "core/overlay_patch.py",
         config.ASSETS_PRICE_DIR / "price_config.json",
         config.ASSETS_PRICE_DIR / "item_metadata_map.json",
         config.ASSETS_OVERLAY_DIR / "poe_overlay_zh_dict.json",
         config.ASSETS_OVERLAY_DIR / "poe_overlay_zh_translator.cjs",
-        *(config.ASSETS_FILTER_DIR / name for name in _CLI_FILTER_JSON_FILES),
+        config.ASSETS_FILTER_DIR / _CLI_NS_MANIFEST,
     ]
     for path in required:
         if not path.is_file():
@@ -83,6 +83,12 @@ def build() -> Path:
     sfx_files = sorted(p for p in sfx_dir.glob("*.mp3") if p.is_file() and p.stat().st_size > 0)
     if len(sfx_files) < 60:
         raise FileNotFoundError(f"小结巴语音资产不完整（仅 {len(sfx_files)} 条）：{sfx_dir}")
+
+    ns_base_dir = config.ASSETS_FILTER_DIR / _CLI_NS_BASE_DIRNAME
+    ns_base_files = [ns_base_dir / up_name for _, _, up_name, _ in ns_filter_engine.TARGET_TIERS]
+    for bp in ns_base_files:
+        if not bp.is_file() or bp.stat().st_size < 50_000:
+            raise FileNotFoundError(f"NeverSink 离线基准文件缺失或异常：{bp}")
 
     files: list[Path] = [
         ROOT / name
@@ -97,7 +103,8 @@ def build() -> Path:
         config.ASSETS_OVERLAY_DIR / name
         for name in ("poe_overlay_zh_dict.json", "poe_overlay_zh_translator.cjs")
     )
-    files.extend(config.ASSETS_FILTER_DIR / name for name in _CLI_FILTER_JSON_FILES)
+    files.append(config.ASSETS_FILTER_DIR / _CLI_NS_MANIFEST)
+    files.extend(ns_base_files)
     files.extend(sfx_files)
     files.extend(config.ASSETS_FONTS_DIR / name for name in fonts.EXPECTED_FONT_SHA256)
     files.extend(patch / name for name in (*meta["files"], "patch_meta.json"))
@@ -131,12 +138,12 @@ def build() -> Path:
                 if any(tok in n.lower() for tok in (
                     "/core/filter_engine.py",
                     "/core/filter_vendor/",
-                    "/core/ns_filter_engine.py",
+                    "/core/market_filter_",
                     "/assets/filter/aa音效/",
-                    "/assets/filter/neversink_base/",
                     "/assets/filter/sound_manifest.json",
                     "/assets/filter/filter_config.json",
                     "/assets/filter/price_snapshot.json",
+                    "/assets/filter/market_filter_",
                 ))
             ]
             if leaked:
@@ -151,22 +158,18 @@ def build() -> Path:
                 ["core/cli.py", "--status", "--data-dir", str(stage / "data")],
                 ["core/price_cli.py", "--status", "--data-dir", str(stage / "data")],
                 [
-                    "core/cli.py", "--sync-market-filter", "--market-filter-offline",
+                    "core/cli.py", "--sync-ns-filter", "--ns-filter-offline",
                     "--data-dir", str(stage / "data"),
                     "--filter-dir", str(test_filter_dir),
                 ],
                 ["core/price_vendor/build_poe2scout_price_patch.py", "--help"],
             ):
                 subprocess.run([str(python), "-B", *command], cwd=root, check=True, stdout=subprocess.DEVNULL)
-            for idx_name in (
-                "POE2_1_剧情开荒.filter",
-                "POE2_2_异界拓荒.filter",
-                "POE2_3_异界进阶.filter",
-                "POE2_4_高效速刷.filter",
-                "POE2_5_终局打宝.filter",
-            ):
-                if not (test_filter_dir / idx_name).is_file():
-                    raise ValueError(f"打包自检未生成过滤器：{idx_name}")
+            for out_name in ns_filter_engine.get_managed_filter_filenames():
+                if not (test_filter_dir / out_name).is_file():
+                    raise ValueError(f"打包自检未生成 NeverSink 过滤器：{out_name}")
+            if len(list((test_filter_dir / _CLI_SFX_DIRNAME).glob("*.mp3"))) < 65:
+                raise ValueError("打包自检未部署完整 65 条小结巴音效")
         archive.replace(output)
     return output
 

@@ -7,8 +7,9 @@ from pathlib import Path
 import re
 import shutil
 import time
+from typing import Any, Callable
 
-from . import backup, config, safety
+from . import backup, config, fonts, ns_filter_engine, overlay_patch, safety
 
 FILES = ("_.index.bin", "Tiny.V0.1.bundle.bin")
 # 仅在 Steam 清单 ID 完全一致且本地清单不可用时兜底。
@@ -112,7 +113,7 @@ def _steam_validate(game: Path) -> dict[str, str]:
             return hashes
         if seen_busy and not hashes:
             break
-    raise RuntimeError("尚未核实原版文件。请检查 Steam 验证进度，完成后重新选择 [4]。")
+    raise RuntimeError("尚未核实原版文件。请检查 Steam 验证进度，完成后重新选择 [2]。")
 
 
 def restore_original(game: Path, *, backup_root: Path, cache_root: Path,
@@ -146,3 +147,89 @@ def restore_original(game: Path, *, backup_root: Path, cache_root: Path,
                                        backup_root=backup_root / "original")
     print("客户端原版文件校验通过。")
     (cache_root / "price_layer_state.json").unlink(missing_ok=True)
+
+
+def restore_all_defaults(
+    game: Path | None,
+    *,
+    backup_root: Path,
+    cache_root: Path,
+    config_path: Path,
+    filter_dir: Path | str | None = None,
+    overlay_dir: Path | str | None = None,
+    user_fonts_dir: Path | None = None,
+    unregister_hkcu: bool = True,
+    notify_windows: bool = True,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """
+    一键恢复到使用工具箱之前的默认状态（4 项安全幂等还原）：
+      1. 游戏客户端 Bundles2 原版（卸载汉化/功能/物价）；
+      2. 删除工具箱托管的 NeverSink小结巴_*.filter / 旧 POE2_1..5_*.filter 与官方小结巴音效（保护用户自改 MP3）；
+      3. 还原 PoE Overlay II 汉化补丁（未装或已原版则跳过；运行中自动关闭→还原→重启）；
+      4. 卸载用户级「狮尾珍珠」系统字体（HKCU 注册表 + 用户字体目录文件）。
+    """
+    def _say(msg: str) -> None:
+        if progress_cb is not None:
+            progress_cb(msg)
+
+    # 1. 游戏客户端原版
+    if game is not None:
+        _say("[1/4] 正在还原游戏客户端原版文件…")
+        restore_original(
+            game,
+            backup_root=backup_root,
+            cache_root=cache_root,
+            config_path=config_path,
+            filter_dir=None,
+        )
+        client_res: dict[str, Any] = {"status": "restored", "game_dir": str(game)}
+    else:
+        client_res = {"status": "skipped", "reason": "未定位游戏目录"}
+
+    # 2. 托管过滤器与官方小结巴音效（不碰用户自建过滤与自改 MP3）
+    _say("[2/4] 正在清理工具箱托管的 NeverSink 过滤器与官方小结巴音效…")
+    filter_res = ns_filter_engine.uninstall_ns_filters(
+        filter_dir=filter_dir,
+        cache_root=cache_root,
+        config_path=config_path,
+    )
+
+    # 3. PoE Overlay II 汉化还原
+    _say("[3/4] 正在检查并还原 POE Overlay 汉化补丁…")
+    ov_status = overlay_patch.inspect_overlay_status(
+        overlay_dir=overlay_dir,
+        backup_root=backup_root,
+        config_path=config_path,
+    )
+    if ov_status.get("detected") and ov_status.get("overlay_dir") and ov_status.get("state") != "not_installed":
+        ov_target = Path(str(ov_status["overlay_dir"]))
+        relaunch = False
+        if overlay_patch.find_overlay_processes():
+            stop_res = overlay_patch.stop_overlay_processes()
+            relaunch = bool(stop_res.get("stopped"))
+        ov_restore = overlay_patch.restore_overlay_patch(ov_target, backup_root=backup_root)
+        if relaunch:
+            overlay_patch.start_overlay_process(ov_target)
+        overlay_res: dict[str, Any] = {"status": "restored", "restarted": relaunch, **ov_restore}
+    else:
+        overlay_res = {
+            "status": "skipped",
+            "reason": "未检测到 PoE Overlay II" if not ov_status.get("detected") else "已是原版状态",
+        }
+
+    # 4. 卸载用户级狮尾珍珠系统字体
+    _say("[4/4] 正在卸载用户级狮尾珍珠系统字体…")
+    font_res = fonts.uninstall_system_sarasa_silent(
+        user_fonts_dir=user_fonts_dir,
+        unregister_hkcu=unregister_hkcu,
+        notify_windows=notify_windows,
+    )
+
+    return {
+        "ok": True,
+        "client": client_res,
+        "filters": filter_res,
+        "overlay": overlay_res,
+        "fonts": font_res,
+    }

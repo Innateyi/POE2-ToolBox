@@ -24,10 +24,13 @@ NeverSink 官方过滤器 + 纯正「小结巴 + 高燃音乐」无侵入自动�
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import ctypes
 from dataclasses import dataclass
 from datetime import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -37,7 +40,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, filter_engine, updater
+from . import config, updater
 
 NEVERSINK_REPO = "NeverSinkDev/NeverSink-Filter-for-PoE2"
 NEVERSINK_BRANCH = "main"
@@ -50,9 +53,20 @@ UPSTREAM_META_FILENAME = "ns_filter_upstream_meta.json"
 INSTALL_STATE_FILENAME = "ns_filter_install_state.json"
 
 MANAGED_HEADER_MARKER = "# [POE2-ToolBox] NeverSink + 纯正小结巴高燃音乐自动注入版"
+LEGACY_MARKET_HEADER_MARKER = "# [POE2-ToolBox] 每日动态物价过滤器"
+LEGACY_MARKET_FILTER_FILENAMES: tuple[str, ...] = (
+    "POE2_1_剧情开荒.filter",
+    "POE2_2_异界拓荒.filter",
+    "POE2_3_异界进阶.filter",
+    "POE2_4_高效速刷.filter",
+    "POE2_5_终局打宝.filter",
+)
+LEGACY_MARKET_STATE_FILENAME = "market_filter_install_state.json"
 
-# 仅生成异界常用 4 档（3-STRICT ~ 6-UBER-PLUS-STRICT）+ DEFAULT 原版视觉配色
+# 同步 NeverSink 官方 1~6 六档（1-REGULAR 剧情开荒 ~ 6-UBER-PLUS-STRICT 终局）+ DEFAULT 原版视觉配色
 TARGET_TIERS: tuple[tuple[int, str, str, str], ...] = (
+    (1, "1-REGULAR", "NeverSink's filter 2 - 1-REGULAR.filter", "NeverSink小结巴_1_REGULAR.filter"),
+    (2, "2-SEMI-STRICT", "NeverSink's filter 2 - 2-SEMI-STRICT.filter", "NeverSink小结巴_2_SEMI-STRICT.filter"),
     (3, "3-STRICT", "NeverSink's filter 2 - 3-STRICT.filter", "NeverSink小结巴_3_STRICT.filter"),
     (4, "4-VERY-STRICT", "NeverSink's filter 2 - 4-VERY-STRICT.filter", "NeverSink小结巴_4_VERY-STRICT.filter"),
     (5, "5-UBER-STRICT", "NeverSink's filter 2 - 5-UBER-STRICT.filter", "NeverSink小结巴_5_UBER-STRICT.filter"),
@@ -185,6 +199,75 @@ def _file_sha256(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [
+        ("Data1", ctypes.c_uint32),
+        ("Data2", ctypes.c_uint16),
+        ("Data3", ctypes.c_uint16),
+        ("Data4", ctypes.c_ubyte * 8),
+    ]
+
+
+_FOLDERID_DOCUMENTS = _GUID(
+    0xFDD39AD0,
+    0x238F,
+    0x46AF,
+    (ctypes.c_ubyte * 8)(0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7),
+)
+
+
+def resolve_filter_dir(
+    *,
+    config_path: Path = config.CONFIG_PATH,
+    override: Path | str | None = None,
+) -> Path:
+    """独立解析 POE2 文档目录（兼容 OneDrive / 自定义文档盘符，不依赖旧 filter_engine.py）。"""
+    def _clean(raw: Path | str | None) -> str:
+        if raw is None:
+            return ""
+        s = str(raw).strip()
+        if len(s) >= 2 and ((s[0] == '"' and s[-1] == '"') or (s[0] == "'" and s[-1] == "'")):
+            s = s[1:-1].strip()
+        return s
+
+    ov = _clean(override)
+    if ov:
+        return Path(ov).expanduser().resolve()
+    try:
+        saved = _clean(config.load_config(config_path).get("filter_dir"))
+        if saved:
+            return Path(saved).expanduser().resolve()
+    except Exception:
+        pass
+
+    docs = Path.home() / "Documents"
+    if os.name == "nt":
+        try:
+            shell32 = ctypes.windll.shell32
+            ole32 = ctypes.windll.ole32
+            shell32.SHGetKnownFolderPath.argtypes = [
+                ctypes.POINTER(_GUID), ctypes.c_uint32, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)
+            ]
+            shell32.SHGetKnownFolderPath.restype = ctypes.c_long
+            ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+            ole32.CoTaskMemFree.restype = None
+            p_path = ctypes.c_void_p()
+            hr = shell32.SHGetKnownFolderPath(ctypes.byref(_FOLDERID_DOCUMENTS), 0, None, ctypes.byref(p_path))
+            try:
+                if hr == 0 and p_path.value:
+                    val = ctypes.wstring_at(p_path.value).strip()
+                    if val:
+                        docs = Path(val)
+            finally:
+                if p_path.value:
+                    ole32.CoTaskMemFree(p_path)
+        except Exception:
+            onedrive_docs = Path.home() / "OneDrive" / "Documents"
+            if (onedrive_docs / "My Games" / "Path of Exile 2").is_dir():
+                docs = onedrive_docs
+    return docs / "My Games" / "Path of Exile 2"
 
 
 def load_manifest(assets_dir: Path = config.ASSETS_FILTER_DIR) -> dict[str, Any]:
@@ -1040,16 +1123,27 @@ def fetch_neversink_sources(
         try:
             texts: dict[str, str] = {}
             routes: dict[str, str] = {}
-            for idx, (_, label, upstream_name, _) in enumerate(TARGET_TIERS, 1):
-                if progress_cb:
-                    progress_cb(10 + idx * 10, f"正在拉取 NeverSink 官方最新 {label}…")
-                txt, route = _download_single_upstream_file(
-                    upstream_name,
-                    settings=settings,
-                    timeout=timeout,
-                )
-                texts[upstream_name] = txt
-                routes[upstream_name] = route
+            if progress_cb:
+                progress_cb(15, f"正在并行拉取 NeverSink 官方最新 1~6 档过滤器…")
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                futs = {
+                    pool.submit(
+                        _download_single_upstream_file,
+                        upstream_name,
+                        settings=settings,
+                        timeout=timeout,
+                    ): (label, upstream_name)
+                    for _, label, upstream_name, _ in TARGET_TIERS
+                }
+                done_cnt = 0
+                for fut in as_completed(futs):
+                    label, upstream_name = futs[fut]
+                    txt, route = fut.result()
+                    texts[upstream_name] = txt
+                    routes[upstream_name] = route
+                    done_cnt += 1
+                    if progress_cb:
+                        progress_cb(15 + int(done_cnt * 40 / len(TARGET_TIERS)), f"已获取 NeverSink {label}（{done_cnt}/{len(TARGET_TIERS)}）")
 
             upstream_cache_dir.mkdir(parents=True, exist_ok=True)
             versions: dict[str, str] = {}
@@ -1142,8 +1236,152 @@ def _load_install_state(cache_root: Path) -> dict[str, Any]:
         return {}
 
 
+def _has_header_marker(path: Path, marker: str) -> bool:
+    try:
+        with path.open("r", encoding="utf-8", errors="ignore") as fh:
+            head = fh.read(4096)
+        return marker in head
+    except OSError:
+        return False
+
+
+def _cleanup_legacy_market_filters(target_dir: Path, cache_root: Path) -> list[str]:
+    """仅当首部包含本工具箱旧动态物价过滤器标记时才自动清理 POE2_1..5_*.filter。"""
+    removed: list[str] = []
+    for fname in LEGACY_MARKET_FILTER_FILENAMES:
+        fp = target_dir / fname
+        if fp.is_file() and _has_header_marker(fp, LEGACY_MARKET_HEADER_MARKER):
+            try:
+                fp.unlink()
+                removed.append(fname)
+            except OSError:
+                pass
+    try:
+        (cache_root / LEGACY_MARKET_STATE_FILENAME).unlink(missing_ok=True)
+    except OSError:
+        pass
+    return removed
+
+
 def get_managed_filter_filenames() -> list[str]:
     return [out_name for _, _, _, out_name in TARGET_TIERS]
+
+
+def uninstall_ns_filters(
+    *,
+    filter_dir: Path | str | None = None,
+    assets_dir: Path = config.ASSETS_FILTER_DIR,
+    cache_root: Path = config.CACHE_DIR,
+    config_path: Path = config.CONFIG_PATH,
+) -> dict[str, Any]:
+    """
+    一键卸载工具箱托管的 NeverSink小结巴_*.filter、旧 POE2_1..5_*.filter 与官方小结巴音效：
+      - 过滤器仅当包含工具箱托管头部标记或命中上次写入哈希时删除，绝不误伤用户自建过滤器；
+      - 小结巴音效/*.mp3 仅当 SHA256 命中官方清单/退役清单/上次托管哈希时删除，完整保留用户自改音频；
+      - 若 小结巴音效/ 清空则一并删除目录，并清理工具箱过滤器缓存状态。
+    """
+    assets_dir = Path(assets_dir)
+    cache_root = Path(cache_root)
+    target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
+    prev_state = _load_install_state(cache_root)
+    same_target = bool(
+        prev_state.get("target_dir")
+        and Path(str(prev_state["target_dir"])).resolve() == target_dir.resolve()
+    )
+    prev_filter_hashes: dict[str, str] = dict(prev_state.get("managed_filter_hashes") or {}) if same_target else {}
+    prev_sfx_hashes: dict[str, str] = dict(prev_state.get("managed_sfx_hashes") or {}) if same_target else {}
+
+    official_sfx_shas: dict[str, str] = {}
+    retired_shas: set[str] = set()
+    try:
+        manifest = load_manifest(assets_dir)
+        for fname, info in (manifest.get("entries") or {}).items():
+            sha = str((info or {}).get("sha256") or "").strip().lower()
+            if sha:
+                official_sfx_shas[fname] = sha
+        retired_shas = {
+            str(x).strip().lower()
+            for x in (manifest.get("retired_official_sha256s") or [])
+            if str(x).strip()
+        }
+    except Exception:
+        pass
+
+    removed_filters: list[str] = []
+    preserved_filters: list[str] = []
+    removed_sfx: list[str] = []
+    preserved_custom_sfx: list[str] = []
+    sfx_dir_removed = False
+
+    if target_dir.is_dir():
+        for fname in get_managed_filter_filenames():
+            fp = target_dir / fname
+            if not fp.is_file():
+                continue
+            prev_sha = str(prev_filter_hashes.get(fname) or "").lower()
+            if _has_header_marker(fp, MANAGED_HEADER_MARKER) or (prev_sha and _file_sha256(fp).lower() == prev_sha):
+                try:
+                    fp.unlink()
+                    removed_filters.append(fname)
+                except OSError:
+                    preserved_filters.append(fname)
+            else:
+                preserved_filters.append(fname)
+
+        for fname in LEGACY_MARKET_FILTER_FILENAMES:
+            fp = target_dir / fname
+            if fp.is_file() and _has_header_marker(fp, LEGACY_MARKET_HEADER_MARKER):
+                try:
+                    fp.unlink()
+                    removed_filters.append(fname)
+                except OSError:
+                    preserved_filters.append(fname)
+
+        sfx_dst_dir = target_dir / SFX_FOLDER_NAME
+        if sfx_dst_dir.is_dir():
+            for fp in sorted(sfx_dst_dir.glob("*.mp3")):
+                try:
+                    actual_sha = _file_sha256(fp).lower()
+                except OSError:
+                    preserved_custom_sfx.append(fp.name)
+                    continue
+                off_sha = official_sfx_shas.get(fp.name, "")
+                prev_sha = str(prev_sfx_hashes.get(fp.name) or "").lower()
+                if (off_sha and actual_sha == off_sha) or (prev_sha and actual_sha == prev_sha) or (actual_sha in retired_shas):
+                    try:
+                        fp.unlink()
+                        removed_sfx.append(fp.name)
+                    except OSError:
+                        preserved_custom_sfx.append(fp.name)
+                else:
+                    preserved_custom_sfx.append(fp.name)
+            try:
+                if not any(sfx_dst_dir.iterdir()):
+                    sfx_dst_dir.rmdir()
+                    sfx_dir_removed = True
+            except OSError:
+                pass
+
+    for stale in (
+        cache_root / INSTALL_STATE_FILENAME,
+        cache_root / UPSTREAM_META_FILENAME,
+        cache_root / LEGACY_MARKET_STATE_FILENAME,
+    ):
+        try:
+            stale.unlink(missing_ok=True)
+        except OSError:
+            pass
+    shutil.rmtree(cache_root / UPSTREAM_CACHE_DIRNAME, ignore_errors=True)
+
+    return {
+        "ok": True,
+        "target_dir": str(target_dir),
+        "removed_filters": removed_filters,
+        "preserved_filters": preserved_filters,
+        "removed_sfx_count": len(removed_sfx),
+        "preserved_custom_sfx": preserved_custom_sfx,
+        "sfx_dir_removed": sfx_dir_removed,
+    }
 
 
 def sync_ns_filters(
@@ -1188,7 +1426,7 @@ def sync_ns_filters(
     }
 
     if progress_cb:
-        progress_cb(5, "正在获取 NeverSink 官方最新 4 档过滤器…")
+        progress_cb(5, "正在获取 NeverSink 官方最新 1~6 档过滤器…")
     fetched = fetch_neversink_sources(
         assets_dir=assets_dir,
         cache_root=cache_root,
@@ -1230,13 +1468,13 @@ def sync_ns_filters(
             per_tier_stats[out_name] = st
             all_used_sounds.update(st["unique_sounds_used"])
 
-        target_dir = filter_engine.resolve_filter_dir(config_path=config_path, override=filter_dir)
+        target_dir = resolve_filter_dir(config_path=config_path, override=filter_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
         sfx_dst_dir = target_dir / SFX_FOLDER_NAME
         sfx_dst_dir.mkdir(parents=True, exist_ok=True)
 
         if progress_cb:
-            progress_cb(80, f"正在原子部署 4 档过滤器与 {len(entries)} 条纯正小结巴音效到 {target_dir}…")
+            progress_cb(80, f"正在原子部署 6 档过滤器与 {len(entries)} 条纯正小结巴音效到 {target_dir}…")
 
         prev_state = _load_install_state(cache_root)
         prev_sfx_hashes: dict[str, str] = (
@@ -1290,7 +1528,7 @@ def sync_ns_filters(
             except OSError:
                 pass
 
-        # 3. 原子部署 4 档 .filter 文件
+        # 3. 原子部署 6 档 .filter 文件并自动清理旧动态过滤 POE2_1..5_*.filter
         deployed_filters: list[str] = []
         filter_hashes: dict[str, str] = {}
         for _, _, _, out_name in TARGET_TIERS:
@@ -1299,6 +1537,8 @@ def sync_ns_filters(
             config.atomic_copy_file(src_f, dst_f)
             deployed_filters.append(out_name)
             filter_hashes[out_name] = _file_sha256(dst_f)
+
+        legacy_removed = _cleanup_legacy_market_filters(target_dir, cache_root)
 
         versions_list = sorted(set(fetched["versions"].values()))
         version_summary = versions_list[0] if len(versions_list) == 1 else ", ".join(versions_list)
@@ -1316,7 +1556,7 @@ def sync_ns_filters(
         config.atomic_write_json(cache_root / INSTALL_STATE_FILENAME, state)
 
         if progress_cb:
-            progress_cb(100, f"NeverSink 纯正小结巴 4 档过滤与 {len(entries)} 条语音部署完成")
+            progress_cb(100, f"NeverSink 纯正小结巴 6 档过滤与 {len(entries)} 条语音部署完成")
 
         return {
             "ok": True,
@@ -1328,6 +1568,7 @@ def sync_ns_filters(
             "neversink_version": version_summary,
             "versions": fetched["versions"],
             "deployed_filters": deployed_filters,
+            "legacy_removed": legacy_removed,
             "sfx_total": len(entries),
             "sfx_copied": sfx_copied,
             "sfx_skipped_same": sfx_skipped_same,

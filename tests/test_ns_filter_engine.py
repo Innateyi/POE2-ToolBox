@@ -85,7 +85,14 @@ class NsFilterEngineTest(unittest.TestCase):
             self.assertNotIn(banned, entries)
         self.assertGreater(len(manifest.get("retired_official_sha256s") or []), 100)
 
-    def test_offline_sync_all_four_tiers_pure_xiaojieba_and_bgm(self):
+    def test_offline_sync_all_six_tiers_pure_xiaojieba_and_bgm(self):
+        # 模拟旧版动态物价过滤 POE2_1..5 残留 + 用户自建同名测试（仅清有托管标记的旧文件）
+        self.filter_dir.mkdir(parents=True, exist_ok=True)
+        old_mkt = self.filter_dir / "POE2_5_终局打宝.filter"
+        old_mkt.write_text(ns_filter_engine.LEGACY_MARKET_HEADER_MARKER + "\nShow\n", encoding="utf-8")
+        user_other = self.filter_dir / "MyOwnFilter.filter"
+        user_other.write_text("Show\n", encoding="utf-8")
+
         res = ns_filter_engine.sync_ns_filters(
             filter_dir=self.filter_dir,
             cache_root=self.cache_root,
@@ -94,7 +101,10 @@ class NsFilterEngineTest(unittest.TestCase):
         )
         self.assertTrue(res["ok"])
         self.assertEqual(res["fetch_mode"], "bundled_fallback")
-        self.assertEqual(len(res["deployed_filters"]), 4)
+        self.assertEqual(len(res["deployed_filters"]), 6)
+        self.assertEqual(res["legacy_removed"], ["POE2_5_终局打宝.filter"])
+        self.assertFalse(old_mkt.exists())
+        self.assertTrue(user_other.is_file())
         self.assertEqual(res["sfx_total"], 65)
         self.assertEqual(res["sfx_copied"], 65)
 
@@ -253,7 +263,8 @@ class NsFilterEngineTest(unittest.TestCase):
         base_dir = config.ASSETS_FILTER_DIR / ns_filter_engine.BUNDLED_NS_DIRNAME
 
         def fake_dl(fname, **kwargs):
-            txt = (base_dir / fname).read_text(encoding="utf-8").replace("VERSION:  1.0.3", "VERSION:  1.0.9")
+            txt = (base_dir / fname).read_text(encoding="utf-8")
+            txt = re.sub(r"^(#\s*VERSION:\s*)\S+", r"\g<1>1.0.9", txt, count=1, flags=re.MULTILINE)
             return txt, "直连"
 
         with patch.object(ns_filter_engine, "_download_single_upstream_file", side_effect=fake_dl):
@@ -299,6 +310,42 @@ class NsFilterEngineTest(unittest.TestCase):
             updater.normalize_allowed_update_path("assets/filter/neversink_base/NeverSink's filter 2 - 6-UBER-PLUS-STRICT.filter"),
             "assets/filter/neversink_base/NeverSink's filter 2 - 6-UBER-PLUS-STRICT.filter",
         )
+
+    def test_uninstall_ns_filters_preserves_custom_audio_and_user_filters(self):
+        res = ns_filter_engine.sync_ns_filters(
+            filter_dir=self.filter_dir,
+            cache_root=self.cache_root,
+            config_path=self.config_path,
+            offline=True,
+        )
+        self.assertEqual(len(res["deployed_filters"]), 6)
+
+        user_filter = self.filter_dir / "MyPersonal.filter"
+        user_filter.write_text("Show\n", encoding="utf-8")
+        custom_div = self.filter_dir / "小结巴音效" / "神圣石.mp3"
+        custom_div.write_bytes(b"my-custom-divine-sound")
+
+        un = ns_filter_engine.uninstall_ns_filters(
+            filter_dir=self.filter_dir,
+            cache_root=self.cache_root,
+            config_path=self.config_path,
+        )
+        self.assertEqual(len(un["removed_filters"]), 6)
+        self.assertEqual(un["removed_sfx_count"], 64)
+        self.assertEqual(un["preserved_custom_sfx"], ["神圣石.mp3"])
+        self.assertFalse(un["sfx_dir_removed"])
+        self.assertTrue(user_filter.is_file())
+        self.assertEqual(custom_div.read_bytes(), b"my-custom-divine-sound")
+
+        # 移走自改 MP3 后再次卸载应清空并移除目录
+        custom_div.unlink()
+        un2 = ns_filter_engine.uninstall_ns_filters(
+            filter_dir=self.filter_dir,
+            cache_root=self.cache_root,
+            config_path=self.config_path,
+        )
+        self.assertTrue(un2["sfx_dir_removed"])
+        self.assertFalse((self.filter_dir / "小结巴音效").exists())
 
 
 if __name__ == "__main__":

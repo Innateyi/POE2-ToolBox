@@ -640,6 +640,126 @@ def install_system_sarasa_silent(
     }
 
 
+def uninstall_system_sarasa_silent(
+    *,
+    user_fonts_dir: Path | None = None,
+    unregister_hkcu: bool = True,
+    notify_windows: bool = True,
+) -> dict[str, Any]:
+    """
+    静默卸载工具箱安装的用户级「狮尾珍珠」系统字体（零 UAC，不影响其它字体）：
+      1. 清理 HKCU\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts 中对应条目；
+      2. 调用 RemoveFontResourceW 解除句柄并删除 ShiweiPearlSC-*.ttf 及残留 .old* 文件；
+      3. 广播 WM_FONTCHANGE 通知系统刷新字体缓存。
+    若字体文件正被某应用占用无法立即删除，记录到 busy_files 而不中断整体还原流程。
+    """
+    fonts_dir = Path(user_fonts_dir) if user_fonts_dir is not None else get_user_fonts_dir()
+    target_names = (FONT_REG_FILENAME, FONT_SB_FILENAME)
+    removed_reg: list[str] = []
+    removed_files: list[str] = []
+    busy_files: list[str] = []
+
+    if unregister_hkcu and winreg is not None:
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
+                0,
+                winreg.KEY_READ | winreg.KEY_SET_VALUE,
+            ) as key:
+                to_delete: list[str] = []
+                idx = 0
+                target_norms = {
+                    os.path.normcase(os.path.abspath(str(fonts_dir / n))) for n in target_names
+                }
+                target_lows = {n.lower() for n in target_names}
+                while True:
+                    try:
+                        vname, vdata, _ = winreg.EnumValue(key, idx)
+                        idx += 1
+                    except OSError:
+                        break
+                    vn_low = str(vname).strip().lower()
+                    vd_clean = str(vdata).strip().strip('"')
+                    vd_low = vd_clean.lower()
+                    matched = (
+                        vn_low in ("shiwei pearl sc (truetype)", "shiwei pearl sc semibold (truetype)")
+                        or vd_low in target_lows
+                    )
+                    if not matched and vd_clean:
+                        try:
+                            matched = os.path.normcase(os.path.abspath(vd_clean)) in target_norms
+                        except OSError:
+                            matched = False
+                    if matched:
+                        to_delete.append(str(vname))
+                for vname in to_delete:
+                    try:
+                        winreg.DeleteValue(key, vname)
+                        removed_reg.append(vname)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+    gdi32 = None
+    if notify_windows and os.name == "nt":
+        try:
+            gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+            gdi32.RemoveFontResourceW.argtypes = [wintypes.LPCWSTR]
+            gdi32.RemoveFontResourceW.restype = wintypes.BOOL
+        except Exception:
+            gdi32 = None
+
+    if fonts_dir.is_dir():
+        for name in target_names:
+            fp = fonts_dir / name
+            if not fp.is_file():
+                continue
+            if gdi32 is not None:
+                try:
+                    gdi32.RemoveFontResourceW(str(fp))
+                except Exception:
+                    pass
+            try:
+                fp.unlink()
+                removed_files.append(name)
+            except OSError:
+                # 占用兜底：尝试改名为 .old 并在末尾清理，仍失败则记入 busy_files
+                try:
+                    old_p = _unique_old_font_path(fp)
+                    os.rename(fp, old_p)
+                    removed_files.append(name)
+                except OSError:
+                    busy_files.append(name)
+        cleaned_old = _cleanup_old_font_files(fonts_dir)
+    else:
+        cleaned_old = []
+
+    if notify_windows and os.name == "nt" and (removed_files or removed_reg):
+        try:
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.SendMessageTimeoutW.argtypes = [
+                wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+                wintypes.UINT, wintypes.UINT, ctypes.POINTER(wintypes.DWORD),
+            ]
+            user32.SendMessageTimeoutW.restype = wintypes.LPARAM
+            out_dw = wintypes.DWORD(0)
+            user32.SendMessageTimeoutW(0xFFFF, 0x001D, 0, 0, 0x0002, 1000, ctypes.byref(out_dw))
+        except Exception:
+            pass
+
+    return {
+        "ok": True,
+        "user_fonts_dir": str(fonts_dir),
+        "removed_files": removed_files,
+        "busy_files": busy_files,
+        "removed_registry_entries": removed_reg,
+        "cleaned_old_files": cleaned_old,
+        "action": "uninstalled" if (removed_files or removed_reg) else "not_installed",
+    }
+
+
 # =============================================================================
 # 3. 内置狮尾珍珠字体资产缺失保护（不再自动下载纯字体，避免时钟溢出回归）
 # =============================================================================

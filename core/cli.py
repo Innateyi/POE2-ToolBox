@@ -35,7 +35,7 @@ from core import (  # noqa: E402
     price_cli,
     fonts,
     installer,
-    market_filter_engine,
+    ns_filter_engine,
     overlay_patch,
     price_engine,
     restore,
@@ -381,37 +381,38 @@ def _update_scripts(args: argparse.Namespace, config_path: Path, cache_root: Pat
                 progress[name] = _make_console_progress_cb(name)
             progress[name](done, total, label)
         updater.apply_release_patch_bins_update(check, **options, progress_callback=show)
-        print("\n补丁包已更新，选择 [2] 部署到游戏。")
+        print("\n补丁包已更新，选择 [3] 一键部署或 [4] 更新汉化补丁。")
     elif check["local_patch_bins"].get("needs_download"):
         print("对应的补丁包尚未发布，保留现有文件。")
     return updater.RESTART_EXIT_CODE if restart else 0
 
 
-def _deploy(game, args, paths, reports, progress):
+def _deploy(game, args, paths, reports, progress, *, apply_prices: bool | None = None):
     cfg = config.load_config(paths["config_path"])
     font_variant = (args.font or str(cfg.get("font_variant") or "sarasa")).strip().lower()
     if font_variant not in ("sarasa", "original"):
         font_variant = "sarasa"
+    want_prices = (not args.no_prices) if apply_prices is None else bool(apply_prices)
     progress(10, "正在识别客户端版本…")
     exact, version = _detect_exact_patch_for_routing(game)
     if font_variant == "sarasa":
         fonts.sync_patch_fonts(config.PATCH_DIR)
-    options = dict(paths, font_variant=font_variant, apply_prices=not args.no_prices,
+    options = dict(paths, font_variant=font_variant, apply_prices=want_prices,
                    install_system_font=(font_variant == "sarasa" and not args.no_system_font),
                    proxy=args.proxy, no_proxy=args.no_proxy)
     if exact:
-        progress(30, "已匹配 1.0.1，正在备份并安装功能补丁…")
+        progress(30, "已匹配 1.0.1，正在备份并安装简体中文汉化与功能补丁…")
         result = installer.install_exact_patch(game, version_info=version, **options)
         mode = "1.0.1_ultimate"
     else:
         progress(30, "正在执行跨版本增量修复…")
         result = installer.apply_cross_version_enhancements(game, reports_dir=reports, **options)
         mode = "cross_version"
-    progress(100, "功能补丁已安装并校验。")
+    progress(100, "简体中文汉化与功能补丁已安装并校验。")
     price = result.get("price_result") or result.get("steps", {}).get("prices") or {}
     if options["apply_prices"] and price.get("status") not in ("ok", "ready"):
         reason = price.get("error") or price.get("reason") or price.get("online_error") or "行情不可用"
-        progress(100, f"物价未同步，可选 [3] 重试。{reason}")
+        progress(100, f"物价未同步，可选 [5] 重试。{reason}")
     return {"mode": mode, "font_variant": font_variant, "apply_prices": options["apply_prices"], **result}
 
 
@@ -532,104 +533,211 @@ def _overlay_menu_loop(args: argparse.Namespace, cfg_path: Path, backup_root: Pa
                 print("提示：请重启 PoE Overlay II 使还原生效。")
 
 
-def _print_market_filter_summary(res: dict[str, Any], *, compact: bool = False) -> None:
-    league = str(res.get("league") or "unknown")
-    div_c = float(res.get("divine_chaos") or 0.0)
-    div_ex = float(res.get("divine_exalted") or 0.0)
-    srcs = res.get("sources") or {}
-    counts = res.get("counts") or {}
+def _print_ns_filter_summary(res: dict[str, Any], *, compact: bool = False) -> None:
+    ns_ver = str(res.get("neversink_version") or "unknown")
+    mode_label = {
+        "github": "NeverSink 官方 GitHub 最新版",
+        "cache_fallback": "本地缓存回退（GitHub 暂不可达）",
+        "bundled_fallback": "内置 6 档基准回退（GitHub 暂不可达）",
+    }.get(str(res.get("fetch_mode") or ""), str(res.get("source_label") or ""))
     filters = res.get("deployed_filters") or []
-    custom_kept = res.get("sfx_preserved_custom") or []
     legacy_rm = res.get("legacy_removed") or []
-    warnings = res.get("warnings") or []
-    diff = res.get("diff") or {}
-    highlights = res.get("highlights") or {}
+    custom_kept = res.get("sfx_preserved_custom") or []
 
     if compact:
-        warn_note = f"（提醒：{'；'.join(warnings)}）" if warnings else ""
-        diff_note = ""
-        if diff.get("compared"):
-            diff_note = f" · 较上次升档 {diff.get('promoted_count', 0)} / 降档 {diff.get('demoted_count', 0)}"
         print(
-            f"已联动更新每日动态物价过滤（{league} · 1D={div_c:.1f}C={div_ex:.0f}E）· "
-            f"{len(filters)} 档(POE2_1..5) · 传奇 {counts.get('uniques', 0)} · "
-            f"白底 {counts.get('normal_bases', 0)} · 卓越 {counts.get('exceptional_bases', 0)}"
-            f"{diff_note}"
-            + (f" · 已清理旧 NeverSink {len(legacy_rm)} 档" if legacy_rm else "")
-            + warn_note
+            f"已同步 NeverSink {ns_ver}（{mode_label}）· {len(filters)} 档(1-REGULAR ~ 6-UBER-PLUS-STRICT) · "
+            f"纯正小结巴音效 {res.get('sfx_total', 0)} 条"
+            + (f" · 已清理旧 POE2_1..5 {len(legacy_rm)} 档" if legacy_rm else "")
+            + (f" · 保护自改音频 {len(custom_kept)} 条" if custom_kept else "")
         )
+        if res.get("online_error"):
+            print(f"[提示] GitHub 暂不可达（{res['online_error']}），已自动回退使用本地/内置 NeverSink 基准。")
         return
 
-    print(
-        f"[完成] 每日动态物价过滤器同步成功：{league} | "
-        f"1D = {div_c:.1f}C = {div_ex:.1f}E"
-    )
-    print(
-        f"       行情源：通货/传奇={srcs.get('currency_uniques', 'cache')} · "
-        f"市集底材={srcs.get('bases', 'cache')}（模式：{res.get('fetch_mode')}）"
-    )
-    print(
-        f"       覆盖量：通货材料 {counts.get('currencies', 0)} · 碑牌 {counts.get('tablets', 0)} · "
-        f"传奇 {counts.get('uniques', 0)} · 普通白底 {counts.get('normal_bases', 0)} · 卓越底材 {counts.get('exceptional_bases', 0)}"
-    )
-    if warnings:
-        print(f"       [提醒] {'；'.join(warnings)}")
+    print(f"[完成] NeverSink {ns_ver} + 小结巴音效同步成功（{mode_label}）")
     if res.get("online_error"):
-        print(f"       [离线回退] 在线源暂不可达（{res['online_error']}），已自动沿用同赛季本地缓存。")
+        print(f"       [离线回退] GitHub 暂不可达（{res['online_error']}），已自动沿用本地缓存或内置基准。")
     print(f"       目标目录：{res.get('target_dir')}")
-    print(f"       已部署 5 档：{', '.join(filters)}")
+    print(f"       已部署 {len(filters)} 档：{', '.join(filters)}")
     if legacy_rm:
-        print(f"       已自动迁移清理旧 NeverSink 托管过滤：{', '.join(legacy_rm)}")
+        print(f"       已自动清理旧动态过滤：{', '.join(legacy_rm)}")
     print(
         f"       小结巴音效：共 {res.get('sfx_total', 0)} 条"
         f"（新写入 {res.get('sfx_copied', 0)} · 已最新 {res.get('sfx_skipped_same', 0)}"
-        + (f" · 已自动清理旧退役音频 {res.get('sfx_retired_removed', 0)} 条" if res.get("sfx_retired_removed") else "")
+        + (f" · 已清理退役音频 {res.get('sfx_retired_removed', 0)} 条" if res.get("sfx_retired_removed") else "")
         + (f" · 保护用户自改 {len(custom_kept)} 条" if custom_kept else "")
         + "）"
     )
-    if diff.get("compared"):
-        print(
-            f"       档位变动（比对 {diff['compared']} 项）："
-            f"升档 {diff.get('promoted_count', 0)} 项 · 降档 {diff.get('demoted_count', 0)} 项"
-        )
-        for item in (diff.get("promoted_top") or [])[:5]:
-            print(f"         [升] {item['key']}: {item['old']} -> {item['new']}")
-        for item in (diff.get("demoted_top") or [])[:5]:
-            print(f"         [降] {item['key']}: {item['old']} -> {item['new']}")
-    top_norm = (highlights.get("normal_bases") or [])[:4]
-    if top_norm:
-        print("       今日高价白底 Top：" + " | ".join(f"{x['name']}={x['price']}({x['tier']})" for x in top_norm))
-    top_exc = (highlights.get("exceptional_bases") or [])[:4]
-    if top_exc:
-        print("       今日高价卓越 Top：" + " | ".join(f"{x['name']}={x['price']}({x['tier']})" for x in top_exc))
-    if res.get("report_path"):
-        print(f"       完整日报：{res['report_path']}")
-    print("       提示：游戏内 ESC -> 选项 -> 游戏 -> 物品过滤器，点刷新即可选择 POE2_1_剧情开荒 ~ POE2_5_终局打宝。")
+    print("       提示：游戏内 ESC -> 选项 -> 游戏 -> 物品过滤器，点刷新即可选择 NeverSink小结巴_1..6。")
 
 
-def _run_market_filter_linked_silent(
+def _run_ns_filter_linked_silent(
     args: argparse.Namespace,
     *,
     cache_root: Path,
-    reports_dir: Path,
     config_path: Path,
-    expected_league: str | None = None,
+    offline: bool = False,
+    progress_cb: Any = None,
 ) -> dict[str, Any]:
-    """联动 [3] 仅同步物价的容错同步入口：网络或本地异常仅温和提示，绝不阻塞物价同步。"""
+    """NeverSink 1~6 + 小结巴音效容错同步入口：网络异常自动回退本地缓存或内置 6 档基准，绝不阻塞物价同步。"""
     try:
-        return market_filter_engine.sync_market_filters(
+        return ns_filter_engine.sync_ns_filters(
             filter_dir=args.filter_dir,
             cache_root=cache_root,
-            reports_dir=reports_dir,
             config_path=config_path,
-            expected_league=expected_league,
-            trade_fallback=bool(getattr(args, "trade_fallback", False)),
-            reuse_price_cache_max_age_s=600,
+            offline=offline,
             proxy=args.proxy,
             no_proxy=args.no_proxy,
+            mirror=args.mirror,
+            progress_cb=progress_cb,
         )
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
+
+
+def _run_overlay_auto_deploy(
+    args: argparse.Namespace,
+    *,
+    config_path: Path,
+    backup_root: Path,
+) -> dict[str, Any]:
+    """[3] 一键部署中的 POE Overlay 自动部署：未安装则友好跳过；运行中自动关闭→安装→重启。"""
+    target = overlay_patch.detect_overlay_dir(
+        config_path=config_path,
+        override=args.overlay_dir,
+    )
+    if target is None:
+        print("未检测到 PoE Overlay II Standalone，已跳过（后续安装后再选 [6] 即可）。")
+        return {"status": "skipped", "reason": "not_installed"}
+
+    relaunch = False
+    if overlay_patch.find_overlay_processes():
+        print("检测到 PoE Overlay II 正在运行，正在自动关闭以写入汉化补丁…", flush=True)
+        stop_res = overlay_patch.stop_overlay_processes()
+        relaunch = bool(stop_res.get("stopped"))
+        if not relaunch:
+            print(f"[提示] 部分 Overlay 进程未能自动退出（PID: {stop_res.get('remaining_pids')}），将继续写入文件，完成后请手动重启软件。")
+
+    print("正在部署 POE Overlay 汉化补丁（离线词典 + 尝试在线增量补全）…", flush=True)
+    res = overlay_patch.install_overlay_patch(
+        target,
+        backup_root=backup_root,
+        config_path=config_path,
+        fetch_cdn=not args.overlay_no_cdn,
+        proxy=args.proxy,
+        no_proxy=args.no_proxy,
+    )
+    c = res.get("dict_counts") or {}
+    cdn = res.get("cdn_delta") or {}
+    cdn_msg = (
+        f"在线补全 +{cdn.get('added_stat_by_id', 0)} 词缀"
+        if cdn.get("ok")
+        else ("在线未连通，已用离线词典" if cdn.get("attempted") else "离线词典")
+    )
+    print(
+        f"POE Overlay 汉化完成（v{res['patch_version']}）· 底材 {c.get('base_items', 0)} · "
+        f"暗金 {c.get('uniques', 0)} · 词缀 {c.get('stat_by_id', 0)}（{cdn_msg}）"
+    )
+    if relaunch:
+        overlay_patch.start_overlay_process(target)
+        print("已自动重启 PoE Overlay II。")
+    return {"status": "installed", "restarted": relaunch, **res}
+
+
+def _print_restore_all_summary(res: dict[str, Any]) -> None:
+    print()
+    print("【一键恢复默认完成】")
+    cl = res.get("client") or {}
+    if cl.get("status") == "restored":
+        print(f"  1. 游戏客户端原版：已校验恢复 ({cl.get('game_dir')})")
+    else:
+        print(f"  1. 游戏客户端原版：已跳过（{cl.get('reason', '')}）")
+    fl = res.get("filters") or {}
+    print(
+        f"  2. 托管过滤与音效：已删除过滤 {len(fl.get('removed_filters') or [])} 份 · "
+        f"官方音效 {fl.get('removed_sfx_count', 0)} 条"
+        + (f"（保留用户自改音频 {len(fl.get('preserved_custom_sfx') or [])} 条）" if fl.get("preserved_custom_sfx") else "")
+    )
+    ov = res.get("overlay") or {}
+    if ov.get("status") == "restored":
+        print(f"  3. POE Overlay 汉化：已还原原版（来源：{ov.get('restored_from')}）" + ("，已自动重启" if ov.get("restarted") else ""))
+    else:
+        print(f"  3. POE Overlay 汉化：已跳过（{ov.get('reason', '')}）")
+    ft = res.get("fonts") or {}
+    if ft.get("action") == "uninstalled":
+        busy = ft.get("busy_files") or []
+        print(
+            f"  4. 狮尾珍珠系统字体：已卸载（文件 {len(ft.get('removed_files') or [])} · 注册表 {len(ft.get('removed_registry_entries') or [])}）"
+            + (f"；被占用未删：{', '.join(busy)}" if busy else "")
+        )
+    else:
+        print("  4. 狮尾珍珠系统字体：未检测到已安装项，无需清理")
+
+
+def _ensure_valid_game_dir(game: Path | None, cfg: Path) -> Path | None:
+    if config.is_valid_poe2_bundles2_dir(game):
+        return game
+    raw = input("请粘贴游戏根目录，回车取消 ").strip().strip('"')
+    if not raw:
+        return None
+    cand = Path(raw).resolve()
+    if not config.is_valid_poe2_bundles2_dir(cand):
+        raise ValueError("目录中没有 Bundles2/_.index.bin。")
+    config.update_config({"game_dir": str(cand)}, config_path=cfg)
+    return cand
+
+
+def _run_price_and_ns_sync(
+    game: Path,
+    args: argparse.Namespace,
+    paths: dict[str, Path],
+    *,
+    interactive_running_fallback: bool = True,
+) -> dict[str, Any]:
+    blocking = safety.find_blocking_processes(game)
+    if blocking and interactive_running_fallback:
+        print(f"\n[提示] 检测到游戏/相关进程正在运行（{', '.join(blocking)}），写入游戏内物价补丁需先退出游戏。")
+        ans = input("是否先单独刷新 NeverSink 1~6 档过滤器与小结巴音效（游戏内点刷新即可生效）？[Y/n] ").strip().lower()
+        if ans in ("", "y", "yes"):
+            print("正在从 NeverSink 官方 GitHub 同步最新 1~6 档并注入小结巴音效…", flush=True)
+            ns_res = ns_filter_engine.sync_ns_filters(
+                filter_dir=args.filter_dir,
+                cache_root=paths["cache_root"],
+                config_path=paths["config_path"],
+                offline=bool(args.ns_filter_offline),
+                proxy=args.proxy,
+                no_proxy=args.no_proxy,
+                mirror=args.mirror,
+                progress_cb=lambda _, msg: print(f"  {msg}", flush=True),
+            )
+            _print_ns_filter_summary(ns_res, compact=False)
+            return {"price": {"status": "skipped_game_running"}, "ns_filter": ns_res}
+        print("已取消，请退出游戏后重新按回车同步。")
+        return {"price": {"status": "cancelled"}, "ns_filter": {"ok": False}}
+
+    safety.assert_processes_exited(game)
+    print("正在获取最新在线物价（poe.ninja + poe2scout）…", flush=True)
+    pres = price_cli.sync(game, args, paths)
+    info = pres["price"]
+    print(
+        f"已同步 {info['league']} · 通货及底材 {info.get('matched_items', 0)} 条"
+        f" · 暗金 {info.get('unique_words_patched', 0)} 条 · 碑牌 {info.get('tablet_bases_patched', 0)} 条"
+    )
+    print("正在从 NeverSink 官方 GitHub 同步最新 1~6 档过滤器并注入小结巴音效…", flush=True)
+    ns_res = _run_ns_filter_linked_silent(
+        args,
+        cache_root=paths["cache_root"],
+        config_path=paths["config_path"],
+        offline=bool(args.ns_filter_offline),
+        progress_cb=lambda _, msg: print(f"  {msg}", flush=True),
+    )
+    if ns_res.get("ok"):
+        _print_ns_filter_summary(ns_res, compact=True)
+    else:
+        print(f"[提示] NeverSink 过滤器同步跳过：{ns_res.get('error')}")
+    pres["ns_filter"] = ns_res
+    return pres
 
 
 def interactive_loop(args: argparse.Namespace) -> int:
@@ -640,15 +748,14 @@ def interactive_loop(args: argparse.Namespace) -> int:
     while True:
         try:
             print(f"\n  POE2 补丁工具箱 v{version}    {game or '未定位游戏目录'}")
-            print("  [1] 更新工具箱与补丁资源")
-            print("  [2] 安装功能补丁、汉化、字体和物价")
-            print("  [3] 仅同步物价（默认回车，顺带更新每日动态物价过滤器 POE2_1..5）")
-            print("  [4] 还原原版客户端")
-            print("  [5] 仅清除物价标记")
+            print("  [1] 更新工具箱")
+            print("  [2] 一键恢复默认（使用工具箱之前）")
+            print("  [3] 一键部署（以下全部）")
+            print("  [4] 简体中文汉化+功能补丁")
+            print("  [5] 物价补丁+NeverSink过滤器+小结巴音效（默认回车，实时同步最新物价和过滤器）")
             print("  [6] POE Overlay 汉化补丁")
-            print("  [7] 更新每日动态物价过滤器（POE2_1..5 · 按每日市价分档）")
             print("  [0] 退出")
-            choice = input("请选择 [3] ").strip().lower() or "3"
+            choice = input("请选择 [5] ").strip().lower() or "5"
             if choice in ("0", "q", "exit"):
                 return 0
             if choice == "1":
@@ -659,60 +766,47 @@ def interactive_loop(args: argparse.Namespace) -> int:
             if choice == "6":
                 _overlay_menu_loop(args, cfg, backups)
                 continue
-            if choice == "7":
-                print("正在拉取今日国际服通货/传奇/市集底材行情并生成 5 档动态物价过滤器…", flush=True)
-                mf_res = market_filter_engine.sync_market_filters(
-                    filter_dir=args.filter_dir,
-                    cache_root=cache,
-                    reports_dir=reports,
-                    config_path=cfg,
-                    trade_fallback=bool(getattr(args, "trade_fallback", False)),
-                    proxy=args.proxy,
-                    no_proxy=args.no_proxy,
-                    progress_cb=lambda _, msg: print(f"  {msg}", flush=True),
-                )
-                _print_market_filter_summary(mf_res, compact=False)
-                continue
             if choice not in ("2", "3", "4", "5"):
                 print("请选择菜单中的编号。")
                 continue
-            if not config.is_valid_poe2_bundles2_dir(game):
-                raw = input("请粘贴游戏根目录，回车取消 ").strip().strip('"')
-                if not raw:
-                    continue
-                game = Path(raw).resolve()
-                if not config.is_valid_poe2_bundles2_dir(game):
-                    raise ValueError("目录中没有 Bundles2/_.index.bin。")
-                config.update_config({"game_dir": str(game)}, config_path=cfg)
-            if choice == "4":
-                if input("确认还原原版客户端？无原版备份时将启动 Steam 验证 [y/N] ").strip().lower() in ("y", "yes"):
-                    restore.restore_original(game, **paths, filter_dir=None)
+
+            game = _ensure_valid_game_dir(game, cfg)
+            if game is None:
                 continue
-            if choice == "5":
-                if input("确认仅清除物价标记？[y/N] ").strip().lower() in ("y", "yes"):
-                    price_cli.clear(game, paths)
-                    print("物价标记已清除。")
-                continue
-            safety.assert_processes_exited(game)
+
             if choice == "2":
-                _deploy(game, args, paths, reports, lambda _, msg: print(msg, flush=True))
+                ans = input(
+                    "确认一键恢复默认（还原游戏原版、移除托管过滤与官方小结巴音效、还原 POE Overlay、卸载狮尾珍珠字体）？[y/N] "
+                ).strip().lower()
+                if ans in ("y", "yes"):
+                    res = restore.restore_all_defaults(
+                        game,
+                        **paths,
+                        filter_dir=args.filter_dir,
+                        overlay_dir=args.overlay_dir,
+                        progress_cb=lambda msg: print(msg, flush=True),
+                    )
+                    _print_restore_all_summary(res)
                 continue
-            print("正在获取赛季物价…", flush=True)
-            info = price_cli.sync(game, args, paths)["price"]
-            print(f"已同步 {info['league']} · 通货及底材 {info.get('matched_items', 0)} 条"
-                  f" · 暗金 {info.get('unique_words_patched', 0)} 条 · 碑牌 {info.get('tablet_bases_patched', 0)} 条")
-            print("正在顺带更新每日动态物价过滤器（POE2_1..5）…", flush=True)
-            mf_res = _run_market_filter_linked_silent(
-                args,
-                cache_root=cache,
-                reports_dir=reports,
-                config_path=cfg,
-                expected_league=info.get("league"),
-            )
-            if mf_res.get("ok"):
-                _print_market_filter_summary(mf_res, compact=True)
-            else:
-                print(f"[提示] 每日动态物价过滤联动跳过：{mf_res.get('error')}")
+
+            if choice == "3":
+                safety.assert_processes_exited(game)
+                print("\n[步骤 1/3] 安装简体中文汉化 + 功能补丁 + 狮尾珍珠字体…", flush=True)
+                _deploy(game, args, paths, reports, lambda _, msg: print(f"  {msg}", flush=True), apply_prices=False)
+                print("\n[步骤 2/3] 实时同步物价补丁 + NeverSink 1~6 档过滤器 + 小结巴音效…", flush=True)
+                _run_price_and_ns_sync(game, args, paths, interactive_running_fallback=False)
+                print("\n[步骤 3/3] 检查并部署 POE Overlay 汉化补丁…", flush=True)
+                _run_overlay_auto_deploy(args, config_path=cfg, backup_root=backups)
+                print("\n[完成] 一键部署全部完成！")
+                continue
+
+            if choice == "4":
+                safety.assert_processes_exited(game)
+                _deploy(game, args, paths, reports, lambda _, msg: print(msg, flush=True), apply_prices=False)
+                continue
+
+            # choice == "5"（默认回车）
+            _run_price_and_ns_sync(game, args, paths, interactive_running_fallback=True)
         except (KeyboardInterrupt, EOFError):
             return 0
         except Exception as exc:
@@ -1290,9 +1384,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-system-font", action="store_true", help="配合 --apply-patch 禁用写入用户级系统字体目录（沙箱测试/只读环境显式开关）")
     parser.add_argument("--repair-system-font", action="store_true", help="非交互修复/更新用户级系统狮尾珍珠字体（自动处理 WinError 5 占用改名回退）")
     parser.add_argument("--sandbox-output", action="store_true", help="配合 --export-dict 显式启用沙箱输出隔离（不写 assets/i18n 与扩展目录）")
-    parser.add_argument("--daily-sync", action="store_true", help="非交互同步物价")
-    parser.add_argument("--price-only", action="store_true", help="非交互仅更新物价")
-    parser.add_argument("--clean-price", action="store_true", help="非交互无损清除物价标记")
+    parser.add_argument("--daily-sync", action="store_true", help="非交互同步物价与 NeverSink 小结巴过滤器")
+    parser.add_argument("--price-only", action="store_true", help="非交互同步物价并联动更新 NeverSink 小结巴过滤器")
+    parser.add_argument("--clean-price", "--clear-prices", dest="clean_price", action="store_true", help="非交互无损清除物价标记")
+    parser.add_argument("--restore-defaults", action="store_true", help="非交互一键恢复默认（还原游戏原版/托管过滤与音效/POE Overlay/狮尾珍珠字体）")
     parser.add_argument("--export-dict", action="store_true", help="非交互导出简/繁/英三语词典并校验 Schema 与 stats 对齐率")
     parser.add_argument("--sync-extension", action="store_true", help="配合 --export-dict 将三语词典同步写入 extension/dist/data/")
     parser.add_argument("--backup-list", action="store_true", help="非交互列出所有版本化备份（含永久保护基线标记）")
@@ -1309,10 +1404,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--overlay-no-cdn", action="store_true", help="配合 --overlay-patch 仅使用离线精简词典，不拉取在线 CDN 增量")
     parser.add_argument("--overlay-restart", action="store_true", help="配合 --overlay-patch / --overlay-restore 自动关闭并重启运行中的 PoE Overlay II")
 
-    # 每日动态物价过滤器子命令（POE2_1..5，保留旧 --sync-ns-filter 兼容别名）
-    parser.add_argument("--sync-market-filter", "--sync-ns-filter", dest="sync_market_filter", action="store_true", help="非交互拉取今日全品类物价并生成 5 档动态物价过滤器（POE2_1..5）")
-    parser.add_argument("--market-filter-offline", "--ns-filter-offline", dest="market_filter_offline", action="store_true", help="配合 --sync-market-filter 跳过联网拉取，仅使用同赛季本地缓存或内置快照生成")
-    parser.add_argument("--trade-fallback", action="store_true", help="当 poe2way 底材源不可达且无同赛季缓存时，启用保守礼让的官方 Trade2 兜底采样")
+    # NeverSink 官方 + 纯正小结巴语音过滤器子命令（1~6 档）
+    parser.add_argument("--sync-ns-filter", action="store_true", help="非交互从 NeverSink 官方 GitHub 拉取 1~6 档并注入纯正小结巴高燃语音")
+    parser.add_argument("--ns-filter-offline", action="store_true", help="配合 --sync-ns-filter 跳过联网拉取，仅使用本地缓存或内置 6 档基准生成")
 
     # 原有子命令完整保留
     parser.add_argument("--self-check", action="store_true", help="非交互执行环境与资产自检并退出")
@@ -1432,51 +1526,73 @@ def main(argv: list[str] | None = None) -> int:
                 em.progress(20, "正在获取赛季物价…")
                 pres = price_cli.sync(gdir, args, dict(backup_root=backup_root, cache_root=cache_root,
                                                        config_path=config_path))
-                em.progress(80, "正在联动更新每日动态物价过滤器（POE2_1..5）…")
-                mf_res = _run_market_filter_linked_silent(
+                em.progress(80, "正在同步 NeverSink 1~6 档过滤器与小结巴音效…")
+                ns_res = _run_ns_filter_linked_silent(
                     args,
                     cache_root=cache_root,
-                    reports_dir=reports_dir,
                     config_path=config_path,
-                    expected_league=(pres.get("price") or {}).get("league"),
+                    offline=bool(args.ns_filter_offline),
                 )
-                pres["market_filter"] = mf_res
-                em.progress(100, "实时物价与每日动态物价过滤同步完成")
+                pres["ns_filter"] = ns_res
+                em.progress(100, "实时物价与 NeverSink 小结巴过滤器同步完成")
                 if not args.json:
                     pinfo = pres.get("price") or {}
                     print(f"[完成] 实时物价更新成功：赛季={pinfo.get('league')}，通货={pinfo.get('matched_items', 0)}")
-                    if mf_res.get("ok"):
-                        _print_market_filter_summary(mf_res, compact=True)
+                    if ns_res.get("ok"):
+                        _print_ns_filter_summary(ns_res, compact=True)
                     else:
-                        print(f"[提示] 每日动态物价过滤联动跳过：{mf_res.get('error')}")
+                        print(f"[提示] NeverSink 过滤器同步跳过：{ns_res.get('error')}")
                     return 0
                 return em.result(pres, ok=True)
             except Exception as exc:
                 return em.error("PRICE_UPDATE_FAILED", str(exc), prefix="物价更新失败")
 
-    # ---- 5.5 --sync-market-filter ----
-    if args.sync_market_filter:
-        with _NdjsonEmitter(as_json=args.json, task="sync_market_filter") as em:
+    # ---- 5.5 --sync-ns-filter ----
+    if args.sync_ns_filter:
+        with _NdjsonEmitter(as_json=args.json, task="sync_ns_filter") as em:
             try:
                 progress_cb = em.progress if args.json else (lambda _, msg: print(f"  {msg}", flush=True))
-                res = market_filter_engine.sync_market_filters(
+                res = ns_filter_engine.sync_ns_filters(
                     filter_dir=args.filter_dir,
                     cache_root=cache_root,
-                    reports_dir=reports_dir,
                     config_path=config_path,
-                    offline=bool(args.market_filter_offline),
-                    trade_fallback=bool(args.trade_fallback),
+                    offline=bool(args.ns_filter_offline),
                     proxy=args.proxy,
                     no_proxy=args.no_proxy,
+                    mirror=args.mirror,
                     progress_cb=progress_cb,
                 )
-                em.progress(100, "每日动态物价 5 档过滤同步完成")
+                em.progress(100, "NeverSink 1~6 档与小结巴音效同步完成")
                 if not args.json:
-                    _print_market_filter_summary(res, compact=False)
+                    _print_ns_filter_summary(res, compact=False)
                     return 0
                 return em.result(res, ok=True)
             except Exception as exc:
-                return em.error("MARKET_FILTER_SYNC_FAILED", str(exc), prefix="每日动态物价过滤同步失败")
+                return em.error("NS_FILTER_SYNC_FAILED", str(exc), prefix="NeverSink 小结巴过滤同步失败")
+
+    # ---- 5.8 --restore-defaults ----
+    if args.restore_defaults:
+        with _NdjsonEmitter(as_json=args.json, task="restore_defaults") as em:
+            try:
+                gdir, gerr = _resolve_game_dir_strict(args.game_dir, config_path=config_path, persist=False)
+                if args.game_dir is not None and not gdir:
+                    return em.error("INVALID_GAME_DIR", gerr or "游戏目录无效", prefix="恢复默认失败")
+                res = restore.restore_all_defaults(
+                    gdir,
+                    backup_root=backup_root,
+                    cache_root=cache_root,
+                    config_path=config_path,
+                    filter_dir=args.filter_dir,
+                    overlay_dir=args.overlay_dir,
+                    progress_cb=None if args.json else (lambda msg: print(msg, flush=True)),
+                )
+                em.progress(100, "一键恢复默认完成")
+                if not args.json:
+                    _print_restore_all_summary(res)
+                    return 0
+                return em.result(res, ok=True)
+            except Exception as exc:
+                return em.error("RESTORE_DEFAULTS_FAILED", str(exc), prefix="恢复默认失败")
 
     # ---- 6. --clean-price ----
     if args.clean_price:
